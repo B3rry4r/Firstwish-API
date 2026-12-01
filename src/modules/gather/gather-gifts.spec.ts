@@ -329,4 +329,12 @@ describe("OW1 a friend's pictures and words", () => {
     await put(a.body.photos[0].upload.url, png, "image/png");
     expect((await confirm(w.slug, a.body.photos[0].id)).body.state).toBe("ready");
   });
+
+  it("11. 20 parallel asks for words from 20 addresses leave exactly 12 sets", async () => {
+    const w = await setup("draft");
+    const rs = await Promise.all(Array.from({ length: 20 }, (_, i) => ask(w.slug, { name: `Friend${i}`, words: `hello ${i}` }, address())));
+    expect(rs.filter((r) => r.status === 201)).toHaveLength(12);
+    expect(rs.filter((r) => r.status === 409)).toHaveLength(8);
+    expect(await db.wishGatherGift.count({ where: { wishId: w.id, kind: "words" } })).toBe(12);
+  });
 });

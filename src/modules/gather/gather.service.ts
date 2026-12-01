@@ -294,10 +294,6 @@ export class GatherService {
       const room = await this.photoRoom(w.id);
       if (photos.length > room) throw AppError.conflict("photos_full", room === 0 ? "This wish has no room for more pictures." : `This wish has room for ${room} more ${room === 1 ? "picture" : "pictures"}. You sent ${photos.length}.`);
     }
-    if (words) {
-      const [n] = await this.db.$queryRaw<{ n: number }[]>`SELECT count(*)::int AS n FROM wish_gather_gift WHERE "wishId" = ${w.id}::uuid AND kind = 'words'`;
-      if ((n?.n ?? 0) >= GIFT_WORDS_PER_WISH) throw AppError.conflict("words_full", `This wish holds at most ${GIFT_WORDS_PER_WISH} sets of words from friends.`);
-    }
     const from = firstName(name) || name;
     const made: string[] = [];
     const out: GatherGiftAdded = { id: "", photos: [] };
@@ -310,7 +306,13 @@ export class GatherService {
       }
       if (words) {
         const id = this.ids.id();
-        await this.db.wishGatherGift.create({ data: { id, wishId: w.id, kind: "words", fromName: from, words, createdAt: this.clock.now() } });
+        // the wish's row is locked while the sets are counted and the new one is kept, so parallel asks cannot pass the cap
+        await this.db.$transaction(async (tx) => {
+          await tx.$queryRaw`SELECT id FROM wish WHERE id = ${w.id}::uuid FOR UPDATE`;
+          const [n] = await tx.$queryRaw<{ n: number }[]>`SELECT count(*)::int AS n FROM wish_gather_gift WHERE "wishId" = ${w.id}::uuid AND kind = 'words'`;
+          if ((n?.n ?? 0) >= GIFT_WORDS_PER_WISH) throw AppError.conflict("words_full", `This wish holds at most ${GIFT_WORDS_PER_WISH} sets of words from friends.`);
+          await tx.wishGatherGift.create({ data: { id, wishId: w.id, kind: "words", fromName: from, words, createdAt: this.clock.now() } });
+        });
         made.push(id);
       }
     } catch (e) {

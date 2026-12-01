@@ -1433,3 +1433,7 @@ HG1 (give race) Two staff giving one Concierge order: the code is right (overlap
   with the friend's first name; erase rules as HS1 and IF5 for voices.)
 - OW2 (2 Dec, THE OWNER, answering L1 and O1): the style lab stays, for signed-in staff only. Anyone else at /lab, /lab/motion or /lab/<style>
   gets the site's not-found page; it stays out of search.
+- ME2 (2 Dec, the lead, second chat, correcting ME1 after the owner's complaint): E1's layout drew a copper "●" and "FIRSTWISH" in capitals
+  for the logo because the brief said "a wordmark in text or an inline SVG, never a remote image" and did not point at the real lockup. That
+  was the lead's brief, and wrong. Every email shows the real lockup (components/site/Brand.tsx: the seal mark and the lowercase "firstwish"
+  with a flame for the i's dot) as a PNG served from the site, with alt text, and follows the live site's look.

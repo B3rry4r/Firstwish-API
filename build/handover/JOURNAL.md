@@ -474,3 +474,9 @@ Running: VERIFY-F1 (verifier).
 Did: VERIFY-F1: FIX FIRST (M2 still creates then soft-deletes: 5 empty visits leave 5 under Deleted, and leaving an untouched draft removes it,
 which breaks p-w5, w5-maker2, w5b; L6 puts the first name in /welcome?name=; M3, M7, M8, L2, L9 closed). Ruling WL1. Started P-F1 (round 1).
 Running: P-F1 (patch).
+
+### 2026-12-01 · second chat · ccr-91b3ed11-fx445c
+Did: P-F1 (f1 60022b6): a wish is created only at the first real input (no create-then-delete), ?name= removed, Referrer-Policy site-wide,
+M7 refusal words clear. VERIFY2-F1: MERGE (0 wishes after 5 bare visits and 3 reloads, deleted included; browser storage empty; no name in an
+address; flows w4, p-w5, w5-maker2, w5b, w6 green). MERGED F1 into the web: 2d418b0 (wm10 all EXIT 0). Deployed to Vercel production.
+Next: F2 (receiver and the rest of the walk's lows); the owner: a test payment, /lab (staff only or delete), friends' photos and words.

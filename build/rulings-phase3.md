@@ -1420,3 +1420,6 @@ HG1 (give race) Two staff giving one Concierge order: the code is right (overlap
 - WL1 (1 Dec, the lead, second chat, on VERIFY-F1; Default (lead), owner may override): a person's name is never put in a page address (history,
   screenshots, the Referer); the welcome step may show an empty name after a reload. The site sends Referrer-Policy strict-origin-when-cross-origin.
   A new wish is created on the server only at the person's first real input; an untouched visit leaves nothing, not even under Deleted.
+- WL2 (2 Dec, the lead, second chat, on F2; Default (lead), owner may override): L8 (home hero "STARRING" cut at 360) is the line-reveal mask
+  caught mid-entrance on first load; whole at rest at 360 x 740 and 360 x 640: closed as not a defect. L12 (a 401 from /auth/refresh in the console
+  when signed out) is harmless and the screen stays quiet; removing it needs a readable session hint from the server: sweep list.

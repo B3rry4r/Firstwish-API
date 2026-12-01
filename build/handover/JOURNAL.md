@@ -480,3 +480,8 @@ Did: P-F1 (f1 60022b6): a wish is created only at the first real input (no creat
 M7 refusal words clear. VERIFY2-F1: MERGE (0 wishes after 5 bare visits and 3 reloads, deleted included; browser storage empty; no name in an
 address; flows w4, p-w5, w5-maker2, w5b, w6 green). MERGED F1 into the web: 2d418b0 (wm10 all EXIT 0). Deployed to Vercel production.
 Next: F2 (receiver and the rest of the walk's lows); the owner: a test payment, /lab (staff only or delete), friends' photos and words.
+
+### 2026-12-02 · second chat · ccr-91b3ed11-fx445c
+Did: F2 handed back (f2 ff27b21): M5 (tinsel's hidden 29 x 21 Back/Next now 48 px, every press moves on; mosaic 44 px), L4 and L10 in code, L5,
+L7 (404 with the same page). L8 not a defect, L12 to the sweep list: ruling WL2. Started VERIFY-F2 (Sonnet).
+Running: VERIFY-F2 (verifier).

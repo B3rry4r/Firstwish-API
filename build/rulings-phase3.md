@@ -1423,3 +1423,6 @@ HG1 (give race) Two staff giving one Concierge order: the code is right (overlap
 - WL2 (2 Dec, the lead, second chat, on F2; Default (lead), owner may override): L8 (home hero "STARRING" cut at 360) is the line-reveal mask
   caught mid-entrance on first load; whole at rest at 360 x 740 and 360 x 640: closed as not a defect. L12 (a 401 from /auth/refresh in the console
   when signed out) is harmless and the screen stays quiet; removing it needs a readable session hint from the server: sweep list.
+- WL3 (2 Dec, the lead, second chat, on VERIFY-F2; Default (lead), owner may override): L7's 404 for a missing link is withdrawn: its server-side
+  probe spends the link read's rate limit from the website's own address, so ordinary page views would lock real receivers out. Missing links keep
+  the "no link" page with a 200 (a soft 404, sweep list) until the server can answer the probe without counting it.

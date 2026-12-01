@@ -485,3 +485,9 @@ Next: F2 (receiver and the rest of the walk's lows); the owner: a test payment, 
 Did: F2 handed back (f2 ff27b21): M5 (tinsel's hidden 29 x 21 Back/Next now 48 px, every press moves on; mosaic 44 px), L4 and L10 in code, L5,
 L7 (404 with the same page). L8 not a defect, L12 to the sweep list: ruling WL2. Started VERIFY-F2 (Sonnet).
 Running: VERIFY-F2 (verifier).
+
+### 2026-12-02 · second chat · ccr-91b3ed11-fx445c
+Did: VERIFY-F2: FIX FIRST (L7's server-side probe spends the link read's 60-a-minute limit from the website's address: 59 page loads then a
+real GET got 429; the-aisle Back/Next 15 x 15). Passed: tinsel 48 px, every press moves on; mosaic, showroom, scrapbook, mixtape and four more
+44 to 48; render page clean; L4, L5, L10. Ruling WL3 (withdraw L7). Started P-F2 (round 1).
+Running: P-F2 (patch).

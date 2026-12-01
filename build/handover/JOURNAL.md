@@ -463,3 +463,9 @@ Storage line was three ports and the missing ffmpeg made it read "did not answer
 seeded rows (video line added); M4 name said once; M8 past seal refused with words; H3 no change (5 codes per email per hour, DEC-27; 20 per
 address, DEC-28). Started VERIFY-F3 (Sonnet).
 Running: F1 (builder); VERIFY-F3 (verifier).
+
+### 2026-12-01 · second chat · ccr-91b3ed11-fx445c
+Did: VERIFY-F3: one MEDIUM (sayOnce ate any repeated capitalised word); P-F3 (95075ea, 26 lines: collapse only a doubled copy of the wish's own
+name at a line start) ACCEPTED on the lead's diff read. MERGED F3: 5c164a9 (m58: all EXIT 0; 1,802 of 1,802). Deployed to Railway (api, worker).
+F1 handed back (f1 5e498a5): M2, M3, M7, M8, L2, L3, L6, L9 dialog; w5-maker2 and w6-maker3 now fail (old expectations). Started VERIFY-F1.
+Running: VERIFY-F1 (verifier).

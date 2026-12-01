@@ -947,6 +947,8 @@ export interface SampleWish {
   date: string;
   /** {role, url}: the site's own picture paths, as the public wish read lists a wish's photos */
   files: Array<{ role: string; url: string }>;
+  /** OW1 (DEC-332): what friends gave through a gather link; a sample has none, so always the empty list (the same shape as an open wish's) */
+  friends: [];
   kind: string;
   occasion: string;
   occasionName: string;

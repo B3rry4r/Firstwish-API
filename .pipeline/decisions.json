@@ -4495,6 +4495,26 @@
       "confidence": "high",
       "decidedAt": "2026-12-02T12:00:00Z",
       "source": "build/prompts/GW1.md"
+    },
+    {
+      "id": "DEC-334",
+      "topic": "The sample wish carries friends (patch after OW1)",
+      "decision": "GW1 added friends to the public view of an open wish (DEC-332); a sample wish (E-288, SampleWish) carries every field of an open public wish view but the slug (K1), so it gains friends: always the empty list, because a sample has no friends. Additive; nothing already issued changes.",
+      "closes": [],
+      "approvedBy": "lead default, owner may override",
+      "confidence": "high",
+      "decidedAt": "2026-12-02T13:00:00Z",
+      "source": "build/prompts/P2-GW1.md"
+    },
+    {
+      "id": "DEC-335",
+      "topic": "The registry is frozen again after DEC-334",
+      "decision": "The registry is re-frozen after DEC-334 by tools/pipeline/freeze.py.",
+      "closes": [],
+      "approvedBy": "lead default, owner may override",
+      "confidence": "high",
+      "decidedAt": "2026-12-02T13:00:00Z",
+      "source": "build/prompts/P2-GW1.md"
     }
   ]
 }

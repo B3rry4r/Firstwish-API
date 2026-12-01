@@ -521,3 +521,11 @@ Did: VERIFY-GW1: no HIGH (parallel limits hold for pictures; foreign ids refused
 nothing; registry additive; the migration keeps 75 of 75 wishes). MED: the 12-words cap has no lock. LOWs: a long name clipped at 360; a draft's
 link takes gifts (as HS1 for voices: by design). Started P-GW1 (round 1).
 Running: P-GW1 (patch).
+
+### 2026-12-02 · second chat · ccr-91b3ed11-fx445c
+Did: P-GW1 (API 918c565: the words cap under a FOR UPDATE lock; web ca36df7: long names wrap) accepted on the lead's diff read. MERGED GW1: API
+cef292f, web fbc93aa. m59 red: API-BASE-16 K1 (the sample wish lacked `friends`): P2-GW1 (2011b8a, DEC-334, DEC-335; round 2, the last)
+merged 77306d7; contracts synced to the web. m60: all EXIT 0, 1,813 of 1,813; wm13 all EXIT 0. Deployed: Railway (api, worker) and Vercel.
+Owner reported: (1) the first platform wish took number 0001 (the sequence starts at 1 on a fresh database; the owner's own first wish, made
+outside the platform, is 0001); past 9999 the number simply grows to 5 digits. (2) The video failed: the worker's log says page.goto
+net::ERR_PROXY_CONNECTION_FAILED at the render page on Railway; and the wish page did not show the making or the failure until pressed again.

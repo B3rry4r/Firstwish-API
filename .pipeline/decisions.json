@@ -4475,6 +4475,26 @@
       "confidence": "high",
       "decidedAt": "2026-11-26T12:00:00Z",
       "source": "build/prompts/API-10E.md"
+    },
+    {
+      "id": "DEC-332",
+      "topic": "A friend on a gather link adds photos and words as well as a voice (OW1)",
+      "decision": "OW1 (HS1, HU4, IF5, IM1, IM2): a friend with no account may give, through a wish's gather link, up to 3 pictures and up to 280 characters of words with their first name, as well as a voice. POST /v1/g/:slug/gift (public; body name, optional words, optional photos [{contentType, bytes}], at least one of words and photos; answers {id, photos[{id, upload}]}) makes the words' row and one signed put for each picture, by the same upload, kinds (JPEG, PNG, WebP, GIF; no HEIC), size limit, screening, clean copy and sizes as the owner's photos; POST /v1/g/:slug/photo/:id/confirm says a picture is up (answers {id, state, reason}); asks are limited per address and per link as for voices (one ask is one gift, whatever it holds), and the link's on/off and open rules are HS1's. A picture that has really arrived counts against the wish's photo limit with the owner's own (an ask that never uploads holds no place; a picture over the room is 409 photos_full with words); words are held at 12 sets a wish. The owner's read (E-263) gains gifts[{id, from, kind, words, state, at, url, expiresAt, variants}] and photoRoom; DELETE /v1/wishes/:id/gather/gifts/:giftId removes one picture or words (the row, the name, the words and the stored files). The friend's read (E-260) gains photosMax, photoRoom, photoMaxBytes and wordsMax. The public view of an open wish (PublicWishView) gains friends[{id, from, kind, words, url, expiresAt, variants}]: friends' pictures and words, marked with the first name, where friends' voices are. A wish's erase and the account's erase remove the rows, the names, the words and the files (IF5). One storage table: wish_gather_gift. Endpoint ids issued by reconcile.py; none already issued changes.",
+      "closes": [],
+      "approvedBy": "owner (OW1), details lead default, owner may override",
+      "confidence": "high",
+      "decidedAt": "2026-12-02T12:00:00Z",
+      "source": "build/rulings-phase3.md (OW1); build/prompts/GW1.md"
+    },
+    {
+      "id": "DEC-333",
+      "topic": "The registry is frozen again after DEC-332",
+      "decision": "The registry is re-frozen after DEC-332 by tools/pipeline/freeze.py; reconcile.py was run twice with --reopen \"OW1\" (identical outputs).",
+      "closes": [],
+      "approvedBy": "lead default, owner may override",
+      "confidence": "high",
+      "decidedAt": "2026-12-02T12:00:00Z",
+      "source": "build/prompts/GW1.md"
     }
   ]
 }

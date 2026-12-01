@@ -1270,6 +1270,8 @@ export interface PublicWishView {
   endsAt?: Instant | null;
   /** IM1 (DEC-328): each file of a real wish with its sizes (variants: w320, w768, w1600); a sample wish's files carry the role and url only */
   files: Array<{ role: string; url: string; fileId?: string; expiresAt?: Instant; variants?: PictureSize[] }>;
+  /** OW1 (DEC-332): the pictures and words friends gave through the gather link, each marked with the friend's first name; once the wish is open */
+  friends?: Array<{ id: string; from: string; kind: "photo" | "words"; words: string | null; url: string | null; expiresAt: Instant | null; variants?: PictureSize[] }> | null;
   house: boolean;
   /** HU2 (DEC-287): what a held link offers: the wish's id, the signed proof, and the keeps on offer with their price book prices; null for a house wish, a wish whose ticket cannot be kept, a head read or no price book */
   keepOffer?: { wishId: string; proof: string; proofExpiresAt: Instant; resting: boolean; wake: boolean; keeps: Array<{ key: "month" | "half" | "year"; name: string; days: number | null; priceKobo: Kobo }> } | null;
@@ -5109,6 +5111,24 @@ export interface GatherOwnerView {
   count: number;
   limit: number;
   voices: Array<{ id: string; from: string; seconds: number; state: "ready" | "checking"; at: Instant; url: string | null; expiresAt: Instant | null }>;
+  /** OW1 (DEC-332): the pictures and words friends gave, each with the friend's first name; a picture is `checking` until it has been screened (no url yet) */
+  gifts: GatherGift[];
+  /** OW1: how many more pictures the wish holds (its photo limit less its own photos and the friends' pictures that have arrived) */
+  photoRoom: number;
+}
+/** OW1 (DEC-332): one picture or one set of words a friend gave through the gather link. */
+export interface GatherGift {
+  id: string;
+  from: string;
+  kind: "photo" | "words";
+  /** the friend's words (kind words), else null */
+  words: string | null;
+  state: "ready" | "checking";
+  at: Instant;
+  url: string | null;
+  expiresAt: Instant | null;
+  /** the picture's sizes (w320, w768, w1600) once it is ready */
+  variants?: PictureSize[];
 }
 /** HS1: what a friend sees at a gather link: who is asking, for whom (first names), the room, what a voice may be. Nothing else of the wish. */
 export interface GatherFriendView {
@@ -5123,6 +5143,19 @@ export interface GatherFriendView {
   full: boolean;
   maxSeconds: number;
   maxBytes: number;
+  /** OW1 (DEC-332): the most pictures one friend adds at a time (3) */
+  photosMax: number;
+  /** OW1: how many more pictures the wish takes now (its photo limit less what has arrived) */
+  photoRoom: number;
+  /** OW1: the largest picture, in bytes (the price book's limit) */
+  photoMaxBytes: number;
+  /** OW1: the most characters of words (280) */
+  wordsMax: number;
+}
+/** OW1 (DEC-332): the pictures of one gift: one signed put for each, and the gift's id (the words' own id). */
+export interface GatherGiftAdded {
+  id: string;
+  photos: Array<{ id: string; upload: UploadTicket["upload"] }>;
 }
 /** HS1: the signed put for one friend's voice, and the voice's id. */
 export interface GatherVoiceAdded {
@@ -5188,6 +5221,44 @@ export interface PostGBySlugVoiceBody {
 }
 export type PostGBySlugVoiceHeaders = Record<string, never>;
 export type PostGBySlugVoiceResponse = GatherVoiceAdded;
+
+/** E-290 POST /v1/g/:slug/gift. Auth: public. */
+export interface PostGBySlugGiftParams {
+  slug: string;
+}
+export interface PostGBySlugGiftBody {
+  /** string (the friend's first name, up to 40 characters) */
+  name: string;
+  /** string (a few words, up to 280 characters, optional) */
+  words?: string;
+  /** array ({contentType, bytes}: up to 3 pictures, optional; at least one of words and photos) */
+  photos?: Array<{ contentType: string; bytes: number }>;
+}
+export type PostGBySlugGiftHeaders = Record<string, never>;
+export type PostGBySlugGiftResponse = GatherGiftAdded;
+
+/** E-291 POST /v1/g/:slug/photo/:id/confirm. Auth: public. */
+export interface PostGBySlugPhotoByIdConfirmParams {
+  slug: string;
+  id: string;
+}
+export type PostGBySlugPhotoByIdConfirmBody = Record<string, never>;
+export type PostGBySlugPhotoByIdConfirmHeaders = Record<string, never>;
+export interface PostGBySlugPhotoByIdConfirmResponse {
+  id: string;
+  state: "ready" | "checking" | "refused";
+  reason?: string;
+}
+
+/** E-292 DELETE /v1/wishes/:id/gather/gifts/:giftId. Auth: own records. */
+export interface DeleteWishesByIdGatherGiftsByGiftIdParams {
+  id: string;
+  giftId: string;
+}
+export type DeleteWishesByIdGatherGiftsByGiftIdBody = Record<string, never>;
+export type DeleteWishesByIdGatherGiftsByGiftIdHeaders = Record<string, never>;
+/** 204 No Content: the response has no body (Q12). */
+export type DeleteWishesByIdGatherGiftsByGiftIdResponse = void;
 
 /** E-262 POST /v1/g/:slug/voice/:id/confirm. Auth: public. */
 export interface PostGBySlugVoiceByIdConfirmParams {
@@ -5702,6 +5773,9 @@ export interface EndpointContracts {
   "E-283": { params: GetCreatorsByHandleWishesParams; query: GetCreatorsByHandleWishesQuery; headers: GetCreatorsByHandleWishesHeaders; response: GetCreatorsByHandleWishesResponse };
   "E-284": { params: GetStylesByIdWishesParams; query: GetStylesByIdWishesQuery; headers: GetStylesByIdWishesHeaders; response: GetStylesByIdWishesResponse };
   "E-285": { params: GetCreatorsByHandleStylesParams; query: GetCreatorsByHandleStylesQuery; headers: GetCreatorsByHandleStylesHeaders; response: GetCreatorsByHandleStylesResponse };
+  "E-290": { params: PostGBySlugGiftParams; body: PostGBySlugGiftBody; headers: PostGBySlugGiftHeaders; response: PostGBySlugGiftResponse };
+  "E-291": { params: PostGBySlugPhotoByIdConfirmParams; body: PostGBySlugPhotoByIdConfirmBody; headers: PostGBySlugPhotoByIdConfirmHeaders; response: PostGBySlugPhotoByIdConfirmResponse };
+  "E-292": { params: DeleteWishesByIdGatherGiftsByGiftIdParams; body: DeleteWishesByIdGatherGiftsByGiftIdBody; headers: DeleteWishesByIdGatherGiftsByGiftIdHeaders; response: DeleteWishesByIdGatherGiftsByGiftIdResponse };
   "E-286": { params: PostWishesByIdGatherOnParams; body: PostWishesByIdGatherOnBody; headers: PostWishesByIdGatherOnHeaders; response: PostWishesByIdGatherOnResponse };
   "E-288": { params: GetSampleWishesByKindByOccasionParams; query: GetSampleWishesByKindByOccasionQuery; headers: GetSampleWishesByKindByOccasionHeaders; response: GetSampleWishesByKindByOccasionResponse };
   "E-287": { params: GetSampleWishesParams; query: GetSampleWishesQuery; headers: GetSampleWishesHeaders; response: GetSampleWishesResponse };

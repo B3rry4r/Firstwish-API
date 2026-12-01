@@ -11,7 +11,8 @@ import { Clock } from "../../common/ports/clock.port";
 import { IdGenerator } from "../../common/ports/ids.port";
 import { SLUG_ALPHABET } from "../../common/ports/ids.port";
 import { isTimeZone, toWireInstant } from "../../common/time/time";
-import { EntitlementsService, grantOf, ticketFileLimits } from "../price-book/entitlements.service";
+import { EntitlementsService, grantOf, ticketFileLimits, wishPhotoLimit } from "../price-book/entitlements.service";
+import { friendPhotosArrived } from "../gather/gift-rules";
 import type { Entitlements as EntitlementsRow } from "@prisma/client";
 import { JobsService } from "../jobs/jobs.service";
 import { BusinessOf } from "../people/business-of";
@@ -461,11 +462,10 @@ export class WishesService {
     const slug = forOrder ? "signature" : ticket && (TICKETS as readonly string[]).includes(ticket) ? ticket : "moment";
     const g = grantOf(book, `ticket.${slug}`);
     if (!g) throw new Error(`price book: no entitlement for ticket.${slug}`);
-    const more = (Array.isArray(adds) ? adds : []).filter((a) => typeof a === "string" && /five[\s-]+(more[\s-]+)?photos|extra\.five-photos/i.test(a)).length;
     const num = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? v : null);
     const own = ticketFileLimits(book, slug);
     return {
-      photos: own.photos + 5 * more,
+      photos: wishPhotoLimit(book, ticket, adds, forOrder),
       voices: own.voices,
       chapters: num(g.chapters),
       ticket: slug,
@@ -487,11 +487,12 @@ export class WishesService {
     if (words) throw AppError.validation({ clips: words }, words);
   }
 
-  private checkLimits(book: EntitlementsRow, content: Obj, refs: { role: string }[], w: Wish): void {
+  /** OW1: `friends` is how many pictures friends have given that have arrived: they count against the photo limit with the owner's own. */
+  private checkLimits(book: EntitlementsRow, content: Obj, refs: { role: string }[], w: Wish, friends = 0): void {
     const lim = this.limitsOf(book, w.ticket, w.adds, w.conciergeOrderId !== null);
     const fields: Record<string, string> = {};
     const photos = refs.filter((r) => r.role === "photo").length;
-    if (photos > lim.photos) fields.photos = `Over the limit: ${lim.photos} photos on the ${lim.ticket} ticket.`;
+    if (photos + friends > lim.photos) fields.photos = friends > 0 ? `Over the limit: ${lim.photos} photos on the ${lim.ticket} ticket, with the ${friends} your friends gave. Remove one of theirs to make room.` : `Over the limit: ${lim.photos} photos on the ${lim.ticket} ticket.`;
     const items = (content.voices as { items?: unknown } | undefined)?.items;
     const voices = Math.max(refs.filter((r) => r.role === "voice").length, Array.isArray(items) ? items.length : 0);
     if (voices > lim.voices) fields.voices = `Over the limit: ${lim.voices} voices on the ${lim.ticket} ticket.`;
@@ -529,7 +530,7 @@ export class WishesService {
   private async applyContent(tx: Tx, accountId: string, biz: string | null, book: EntitlementsRow, cur: Wish, content: Obj): Promise<Prisma.InputJsonValue> {
     const { refs } = readContent(content, await this.contentMax(tx));
     await this.checkFiles(tx, accountId, biz, refs);
-    this.checkLimits(book, content, refs, cur);
+    this.checkLimits(book, content, refs, cur, await friendPhotosArrived(tx, cur.id));
     await this.syncFiles(tx, cur.id, refs);
     return withoutSecrets(content) as Prisma.InputJsonValue; // IK1c: the code and the answer are never kept in the document
   }

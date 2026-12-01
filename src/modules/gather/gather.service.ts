@@ -6,9 +6,12 @@ import { AppError } from "../../common/errors/app-error";
 import { Clock } from "../../common/ports/clock.port";
 import { IdGenerator } from "../../common/ports/ids.port";
 import { toWireInstant } from "../../common/time/time";
-import type { GatherFriendView, GatherOwnerView, GatherVoiceAdded, PostGBySlugVoiceBody, UploadTicket } from "../../contracts";
+import type { GatherFriendView, GatherGift, GatherGiftAdded, GatherOwnerView, GatherVoiceAdded, PostGBySlugGiftBody, PostGBySlugVoiceBody, UploadTicket } from "../../contracts";
 import { GATHER_ASKS_PER_ADDRESS_PER_HOUR, GATHER_ASKS_PER_LINK_PER_DAY, LinkLimits } from "../public-wishes/link-limits";
 import { BusinessOf } from "../people/business-of";
+import { readLimits } from "../price-book/book-limits";
+import { wishPhotoLimit } from "../price-book/entitlements.service";
+import { friendPhotosArrived, GIFT_PHOTOS_PER_ASK, GIFT_WORDS_MAX, GIFT_WORDS_PER_WISH } from "./gift-rules";
 import { isUuid, MAX_VOICE_SECONDS, UPLOAD_TTL_SECONDS } from "../stored-files/file-rules";
 import { SignedUrlsService } from "../stored-files/signed-urls.service";
 import { MAX_VOICE_NOTES_PER_WISH, StoredFilesService } from "../stored-files/stored-files.service";
@@ -74,6 +77,23 @@ export class GatherService {
       await this.files.remove(this.ownerOf(w.accountId), r.id, {}, { gather: true }).catch(() => undefined);
       await this.db.wishGatherVoice.deleteMany({ where: { id: r.id } });
     }
+    // OW1: the same for a picture whose upload was never confirmed
+    const stalePhotos = await this.db.$queryRaw<{ id: string }[]>`
+      SELECT g.id::text AS id FROM wish_gather_gift g JOIN stored_file f ON f.id = g.id
+       WHERE g."wishId" = ${w.id}::uuid AND g.kind = 'photo' AND f.status = 'pending' AND f."createdAt" < ${before}`;
+    for (const r of stalePhotos) {
+      await this.files.remove(this.ownerOf(w.accountId), r.id, {}, { gather: true }).catch(() => undefined);
+      await this.db.wishGatherGift.deleteMany({ where: { id: r.id } });
+    }
+  }
+
+  /** OW1: how many more pictures the wish takes: its photo limit (ticket and extras) less the owner's own and the friends' that have arrived. */
+  private async photoRoom(wishId: string): Promise<number> {
+    const wish = await this.db.wish.findUnique({ where: { id: wishId }, select: { ticket: true, adds: true, conciergeOrderId: true } });
+    const book = await this.db.entitlements.findFirst();
+    if (!wish || !book) return 0;
+    const own = await this.db.wishFile.count({ where: { wishId, role: "photo" } });
+    return Math.max(0, wishPhotoLimit(book, wish.ticket, wish.adds, wish.conciergeOrderId !== null) - own - (await friendPhotosArrived(this.db, wishId)));
   }
 
   private canAdd(w: { status: string; openedAt: Date | null }): boolean {
@@ -101,7 +121,40 @@ export class GatherService {
       voices.push({ id: r.id, from: r.fromName, seconds: r.seconds ?? 0, state: r.status === "ready" ? "ready" : "checking", at: toWireInstant(r.createdAt), url, expiresAt });
     }
     const count = await this.count(w.id);
-    return { slug: link.slug, link: `/g/${link.slug}`, active: link.active, open: link.active && this.canAdd(w), count, limit: MAX_VOICE_NOTES_PER_WISH, voices };
+    return { slug: link.slug, link: `/g/${link.slug}`, active: link.active, open: link.active && this.canAdd(w), count, limit: MAX_VOICE_NOTES_PER_WISH, voices, gifts: await this.giftsOf(w), photoRoom: await this.photoRoom(w.id) };
+  }
+
+  /** OW1: the pictures and words that came through the link, each as it arrives (a picture that is still being checked has no address yet). */
+  private async giftsOf(w: { id: string; accountId: string }): Promise<GatherGift[]> {
+    const rows = await this.db.$queryRaw<{ id: string; kind: string; fromName: string; words: string | null; status: string | null; createdAt: Date }[]>`
+      SELECT g.id::text AS id, g.kind, g."fromName", g.words, f.status::text AS status, g."createdAt"
+        FROM wish_gather_gift g LEFT JOIN stored_file f ON f.id = g.id
+       WHERE g."wishId" = ${w.id}::uuid AND (g.kind = 'words' OR f.status IN ('uploaded', 'screening', 'ready')) ORDER BY g."createdAt", g.id`;
+    const out: GatherGift[] = [];
+    for (const r of rows) {
+      const base = { id: r.id, from: r.fromName, at: toWireInstant(r.createdAt) };
+      if (r.kind === "words") {
+        out.push({ ...base, kind: "words", words: r.words, state: "ready", url: null, expiresAt: null });
+        continue;
+      }
+      if (r.status !== "ready") {
+        out.push({ ...base, kind: "photo", words: null, state: "checking", url: null, expiresAt: null });
+        continue;
+      }
+      const s = await this.reads.signedPhoto({ fileId: r.id }, { type: "owner", accountId: w.accountId });
+      out.push({ ...base, kind: "photo", words: null, state: "ready", url: s.read.url, expiresAt: s.read.expiresAt, ...(s.variants ? { variants: s.variants } : {}) });
+    }
+    return out;
+  }
+
+  /** E-292: the owner removes one picture or set of words a friend gave; the row, the name, the words and the stored files go with it, and the room comes back. */
+  async removeGift(accountId: string, id: string, giftId: string): Promise<void> {
+    const w = await this.owned(accountId, id);
+    if (!isUuid(giftId)) throw AppError.notFound("No such gift.");
+    const row = await this.db.wishGatherGift.findFirst({ where: { id: giftId, wishId: w.id } });
+    if (!row) throw AppError.notFound("No such gift.");
+    if (row.kind === "photo") await this.files.remove(this.ownerOf(w.accountId), giftId, {}, { gather: true });
+    await this.db.wishGatherGift.deleteMany({ where: { id: giftId } });
   }
 
   /** E-264: the owner turns the gather link off: a friend's visit finds it closed. Repeating it is 409 with words. */
@@ -173,6 +226,10 @@ export class GatherService {
       full: count >= MAX_VOICE_NOTES_PER_WISH,
       maxSeconds: MAX_VOICE_SECONDS,
       maxBytes: VOICE_MAX_BYTES,
+      photosMax: GIFT_PHOTOS_PER_ASK,
+      photoRoom: await this.photoRoom(w.id),
+      photoMaxBytes: (await readLimits(this.db)).photoMaxBytes,
+      wordsMax: GIFT_WORDS_MAX,
     };
   }
 
@@ -213,5 +270,78 @@ export class GatherService {
       return { id: voiceId, state: "refused", reason: (f as { reason?: string }).reason ?? "This voice could not be taken." };
     }
     return { id: voiceId, state: status === "ready" ? "ready" : "checking" };
+  }
+
+  /**
+   * E-290 (OW1): the friend asks to give words and/or up to 3 pictures with their first name: the words are kept at once (up to 280 characters) and each picture
+   * is a signed put made by the owner's own photo path (kinds without HEIC, the size limit, screening, the clean copy and the sizes at confirm). Pictures
+   * count against the wish's photo limit once they have arrived (HU4); an ask that never uploads holds no place. Limited per address and per link as a voice is.
+   */
+  async addGift(slug: string, body: PostGBySlugGiftBody, address: string | null): Promise<GatherGiftAdded> {
+    const name = typeof body.name === "string" ? body.name.trim().replace(/\s+/g, " ") : "";
+    if (!name || name.length > NAME_MAX || /[\p{Cc}\p{Cf}<>]/u.test(name)) throw AppError.validation({ name: `Your first name, up to ${NAME_MAX} letters.` });
+    const words = typeof body.words === "string" ? body.words.replace(/\r\n?/g, "\n").trim() : "";
+    if ([...words].length > GIFT_WORDS_MAX) throw AppError.validation({ words: `Up to ${GIFT_WORDS_MAX} characters. Yours is ${[...words].length}.` });
+    if (/[\p{Cc}\p{Cf}]/u.test(words.replace(/\n/g, " "))) throw AppError.validation({ words: "Words only, please: no hidden or control characters." });
+    const photos = Array.isArray(body.photos) ? body.photos : [];
+    if (photos.length > GIFT_PHOTOS_PER_ASK) throw AppError.validation({ photos: `Up to ${GIFT_PHOTOS_PER_ASK} pictures at a time. You sent ${photos.length}.` });
+    if (!words && photos.length === 0) throw AppError.validation({ words: "Add a few words or a picture." });
+    const { w } = await this.openLink(slug, address);
+    await this.limits.take("gather-add", this.limits.keyOf(address), GATHER_ASKS_PER_ADDRESS_PER_HOUR, 3600);
+    await this.limits.take("gather-add-link", this.limits.keyOf(slug), GATHER_ASKS_PER_LINK_PER_DAY, 86_400);
+    await this.lapse(w);
+    if (photos.length > 0) {
+      const room = await this.photoRoom(w.id);
+      if (photos.length > room) throw AppError.conflict("photos_full", room === 0 ? "This wish has no room for more pictures." : `This wish has room for ${room} more ${room === 1 ? "picture" : "pictures"}. You sent ${photos.length}.`);
+    }
+    const from = firstName(name) || name;
+    const made: string[] = [];
+    const out: GatherGiftAdded = { id: "", photos: [] };
+    try {
+      for (const p of photos) {
+        const ticket: UploadTicket = await this.files.createTicket(this.ownerOf(w.accountId), { purpose: "photo", contentType: p.contentType, bytes: p.bytes, subjectId: w.id }, { gather: true });
+        made.push(ticket.id);
+        await this.db.wishGatherGift.create({ data: { id: ticket.id, wishId: w.id, kind: "photo", fromName: from, words: null, createdAt: this.clock.now() } });
+        out.photos.push({ id: ticket.id, upload: ticket.upload });
+      }
+      if (words) {
+        const id = this.ids.id();
+        // the wish's row is locked while the sets are counted and the new one is kept, so parallel asks cannot pass the cap
+        await this.db.$transaction(async (tx) => {
+          await tx.$queryRaw`SELECT id FROM wish WHERE id = ${w.id}::uuid FOR UPDATE`;
+          const [n] = await tx.$queryRaw<{ n: number }[]>`SELECT count(*)::int AS n FROM wish_gather_gift WHERE "wishId" = ${w.id}::uuid AND kind = 'words'`;
+          if ((n?.n ?? 0) >= GIFT_WORDS_PER_WISH) throw AppError.conflict("words_full", `This wish holds at most ${GIFT_WORDS_PER_WISH} sets of words from friends.`);
+          await tx.wishGatherGift.create({ data: { id, wishId: w.id, kind: "words", fromName: from, words, createdAt: this.clock.now() } });
+        });
+        made.push(id);
+      }
+    } catch (e) {
+      // one picture refused: nothing of this ask is kept
+      for (const id of made) {
+        await this.files.remove(this.ownerOf(w.accountId), id, {}, { gather: true }).catch(() => undefined);
+        await this.db.wishGatherGift.deleteMany({ where: { id } });
+      }
+      throw e;
+    }
+    out.id = words ? (made[made.length - 1]) : (out.photos[0] as { id: string }).id;
+    return out;
+  }
+
+  /** E-291 (OW1): the friend says a picture is up. It is checked, made clean, screened and sized like any photo; the answer is its state. */
+  async confirmPhoto(slug: string, photoId: string, address: string | null): Promise<{ id: string; state: "ready" | "checking" | "refused"; reason?: string }> {
+    const { w } = await this.openLink(slug, address);
+    if (!isUuid(photoId)) throw AppError.notFound("No such picture.");
+    const row = await this.db.wishGatherGift.findFirst({ where: { id: photoId, wishId: w.id, kind: "photo" } });
+    if (!row) throw AppError.notFound("No such picture.");
+    const f = await this.files.confirm(this.ownerOf(w.accountId), photoId, photoId).catch(async (e: unknown) => {
+      if (e instanceof AppError && e.getStatus() >= 400 && e.getStatus() < 500) await this.db.wishGatherGift.deleteMany({ where: { id: photoId } });
+      throw e;
+    });
+    const status = (f as { status?: string }).status;
+    if (status === "rejected" || status === "deleted") {
+      await this.db.wishGatherGift.deleteMany({ where: { id: photoId } });
+      return { id: photoId, state: "refused", reason: (f as { reason?: string }).reason ?? "This picture could not be taken." };
+    }
+    return { id: photoId, state: status === "ready" ? "ready" : "checking" };
   }
 }

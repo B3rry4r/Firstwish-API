@@ -2018,6 +2018,33 @@
         "public"
       ],
       "decision": "DEC-326"
+    },
+    {
+      "resource": "Wish",
+      "method": "POST",
+      "path": "/v1/g/:slug/gift",
+      "auth": [
+        "public"
+      ],
+      "decision": "DEC-332"
+    },
+    {
+      "resource": "Wish",
+      "method": "POST",
+      "path": "/v1/g/:slug/photo/:id/confirm",
+      "auth": [
+        "public"
+      ],
+      "decision": "DEC-332"
+    },
+    {
+      "resource": "Wish",
+      "method": "DELETE",
+      "path": "/v1/wishes/:id/gather/gifts/:giftId",
+      "auth": [
+        "user:owner"
+      ],
+      "decision": "DEC-332"
     }
   ],
   "fulfilment": {
@@ -2977,7 +3004,7 @@
       "response": {
         "entity": "Wish",
         "cardinality": "single",
-        "note": "{slug, link, active, open, count, limit, voices[{id, from, seconds, state, at, url, expiresAt}]} (DEC-238)"
+        "note": "{slug, link, active, open, count, limit, voices[{id, from, seconds, state, at, url, expiresAt}], gifts[{id, from, kind photo or words, words, state, at, url, expiresAt, variants}], photoRoom} (DEC-238, DEC-332)"
       }
     },
     "POST /v1/wishes/:id/gather/off": {
@@ -2993,7 +3020,7 @@
       "response": {
         "entity": "Wish",
         "cardinality": "single",
-        "note": "{from, forName, kind, occasion, open, reason, count, limit, full, maxSeconds, maxBytes}: first names only, nothing else of the wish (DEC-238)"
+        "note": "{from, forName, kind, occasion, open, reason, count, limit, full, maxSeconds, maxBytes, photosMax, photoRoom, photoMaxBytes, wordsMax}: first names only, nothing else of the wish (DEC-238, DEC-332)"
       }
     },
     "POST /v1/g/:slug/voice": {
@@ -3314,6 +3341,30 @@
         "cardinality": "single",
         "note": "{kind, seconds, width, height, wish, style}: what the web's render page reads to play one wish with no gate: wish is the public link's view as a receiver gets it after a right unlock (state open, the opening passed, content without any secret, signed file addresses, each file with its variants w320, w768 and w1600 (DEC-328)), style is {style, items, document} as the player's style read gives it (RenderWish, hand-kept); read once with the render's one-use token, no session (DEC-326)"
       }
+    },
+    "POST /v1/g/:slug/gift": {
+      "decision": "DEC-332",
+      "set": {
+        "name": "string (the friend's first name, up to 40 characters)",
+        "words": "string (a few words, up to 280 characters, optional)",
+        "photos": "array ({contentType, bytes}: up to 3 pictures, JPEG, PNG, WebP or GIF, optional; at least one of words and photos)"
+      },
+      "response": {
+        "entity": "Wish",
+        "cardinality": "single",
+        "note": "{id, photos[{id, upload}]}: the gift's id (the words' own id) and one signed put for each picture (DEC-332)"
+      }
+    },
+    "POST /v1/g/:slug/photo/:id/confirm": {
+      "decision": "DEC-332",
+      "response": {
+        "entity": "Wish",
+        "cardinality": "single",
+        "note": "{id, state ready, checking or refused, reason} (DEC-332)"
+      }
+    },
+    "DELETE /v1/wishes/:id/gather/gifts/:giftId": {
+      "decision": "DEC-332"
     }
   },
   "extraFields": [
@@ -4079,6 +4130,13 @@
       "type": "shape {photos: number, voices: number, clips: {count: number, seconds: array<number>}} (IL1a: what the wish may hold, from the price book; the owner's single and list reads only)",
       "nullable": true,
       "decision": "DEC-328"
+    },
+    {
+      "resource": "PublicWishView",
+      "name": "friends",
+      "type": "array ({id, from, kind photo or words, words, url, expiresAt, variants}: what friends gave through the gather link, marked with their first names, once the wish is open)",
+      "nullable": true,
+      "decision": "DEC-332"
     }
   ],
   "dropFields": [

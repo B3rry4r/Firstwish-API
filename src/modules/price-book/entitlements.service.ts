@@ -56,6 +56,16 @@ export function ticketFileLimits(r: EntitlementsRow, slug: string): { photos: nu
   return { photos: num(g.photos) ?? 0, voices: num(g.voices) ?? num(g.friendMessagesMax) ?? 12 };
 }
 
+/**
+ * OW1: how many photos one wish holds: its ticket's photos (a wish with no paid ticket is on the Moment line; one made for a Concierge order is a Signature
+ * wish: IE1) and five more for each "five more photos" extra it holds. The one place the number is worked out (the owner's maker and a friend's gather link read it).
+ */
+export function wishPhotoLimit(r: EntitlementsRow, ticket: string | null, adds: unknown, forOrder = false): number {
+  const slug = forOrder ? "signature" : ticket && ["moment", "keepsake", "signature", "premiere"].includes(ticket) ? ticket : "moment";
+  const more = (Array.isArray(adds) ? adds : []).filter((a) => typeof a === "string" && /five[\s-]+(more[\s-]+)?photos|extra\.five-photos/i.test(a)).length;
+  return ticketFileLimits(r, slug).photos + 5 * more;
+}
+
 /** The grant for one sku from an entitlements row, or null when the row holds none. */
 export function grantOf(r: EntitlementsRow, sku: string): Grant | null {
   const [group, name] = [sku.slice(0, sku.indexOf(".")), sku.slice(sku.indexOf(".") + 1)];

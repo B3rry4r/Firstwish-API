@@ -455,3 +455,11 @@ Vercel functions moved to sfo1 (beside Railway) for M6. Cut F1 (web maker side: 
 H1 video line in Providers, M4 doubled name, M8 past seal time, H3 read). F2 (receiver and the rest: M5, L4, L5, L7, L8, L10, L12) after F1.
 L1 (/lab public) waits on the owner (O1).
 Running: F1 (builder); F3 (builder).
+
+### 2026-12-01 · second chat · ccr-91b3ed11-fx445c
+Did: the api's first rebuild was SKIPPED by Railway (its watch patterns saw no changed file): watch patterns now "**" on both services; the api
+rebuilt with Chromium and ffmpeg and now says "The video maker is ON" (voices and clips can be cleaned). F3 handed back (f3 382a146): H2 the
+Storage line was three ports and the missing ffmpeg made it read "did not answer" (now names the part); H1 the Providers read only listed the
+seeded rows (video line added); M4 name said once; M8 past seal refused with words; H3 no change (5 codes per email per hour, DEC-27; 20 per
+address, DEC-28). Started VERIFY-F3 (Sonnet).
+Running: F1 (builder); VERIFY-F3 (verifier).

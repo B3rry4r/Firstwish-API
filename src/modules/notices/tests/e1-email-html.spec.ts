@@ -22,9 +22,13 @@ describe("ME1 email html", () => {
       const html = renderEmailHtml({ template: r.key, subject: fillSubject(r.subject, data), text: fill(r.body, data), data });
       expect(html).toMatch(/^<!doctype html>/);
       expect(html).toContain("max-width:600px");
-      expect(html).toMatch(/<img src="https:\/\/[^"]+\/email\/lockup\.png" width="168" height="45" alt="firstwish"/);
-      expect(html).not.toMatch(/FIRSTWISH|&#9679;|<link|<script|url\(/);
-      expect(html.match(/<img/g)).toHaveLength(1);
+      expect(html).toMatch(/<img class="fw-lt" src="https:\/\/[^"]+\/email\/lockup\.png" width="168" height="45" alt="firstwish"/);
+      expect(html).toMatch(/<img class="fw-dk" src="https:\/\/[^"]+\/email\/lockup-dark\.png"/);
+      expect(html).toContain("prefers-color-scheme: dark");
+      expect(html).toMatch(/<h1[^>]*>[^<]*<\/h1>/);
+      expect(html).not.toMatch(new RegExp(`<h1[^>]*>[^<]*${data.code ? String(data.code) : "\\u0000"}`));
+      expect(html).not.toMatch(/FIRSTWISH|&#9679;|<script|url\(/);
+      expect(html.match(/<img/g)).toHaveLength(2);
       expect(html).toContain("You are getting this because");
       expect(html).toContain(TEMPLATES[r.key].mutable ? "turn this message off" : "cannot be turned off");
     }

@@ -49,7 +49,7 @@ try {
 }
 
 async function pictures(keys) {
-// The darkening a mail app does: its own dark ground and light words on every table cell, pictures left as they are.
+// A client that supports prefers-color-scheme is emulated as dark (the layout swaps to the dark lockup); the forced darkening some apps do is the DARKEN rule below, no longer used by the sheets.
   const DARKEN = "td,table,body,h1,p,a{background-color:#1c1c1e !important;color:#e8e6e1 !important;border-color:#3a3a3c !important}td[bgcolor='#c8693a'],td[bgcolor='#c8693a'] a{background-color:#c8693a !important;color:#fff !important}";
   const require = createRequire(import.meta.url);
   let pw;
@@ -71,7 +71,7 @@ async function pictures(keys) {
       const p = await b.newPage({ viewport: { width, height: 800 } });
       await p.route("**/email/*.png", (r) => r.fulfill({ contentType: "image/png", body: png(r.request().url().split("/").pop()) }));
       await p.setContent(readFileSync(join(outDir, `${key}.html`), "utf8"), { waitUntil: "networkidle" });
-      if (dark) await p.addStyleTag({ content: DARKEN });
+      if (dark) await p.emulateMedia({ colorScheme: "dark" });
       const buf = await p.screenshot({ fullPage: true });
       await p.close();
       return buf.toString("base64");

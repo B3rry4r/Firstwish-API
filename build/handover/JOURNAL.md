@@ -444,3 +444,14 @@ Did: E1 handed back (e1 ba842bc, 12 files): a shared HTML layout for all 14 noti
 `npm run emails:preview`. VERIFY-E1: MERGE (14 of 14 have HTML; escaping holds against script, onerror, javascript: links and staff-typed HTML;
 the From name cannot break the header). MERGED E1: 1744765 (m57: all EXIT 0; 1,793 of 1,793). e1 removed. Deployed to Railway by `railway up`.
 Running: WALK1 (walker).
+
+### 2026-12-01 · second chat · ccr-91b3ed11-fx445c
+Did: WALK1 handed back (report build/handover/walk1/REPORT.md): about 95 screens, 9 flows; 2 blocker, 3 high, 8 medium, 12 low; no overflow at
+360, no broken image. B1 Paystack's checkout stayed on a Cloudflare check from the cloud machine (environment; the owner pays by hand). B2 and H1:
+the api service had no ffmpeg or Chromium (only the worker had them), so voices and clips were refused and the web role called the video maker
+OFF: fixed by config (the api gets the same apt packages, RENDER_CHROMIUM_PATH /usr/bin/chromium, 1.5 GB) and rebuilt. H3: TRUST_PROXY_HOPS
+1 counted every visitor as Vercel's address: set to 2. M1: the Google button needs NEXT_PUBLIC_GOOGLE_CLIENT_ID on Vercel: set; web rebuilt;
+Vercel functions moved to sfo1 (beside Railway) for M6. Cut F1 (web maker side: M2, M3, M7, M8, L2, L3, L6, L9) and F3 (server: H2 storage check,
+H1 video line in Providers, M4 doubled name, M8 past seal time, H3 read). F2 (receiver and the rest: M5, L4, L5, L7, L8, L10, L12) after F1.
+L1 (/lab public) waits on the owner (O1).
+Running: F1 (builder); F3 (builder).

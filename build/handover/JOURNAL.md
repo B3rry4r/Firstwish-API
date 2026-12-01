@@ -502,3 +502,9 @@ Did: P-F2 (f2 542534e): L7 withdrawn (WL3; 70 page loads then a GET: 200, no 429
 Owner answered: friends add photos and words on a group wish (OW1); the style lab for staff only (OW2); the owner tests the payment by hand.
 Started GW1 (T2, Sonnet; API and web) and LAB1 (T1, Sonnet; web).
 Running: GW1 (builder); LAB1 (builder).
+
+### 2026-12-02 · second chat · ccr-91b3ed11-fx445c
+Did: LAB1 (lab1 bc90aae): the style lab behind the client staff session (not-found page for anyone else, noindex, no lab content in the HTML),
+linked from staff Styles. VERIFY-LAB1: MERGE. MERGED LAB1 into the web (wm12 all EXIT 0). Deployed to Vercel production. The not-found page is
+served with HTTP 200 (client gate): accepted.
+Running: GW1 (builder).

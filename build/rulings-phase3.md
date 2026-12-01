@@ -1413,3 +1413,7 @@ HG1 (give race) Two staff giving one Concierge order: the code is right (overlap
   the website draws them through SizedImg. A business's Vault file that is not a photo carries none.
 - CP1 (26 Nov, the lead, second chat, on W23; Default (lead), owner may override): the staff search hints are shortened so they fit at 360
   ("Subject, name or email"; "Order, sender or name"); what the search finds is unchanged. The live test's "designed words" lines follow them.
+- ME1 (1 Dec, the lead, second chat, on the owner's question "why is the email plain text and why is the name hello"; Default (lead), owner may
+  override): every email goes out as a Firstwish-styled HTML message around the staff-edited wording (the wording and subjects stay the
+  catalog's), with its plain-text part kept; the sender shows the name "Firstwish" (MAIL_FROM_NAME, default Firstwish) before the bare
+  MAIL_FROM address.

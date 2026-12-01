@@ -433,3 +433,8 @@ The owner's keys are set (Paystack test, Resend, Google, Anthropic, the staff ow
 Started WALK1 (Sonnet; brief build/prompts/WALK1.md): a person's walk of the whole live site, findings only; sign-in codes read from the
 owner's Gmail (owner allowed), plus addresses only.
 Running: WALK1.
+
+### 2026-12-01 · second chat · ccr-91b3ed11-fx445c
+Owner: the emails are plain text and the sender shows "hello". Ruling ME1. Started E1 (T1, Sonnet; brief build/prompts/E1.md): a Firstwish HTML
+layout for every notice and the sender name "Firstwish".
+Running: WALK1 (walker); E1 (builder).

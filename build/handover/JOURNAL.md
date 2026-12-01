@@ -438,3 +438,9 @@ Running: WALK1.
 Owner: the emails are plain text and the sender shows "hello". Ruling ME1. Started E1 (T1, Sonnet; brief build/prompts/E1.md): a Firstwish HTML
 layout for every notice and the sender name "Firstwish".
 Running: WALK1 (walker); E1 (builder).
+
+### 2026-12-01 · second chat · ccr-91b3ed11-fx445c
+Did: E1 handed back (e1 ba842bc, 12 files): a shared HTML layout for all 14 notices, the From "Firstwish" <MAIL_FROM> (MAIL_FROM_NAME optional),
+`npm run emails:preview`. VERIFY-E1: MERGE (14 of 14 have HTML; escaping holds against script, onerror, javascript: links and staff-typed HTML;
+the From name cannot break the header). MERGED E1: 1744765 (m57: all EXIT 0; 1,793 of 1,793). e1 removed. Deployed to Railway by `railway up`.
+Running: WALK1 (walker).

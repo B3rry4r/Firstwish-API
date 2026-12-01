@@ -421,3 +421,15 @@ keeps firstwish-web.vercel.app, RENDER_WEB_ORIGIN, GOOGLE_REDIRECT_URI .../auth/
 set; Vercel API_ORIGIN = the Railway api address; a production deployment of the web from ccr-91b3ed11-fx445c started (a3552e4).
 Still blocked: Railway cannot read B3rry4r/Firstwish-API (the owner's GitHub may be linked to another Railway login); Paystack, Resend and
 Google keys.
+
+### 2026-12-01 · second chat · ccr-91b3ed11-fx445c · Deployed
+Did: the server is live on Railway: https://api-production-693c69f8.up.railway.app/v1/health ok (db ok, redis ok); migrations applied, reference
+rows seeded; the render worker says "The video maker is ON"; the web at https://firstwish.moxnafrica.com (Vercel production from
+ccr-91b3ed11-fx445c a3552e4) proxies /v1 to it. Fixes on the way: Railway shared variables reach a service only when referenced
+(${{shared.X}}; database, Redis and bucket referenced directly); MAIL_FROM must be a bare address; the worker's browser may reach the bucket
+host (RENDER_STORAGE_HOSTS); the bucket's CORS allows GET, PUT, HEAD from the two site addresses (set with the bucket's own keys, never
+printed). Code reached Railway by the CLI (`railway up`) because Railway's GitHub app cannot read the repo: a push does NOT redeploy by itself.
+The owner's keys are set (Paystack test, Resend, Google, Anthropic, the staff owner's address).
+Started WALK1 (Sonnet; brief build/prompts/WALK1.md): a person's walk of the whole live site, findings only; sign-in codes read from the
+owner's Gmail (owner allowed), plus addresses only.
+Running: WALK1.

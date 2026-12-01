@@ -515,3 +515,9 @@ freeze; up to 3 pictures and 280 characters per friend, counted against the wish
 words with the voices, pictures "From <name>"; 34 of 34 stack checks. Default (lead) from the builder: at most 12 sets of words per wish.
 Started VERIFY-GW1 (T2, Sonnet).
 Running: VERIFY-GW1 (verifier).
+
+### 2026-12-02 · second chat · ccr-91b3ed11-fx445c
+Did: VERIFY-GW1: no HIGH (parallel limits hold for pictures; foreign ids refused; 280/281 by characters; escaping holds everywhere; erase leaves
+nothing; registry additive; the migration keeps 75 of 75 wishes). MED: the 12-words cap has no lock. LOWs: a long name clipped at 360; a draft's
+link takes gifts (as HS1 for voices: by design). Started P-GW1 (round 1).
+Running: P-GW1 (patch).

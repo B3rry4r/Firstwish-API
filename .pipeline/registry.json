@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "frozenAt": "2026-11-26T07:57:59Z",
+  "frozenAt": "2026-12-01T21:46:37Z",
   "framework": "nestjs",
   "generatedBy": "tools/pipeline/reconcile.py",
   "resources": [
@@ -15188,6 +15188,18 @@
           "typeBy": "DEC-328"
         },
         {
+          "name": "friends",
+          "type": "array",
+          "classes": [
+            "array"
+          ],
+          "nullable": true,
+          "provenance": [
+            "DEC-332"
+          ],
+          "supersedes": []
+        },
+        {
           "name": "house",
           "type": "boolean",
           "classes": [
@@ -29632,7 +29644,7 @@
           "response": {
             "entity": "Wish",
             "cardinality": "single",
-            "note": "{from, forName, kind, occasion, open, reason, count, limit, full, maxSeconds, maxBytes}: first names only, nothing else of the wish (DEC-238)"
+            "note": "{from, forName, kind, occasion, open, reason, count, limit, full, maxSeconds, maxBytes, photosMax, photoRoom, photoMaxBytes, wordsMax}: first names only, nothing else of the wish (DEC-238, DEC-332)"
           },
           "sources": [
             {
@@ -29642,6 +29654,78 @@
           ],
           "notes": [
             "body by DEC-238"
+          ]
+        },
+        {
+          "id": "E-290",
+          "method": "POST",
+          "path": "/v1/g/:slug/gift",
+          "auth": [
+            {
+              "kind": "public"
+            }
+          ],
+          "body": [
+            {
+              "name": "name",
+              "type": "string (the friend's first name, up to 40 characters)",
+              "from": [
+                "DEC-332"
+              ]
+            },
+            {
+              "name": "photos",
+              "type": "array ({contentType, bytes}: up to 3 pictures, JPEG, PNG, WebP or GIF, optional; at least one of words and photos)",
+              "from": [
+                "DEC-332"
+              ]
+            },
+            {
+              "name": "words",
+              "type": "string (a few words, up to 280 characters, optional)",
+              "from": [
+                "DEC-332"
+              ]
+            }
+          ],
+          "response": {
+            "entity": "Wish",
+            "cardinality": "single",
+            "note": "{id, photos[{id, upload}]}: the gift's id (the words' own id) and one signed put for each picture (DEC-332)"
+          },
+          "sources": [
+            {
+              "src": "DEC-332",
+              "via": "ruling:DEC-332"
+            }
+          ],
+          "notes": [
+            "body by DEC-332"
+          ]
+        },
+        {
+          "id": "E-291",
+          "method": "POST",
+          "path": "/v1/g/:slug/photo/:id/confirm",
+          "auth": [
+            {
+              "kind": "public"
+            }
+          ],
+          "body": [],
+          "response": {
+            "entity": "Wish",
+            "cardinality": "single",
+            "note": "{id, state ready, checking or refused, reason} (DEC-332)"
+          },
+          "sources": [
+            {
+              "src": "DEC-332",
+              "via": "ruling:DEC-332"
+            }
+          ],
+          "notes": [
+            "body by DEC-332"
           ]
         },
         {
@@ -30847,7 +30931,7 @@
           "response": {
             "entity": "Wish",
             "cardinality": "single",
-            "note": "{slug, link, active, open, count, limit, voices[{id, from, seconds, state, at, url, expiresAt}]} (DEC-238)"
+            "note": "{slug, link, active, open, count, limit, voices[{id, from, seconds, state, at, url, expiresAt}], gifts[{id, from, kind photo or words, words, state, at, url, expiresAt, variants}], photoRoom} (DEC-238, DEC-332)"
           },
           "sources": [
             {
@@ -30857,6 +30941,28 @@
           ],
           "notes": [
             "body by DEC-238"
+          ]
+        },
+        {
+          "id": "E-292",
+          "method": "DELETE",
+          "path": "/v1/wishes/:id/gather/gifts/:giftId",
+          "auth": [
+            {
+              "kind": "user",
+              "scope": "own records"
+            }
+          ],
+          "body": [],
+          "response": null,
+          "sources": [
+            {
+              "src": "DEC-332",
+              "via": "ruling:DEC-332"
+            }
+          ],
+          "notes": [
+            "body by DEC-332"
           ]
         },
         {

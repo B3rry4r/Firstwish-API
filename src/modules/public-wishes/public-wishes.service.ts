@@ -8,6 +8,7 @@ import { IdGenerator } from "../../common/ports/ids.port";
 import { toWireInstant } from "../../common/time/time";
 import type { PublicWishView, ReactionResult, UnlockResult } from "../../contracts";
 import { SignedUrlsService, type SizedRead } from "../stored-files/signed-urls.service";
+import { friendGiftsOf } from "../gather/gift-reads";
 import { HOUSE_HANDLE } from "../wishes/house";
 import { WishLifecycleService } from "../wishes/wish-lifecycle.service";
 import { cutSecret, normalAnswer, secretOpening, withoutSecrets } from "../wishes/opening-secret";
@@ -182,7 +183,8 @@ export class PublicWishesService {
     const files = await this.fileLinks(row.id);
     const done = await this.recordRead(row, this.clock.now(), c, kind);
     if (done === "refused") return "refused";
-    return { ...base, ...done.times, state: "open", openable: true, content: { ...stored, files }, files, opening: null, keepOffer: await this.offer(row, false) };
+    const friends = await friendGiftsOf(this.db, this.signed, row.id);
+    return { ...base, ...done.times, state: "open", openable: true, content: { ...stored, files }, files, friends, opening: null, keepOffer: await this.offer(row, false) };
   }
 
   /** E-134: a passcode (or the answer of a question). Counted before it is compared; a locked link says when to come back. */

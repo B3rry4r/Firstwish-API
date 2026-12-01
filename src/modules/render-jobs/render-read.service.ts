@@ -9,6 +9,7 @@ import type { PublicWishView, RenderWish } from "../../contracts";
 import { LinkLimits, READS_PER_MINUTE } from "../public-wishes/link-limits";
 import { EntitlementsService } from "../price-book/entitlements.service";
 import { SignedUrlsService, type SizedRead } from "../stored-files/signed-urls.service";
+import { friendGiftsOf } from "../gather/gift-reads";
 import { StudioFilesService } from "../studio/studio-files.service";
 import { videoRefunded } from "../wish-extras/wish-extras";
 import { HOUSE_HANDLE } from "../wishes/house";
@@ -75,12 +76,13 @@ export class RenderReadService {
     if (job.kind === "status-video" && (await videoRefunded(this.db, await this.entitlements.row(), { id: row.id, ticket: row.ticket, adds: row.adds }))) throw AppError.notFound("No such render.");
     const ttl = (this.env.RENDER_TIME_LIMIT_SECONDS || RENDER_TIME_LIMIT_DEFAULT_SECONDS) + RENDER_FILE_MARGIN_SECONDS;
     const files = await this.fileLinks(row.id, ttl);
+    const friends = await friendGiftsOf(this.db, this.signed, row.id, ttl);
     const stored = plain(row.content) ? withoutSecrets(row.content) : {}; // IK1c: no read returns a code or an answer
     const t = (d: Date | null): string | null => (d ? toWireInstant(d) : null);
     const wish: PublicWishView = {
       slug: row.slug ?? "", kind: row.kind, occasion: row.occasion, styleSlug: row.styleSlug, state: "open", openable: true,
       serverTime: toWireInstant(this.clock.now()), opensAt: t(row.opensAt), timeZone: row.timeZone, receiverName: row.name, wishNo: row.no,
-      openedAt: t(row.openedAt), endsAt: t(row.endsAt), house: row.house, content: { ...stored, files }, files, opening: null, keepOffer: null,
+      openedAt: t(row.openedAt), endsAt: t(row.endsAt), house: row.house, content: { ...stored, files }, files, friends, opening: null, keepOffer: null,
     };
     const style = await this.studio.forRender({ styleSlug: row.styleSlug, styleSubmissionId: row.styleSubmissionId }, ttl);
     return { kind: job.kind, seconds: job.seconds, width: job.width, height: job.height, wish, style };

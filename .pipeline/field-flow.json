@@ -9681,6 +9681,16 @@
       "noWriter": true
     },
     {
+      "field": "PublicWishView.friends",
+      "writers": [],
+      "store": "PublicWishView",
+      "readers": [],
+      "writerActors": [],
+      "readerActors": [],
+      "crossActor": false,
+      "noWriter": true
+    },
+    {
       "field": "PublicWishView.house",
       "writers": [],
       "store": "PublicWishView",
@@ -19373,6 +19383,7 @@
     {
       "field": "Wish.name",
       "writers": [
+        "E-290",
         "E-261",
         "E-222",
         "E-225"
@@ -19738,7 +19749,9 @@
     },
     {
       "field": "Wish.photos",
-      "writers": [],
+      "writers": [
+        "E-290"
+      ],
       "store": "Wish",
       "readers": [
         "app-home",
@@ -19763,15 +19776,17 @@
         "maker-when",
         "receiver-wish-mine"
       ],
-      "writerActors": [],
+      "writerActors": [
+        "public"
+      ],
       "readerActors": [
         "business",
         "creator",
         "person",
         "public"
       ],
-      "crossActor": false,
-      "noWriter": true
+      "crossActor": true,
+      "noWriter": false
     },
     {
       "field": "Wish.pictures",
@@ -21063,6 +21078,6 @@
       "noWriter": false
     }
   ],
-  "crossActor": 34,
+  "crossActor": 35,
   "noWriter": 693
 }

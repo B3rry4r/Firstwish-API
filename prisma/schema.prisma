@@ -1640,6 +1640,7 @@ model Wish {
   wishFavouriteByWish      WishFavourite[]     @relation("WishFavourite_wishId")
   wishGatherByWish         WishGather?         @relation("WishGather_wishId")
   wishGatherVoiceByWish    WishGatherVoice[]   @relation("WishGatherVoice_wishId")
+  wishGatherGiftByWish     WishGatherGift[]    @relation("WishGatherGift_wishId")
   passDrawByWish           PassDraw[]          @relation("PassDraw_wishId")
   takeDownCodeByWish       TakeDownCode[]      @relation("TakeDownCode_wishId")
   conciergeOrderWishByWish ConciergeOrderWish? @relation("ConciergeOrderWish_wishId")
@@ -1819,6 +1820,20 @@ model WishGatherVoice {
 
   @@index([wishId, id])
   @@map("wish_gather_voice")
+}
+
+/// table: OW1: what a friend gave through a gather link besides a voice: one row per photo (its id is the stored file's) or per set of words, with the friend's first name and, for words, the words (at most 280 characters)
+model WishGatherGift {
+  id        String   @id @db.Uuid
+  wishId    String   @db.Uuid
+  kind      String   @db.VarChar(8)
+  fromName  String
+  words     String?
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  wish      Wish     @relation("WishGatherGift_wishId", fields: [wishId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  @@index([wishId, id])
+  @@map("wish_gather_gift")
 }
 
 /// table: LL1, LL4: the public link's limits counted in the database: a bucket, a key (a hash of the address, never the address) and the time; old rows are removed by a timed job

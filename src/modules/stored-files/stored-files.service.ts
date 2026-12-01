@@ -47,6 +47,8 @@ import { notInBusiness } from "../../common/auth/login-removed";
 import { businessAccessOf } from "./vault-access";
 import { namedBusiness } from "../people/business-of";
 import { ScreeningService } from "./screening.service";
+import { wishPhotoLimit } from "../price-book/entitlements.service";
+import { friendPhotosArrived } from "../gather/gift-rules";
 import { PhotoCleaner } from "./photo-cleaner";
 import { dropFileHearts } from "../vault/vault-shared";
 import { SHOWN_TO_BUYER } from "../wishes/wish-shown";
@@ -140,6 +142,20 @@ export class StoredFilesService {
       SELECT count(*)::int AS n FROM voice_note v JOIN stored_file f ON f.id = v.id
        WHERE v."wishId" = ${wishId}::uuid AND f.status IN ('uploaded', 'screening', 'ready') AND EXISTS (SELECT 1 FROM wish_gather_voice g WHERE g.id = v.id) = ${friends} AND (${except ?? null}::uuid IS NULL OR v.id <> ${except ?? null}::uuid)`;
     if ((n?.n ?? 0) >= MAX_VOICE_NOTES_PER_WISH) throw AppError.conflict("voice_notes_full", `A wish holds at most ${MAX_VOICE_NOTES_PER_WISH} voice notes from friends and ${MAX_VOICE_NOTES_PER_WISH} of the owner's own. Remove one to add another.`);
+  }
+
+  /**
+   * OW1 (HU4): a wish holds at most its ticket's photos, the owner's own and the pictures friends gave together; only a picture that has arrived counts
+   * (an ask never uploaded holds no place). The next one is 409 with words. `except` is the picture being confirmed.
+   */
+  private async checkPhotoRoom(tx: Tx, wishId: string, except?: string): Promise<void> {
+    const wish = await tx.wish.findUnique({ where: { id: wishId }, select: { ticket: true, adds: true, conciergeOrderId: true } });
+    const book = await tx.entitlements.findFirst();
+    if (!wish || !book) return;
+    const limit = wishPhotoLimit(book, wish.ticket, wish.adds, wish.conciergeOrderId !== null);
+    const own = await tx.wishFile.count({ where: { wishId, role: "photo" } });
+    const friends = await friendPhotosArrived(tx, wishId, except);
+    if (own + friends >= limit) throw AppError.conflict("photos_full", `This wish holds at most ${limit} photos and they are all taken. The person who asked can make room.`);
   }
 
   /** The subject wish, the caller's own and not yet sealed; a clip also needs a ticket that takes clips. */
@@ -243,6 +259,7 @@ export class StoredFilesService {
       } else if (wishFile) {
         await this.checkWish(tx, p, rule, body.subjectId, opts.gather === true);
         if (rule.purpose === "voice-note" && body.subjectId !== undefined) await this.checkVoiceRoom(tx, body.subjectId, opts.gather === true);
+        if (rule.purpose === "wish-photo" && opts.gather === true && body.subjectId !== undefined) await this.checkPhotoRoom(tx, body.subjectId);
       } else if (rule.purpose === "profile-picture") {
         // HW2: a creator's own profile picture: the account needs its creator profile
         if (!(await tx.creator.findUnique({ where: { accountId: p.accountId }, select: { id: true } }))) throw AppError.forbidden("Make your creator profile first.");
@@ -462,6 +479,19 @@ export class StoredFilesService {
             if (!(e instanceof AppError)) throw e;
             await this.removeRows(tx, id);
             return { row, removeKeys: [objectKey, staging], error: e };
+          }
+        }
+        // OW1: the same for a picture a friend gave: the room is counted again as it arrives
+        if (row.purpose === "wish_photo") {
+          const [g] = await tx.$queryRaw<{ wishId: string }[]>`SELECT "wishId"::text AS "wishId" FROM wish_gather_gift WHERE id = ${id}::uuid`;
+          if (g) {
+            try {
+              await this.checkPhotoRoom(tx, g.wishId, id);
+            } catch (e) {
+              if (!(e instanceof AppError)) throw e;
+              await this.removeRows(tx, id);
+              return { row, removeKeys: [objectKey, staging], error: e };
+            }
           }
         }
         if (clipMs !== null) {

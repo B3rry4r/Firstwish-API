@@ -2,10 +2,10 @@ import { Body, Controller, Delete, Get, HttpCode, Param, Post, Req, Res } from "
 import type { Request, Response } from "express";
 import { withRetryAfter } from "../../common/errors/rate-limited";
 import {
-  DeleteWishesByIdGatherVoicesByVoiceIdParamsDto, GetGBySlugParamsDto, GetWishesByIdGatherParamsDto, PostGBySlugVoiceBodyDto, PostGBySlugVoiceByIdConfirmParamsDto,
+  DeleteWishesByIdGatherGiftsByGiftIdParamsDto, DeleteWishesByIdGatherVoicesByVoiceIdParamsDto, PostGBySlugGiftBodyDto, PostGBySlugGiftParamsDto, PostGBySlugPhotoByIdConfirmParamsDto, GetGBySlugParamsDto, GetWishesByIdGatherParamsDto, PostGBySlugVoiceBodyDto, PostGBySlugVoiceByIdConfirmParamsDto,
   PostGBySlugVoiceParamsDto, PostWishesByIdGatherOffParamsDto, PostWishesByIdGatherOnParamsDto,
 } from "../../contracts";
-import type { GatherFriendView, GatherOwnerView, GatherVoiceAdded } from "../../contracts";
+import type { GatherFriendView, GatherGiftAdded, GatherOwnerView, GatherVoiceAdded } from "../../contracts";
 import { CurrentPrincipal, Public, Roles } from "../../common/auth/decorators";
 import type { Principal } from "../../common/auth/principal";
 import { userOf } from "../stored-files/principal";
@@ -43,6 +43,14 @@ export class GatherOwnerController {
   async remove(@Param() p: DeleteWishesByIdGatherVoicesByVoiceIdParamsDto, @CurrentPrincipal() who: Principal | undefined): Promise<void> {
     await this.gather.removeVoice(userOf(who).accountId, p.id, p.voiceId);
   }
+
+  /** E-292 (OW1): remove one picture or set of words a friend gave. */
+  @Roles("person", "creator", "business")
+  @Delete(":id/gather/gifts/:giftId")
+  @HttpCode(204)
+  async removeGift(@Param() p: DeleteWishesByIdGatherGiftsByGiftIdParamsDto, @CurrentPrincipal() who: Principal | undefined): Promise<void> {
+    await this.gather.removeGift(userOf(who).accountId, p.id, p.giftId);
+  }
 }
 
 /** HS1 the friend's side, no account: E-260 who is asking, E-261 add one voice (a signed put), E-262 say it is up. */
@@ -72,5 +80,23 @@ export class GatherFriendController {
   confirm(@Param() p: PostGBySlugVoiceByIdConfirmParamsDto, @Req() req: Request, @Res({ passthrough: true }) res: Response): Promise<{ id: string; state: "ready" | "checking" | "refused"; reason?: string }> {
     res.setHeader("Cache-Control", "no-store");
     return this.gather.confirmVoice(p.slug, p.id, req.ip ?? null).catch((e: unknown) => withRetryAfter(res, e));
+  }
+
+  /** E-290 (OW1): words and/or up to 3 pictures, with the friend's first name. */
+  @Public()
+  @Post("gift")
+  @HttpCode(201)
+  gift(@Param() p: PostGBySlugGiftParamsDto, @Body() body: PostGBySlugGiftBodyDto, @Req() req: Request, @Res({ passthrough: true }) res: Response): Promise<GatherGiftAdded> {
+    res.setHeader("Cache-Control", "no-store");
+    return this.gather.addGift(p.slug, body, req.ip ?? null).catch((e: unknown) => withRetryAfter(res, e));
+  }
+
+  /** E-291 (OW1): a picture is up. */
+  @Public()
+  @Post("photo/:id/confirm")
+  @HttpCode(200)
+  confirmPhoto(@Param() p: PostGBySlugPhotoByIdConfirmParamsDto, @Req() req: Request, @Res({ passthrough: true }) res: Response): Promise<{ id: string; state: "ready" | "checking" | "refused"; reason?: string }> {
+    res.setHeader("Cache-Control", "no-store");
+    return this.gather.confirmPhoto(p.slug, p.id, req.ip ?? null).catch((e: unknown) => withRetryAfter(res, e));
   }
 }

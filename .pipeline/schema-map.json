@@ -3825,6 +3825,52 @@
      "fileId"
     ]
    ]
+  },
+  "WishGatherGift": {
+   "reason": "OW1: what a friend gave through a gather link besides a voice: a photo (its id is the stored file's) or a few words, with the friend's first name",
+   "columns": {
+    "wishId": {
+     "type": "String",
+     "attrs": "@db.Uuid",
+     "opt": false
+    },
+    "kind": {
+     "type": "String",
+     "attrs": "@db.VarChar(8)",
+     "opt": false
+    },
+    "fromName": {
+     "type": "String",
+     "attrs": "",
+     "opt": false
+    },
+    "words": {
+     "type": "String",
+     "attrs": "",
+     "opt": true
+    },
+    "createdAt": {
+     "type": "DateTime",
+     "attrs": "@default(now()) @db.Timestamptz(3)",
+     "opt": false
+    }
+   },
+   "refs": {
+    "wishId": "Wish"
+   },
+   "refOnDelete": {
+    "wishId": "Cascade"
+   },
+   "erase": {
+    "fromName": {
+     "rule": "blank",
+     "why": "a friend's first name"
+    },
+    "words": {
+     "rule": "blank",
+     "why": "what a friend wrote"
+    }
+   }
   }
  }
 }

@@ -248,7 +248,10 @@ export class AccountErasureService {
       // IF4a: the voices friends gave through a gather link go with the account's wishes (the friend's first name at once, the voice note and its file by a cleanup each)
       const voices = (await tx.voiceNote.findMany({ where: { wishId: { in: wishIds } }, select: { id: true } })).map((r) => r.id);
       await tx.wishGatherVoice.deleteMany({ where: { wishId: { in: wishIds } } });
-      const files = [...new Set([...(await tx.wishFile.findMany({ where: { wishId: { in: wishIds } }, select: { fileId: true } })).map((r) => r.fileId), ...voices])];
+      // OW1: the pictures and words friends gave go the same way (the names and words at once, each picture's file by a cleanup)
+      const gifts = (await tx.wishGatherGift.findMany({ where: { wishId: { in: wishIds }, kind: "photo" }, select: { id: true } })).map((r) => r.id);
+      await tx.wishGatherGift.deleteMany({ where: { wishId: { in: wishIds } } });
+      const files = [...new Set([...(await tx.wishFile.findMany({ where: { wishId: { in: wishIds } }, select: { fileId: true } })).map((r) => r.fileId), ...voices, ...gifts])];
       await tx.wishFile.deleteMany({ where: { wishId: { in: wishIds } } });
       for (const fileId of files) await this.jobs.schedule("upload-cleanup", now, `${ERASE_WISH_FILE_PREFIX}${fileId}`, tx);
     }

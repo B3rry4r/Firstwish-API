@@ -20,6 +20,7 @@
     "contracts:export": "node scripts/export-contracts.mjs",
     "contracts:check": "node scripts/check-contracts.mjs",
     "seed": "node scripts/seed.mjs",
+    "emails:preview": "node scripts/emails-preview.mjs",
     "start:render-worker": "node dist/render-worker.js"
   },
   "dependencies": {

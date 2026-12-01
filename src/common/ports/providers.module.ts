@@ -75,7 +75,7 @@ const providers: Provider[] = [
   {
     provide: EmailPort,
     inject: [ENV],
-    useFactory: (env: Env) => limited(env, "email", standin(env) ? new StandinEmail(env.STANDIN_MAIL_OUTBOX) : new ResendEmail(need(env.RESEND_API_KEY), need(env.MAIL_FROM))),
+    useFactory: (env: Env) => limited(env, "email", standin(env) ? new StandinEmail(env.STANDIN_MAIL_OUTBOX) : new ResendEmail(need(env.RESEND_API_KEY), need(env.MAIL_FROM), undefined, env.MAIL_FROM_NAME || undefined)),
   },
   // HP3: the stand-in storage is its own provider too, so the /v1/standin-storage route reads the same object store the port writes
   {

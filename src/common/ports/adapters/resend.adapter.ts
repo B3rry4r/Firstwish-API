@@ -4,21 +4,34 @@ import { PING_OK, type PortPing, pingError } from "../ping";
 
 export const RESEND_BASE_URL = "https://api.resend.com";
 
+/** ME1: `"Name" <address>`; a bare address gets the name, an address that has one keeps it. */
+export function formatFrom(name: string, from: string): string {
+  if (/</.test(from)) return from;
+  // eslint-disable-next-line no-control-regex
+  const clean = name.replace(/[\u0000-\u001f\u007f"\\<>]/g, "").trim();
+  return clean ? `"${clean}" <${from}>` : from;
+}
+
 /** Resend (R12): POST /emails, with Idempotency-Key when given. */
 export class ResendEmail extends EmailPort {
   constructor(
     private readonly apiKey: string,
-    private readonly from: string,
+    from: string,
     private readonly baseUrl = RESEND_BASE_URL,
+    /** ME1: the name shown before the address (MAIL_FROM_NAME). A `from` that already has a name is sent as it is. */
+    fromName = "Firstwish",
   ) {
     super();
+    this.fromHeader = formatFrom(fromName, from);
   }
+
+  private readonly fromHeader: string;
 
   async send(email: OutgoingEmail): Promise<SentEmail> {
     const headers: Record<string, string> = { authorization: `Bearer ${this.apiKey}` };
     if (email.idempotencyKey) headers["idempotency-key"] = email.idempotencyKey;
     const r = await postJson<{ id: string }>("resend", `${this.baseUrl}/emails`, headers, {
-      from: this.from,
+      from: this.fromHeader,
       to: [email.to],
       subject: email.subject,
       text: email.text,

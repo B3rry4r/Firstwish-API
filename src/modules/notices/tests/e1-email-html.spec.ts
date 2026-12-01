@@ -1,0 +1,78 @@
+import { readFileSync } from "node:fs";
+import { createServer, type Server } from "node:http";
+import type { AddressInfo } from "node:net";
+import { join } from "node:path";
+import { ResendEmail, formatFrom } from "../../../common/ports/adapters/resend.adapter";
+import { TEMPLATES, TEMPLATE_KEYS, fill, fillSubject } from "../catalog";
+import { escapeHtml, renderEmailHtml } from "../email-layout";
+
+const ROOT = join(__dirname, "../../../..");
+const rows = (JSON.parse(readFileSync(join(ROOT, "prisma/seed-data/MessageTemplate.json"), "utf8")) as { rows: { key: keyof typeof TEMPLATES; subject: string; body: string }[] }).rows;
+const SAMPLE: Record<string, string> = {
+  name: "Ada", for: "Tunde", date: "14 March 2031", link: "https://firstwish.example/w/abc", code: "482915", business: "Studio", allowed: "3", used: "5",
+  last4: "4821", bank: "Bank", count: "4", subject: "Hello", text: "Thanks.", amount: "NGN 100", items: "A wish", reference: "R1",
+};
+const dataFor = (k: keyof typeof TEMPLATES) => Object.fromEntries(TEMPLATES[k].allowed.map((n) => [n, SAMPLE[n]]));
+
+describe("ME1 email html", () => {
+  it("every template has an html part beside its text, in the shared layout", () => {
+    expect(rows.map((r) => r.key).sort()).toEqual([...TEMPLATE_KEYS].sort());
+    for (const r of rows) {
+      const data = dataFor(r.key);
+      const html = renderEmailHtml({ template: r.key, subject: fillSubject(r.subject, data), text: fill(r.body, data), data });
+      expect(html).toMatch(/^<!doctype html>/);
+      expect(html).toContain("FIRSTWISH");
+      expect(html).toContain("max-width:600px");
+      expect(html).not.toMatch(/<img|<link|<script|url\(/i);
+      expect(html).toContain("You are getting this because");
+      expect(html).toContain(TEMPLATES[r.key].mutable ? "turn this message off" : "cannot be turned off");
+    }
+  });
+  it("a code stands out; a link becomes a button", () => {
+    const code = renderEmailHtml({ template: "code", subject: "s", text: "Your code is 482915.", data: { code: "482915" } });
+    expect(code).toMatch(/font-size:34px[^>]*>482915<\/td>/);
+    const reveal = renderEmailHtml({ template: "reveal", subject: "s", text: "Open them here:\nhttps://x.example/w/a\n\nBye", data: { link: "https://x.example/w/a", business: "B" } });
+    expect(reveal).toContain(">Open it</a>");
+    expect(reveal.match(/href="https:\/\/x\.example\/w\/a"/g)).toHaveLength(1);
+  });
+  it("escapes every filled value: a name with a tag stays text", () => {
+    const evil = `<script>alert("x")</script> & 'q'`;
+    const html = renderEmailHtml({ template: "sealed", subject: evil, text: `Hi ${evil},\n\nbody`, data: { name: evil, code: evil } });
+    expect(html).not.toContain("<script>");
+    expect(html).toContain("&lt;script&gt;alert(&quot;x&quot;)&lt;/script&gt; &amp; &#39;q&#39;");
+    const bad = renderEmailHtml({ template: "reveal", subject: "s", text: "x", data: { link: `javascript:alert(1)` } });
+    expect(bad).not.toContain("javascript:");
+    expect(escapeHtml("<>&\"'")).toBe("&lt;&gt;&amp;&quot;&#39;");
+    const q = renderEmailHtml({ template: "opens", subject: "s", text: `see https://x.example/a"onmouseover="y`, data: {} });
+    expect(q).not.toContain(`"onmouseover`);
+  });
+  it("the sender shows the name before the bare address", () => {
+    expect(formatFrom("Firstwish", "wishes@example.test")).toBe(`"Firstwish" <wishes@example.test>`);
+    expect(formatFrom('Fi"rst\r\nwish', "a@b.test")).toBe(`"First wish" <a@b.test>`.replace("First wish", "Firstwish"));
+    expect(formatFrom("Firstwish", "Other <a@b.test>")).toBe("Other <a@b.test>");
+  });
+  it("Resend sends the From with the name and the html", async () => {
+    const bodies: Record<string, unknown>[] = [];
+    const srv: Server = createServer((req, res) => {
+      let b = "";
+      req.on("data", (c) => (b += c));
+      req.on("end", () => {
+        bodies.push(JSON.parse(b));
+        res.setHeader("content-type", "application/json");
+        res.end(JSON.stringify({ id: "m1" }));
+      });
+    });
+    await new Promise<void>((r) => srv.listen(0, "127.0.0.1", r));
+    try {
+      const base = `http://127.0.0.1:${(srv.address() as AddressInfo).port}`;
+      const msg = { to: "a@example.com", subject: "S", text: "T", html: "<p>T</p>" };
+      await new ResendEmail("k", "wishes@example.test", base).send(msg);
+      await new ResendEmail("k", "wishes@example.test", base, "Wish House").send(msg);
+      expect(bodies[0].from).toBe(`"Firstwish" <wishes@example.test>`);
+      expect(bodies[1].from).toBe(`"Wish House" <wishes@example.test>`);
+      expect(bodies[0].html).toBe("<p>T</p>");
+    } finally {
+      await new Promise((r) => srv.close(r));
+    }
+  });
+});

@@ -414,3 +414,10 @@ Did: Railway project "firstwish" (workspace "Terry Berry's Projects"): Postgres,
 references; internal secrets generated). Sleep also turned on for noria-ita's app and database (applies at their next deploy).
 Blocked on the owner: Railway's GitHub app cannot read B3rry4r/Firstwish-API; the test keys (Paystack, Resend, Google, Anthropic) go into
 Railway's variables by the owner; the domain name.
+
+### 2026-12-01 · second chat · ccr-91b3ed11-fx445c · Deploy
+Did: the domain is firstwish.moxnafrica.com (on Vercel, verified): Railway's shared settings now use it (PUBLIC_SITE_URL, WEB_ORIGINS also
+keeps firstwish-web.vercel.app, RENDER_WEB_ORIGIN, GOOGLE_REDIRECT_URI .../auth/google, PAYSTACK_CALLBACK_URL .../app); the owner's Anthropic key
+set; Vercel API_ORIGIN = the Railway api address; a production deployment of the web from ccr-91b3ed11-fx445c started (a3552e4).
+Still blocked: Railway cannot read B3rry4r/Firstwish-API (the owner's GitHub may be linked to another Railway login); Paystack, Resend and
+Google keys.

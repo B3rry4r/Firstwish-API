@@ -497,3 +497,8 @@ Did: P-F2 (f2 542534e): L7 withdrawn (WL3; 70 page loads then a GET: 200, no 429
 1440 (a scale variable); r4 clean on the-aisle. 6 code lines plus the withdrawal: ACCEPTED on the lead's diff read. MERGED F2 into the web:
 8aa4b9e (wm11 all EXIT 0). Deployed to Vercel production. All walk findings now closed, withdrawn to the sweep list, or with the owner
 (B1 a test payment, L1 the style lab, L11 friends' photos and words).
+
+### 2026-12-02 · second chat · ccr-91b3ed11-fx445c
+Owner answered: friends add photos and words on a group wish (OW1); the style lab for staff only (OW2); the owner tests the payment by hand.
+Started GW1 (T2, Sonnet; API and web) and LAB1 (T1, Sonnet; web).
+Running: GW1 (builder); LAB1 (builder).

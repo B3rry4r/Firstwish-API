@@ -1426,3 +1426,10 @@ HG1 (give race) Two staff giving one Concierge order: the code is right (overlap
 - WL3 (2 Dec, the lead, second chat, on VERIFY-F2; Default (lead), owner may override): L7's 404 for a missing link is withdrawn: its server-side
   probe spends the link read's rate limit from the website's own address, so ordinary page views would lock real receivers out. Missing links keep
   the "no link" page with a 200 (a soft 404, sweep list) until the server can answer the probe without counting it.
+- OW1 (2 Dec, THE OWNER, answering L11): a friend on a group wish's gather link adds photos and a few words, not only a voice note. (The lead's
+  defaults for the build, owner may override: a friend gives a first name plus any of a voice note, up to 3 photos, and up to 280 characters of
+  words; photos go through the same upload, limits, screening, clean copy and sizes as the owner's; they count against the wish's photo limit;
+  the owner sees each arrive with the friend's name and may remove it; the words and photos show in the wish where friends' voices show, marked
+  with the friend's first name; erase rules as HS1 and IF5 for voices.)
+- OW2 (2 Dec, THE OWNER, answering L1 and O1): the style lab stays, for signed-in staff only. Anyone else at /lab, /lab/motion or /lab/<style>
+  gets the site's not-found page; it stays out of search.

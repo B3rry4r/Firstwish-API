@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "frozenAt": "2026-12-01T21:46:37Z",
+  "frozenAt": "2026-12-01T23:05:57Z",
   "framework": "nestjs",
   "generatedBy": "tools/pipeline/reconcile.py",
   "resources": [
@@ -19138,6 +19138,18 @@
           "nullable": false,
           "provenance": [
             "DEC-309"
+          ],
+          "supersedes": []
+        },
+        {
+          "name": "friends",
+          "type": "array",
+          "classes": [
+            "array"
+          ],
+          "nullable": false,
+          "provenance": [
+            "DEC-334"
           ],
           "supersedes": []
         },

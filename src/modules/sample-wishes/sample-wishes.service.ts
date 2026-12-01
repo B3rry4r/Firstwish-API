@@ -41,6 +41,7 @@ function shown(r: SampleRow, now: Date): SampleWish {
     openable: true,
     content: { ...(r.content as Record<string, unknown>), files },
     files,
+    friends: [],
     photos,
   };
 }

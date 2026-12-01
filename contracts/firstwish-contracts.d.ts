@@ -971,6 +971,8 @@ export interface SampleWish {
         role: string;
         url: string;
     }>;
+    /** OW1 (DEC-332): what friends gave through a gather link; a sample has none, so always the empty list (the same shape as an open wish's) */
+    friends: [];
     kind: string;
     occasion: string;
     occasionName: string;

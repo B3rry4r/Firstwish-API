@@ -261,7 +261,7 @@ export class NoticesService implements OnModuleInit {
     }
 
     try {
-      const html = renderEmailHtml({ template: key, subject, text, data: vars.data });
+      const html = renderEmailHtml({ template: key, subject, text, data: vars.data, siteUrl: this.env.PUBLIC_SITE_URL });
       const sent = await this.email.send({ to, subject, text, html, idempotencyKey: `delivery:${row.id}`, template: key, ...(vars.replyTo ? { replyTo: vars.replyTo } : {}) });
       return this.settle(row.id, key, "delivered", null, sent.id);
     } catch (e) {

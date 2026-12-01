@@ -21,12 +21,17 @@ describe("ME1 email html", () => {
       const data = dataFor(r.key);
       const html = renderEmailHtml({ template: r.key, subject: fillSubject(r.subject, data), text: fill(r.body, data), data });
       expect(html).toMatch(/^<!doctype html>/);
-      expect(html).toContain("FIRSTWISH");
       expect(html).toContain("max-width:600px");
-      expect(html).not.toMatch(/<img|<link|<script|url\(/i);
+      expect(html).toMatch(/<img src="https:\/\/[^"]+\/email\/lockup\.png" width="168" height="45" alt="firstwish"/);
+      expect(html).not.toMatch(/FIRSTWISH|&#9679;|<link|<script|url\(/);
+      expect(html.match(/<img/g)).toHaveLength(1);
       expect(html).toContain("You are getting this because");
       expect(html).toContain(TEMPLATES[r.key].mutable ? "turn this message off" : "cannot be turned off");
     }
+  });
+  it("the lockup comes from the configured site address", () => {
+    const html = renderEmailHtml({ template: "sealed", subject: "s", text: "x", data: {}, siteUrl: "https://site.example/" });
+    expect(html).toContain('src="https://site.example/email/lockup.png"');
   });
   it("a code stands out; a link becomes a button", () => {
     const code = renderEmailHtml({ template: "code", subject: "s", text: "Your code is 482915.", data: { code: "482915" } });

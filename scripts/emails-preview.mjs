@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 // ME1: writes every email template, filled with sample values, to one HTML file per template (and its text beside it).
-// Usage: npm run emails:preview [-- <folder>]   (default folder: email-preview/). Opens nothing and sends nothing.
+// Usage: npm run emails:preview [-- <folder>] [--pictures <folder>]   (default folder: email-preview/). Opens nothing and sends nothing.
+// E2: --pictures also writes one sheet per template (<key>.png): the email at 360 and 600 px, light and darkened, beside the live site's home and
+// sign-in at 390 (look only). The lockup picture is served from the web checkout's public/email (WEB_DIR, default ../Firstwish-web).
 import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -9,7 +11,13 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
-const outDir = resolve(process.argv[2] ?? join(ROOT, "email-preview"));
+const args = process.argv.slice(2);
+const pi = args.indexOf("--pictures");
+const picDir = pi >= 0 ? resolve(args[pi + 1] ?? join(ROOT, "email-preview-pictures")) : null;
+if (pi >= 0) args.splice(pi, 2);
+const outDir = resolve(args[0] ?? join(ROOT, "email-preview"));
+const SITE = process.env.SITE_URL ?? "https://firstwish.moxnafrica.com";
+const WEB_DIR = resolve(process.env.WEB_DIR ?? join(ROOT, "../Firstwish-web"));
 const tmp = mkdtempSync(join(tmpdir(), "fw-emails-"));
 const SAMPLE = {
   name: "Ada", for: "Tunde", date: "14 March 2031", link: "https://firstwish.example/w/tunde-30-abc123", code: "482 915", business: "Lagos Light Studio",
@@ -31,10 +39,55 @@ try {
     const data = Object.fromEntries(spec.allowed.map((n) => [n, SAMPLE[n]]));
     const subject = fillSubject(r.subject, data);
     const text = fill(r.body, data);
-    writeFileSync(join(outDir, `${r.key}.html`), renderEmailHtml({ template: r.key, subject, text, data }));
+    writeFileSync(join(outDir, `${r.key}.html`), renderEmailHtml({ template: r.key, subject, text, data, siteUrl: SITE }));
     writeFileSync(join(outDir, `${r.key}.txt`), `${subject}\n\n${text}\n`);
   }
   console.log(`wrote ${rows.length} templates to ${outDir}`);
+  if (picDir) await pictures(rows.map((r) => r.key));
 } finally {
   rmSync(tmp, { recursive: true, force: true });
+}
+
+async function pictures(keys) {
+// The darkening a mail app does: its own dark ground and light words on every table cell, pictures left as they are.
+  const DARKEN = "td,table,body,h1,p,a{background-color:#1c1c1e !important;color:#e8e6e1 !important;border-color:#3a3a3c !important}td[bgcolor='#c8693a'],td[bgcolor='#c8693a'] a{background-color:#c8693a !important;color:#fff !important}";
+  const require = createRequire(import.meta.url);
+  let pw;
+  try { pw = require("playwright"); } catch { pw = require("/opt/node-tools/node_modules/playwright"); }
+  mkdirSync(picDir, { recursive: true });
+  const b = await pw.chromium.launch();
+  try {
+    const png = (f) => readFileSync(join(WEB_DIR, "public/email", f));
+    const shotSite = async (path) => {
+      const p = await b.newPage({ viewport: { width: 390, height: 844 } });
+      await p.goto(SITE + path, { waitUntil: "networkidle" }).catch(() => {});
+      await p.waitForTimeout(2500);
+      const buf = await p.screenshot();
+      await p.close();
+      return buf.toString("base64");
+    };
+    const site = [await shotSite("/"), await shotSite("/sign-in")];
+    const shotMail = async (key, width, dark) => {
+      const p = await b.newPage({ viewport: { width, height: 800 } });
+      await p.route("**/email/*.png", (r) => r.fulfill({ contentType: "image/png", body: png(r.request().url().split("/").pop()) }));
+      await p.setContent(readFileSync(join(outDir, `${key}.html`), "utf8"), { waitUntil: "networkidle" });
+      if (dark) await p.addStyleTag({ content: DARKEN });
+      const buf = await p.screenshot({ fullPage: true });
+      await p.close();
+      return buf.toString("base64");
+    };
+    for (const key of keys) {
+      const cells = [];
+      for (const [w, dark] of [[360, false], [360, true], [600, false], [600, true]]) cells.push([`${w} px${dark ? ", darkened" : ""}`, await shotMail(key, w, dark)]);
+      cells.push(["live site, home, 390", site[0]], ["live site, sign-in, 390", site[1]]);
+      const html = `<body style="margin:0;background:#888;font:13px sans-serif"><div style="display:flex;gap:16px;padding:16px;align-items:flex-start">${cells.map(([t, d]) => `<div><div style="color:#fff;padding:0 0 6px">${key}: ${t}</div><img style="display:block" src="data:image/png;base64,${d}"></div>`).join("")}</div></body>`;
+      const p = await b.newPage({ viewport: { width: 3000, height: 900 } });
+      await p.setContent(html, { waitUntil: "load" });
+      await p.screenshot({ path: join(picDir, `${key}.png`), fullPage: true });
+      await p.close();
+    }
+    console.log(`wrote ${keys.length} sheets to ${picDir}`);
+  } finally {
+    await b.close();
+  }
 }

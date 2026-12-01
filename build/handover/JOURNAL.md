@@ -508,3 +508,10 @@ Did: LAB1 (lab1 bc90aae): the style lab behind the client staff session (not-fou
 linked from staff Styles. VERIFY-LAB1: MERGE. MERGED LAB1 into the web (wm12 all EXIT 0). Deployed to Vercel production. The not-found page is
 served with HTTP 200 (client gate): accepted.
 Running: GW1 (builder).
+
+### 2026-12-02 · second chat · ccr-91b3ed11-fx445c
+Did: GW1 handed back (API gw1 45b125c, web gw1 01c0a86): E-290, E-291, E-292; table wish_gather_gift (one migration); DEC-332 reopen, DEC-333
+freeze; up to 3 pictures and 280 characters per friend, counted against the wish's photo limit; owner sees and removes; erase complete; friends'
+words with the voices, pictures "From <name>"; 34 of 34 stack checks. Default (lead) from the builder: at most 12 sets of words per wish.
+Started VERIFY-GW1 (T2, Sonnet).
+Running: VERIFY-GW1 (verifier).

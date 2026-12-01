@@ -18,6 +18,8 @@ const DEFAULT_PROVIDERS = [
   { key: "email", name: "Email", who: "Resend" },
   { key: "ai", name: "AI", who: "Anthropic" },
   { key: "storage", name: "Storage", who: "" },
+  // F3 H1: the video maker has its own line; a database that was seeded before it existed has no row for it, so it is added below
+  { key: "video", name: "Video maker", who: "" },
 ];
 
 /**
@@ -54,7 +56,8 @@ export class SettingsService {
 
   async providers(): Promise<Provider[]> {
     const rows = await this.db.provider.findMany({ orderBy: { id: "asc" } });
-    const base = rows.length ? rows.map((r) => ({ key: r.key ?? "", name: r.name ?? r.key ?? "", who: r.who ?? "" })) : DEFAULT_PROVIDERS;
+    const fromRows = rows.map((r) => ({ key: r.key ?? "", name: r.name ?? r.key ?? "", who: r.who ?? "" }));
+    const base = [...fromRows, ...DEFAULT_PROVIDERS.filter((d) => !fromRows.some((r) => r.key === d.key))];
     return Promise.all(
       base.map(async (p) => {
         const s = await this.status.state(p.key);

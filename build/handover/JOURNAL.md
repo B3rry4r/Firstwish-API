@@ -491,3 +491,9 @@ Did: VERIFY-F2: FIX FIRST (L7's server-side probe spends the link read's 60-a-mi
 real GET got 429; the-aisle Back/Next 15 x 15). Passed: tinsel 48 px, every press moves on; mosaic, showroom, scrapbook, mixtape and four more
 44 to 48; render page clean; L4, L5, L10. Ruling WL3 (withdraw L7). Started P-F2 (round 1).
 Running: P-F2 (patch).
+
+### 2026-12-02 · second chat · ccr-91b3ed11-fx445c
+Did: P-F2 (f2 542534e): L7 withdrawn (WL3; 70 page loads then a GET: 200, no 429); the-aisle Back/Next 44 x 44 on screen at 360, landscape and
+1440 (a scale variable); r4 clean on the-aisle. 6 code lines plus the withdrawal: ACCEPTED on the lead's diff read. MERGED F2 into the web:
+8aa4b9e (wm11 all EXIT 0). Deployed to Vercel production. All walk findings now closed, withdrawn to the sweep list, or with the owner
+(B1 a test payment, L1 the style lab, L11 friends' photos and words).

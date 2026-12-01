@@ -529,3 +529,9 @@ merged 77306d7; contracts synced to the web. m60: all EXIT 0, 1,813 of 1,813; wm
 Owner reported: (1) the first platform wish took number 0001 (the sequence starts at 1 on a fresh database; the owner's own first wish, made
 outside the platform, is 0001); past 9999 the number simply grows to 5 digits. (2) The video failed: the worker's log says page.goto
 net::ERR_PROXY_CONNECTION_FAILED at the render page on Railway; and the wish page did not show the making or the failure until pressed again.
+
+### 2026-12-02 · second chat · ccr-91b3ed11-fx445c
+Did: E2 handed back (web e2 448de32: public/email lockup PNGs from Brand.tsx and their script; API e2 584762c: the layout shows the real lockup
+from PUBLIC_SITE_URL/email/lockup.png, the site's paper, card and copper). The lead looked at the sheets: thin Arial headline (the site uses
+Bebas Neue), the code said three times, the lockup in a white box when darkened. Started P-E2 (round 1). Sheets sent to the owner for a look.
+Running: VX1 (builder); P-E2 (patch).

@@ -404,7 +404,8 @@ export class RenderJobsService implements OnModuleInit {
       return "done";
     } catch (e) {
       const reason = e instanceof Error ? e.message : String(e);
-      this.log.warn(`render ${jobId} failed: ${reason}`);
+      const stage = (e as { stage?: unknown } | null)?.stage;
+      this.log.warn(`render ${jobId} failed${typeof stage === "string" ? ` while ${stage}` : ""}: ${reason}`);
       await this.db.renderJob.updateMany({ where: mine, data: { status: "failed", losses: { increment: 1 }, failureWords: failedWords(reason), tookMs: Math.round(performance.now() - began) } });
       return "failed";
     } finally {

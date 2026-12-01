@@ -469,3 +469,8 @@ Did: VERIFY-F3: one MEDIUM (sayOnce ate any repeated capitalised word); P-F3 (95
 name at a line start) ACCEPTED on the lead's diff read. MERGED F3: 5c164a9 (m58: all EXIT 0; 1,802 of 1,802). Deployed to Railway (api, worker).
 F1 handed back (f1 5e498a5): M2, M3, M7, M8, L2, L3, L6, L9 dialog; w5-maker2 and w6-maker3 now fail (old expectations). Started VERIFY-F1.
 Running: VERIFY-F1 (verifier).
+
+### 2026-12-01 · second chat · ccr-91b3ed11-fx445c
+Did: VERIFY-F1: FIX FIRST (M2 still creates then soft-deletes: 5 empty visits leave 5 under Deleted, and leaving an untouched draft removes it,
+which breaks p-w5, w5-maker2, w5b; L6 puts the first name in /welcome?name=; M3, M7, M8, L2, L9 closed). Ruling WL1. Started P-F1 (round 1).
+Running: P-F1 (patch).

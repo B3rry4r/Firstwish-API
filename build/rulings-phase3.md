@@ -1417,3 +1417,6 @@ HG1 (give race) Two staff giving one Concierge order: the code is right (overlap
   override): every email goes out as a Firstwish-styled HTML message around the staff-edited wording (the wording and subjects stay the
   catalog's), with its plain-text part kept; the sender shows the name "Firstwish" (MAIL_FROM_NAME, default Firstwish) before the bare
   MAIL_FROM address.
+- WL1 (1 Dec, the lead, second chat, on VERIFY-F1; Default (lead), owner may override): a person's name is never put in a page address (history,
+  screenshots, the Referer); the welcome step may show an empty name after a reload. The site sends Referrer-Policy strict-origin-when-cross-origin.
+  A new wish is created on the server only at the person's first real input; an untouched visit leaves nothing, not even under Deleted.

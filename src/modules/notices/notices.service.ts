@@ -7,6 +7,7 @@ import type { Env } from "../../common/env/env";
 import { normaliseEmail } from "../../common/normalise/email";
 import { Clock } from "../../common/ports/clock.port";
 import { EmailPort } from "../../common/ports/email.port";
+import { renderEmailHtml } from "./email-layout";
 import { IdGenerator } from "../../common/ports/ids.port";
 import { isPortTimeout } from "../../common/ports/time-limit";
 import { isTimeZone } from "../../common/time/time";
@@ -260,7 +261,8 @@ export class NoticesService implements OnModuleInit {
     }
 
     try {
-      const sent = await this.email.send({ to, subject, text, idempotencyKey: `delivery:${row.id}`, template: key, ...(vars.replyTo ? { replyTo: vars.replyTo } : {}) });
+      const html = renderEmailHtml({ template: key, subject, text, data: vars.data });
+      const sent = await this.email.send({ to, subject, text, html, idempotencyKey: `delivery:${row.id}`, template: key, ...(vars.replyTo ? { replyTo: vars.replyTo } : {}) });
       return this.settle(row.id, key, "delivered", null, sent.id);
     } catch (e) {
       const { forGood, reason } = classify(e);

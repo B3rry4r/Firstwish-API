@@ -74,7 +74,7 @@ describe("real adapters send the provider's request shape (fake fetch, local hos
     f.restore();
     expect(r.id).toBe("em_1");
     expect((f.calls[0].init.headers as Record<string, string>)["idempotency-key"]).toBe("k1");
-    expect(JSON.parse(f.calls[0].init.body as string)).toMatchObject({ from: "wishes@example.test", to: ["ada@example.com"] });
+    expect(JSON.parse(f.calls[0].init.body as string)).toMatchObject({ from: "\"Firstwish\" <wishes@example.test>", to: ["ada@example.com"] });
   });
 
   it("anthropic sends the model from config and joins the text blocks", async () => {

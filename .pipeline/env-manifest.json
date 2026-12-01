@@ -354,6 +354,13 @@
       "refusesStartInProduction": "yes"
     },
     {
+      "name": "MAIL_FROM_NAME",
+      "introducedBy": "messages-email",
+      "purpose": "ME1: the name shown before MAIL_FROM on every email",
+      "secret": false,
+      "refusesStartInProduction": "no"
+    },
+    {
       "name": "NODE_ENV",
       "introducedBy": "api-0",
       "purpose": "process mode: development, test or production",

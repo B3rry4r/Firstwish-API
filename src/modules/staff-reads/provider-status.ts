@@ -118,7 +118,12 @@ export class ProviderStatus {
     const answers = await Promise.all(names.map(async (n) => ({ n, a: await this.ping(n) })));
     if (this.env.PROVIDERS !== "live" || answers.some((x) => x.a.state === "stand-in")) return { connected: false, line: "Running on stand-ins, so nothing real has been called." };
     const bad = answers.filter((x): x is { n: PortName; a: Extract<PortPing, { state: "error" }> } => x.a.state === "error");
-    if (bad.length) return { connected: false, line: `The provider did not answer a check just now. ${bad.map((x) => `${names.length > 1 ? `${LABEL[x.n]}: ` : ""}${x.a.error}`).join(" ")}` };
+    if (bad.length && names.length > 1) {
+      // F3 H2: a line made of several parts says which part failed and which answered (the bucket answered; the voice and video cleaner was the part missing)
+      const good = answers.filter((x) => x.a.state === "ok").map((x) => LABEL[x.n]);
+      return { connected: false, line: `Not every part passed a check just now. ${bad.map((x) => `${LABEL[x.n]}: ${x.a.error}`).join(" ")}${good.length ? ` Passed: ${good.join(", ")}.` : ""}` };
+    }
+    if (bad.length) return { connected: false, line: `The provider did not answer a check just now. ${bad.map((x) => x.a.error).join(" ")}` };
     return { connected: true, line: "The provider answered a check just now." };
   }
 }

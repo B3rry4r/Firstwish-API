@@ -920,6 +920,7 @@ export class WishesService {
       if (!at) throw AppError.validation({ opensAt: "Use a date and time, for example 2027-02-14T09:00." });
     } else if (at) at = this.moveZone(at, w.timeZone, zone);
     if (!at) throw AppError.validation({ opensAt: "Choose when it opens, or open it now." });
+    if (at.getTime() < now.getTime()) throw AppError.validation({ opensAt: "That time has already passed. Choose a time from now on." });
     if (at.getTime() < now.getTime() + MINUTE) throw AppError.validation({ opensAt: "The open time must be at least a minute from now." });
     const limit = new Date(now);
     limit.setUTCFullYear(limit.getUTCFullYear() + MAX_YEARS_AHEAD);

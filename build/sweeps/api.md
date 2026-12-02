@@ -173,3 +173,4 @@
 - IK6m: about 2,300 org.chromium.Chromium.* folders had piled up in /tmp on the build machine (from recorder runs, Playwright sweeps or both) and slowed Chromium's start until r5 M2 timed out. Check whether one render leaves such a folder; if so, the leftovers sweep (render-leftovers.ts) removes it.
 - WEB-10D request: the server sends `variants` only on Wish.pictures and PublicWishView.files: the Vault, a reveal and staff reads still hand out full copies (an additive registry reopen, its own task).
 - WL2 L12: signed-out pages call /v1/auth/refresh and log a 401 in the browser console; the refresh cookie is httpOnly with no readable hint. A small readable "has a session" cookie (no secret) set and cleared with the refresh cookie would let the web skip the call.
+- VX1 verify LOW: a stopped worker's failure words read "render aborted" with no stage (chromium-video-renderer.ts:962-964); the stage is named only for real failures.

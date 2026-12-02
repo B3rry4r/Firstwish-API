@@ -131,3 +131,4 @@
 - V1 verify: v1-video.mjs's header (lines 3-5) says "no RENDER_ADAPTER" for the no-recorder case, but under PROVIDERS=standin that binds the stand-in maker (video-binding.ts:17); the case needs RENDER_ADAPTER=chromium with no RENDER_WEB_ORIGIN. Weak checks: "4 making: no side scroll" asserts nothing; the 14.57 s length is printed, not asserted; the other-account text is read after a swallowed goto error; startWorker hardcodes ports 5322/5323 (line 37).
 - V1 verify INFO: the video download address is a bearer link for its 10 minutes (anyone holding it can fetch it; owner-only holds at issuing), as IK4a set it.
 - WL3 L7: missing wish, gather and reveal links answer 200 with the "no link" page (soft 404). A real 404 needs a server answer that does not spend the link read's rate limit.
+- VX1 verify LOW: the wish page's "Take it as a video" row has no hover change (page.tsx:317, .fl-rows); W24 gave it focus-visible only. v1-video.mjs counts it as its one FAIL.

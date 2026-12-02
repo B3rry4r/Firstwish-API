@@ -47,6 +47,15 @@ describe("ME1 email html", () => {
     const bare = renderEmailHtml({ template: "sealed", subject: "s", text: "Hi", data: {} });
     expect(bare).not.toContain(`class="fw-det"`);
   });
+  it("E3 patch: money reads in the site's form, and a details row already said in the body is left out", () => {
+    const text = "We received your payment of NGN 12,500.00.\n\nOne wish\n\nReference: R9";
+    const said = renderEmailHtml({ template: "receipt", subject: "s", text, data: { amount: "NGN 12,500.00", items: "One wish", reference: "R9" } });
+    expect(said).not.toContain(`class="fw-det"`);
+    expect(said).toContain("payment of ₦12,500.");
+    const apart = renderEmailHtml({ template: "refund", subject: "s", text: "Hi", data: { amount: "NGN 1,500.50", reference: "R9" } });
+    expect(apart).toContain(">₦1,500.50</td>");
+    expect(apart).not.toContain("NGN");
+  });
   it("the lockup comes from the configured site address", () => {
     const html = renderEmailHtml({ template: "sealed", subject: "s", text: "x", data: {}, siteUrl: "https://site.example/" });
     expect(html).toContain('src="https://site.example/email/lockup.png"');

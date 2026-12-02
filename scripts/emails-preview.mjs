@@ -22,7 +22,7 @@ const tmp = mkdtempSync(join(tmpdir(), "fw-emails-"));
 const SAMPLE = {
   name: "Ada", for: "Tunde", date: "14 March 2031", link: "https://firstwish.example/w/tunde-30-abc123", code: "482 915", business: "Lagos Light Studio",
   allowed: "3", used: "5", last4: "4821", bank: "Example Bank", count: "4", subject: "Your question about a wish", text: "Thank you for writing in. We have fixed it, and you can try again now.",
-  amount: "NGN 12,500", items: "One wish with a video, kept for 1 year", reference: "FW-20310314-7Q2K",
+  amount: "NGN 12,500.00", items: "One wish with a video, kept for 1 year", reference: "FW-20310314-7Q2K",
 };
 try {
   execFileSync(join(ROOT, "node_modules/.bin/tsc"), [

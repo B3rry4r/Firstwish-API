@@ -122,21 +122,20 @@ const LOCKUP = { path: "/email/lockup.png", darkPath: "/email/lockup-dark.png", 
 const FALLBACK_SITE = "https://firstwish.moxnafrica.com";
 
 /** E3: the line under each headline, in the brand's voice (layout copy, like the titles; the wording of the message stays the catalog's). */
-const HERO_LINES: Record<TemplateKey, string> = {
+const HERO_LINES: Partial<Record<TemplateKey, string>> = {
   sealed: "Locked in, safe, and waiting for its day.",
-  opens: "The day has come. Share it your way.",
-  opened: "They have seen what you made for them.",
-  resting: "Pick a keep and it stays where it is.",
+  opens: "Sealed for exactly this moment.",
+  opened: "The moment you made it for.",
+  resting: "Nothing is lost yet.",
   code: "One step, and you are in.",
   invite: "Your place on the team is ready.",
   "login-invite": "A business has made room for you.",
   "logins-over": "A quick look at who has a login.",
   "bank-changed": "A change to your payouts, for your records.",
   support: "We read what you wrote. Here is our answer.",
-  "concierge-delivered": "Made for you, and ready now.",
-  reveal: "Open them whenever you like.",
-  receipt: "Thank you. Your payment went through.",
-  refund: "Your money is on its way back.",
+  reveal: "Made with you in mind.",
+  receipt: "Keep this for your records.",
+  refund: "Nothing more for you to do.",
 };
 
 /** E3: the words on the main button. */
@@ -145,6 +144,11 @@ const BUTTONS: Partial<Record<TemplateKey, string>> = { opens: "See the wish", r
 /** The templates that carry a picture, made from the site's own imagery (web: public/email/hero-<key>.png, 1200 x 440 shown at 600 x 220). */
 const HERO_KEYS: readonly TemplateKey[] = ["sealed", "opens", "opened", "resting", "reveal", "concierge-delivered", "invite", "login-invite"];
 const HERO = { width: 600, height: 220 } as const;
+
+/** The site's own money form (lib/api.ts formatKobo): "NGN 12,500" or "NGN 12,500.00" is written "₦12,500"; a fraction of a naira stays ("₦1,500.50"). */
+export function siteMoney(v: string): string {
+  return v.replace(/\bNGN\s?(\d{1,3}(?:,\d{3})*|\d+)(?:\.(\d{2}))?/g, (_m, n: string, k?: string) => `₦${n}${k && k !== "00" ? `.${k}` : ""}`);
+}
 
 /** E3: the inbox preview line, from the notice's own data. */
 function preheader(t: TemplateKey, d: (k: string) => string | null): string {
@@ -162,13 +166,13 @@ function preheader(t: TemplateKey, d: (k: string) => string | null): string {
     case "support": return "Our reply to your message.";
     case "concierge-delivered": return `Your Concierge order is ready: ${v("count", "your items")} made for you.`;
     case "reveal": return `${v("business", "A business")} has sent you your photos.`;
-    case "receipt": return `We received your payment${d("amount") ? ` of ${d("amount")}` : ""}. Reference ${v("reference", "inside")}.`;
-    case "refund": return `Your refund${d("amount") ? ` of ${d("amount")}` : ""} is on its way back.`;
+    case "receipt": return `We received your payment${d("amount") ? ` of ${siteMoney(d("amount") as string)}` : ""}. Reference ${v("reference", "inside")}.`;
+    case "refund": return `Your refund${d("amount") ? ` of ${siteMoney(d("amount") as string)}` : ""} is on its way back.`;
   }
 }
 
 /** E3: the facts of a notice, from its own data only; a fact with no value is left out. */
-function facts(t: TemplateKey, d: (k: string) => string | null): [string, string][] {
+function facts(t: TemplateKey, d: (k: string) => string | null, body: string): [string, string][] {
   const rows: [string, string | null][] = (() => {
     switch (t) {
       case "sealed": return [["For", d("for")], ["Opens on", d("date")]];
@@ -187,7 +191,8 @@ function facts(t: TemplateKey, d: (k: string) => string | null): [string, string
       case "refund": return [["Amount", d("amount")], ["Reference", d("reference")]];
     }
   })();
-  return rows.filter((r): r is [string, string] => !!r[1]);
+  const said = (v: string) => new RegExp(`(^|[^\\p{L}\\p{N}])${v.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}($|[^\\p{L}\\p{N}])`, "iu").test(body);
+  return rows.filter((r): r is [string, string] => !!r[1] && !said(r[1])).map(([k, v]) => [k, siteMoney(v)]);
 }
 
 function detailsBlock(rows: [string, string][]): string {
@@ -214,7 +219,7 @@ export function renderEmailHtml(input: EmailLayoutInput): string {
   const imgStyle = `border:0;outline:none;text-decoration:none;width:${LOCKUP.width}px;height:${LOCKUP.height}px;font-family:Georgia,'Times New Roman',serif;font-size:26px;line-height:30px;color:${C.ink};`;
   const lockup = `<img class="fw-lt" src="${escapeHtml(site + LOCKUP.path)}" width="${LOCKUP.width}" height="${LOCKUP.height}" alt="firstwish" style="display:block;${imgStyle}"><!--[if !mso]><!--><img class="fw-dk" src="${escapeHtml(site + LOCKUP.darkPath)}" width="${LOCKUP.width}" height="${LOCKUP.height}" alt="" style="display:none;max-height:0;overflow:hidden;${imgStyle}"><!--<![endif]-->`;
   const title = spec ? TITLES[input.template] : input.subject;
-  const heroLine = spec ? HERO_LINES[input.template] : "";
+  const heroLine = spec ? (HERO_LINES[input.template] ?? "") : "";
   const label = BUTTONS[input.template] ?? "Open it";
   const hero = spec && HERO_KEYS.includes(input.template)
     ? `<tr><td class="fw-card" bgcolor="${C.card}" style="background-color:${C.card};border-left:1px solid ${C.line};border-right:1px solid ${C.line};padding:0;line-height:0;font-size:0;"><img src="${escapeHtml(`${site}/email/hero-${input.template}.png`)}" width="${HERO.width}" height="${HERO.height}" alt="A portrait from a Firstwish wish" style="display:block;border:0;width:100%;max-width:${HERO.width}px;height:auto;"></td></tr>`
@@ -233,7 +238,7 @@ export function renderEmailHtml(input: EmailLayoutInput): string {
 <tr><td class="fw-card fw-pad" bgcolor="${C.page}" style="background-color:${C.page};border:1px solid ${C.line};border-bottom:3px solid ${C.accent};border-radius:3px 3px 0 0;padding:18px 24px 14px 24px;"><a href="${escapeHtml(site)}" style="text-decoration:none;color:${C.ink};">${lockup}</a></td></tr>
 ${hero}<tr><td class="fw-card fw-pad" bgcolor="${C.card}" style="background-color:${C.card};border:1px solid ${C.line};border-top:0;border-radius:0 0 3px 3px;padding:30px 24px 18px 24px;">
 <h1 class="fw-h" style="margin:0 0 8px 0;font-family:${DISPLAY};font-size:44px;line-height:42px;letter-spacing:1px;font-weight:400;text-transform:uppercase;color:${C.ink};">${escapeHtml(title)}</h1>
-${heroLine ? `<p class="fw-muted" style="margin:0 0 24px 0;font-family:${SANS};font-size:17px;line-height:26px;color:${C.muted};">${escapeHtml(heroLine)}</p>` : ""}${code ? codeBlock(code) : ""}${bodyHtml(input.text, link, label)}${detailsBlock(spec ? facts(input.template, d) : [])}
+${heroLine ? `<p class="fw-muted" style="margin:0 0 24px 0;font-family:${SANS};font-size:17px;line-height:26px;color:${C.muted};">${escapeHtml(heroLine)}</p>` : ""}${code ? codeBlock(code) : ""}${bodyHtml(input.text, link, label)}${detailsBlock(spec ? facts(input.template, d, input.text) : [])}
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-top:1px solid ${C.line};"><tr><td class="fw-muted" style="padding:16px 0 4px 0;font-family:${SANS};font-size:14px;line-height:22px;color:${C.muted};">Need help? Write to us on our ${a(site + "/contact", "contact page")} and we will answer.</td></tr></table>
 </td></tr>
 <tr><td align="center" class="fw-muted" style="padding:26px 8px 0 8px;font-family:${SANS};font-size:12.5px;line-height:20px;color:${C.muted};">

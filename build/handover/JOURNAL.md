@@ -579,3 +579,9 @@ Waiting on the owner: the emails' yes (e2 branches verified MERGE), the renumber
 ### 2026-12-03 · second chat · ccr-91b3ed11-fx445c
 Owner: yes to the emails; keep Signed separate, but the website shows it as if it were another tier; find a way to reach Railway's database.
 Did: MERGED E2 and E3: API 37c8075, web e40f596 (m62 all EXIT 0; wm16 all EXIT 0). Deployed. Railway's own agent cannot run SQL either.
+
+### 2026-12-03 · second chat · ccr-91b3ed11-fx445c
+Did: W26 (Signed an add-on on /creators, not a ticket) and P-W26 (c7564e7: "Become a Creator"; tickets and the Studio sheet share
+lib/plan-gives.ts; the heading's "cut" was its slide-in). VERIFY-W26: MERGE (0 new console errors on the built site). MERGED W26 into the web
+(wm17 all EXIT 0). Deployed. One cosmetic row to the sweep list.
+Waiting on the owner: the renumber (switch out of auto mode for a temporary Railway SSH key, or run the SQL in Railway's query window).

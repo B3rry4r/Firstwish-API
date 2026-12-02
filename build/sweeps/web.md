@@ -132,3 +132,4 @@
 - V1 verify INFO: the video download address is a bearer link for its 10 minutes (anyone holding it can fetch it; owner-only holds at issuing), as IK4a set it.
 - WL3 L7: missing wish, gather and reveal links answer 200 with the "no link" page (soft 404). A real 404 needs a server answer that does not spend the link read's rate limit.
 - VX1 verify LOW: the wish page's "Take it as a video" row has no hover change (page.tsx:317, .fl-rows); W24 gave it focus-visible only. v1-video.mjs counts it as its one FAIL.
+- W26 verify (cosmetic): at 1440 the two creator tickets sit left with the right half empty, and the Creator button sits lower than Open's (4 list items against 3).

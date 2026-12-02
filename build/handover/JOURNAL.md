@@ -543,3 +543,9 @@ cause chromium-video-renderer.ts:683, `MAP * ~NOTFOUND` made Chromium 150+ resol
 EXCLUDEs 127.0.0.1 and localhost; failures logged with their stage; the wish page watches the video while asked or rendering. Proven with
 Playwright's Chromium 158 (Debian's build could not be installed here). Started VERIFY-VX1 (T2).
 Running: VERIFY-VX1 (verifier).
+
+### 2026-12-02 · second chat · ccr-91b3ed11-fx445c
+Did: VERIFY-VX1: MERGE (egress holds: 127.0.0.1, localhost, [::1], the metadata address and localhost.<x> all refused by the proxy; the old
+rules reproduce ERR_PROXY_CONNECTION_FAILED; house and Studio done end to end; a failure shows on the page 0.9 to 1.0 s after the server
+knows). Two lows to the sweep lists. MERGED VX1: API 60f2fe2, web ecd67f6 (m61 all EXIT 0, 1,816 of 1,816; wm14 all EXIT 0). Deployed.
+Waiting: E2 (emails) for the owner's yes; the owner's word on the next wish number.

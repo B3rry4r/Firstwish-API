@@ -364,6 +364,16 @@ export class EgressProxy {
   }
 }
 
+/**
+ * Chromium's own name rules: every name is "not found" except the allowed hosts. The proxy's own address (127.0.0.1) MUST be excluded too: newer Chromium (about
+ * 150 on, Debian's package and Playwright's alike) resolves the proxy's address through these rules, so a bare `MAP *` made every page fail with
+ * net::ERR_PROXY_CONNECTION_FAILED (the live failure of the first video).
+ */
+export function chromiumHostRules(allowed: readonly string[]): string {
+  const names = allowed.filter((a) => !a.startsWith("*.")).map((a) => a.replace(/:\d+$/, ""));
+  return `MAP * ~NOTFOUND , ${[...names, "127.0.0.1", "localhost"].map((n) => `EXCLUDE ${n}`).join(" , ")}`;
+}
+
 /** Words for a clock that is wrong; the render stops before any recording. */
 const drift = (what: string): Error => new Error(`clock drift: ${what}`);
 
@@ -610,6 +620,8 @@ export class ChromiumVideoRenderer extends VideoRenderer {
     const procs = new Set<ChildProcess>();
     let chromiumPid = 0;
     let stopped = false;
+    /* the step the render is in, named in the failure words (no token, no address) */
+    let stage = "reading the clock script";
     /* R6 (leftovers): each child's id and start time go into the work folder, so a worker that finds the folder after its owner died can stop a browser or encoder that is still the same process */
     const kids: { kind: string; pid: number; start: number }[] = [];
     const writeKids = (): void => {
@@ -679,8 +691,9 @@ export class ChromiumVideoRenderer extends VideoRenderer {
 
       /* Chromium: launched by the driver over a private pipe (--remote-debugging-pipe): no debugging port exists, the page's address is known to this process only,
          and when this process dies the pipe closes and the browser ends with it. All its traffic goes through our own proxy, which asks for this render's secret. */
+      stage = "starting the browser";
       const proxyPort = await proxy.start();
-      const hostRules = `MAP * ~NOTFOUND , ${allowed.filter((a) => !a.startsWith("*.")).map((a) => `EXCLUDE ${a.replace(/:\d+$/, "")}`).join(" , ")}`;
+      const hostRules = chromiumHostRules(allowed);
       const args = [
         "--no-first-run", "--disable-extensions", "--disable-sync", "--disable-default-apps", "--disable-domain-reliability", "--metrics-recording-only",
         "--safebrowsing-disable-auto-update", "--disable-component-update", "--force-color-profile=srgb",
@@ -785,8 +798,10 @@ export class ChromiumVideoRenderer extends VideoRenderer {
         if (failures.length) throw new Error(failures[0]);
       };
 
+      stage = "opening the wish page";
       await early(page.goto(pageUrl, { waitUntil: "domcontentloaded", timeout: 90_000 }));
       loaded = true;
+      stage = "waiting for the page to be ready";
       const readyBegan = performance.now();
       /* a picture, font, style sheet or clip that stays unfinished past the limit fails the render in words (M4): never a video without it */
       page.on("request", (r: PwRequestLike) => {
@@ -823,6 +838,7 @@ export class ChromiumVideoRenderer extends VideoRenderer {
 
       /* the frame loop: one stepped tick, one capture, one write to the scene's own encoder */
       const dt = 1000 / this.o.fps;
+      stage = "recording the scenes";
       const cap = Math.max(240, input.seconds * 3) * this.o.fps;
       const segs: Segment[] = [];
       const closing: Promise<void>[] = [];
@@ -919,6 +935,7 @@ export class ChromiumVideoRenderer extends VideoRenderer {
       const keep = chooseScenes(names, segs.map((s) => s.frames), input.seconds * this.o.fps);
       stats.scenes = names.map((name, i) => ({ name, frames: (segs[i]).frames, kept: keep[i] }));
       stats.keptFrames = stats.scenes.filter((s) => s.kept).reduce((a, s) => a + s.frames, 0);
+      stage = "joining the scenes";
       const listFile = join(work, "list.txt");
       writeFileSync(listFile, segs.map((s, i) => (keep[i] ? `file '${s.path}'\n` : "")).join(""));
       await this.runFfmpeg(onChild, ["-f", "concat", "-safe", "0", "-i", listFile, "-c", "copy", "-an", "-movflags", "+faststart", "-f", "mp4", finalPath], procs, mask, check);
@@ -943,11 +960,11 @@ export class ChromiumVideoRenderer extends VideoRenderer {
       const aborted = stopped || signal?.aborted || e instanceof RenderStop;
       if (!aborted && !failures.length) await sleep(200);
       const raw = failures[0] ?? (e instanceof Error ? e.message : String(e));
-      const words = aborted ? "render aborted" : /Execution context was destroyed|frame was detached/i.test(raw) ? "the render page navigated away" : plainWords(mask(raw)).slice(0, 400);
-      this.log.warn(`render ${jobId} failed: ${words}`);
+      const said = /Execution context was destroyed|frame was detached/i.test(raw) ? "the render page navigated away" : plainWords(mask(raw)).slice(0, 400);
+      const words = aborted ? "render aborted" : said;
+      this.log.warn(`render ${jobId} failed${aborted ? "" : ` while ${stage}`}: ${words}`);
       /* no `cause`: the original error may hold the token; only the masked words travel */
-      // eslint-disable-next-line preserve-caught-error
-      throw new Error(words);
+      throw Object.assign(new Error(words), aborted ? {} : { stage });
     } finally {
       signal?.removeEventListener("abort", onAbort);
       proxy.close();
@@ -1044,6 +1061,10 @@ interface Segment {
 export function plainWords(raw: string): string {
   if (/\b(EPIPE|ERR_STREAM_DESTROYED|ERR_STREAM_WRITE_AFTER_END|write after end)\b/.test(raw)) return "ffmpeg stopped taking frames";
   if (/Target (page|closed)|(browser|context|page) has been closed|browser has disconnected|Connection closed/i.test(raw)) return "Chromium stopped";
+  const net = /net::(ERR_[A-Z_]+)/.exec(raw)?.[1];
+  if (net === "ERR_PROXY_CONNECTION_FAILED") return "the browser could not reach the render's own proxy (ERR_PROXY_CONNECTION_FAILED)";
+  if (net === "ERR_NAME_NOT_RESOLVED") return "the wish page's address was not found (ERR_NAME_NOT_RESOLVED)";
+  if (net) return `the wish page could not be opened (${net})`;
   return raw;
 }
 export function chooseScenes(names: readonly string[], frames: readonly number[], limitFrames: number): boolean[] {

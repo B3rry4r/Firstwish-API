@@ -585,3 +585,11 @@ Did: W26 (Signed an add-on on /creators, not a ticket) and P-W26 (c7564e7: "Beco
 lib/plan-gives.ts; the heading's "cut" was its slide-in). VERIFY-W26: MERGE (0 new console errors on the built site). MERGED W26 into the web
 (wm17 all EXIT 0). Deployed. One cosmetic row to the sweep list.
 Waiting on the owner: the renumber (switch out of auto mode for a temporary Railway SSH key, or run the SQL in Railway's query window).
+
+### 2026-12-03 · second chat · ccr-91b3ed11-fx445c
+Did: the renumber (owner asked; auto mode switched off by the owner). A temporary SSH key was registered on the owner's workspace and removed
+at once (this machine cannot reach port 22; the key is deleted here too). Done instead by a guarded one-off in the api's pre-deploy step
+(runs only while a platform wish holds 0001; plain-number wishes only, house wishes "FW-HOUSE-*" untouched; one transaction): first try
+failed on the house numbers and rolled back; the second gave wish numbers ["0001"] -> ["0002"], client_wish and published_wish copied, the
+sequence next 3. The pre-deploy step is back to `npm run migrate && npm run seed`. Note: a Railway "redeploy" keeps the old deployment's
+settings; serviceInstanceDeployV2 (or a new upload) takes the current ones.

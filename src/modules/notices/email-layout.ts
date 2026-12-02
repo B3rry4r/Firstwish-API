@@ -3,12 +3,34 @@ import { TEMPLATES, type TemplateKey } from "./catalog";
 /**
  * ME1: the HTML part of every email. One shared layout around the staff-edited wording (the wording and subjects stay the catalog's and the
  * database's). Inline styles and tables only, 600 px wide at most, readable at 320 px. Every colour is set on the element that uses it, with a
- * light background of its own, so a mail app that darkens the message keeps the words readable. No remote image: the wordmark is text.
- * Colours and fonts follow the web app (styles/site.css: copper accent, light paper, Bebas Neue first).
+ * light background of its own, so a mail app that darkens the message keeps the words readable. E2 (ME2): the one picture is the real Firstwish
+ * lockup (the seal mark and the lowercase "firstwish" with a flame for the i's dot), a PNG the website serves at /email/lockup.png, with width,
+ * height and alt text for mail apps that block images. Colours, type and shape follow the live site (styles/cinema.css and site.css: warm paper
+ * ground, white cards with a hairline, 3 px corners, copper accent, Bebas Neue headline and button, Inter body).
  */
-const C = { page: "#f5f2ec", card: "#ffffff", ink: "#111111", muted: "#5d5850", line: "#ddd6cb", accent: "#c8693a", accentText: "#87510f", codeBg: "#f5f2ec" } as const;
-const SANS = "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
-const DISPLAY = "'Bebas Neue','Oswald',Impact,'Arial Narrow',Arial,sans-serif";
+const C = { page: "#f5f2ec", card: "#ffffff", ink: "#111111", muted: "#5d5850", line: "#ddd6cb", line2: "#b8afa2", accent: "#c8693a", accentText: "#87510f", codeBg: "#f5f2ec" } as const;
+const SANS = "Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
+const DISPLAY = "'Bebas Neue','Oswald',Impact,'Helvetica Neue Condensed','Arial Narrow',sans-serif";
+const FONTS_URL = "https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;600&display=swap";
+const DARK = { page: "#000000", card: "#111111", ink: "#f5f5f5", muted: "#a8a39a", line: "#2e2e2e", code: "#1c1c1c", link: "#e9a27c" } as const;
+
+/** E2: a short title for the headline of each email: what the email is, never the subject (a subject can carry data such as the code). */
+const TITLES: Record<TemplateKey, string> = {
+  sealed: "Your wish is sealed",
+  opens: "Your wish opens today",
+  opened: "Your wish was opened",
+  resting: "A wish is close to resting",
+  code: "Your sign-in code",
+  "concierge-delivered": "Your order is delivered",
+  invite: "Join the Firstwish team",
+  "login-invite": "You have a new login",
+  "logins-over": "More logins than your plan",
+  "bank-changed": "Your payout bank changed",
+  support: "A reply from Firstwish",
+  reveal: "Your photos are ready",
+  receipt: "Your receipt",
+  refund: "Your refund",
+};
 const MONO = "'SFMono-Regular',Menlo,Consolas,'Liberation Mono',monospace";
 
 /** Text made safe for HTML text and attribute values. */
@@ -43,46 +65,47 @@ function linkify(raw: string): string {
     const url = m[0].replace(/[.,;:!?)]+$/, "");
     const at = m.index ?? 0;
     out += escapeHtml(raw.slice(last, at));
-    out += `<a href="${escapeHtml(url)}" style="color:${C.accentText};text-decoration:underline;word-break:break-all;">${escapeHtml(url)}</a>`;
+    out += `<a class="fw-a" href="${escapeHtml(url)}" style="color:${C.accentText};text-decoration:underline;word-break:break-all;">${escapeHtml(url)}</a>`;
     last = at + url.length;
   }
   return out + escapeHtml(raw.slice(last));
 }
 
-function button(url: string): string {
+function button(url: string, label: string): string {
   const u = escapeHtml(url);
-  return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:6px 0 18px 0;"><tr><td bgcolor="${C.accent}" style="background-color:${C.accent};border-radius:8px;"><a href="${u}" style="display:inline-block;padding:14px 26px;font-family:${SANS};font-size:16px;line-height:20px;font-weight:700;color:#ffffff;background-color:${C.accent};text-decoration:none;border-radius:8px;">Open it</a></td></tr></table>`;
+  return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="width:100%;margin:8px 0 12px 0;"><tr><td align="center" bgcolor="${C.accent}" style="background-color:${C.accent};border-radius:3px;"><a href="${u}" style="display:block;padding:17px 20px 14px 20px;font-family:${DISPLAY};font-size:24px;line-height:26px;letter-spacing:2px;font-weight:400;text-transform:uppercase;color:#ffffff;background-color:${C.accent};text-decoration:none;border-radius:3px;">${escapeHtml(label)}</a></td></tr></table><p class="fw-muted" style="margin:0 0 22px 0;font-family:${SANS};font-size:13px;line-height:20px;color:${C.muted};">If the button does not work, copy this link into your browser:<br>${linkify(url)}</p>`;
 }
 
 function codeBlock(code: string): string {
-  return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="margin:0 0 20px 0;"><tr><td align="center" bgcolor="${C.codeBg}" style="background-color:${C.codeBg};border:1px solid ${C.line};border-radius:10px;padding:18px 8px;font-family:${MONO};font-size:34px;line-height:40px;font-weight:700;letter-spacing:6px;color:${C.ink};">${escapeHtml(code)}</td></tr></table>`;
+  return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="margin:0 0 20px 0;"><tr><td class="fw-code" align="center" bgcolor="${C.codeBg}" style="background-color:${C.codeBg};border:1px solid ${C.line2};border-radius:3px;padding:18px 8px;font-family:${MONO};font-size:34px;line-height:40px;font-weight:700;letter-spacing:6px;color:${C.ink};">${escapeHtml(code)}</td></tr></table>`;
 }
 
 const P = `margin:0 0 16px 0;font-family:${SANS};font-size:16px;line-height:24px;color:${C.ink};`;
 
 /** The filled wording as paragraphs: a blank line starts a new one, a single line break stays a break, a line that is only a link becomes a button. */
-function bodyHtml(text: string, link: string | null): string {
+function bodyHtml(text: string, link: string | null, label: string): string {
   const out: string[] = [];
   let buttoned = false;
   for (const para of text.replace(/\r\n?/g, "\n").trim().split(/\n{2,}/)) {
     let buf: string[] = [];
     const flush = () => {
-      if (buf.length) out.push(`<p style="${P}">${buf.map(linkify).join("<br>")}</p>`);
+      if (buf.length) out.push(`<p class="fw-p" style="${P}">${buf.map(linkify).join("<br>")}</p>`);
       buf = [];
     };
     for (const line of para.split("\n")) {
       const t = line.trim();
       if (link && t === link) {
         flush();
-        out.push(button(link));
+        out.push(button(link, label));
         buttoned = true;
       } else buf.push(line);
     }
     flush();
   }
-  if (link && !buttoned) out.push(button(link));
+  if (link && !buttoned) out.push(button(link, label));
   return out.join("");
 }
+
 
 export interface EmailLayoutInput {
   template: TemplateKey;
@@ -91,27 +114,146 @@ export interface EmailLayoutInput {
   text: string;
   /** The values the wording was filled from (a code and a link are picked out of it). */
   data: Record<string, unknown>;
+  /** PUBLIC_SITE_URL: the lockup, mark and hero pictures are read from `${siteUrl}/email/`, the footer links go to its pages. */
+  siteUrl?: string;
+}
+
+const LOCKUP = { path: "/email/lockup.png", darkPath: "/email/lockup-dark.png", width: 168, height: 45 } as const;
+const FALLBACK_SITE = "https://firstwish.moxnafrica.com";
+
+/** E3: the line under each headline, in the brand's voice (layout copy, like the titles; the wording of the message stays the catalog's). */
+const HERO_LINES: Partial<Record<TemplateKey, string>> = {
+  sealed: "Locked in, safe, and waiting for its day.",
+  opens: "Sealed for exactly this moment.",
+  opened: "The moment you made it for.",
+  resting: "Nothing is lost yet.",
+  code: "One step, and you are in.",
+  invite: "Your place on the team is ready.",
+  "login-invite": "A business has made room for you.",
+  "logins-over": "A quick look at who has a login.",
+  "bank-changed": "A change to your payouts, for your records.",
+  support: "We read what you wrote. Here is our answer.",
+  reveal: "Made with you in mind.",
+  receipt: "Keep this for your records.",
+  refund: "Nothing more for you to do.",
+};
+
+/** E3: the words on the main button. */
+const BUTTONS: Partial<Record<TemplateKey, string>> = { opens: "See the wish", resting: "Keep the wish", reveal: "See your photos" };
+
+/** The templates that carry a picture, made from the site's own imagery (web: public/email/hero-<key>.png, 1200 x 440 shown at 600 x 220). */
+const HERO_KEYS: readonly TemplateKey[] = ["sealed", "opens", "opened", "resting", "reveal", "concierge-delivered", "invite", "login-invite", "receipt", "refund"];
+const HERO = { width: 600, height: 220 } as const;
+
+/** The site's own money form (lib/api.ts formatKobo): "NGN 12,500" or "NGN 12,500.00" is written "₦12,500"; a fraction of a naira stays ("₦1,500.50"). */
+export function siteMoney(v: string): string {
+  return v.replace(/\bNGN\s?(\d{1,3}(?:,\d{3})*|\d+)(?:\.(\d{2}))?/g, (_m, n: string, k?: string) => `₦${n}${k && k !== "00" ? `.${k}` : ""}`);
+}
+
+/** E3: the inbox preview line, from the notice's own data. */
+function preheader(t: TemplateKey, d: (k: string) => string | null): string {
+  const v = (k: string, fallback: string) => d(k) ?? fallback;
+  switch (t) {
+    case "sealed": return `Your wish for ${v("for", "them")} is sealed${d("date") ? `. It opens on ${d("date")}.` : "."}`;
+    case "opens": return `Today is the day. Here is the link to ${v("for", "your")} wish.`;
+    case "opened": return `${v("for", "Someone")} just opened your wish.`;
+    case "resting": return `The wish for ${v("for", "them")} rests${d("date") ? ` on ${d("date")}` : " soon"}. Pick a keep to leave it live.`;
+    case "code": return "Your sign-in code. It works for 10 minutes.";
+    case "invite": return "You are invited to the Firstwish team. Your sign-in code works for 10 minutes.";
+    case "login-invite": return `${v("business", "A business")} has added you as a login on Firstwish.`;
+    case "logins-over": return `${v("business", "Your business")} has more logins than its plan. Nobody is removed.`;
+    case "bank-changed": return `Payouts now go to the account ending ${v("last4", "on file")}.`;
+    case "support": return "Our reply to your message.";
+    case "concierge-delivered": return `Your Concierge order is ready: ${v("count", "your items")} made for you.`;
+    case "reveal": return `${v("business", "A business")} has sent you your photos.`;
+    case "receipt": return `We received your payment${d("amount") ? ` of ${siteMoney(d("amount") as string)}` : ""}. Reference ${v("reference", "inside")}.`;
+    case "refund": return `Your refund${d("amount") ? ` of ${siteMoney(d("amount") as string)}` : ""} is on its way back.`;
+  }
+}
+
+/** E3: the facts of a notice, from its own data only; a fact with no value is left out. */
+function facts(t: TemplateKey, d: (k: string) => string | null, body: string): [string, string][] {
+  const rows: [string, string | null][] = (() => {
+    switch (t) {
+      case "sealed": return [["For", d("for")], ["Opens on", d("date")]];
+      case "opens": return [["For", d("for")], ["Opens", "Today"]];
+      case "opened": return [["Opened by", d("for")]];
+      case "resting": return [["For", d("for")], ["Rests on", d("date")]];
+      case "code": return [["Works for", "10 minutes"]];
+      case "invite": return [["Works for", "10 minutes"]];
+      case "login-invite": return [["Business", d("business")]];
+      case "logins-over": return [["Business", d("business")], ["Logins on your plan", d("allowed")], ["Logins in use", d("used")]];
+      case "bank-changed": return [["Bank", d("bank")], ["Account ending", d("last4")]];
+      case "support": return [["About", d("subject")]];
+      case "concierge-delivered": return [["Made for you", d("count")]];
+      case "reveal": return [["From", d("business")]];
+      case "receipt": return [["Paid for", d("items")], ["Reference", d("reference")], ["Date", d("when")], ["Paid with", d("method")]];
+      case "refund": return [["Reference", d("reference")], ["Date", d("when")]];
+    }
+  })();
+  const said = (v: string) => new RegExp(`(^|[^\\p{L}\\p{N}])${v.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}($|[^\\p{L}\\p{N}])`, "iu").test(body);
+  // A receipt and a refund state every fact in their table, even when the letter mentions it.
+  const keep = t === "receipt" || t === "refund";
+  return rows.filter((r): r is [string, string] => !!r[1] && (keep || !said(r[1]))).map(([k, v]) => [k, siteMoney(v)]);
+}
+
+/** The total line that closes a receipt or a refund table, from the notice's amount. */
+function totalRow(t: TemplateKey, d: (k: string) => string | null): [string, string] | null {
+  const a = d("amount");
+  return a && (t === "receipt" || t === "refund") ? [t === "receipt" ? "Total paid" : "Total refunded", siteMoney(a)] : null;
+}
+
+function detailsBlock(rows: [string, string][], total: [string, string] | null = null): string {
+  if (!rows.length && !total) return "";
+  const tr = [...rows.map(([k, v]) => [k, v, false] as const), ...(total ? [[total[0], total[1], true] as const] : [])]
+    .map(
+      ([k, v, big], i) =>
+        `<tr><td class="fw-muted" valign="top" style="padding:11px 12px 11px 16px;${i ? `border-top:1px solid ${C.line};` : ""}font-family:${SANS};${big ? `border-top:2px solid ${C.line2};` : ""}font-size:11px;line-height:18px;letter-spacing:1.4px;text-transform:uppercase;color:${C.muted};width:38%;">${escapeHtml(k)}</td><td class="fw-p" valign="top" style="padding:11px 16px 11px 0;${i ? `border-top:1px solid ${C.line};` : ""}font-family:${SANS};${big ? `border-top:2px solid ${C.line2};font-size:18px;line-height:24px;` : "font-size:15px;line-height:20px;"}font-weight:600;color:${C.ink};word-break:break-word;">${escapeHtml(v).replace(/\r?\n/g, "<br>")}</td></tr>`,
+    )
+    .join("");
+  return `<table role="presentation" class="fw-det" cellpadding="0" cellspacing="0" border="0" width="100%" bgcolor="${C.codeBg}" style="width:100%;margin:6px 0 22px 0;background-color:${C.codeBg};border:1px solid ${C.line};border-radius:3px;">${tr}</table>`;
 }
 
 /** The whole HTML document for one message. */
 export function renderEmailHtml(input: EmailLayoutInput): string {
   const spec = TEMPLATES[input.template];
-  const str = (v: unknown): string | null => (typeof v === "string" || typeof v === "number" ? String(v) : null);
-  const code = spec?.allowed.includes("code") ? str(input.data.code) : null;
-  const rawLink = str(input.data.link);
+  const str = (v: unknown): string | null => (typeof v === "string" || typeof v === "number" ? String(v).trim() || null : null);
+  const d = (k: string) => str(input.data[k]);
+  const code = spec?.allowed.includes("code") ? d("code") : null;
+  const rawLink = d("link");
   const link = rawLink && /^https?:\/\//i.test(rawLink) ? rawLink : null;
   const stop = spec?.mutable ? " You can turn this message off in your notice settings in the app." : spec ? " This one always goes out, so it cannot be turned off." : "";
+  const site = (input.siteUrl && /^https?:\/\//i.test(input.siteUrl) ? input.siteUrl : FALLBACK_SITE).replace(/\/+$/, "");
+  const imgStyle = `border:0;outline:none;text-decoration:none;width:${LOCKUP.width}px;height:${LOCKUP.height}px;font-family:Georgia,'Times New Roman',serif;font-size:26px;line-height:30px;color:${C.ink};`;
+  const lockup = `<img class="fw-lt" src="${escapeHtml(site + LOCKUP.path)}" width="${LOCKUP.width}" height="${LOCKUP.height}" alt="firstwish" style="display:block;${imgStyle}"><!--[if !mso]><!--><img class="fw-dk" src="${escapeHtml(site + LOCKUP.darkPath)}" width="${LOCKUP.width}" height="${LOCKUP.height}" alt="" style="display:none;max-height:0;overflow:hidden;${imgStyle}"><!--<![endif]-->`;
+  const title = spec ? TITLES[input.template] : input.subject;
+  const heroLine = spec ? (HERO_LINES[input.template] ?? "") : "";
+  const label = BUTTONS[input.template] ?? "Open it";
+  const hero = spec && HERO_KEYS.includes(input.template)
+    ? `<tr><td class="fw-card" bgcolor="${C.card}" style="background-color:${C.card};border-left:1px solid ${C.line};border-right:1px solid ${C.line};padding:0;line-height:0;font-size:0;"><img src="${escapeHtml(`${site}/email/hero-${input.template}.png`)}" width="${HERO.width}" height="${HERO.height}" alt="A portrait from a Firstwish wish" style="display:block;border:0;width:100%;max-width:${HERO.width}px;height:auto;"></td></tr>`
+    : "";
+  const dark = `@media (prefers-color-scheme: dark){body,.fw-page{background-color:${DARK.page} !important}.fw-card{background-color:${DARK.card} !important;border-color:${DARK.line} !important}.fw-h,.fw-p{color:${DARK.ink} !important}.fw-muted{color:${DARK.muted} !important}.fw-code,.fw-det{background-color:${DARK.code} !important;border-color:${DARK.line} !important;color:${DARK.ink} !important}.fw-a{color:${DARK.link} !important}.fw-lt{display:none !important}.fw-dk{display:block !important;max-height:none !important;overflow:visible !important}}@media only screen and (max-width:420px){.fw-h{font-size:34px !important;line-height:34px !important}.fw-pad{padding-left:18px !important;padding-right:18px !important}}`;
   const why = (spec ? WHY[input.template] : "You are getting this because of your Firstwish account.") + stop;
+  const pre = spec ? preheader(input.template, d) : input.subject;
+  const a = (href: string, text: string) => `<a class="fw-a" href="${escapeHtml(href)}" style="color:${C.accentText};text-decoration:underline;">${escapeHtml(text)}</a>`;
+  const nav = [["Home", "/"], ["How it works", "/how"], ["Privacy", "/privacy"], ["Terms", "/terms"]].map(([t, p]) => a(site + p, t)).join(`<span class="fw-muted" style="color:${C.line2};">&nbsp;&nbsp;|&nbsp;&nbsp;</span>`);
   return `<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><meta name="supported-color-schemes" content="light"><title>${escapeHtml(input.subject)}</title></head>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><link href="${FONTS_URL}" rel="stylesheet"><style>${dark}</style><title>${escapeHtml(input.subject)}</title></head>
 <body style="margin:0;padding:0;background-color:${C.page};">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${C.page}" style="background-color:${C.page};"><tr><td align="center" style="padding:24px 12px;">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;font-size:1px;line-height:1px;color:${C.page};">${escapeHtml(pre)}${"&nbsp;&zwnj;".repeat(40)}</div>
+<table role="presentation" class="fw-page" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${C.page}" style="background-color:${C.page};"><tr><td align="center" style="padding:24px 12px;">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:600px;">
-<tr><td style="padding:0 4px 16px 4px;font-family:${DISPLAY};font-size:30px;line-height:30px;letter-spacing:3px;color:${C.ink};"><span style="color:${C.accent};">&#9679;</span>&nbsp;<span style="color:${C.ink};">FIRSTWISH</span></td></tr>
-<tr><td bgcolor="${C.card}" style="background-color:${C.card};border:1px solid ${C.line};border-radius:14px;padding:28px 24px;">
-${code ? codeBlock(code) : ""}${bodyHtml(input.text, link)}
+<tr><td class="fw-card fw-pad" bgcolor="${C.page}" style="background-color:${C.page};border:1px solid ${C.line};border-bottom:3px solid ${C.accent};border-radius:3px 3px 0 0;padding:18px 24px 14px 24px;"><a href="${escapeHtml(site)}" style="text-decoration:none;color:${C.ink};">${lockup}</a></td></tr>
+${hero}<tr><td class="fw-card fw-pad" bgcolor="${C.card}" style="background-color:${C.card};border:1px solid ${C.line};border-top:0;border-radius:0 0 3px 3px;padding:30px 24px 18px 24px;">
+<h1 class="fw-h" style="margin:0 0 8px 0;font-family:${DISPLAY};font-size:44px;line-height:42px;letter-spacing:1px;font-weight:400;text-transform:uppercase;color:${C.ink};">${escapeHtml(title)}</h1>
+${heroLine ? `<p class="fw-muted" style="margin:0 0 24px 0;font-family:${SANS};font-size:17px;line-height:26px;color:${C.muted};">${escapeHtml(heroLine)}</p>` : ""}${code ? codeBlock(code) : ""}${bodyHtml(input.text, link, label)}${detailsBlock(spec ? facts(input.template, d, input.text) : [], spec ? totalRow(input.template, d) : null)}
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-top:1px solid ${C.line};"><tr><td class="fw-muted" style="padding:16px 0 4px 0;font-family:${SANS};font-size:14px;line-height:22px;color:${C.muted};">Need help? Write to us on our ${a(site + "/contact", "contact page")} and we will answer.</td></tr></table>
 </td></tr>
-<tr><td style="padding:18px 4px 0 4px;font-family:${SANS};font-size:13px;line-height:19px;color:${C.muted};">${escapeHtml(why)}</td></tr>
+<tr><td align="center" class="fw-muted" style="padding:26px 8px 0 8px;font-family:${SANS};font-size:12.5px;line-height:20px;color:${C.muted};">
+<a href="${escapeHtml(site)}" style="text-decoration:none;"><img src="${escapeHtml(site + "/email/mark.png")}" width="32" height="32" alt="firstwish" style="display:inline-block;border:0;width:32px;height:32px;"></a><br>
+<span style="display:block;padding:10px 0 12px 0;font-size:13px;line-height:22px;">${nav}</span>
+${escapeHtml(why)}
+</td></tr>
 </table>
 </td></tr></table>
 </body></html>`;

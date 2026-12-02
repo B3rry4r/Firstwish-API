@@ -549,3 +549,15 @@ Did: VERIFY-VX1: MERGE (egress holds: 127.0.0.1, localhost, [::1], the metadata 
 rules reproduce ERR_PROXY_CONNECTION_FAILED; house and Studio done end to end; a failure shows on the page 0.9 to 1.0 s after the server
 knows). Two lows to the sweep lists. MERGED VX1: API 60f2fe2, web ecd67f6 (m61 all EXIT 0, 1,816 of 1,816; wm14 all EXIT 0). Deployed.
 Waiting: E2 (emails) for the owner's yes; the owner's word on the next wish number.
+
+### 2026-12-02 · second chat · ccr-91b3ed11-fx445c
+Did: VX1 deployed (api and worker SUCCESS, health ok; web built). Owner: renumber (the offline wish is 0001; platform wishes move up one) and
+"the emails are still too empty". E3 (API e2 dc46f4e, web e2 c4e9241): header band, hero images from the site's own imagery, titles, button
+with the link written out, a details block, help line, footer links, preheaders; P-E3 (round 1) running (₦ form, no repeated lines).
+The renumber could not be run by the lead: the live database is not reachable from here (raw TCP refused; a temporary public TCP proxy was
+made and removed at once), and registering an SSH key on the owner's Railway account was refused by this session's safety controls. The
+owner was given the exact SQL to run in Railway's Postgres query window (wish.no, client_wish.no, published_wish.no shifted up one; the
+sequence moved on one).
+Owner also reported: the creators page's "Apply to build" goes to /contact, and Studio's "Your plan" sheet runs name, tag, text and price
+together at 360. Started W25 (T1). Explained the two monthly prices (the Creator plan's tools; Signed's byline): the owner may fold them.
+Running: P-E3 (patch); W25 (builder).

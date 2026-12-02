@@ -19,7 +19,7 @@ describe("ME1 email html", () => {
     expect(rows.map((r) => r.key).sort()).toEqual([...TEMPLATE_KEYS].sort());
     for (const r of rows) {
       const data = dataFor(r.key);
-      const html = renderEmailHtml({ template: r.key, subject: fillSubject(r.subject, data), text: fill(r.body, data), data });
+      const html = renderEmailHtml({ template: r.key, subject: fillSubject(r.subject, data), text: fill(r.body, data), data, siteUrl: "https://site.example" });
       expect(html).toMatch(/^<!doctype html>/);
       expect(html).toContain("max-width:600px");
       expect(html).toMatch(/<img class="fw-lt" src="https:\/\/[^"]+\/email\/lockup\.png" width="168" height="45" alt="firstwish"/);
@@ -28,10 +28,24 @@ describe("ME1 email html", () => {
       expect(html).toMatch(/<h1[^>]*>[^<]*<\/h1>/);
       expect(html).not.toMatch(new RegExp(`<h1[^>]*>[^<]*${data.code ? String(data.code) : "\\u0000"}`));
       expect(html).not.toMatch(/FIRSTWISH|&#9679;|<script|url\(/);
-      expect(html.match(/<img/g)).toHaveLength(2);
+      expect(html.match(/<img/g)).toHaveLength(["sealed", "opens", "opened", "resting", "reveal", "concierge-delivered", "invite", "login-invite"].includes(r.key) ? 4 : 3);
+      expect(html).toMatch(/<div style="display:none[^>]*>[^<]+/);
+      expect(html).toContain("Need help?");
+      for (const path of ["/contact", "/how", "/privacy", "/terms"]) expect(html).toContain(`href="https://site.example${path}"`);
+      expect(html).toContain("/email/mark.png");
       expect(html).toContain("You are getting this because");
       expect(html).toContain(TEMPLATES[r.key].mutable ? "turn this message off" : "cannot be turned off");
     }
+  });
+  it("E3: the preheader and the details come from the notice's own data, escaped", () => {
+    const d = { for: "<b>Tunde</b>", date: "14 March 2031", name: "Ada" };
+    const html = renderEmailHtml({ template: "sealed", subject: "s", text: "Hi", data: d });
+    expect(html).toContain("Your wish for &lt;b&gt;Tunde&lt;/b&gt; is sealed. It opens on 14 March 2031.");
+    expect(html).toContain(">Opens on</td>");
+    const rec = renderEmailHtml({ template: "receipt", subject: "s", text: "Hi", data: { amount: "NGN 1", items: "A wish", reference: "R9" } });
+    expect(rec).toContain(">R9</td>");
+    const bare = renderEmailHtml({ template: "sealed", subject: "s", text: "Hi", data: {} });
+    expect(bare).not.toContain(`class="fw-det"`);
   });
   it("the lockup comes from the configured site address", () => {
     const html = renderEmailHtml({ template: "sealed", subject: "s", text: "x", data: {}, siteUrl: "https://site.example/" });
@@ -41,8 +55,9 @@ describe("ME1 email html", () => {
     const code = renderEmailHtml({ template: "code", subject: "s", text: "Your code is 482915.", data: { code: "482915" } });
     expect(code).toMatch(/font-size:34px[^>]*>482915<\/td>/);
     const reveal = renderEmailHtml({ template: "reveal", subject: "s", text: "Open them here:\nhttps://x.example/w/a\n\nBye", data: { link: "https://x.example/w/a", business: "B" } });
-    expect(reveal).toContain(">Open it</a>");
-    expect(reveal.match(/href="https:\/\/x\.example\/w\/a"/g)).toHaveLength(1);
+    expect(reveal).toContain(">See your photos</a>");
+    expect(reveal.match(/href="https:\/\/x\.example\/w\/a"/g)).toHaveLength(2);
+    expect(reveal).toContain("If the button does not work");
   });
   it("escapes every filled value: a name with a tag stays text", () => {
     const evil = `<script>alert("x")</script> & 'q'`;

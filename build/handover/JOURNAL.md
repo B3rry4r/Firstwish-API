@@ -575,3 +575,7 @@ Did: VERIFY-W25: FIX FIRST (a signed-in person went to /app, not /app/creator; t
 signed-in redirect reads `next` from the address through safeNext; shorter button words) accepted on the lead's diff read. MERGED W25 into the
 web (wm15 all EXIT 0). Deployed to Vercel production.
 Waiting on the owner: the emails' yes (e2 branches verified MERGE), the renumber run in Railway, Signed kept apart or folded into Creator.
+
+### 2026-12-03 · second chat · ccr-91b3ed11-fx445c
+Owner: yes to the emails; keep Signed separate, but the website shows it as if it were another tier; find a way to reach Railway's database.
+Did: MERGED E2 and E3: API 37c8075, web e40f596 (m62 all EXIT 0; wm16 all EXIT 0). Deployed. Railway's own agent cannot run SQL either.

@@ -1,0 +1,9 @@
+# VERIFY E2+E3 verdict: MERGE
+API e2 3f6771a, web e2 d7dbdf0 (merge-base diffs are email files only; the two-dot diff against the base shows other files only because the base moved).
+1. emails:preview: 14 templates, html + text + hidden preheader each. Rendered code, invite, receipt, refund, reveal, bank-changed at 320 and 600: lockup loads, no empty image, no horizontal scroll, hero and button fine. Money is NGN-free: "₦12,500" in text, html, preheader (email-layout.ts:149 siteMoney, notices.service.ts:253).
+2. Attack (4 payloads x 14 templates, name/business/reference/link/code etc.): no raw <script>, <img onerror>, or javascript: href in html (escapeHtml, email-layout.ts:37; link must match ^https?://, :228). Only remote images are SITE/email/*. A hostile siteUrl is escaped (env value anyway). From name is MAIL_FROM_NAME (env, not user data), unchanged by this diff.
+3. All 13 images exist in web public/email with the stated size (heroes 1200x440, lockups 336x90, mark 90x90). Footer routes /, /how, /privacy, /terms, /contact exist in web app/. Heroes come from public/img/aisha-N.webp (site demo portraits), not uploads.
+4. Web 27a9381 "x": one line in scripts/email-heroes.py adding receipt and refund hero crops. Harmless, only email script; fold into the message on merge if wanted.
+5. API: tsc, whole lint, gates.sh, notices+payments+refunds specs (16 suites, 172 tests) all pass. Web: tsc, gates (0 fail), lint 786 warnings (<=863, 0 errors), build all pass.
+Minor, not blocking: the subject is plain text with the raw name (not HTML, so safe); receipt body repeats item and reference that the details table also shows (email-layout.ts details block); Bebas headline falls back to Arial where Google Fonts is blocked (by design).
+NOT run: --pictures sheets (they fetch the live site), real send, Gmail/Outlook/Apple Mail dark mode, subject with CR/LF payload.

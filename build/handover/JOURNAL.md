@@ -561,3 +561,11 @@ sequence moved on one).
 Owner also reported: the creators page's "Apply to build" goes to /contact, and Studio's "Your plan" sheet runs name, tag, text and price
 together at 360. Started W25 (T1). Explained the two monthly prices (the Creator plan's tools; Signed's byline): the owner may fold them.
 Running: P-E3 (patch); W25 (builder).
+
+### 2026-12-02 · second chat · ccr-91b3ed11-fx445c
+Did: P-E3 (a03ea50) and P2-E3 (API e2 3f6771a, web e2 d7dbdf0; the last round): ₦ money everywhere, the receipt and refund keep a details
+table with a total, heroes on every template. VERIFY-E3: MERGE (14 templates with html, text, preheader; four hostile payloads in every field
+escaped; images only from the site's /email/; footer routes real). Waiting for the owner's yes before merging and deploying the e2 branches.
+W25 handed back (w25 1f709f0): the plan sheet as one card per plan; "Apply to build" to sign-up then /app/creator, Contact as a small
+"Questions?" link. Started VERIFY-W25.
+Running: VERIFY-W25 (verifier).

@@ -28,7 +28,7 @@ describe("ME1 email html", () => {
       expect(html).toMatch(/<h1[^>]*>[^<]*<\/h1>/);
       expect(html).not.toMatch(new RegExp(`<h1[^>]*>[^<]*${data.code ? String(data.code) : "\\u0000"}`));
       expect(html).not.toMatch(/FIRSTWISH|&#9679;|<script|url\(/);
-      expect(html.match(/<img/g)).toHaveLength(["sealed", "opens", "opened", "resting", "reveal", "concierge-delivered", "invite", "login-invite"].includes(r.key) ? 4 : 3);
+      expect(html.match(/<img/g)).toHaveLength(["sealed", "opens", "opened", "resting", "reveal", "concierge-delivered", "invite", "login-invite", "receipt", "refund"].includes(r.key) ? 4 : 3);
       expect(html).toMatch(/<div style="display:none[^>]*>[^<]+/);
       expect(html).toContain("Need help?");
       for (const path of ["/contact", "/how", "/privacy", "/terms"]) expect(html).toContain(`href="https://site.example${path}"`);
@@ -47,14 +47,16 @@ describe("ME1 email html", () => {
     const bare = renderEmailHtml({ template: "sealed", subject: "s", text: "Hi", data: {} });
     expect(bare).not.toContain(`class="fw-det"`);
   });
-  it("E3 patch: money reads in the site's form, and a details row already said in the body is left out", () => {
+  it("E3 patch 2: a receipt and a refund keep a details table with a total, even when the body says the same", () => {
     const text = "We received your payment of NGN 12,500.00.\n\nOne wish\n\nReference: R9";
-    const said = renderEmailHtml({ template: "receipt", subject: "s", text, data: { amount: "NGN 12,500.00", items: "One wish", reference: "R9" } });
-    expect(said).not.toContain(`class="fw-det"`);
-    expect(said).toContain("payment of ₦12,500.");
-    const apart = renderEmailHtml({ template: "refund", subject: "s", text: "Hi", data: { amount: "NGN 1,500.50", reference: "R9" } });
-    expect(apart).toContain(">₦1,500.50</td>");
-    expect(apart).not.toContain("NGN");
+    const data = { amount: "NGN 12,500.00", items: "One wish: NGN 12,500.00\nVAT included in this amount: NGN 875.00", reference: "R9", when: "14 March 2031, 15:42", method: "Card" };
+    const rec = renderEmailHtml({ template: "receipt", subject: "s", text, data });
+    expect(rec).toContain(`class="fw-det"`);
+    for (const cell of [">R9</td>", ">14 March 2031, 15:42</td>", ">Card</td>", ">Total paid</td>", ">₦12,500</td>", "One wish: ₦12,500<br>VAT included in this amount: ₦875"]) expect(rec).toContain(cell);
+    const ref = renderEmailHtml({ template: "refund", subject: "s", text: "Hi", data: { amount: "NGN 1,500.50", reference: "R9" } });
+    expect(ref).toContain(">Total refunded</td>");
+    expect(ref).toContain(">₦1,500.50</td>");
+    expect(ref).not.toContain("Card");
   });
   it("the lockup comes from the configured site address", () => {
     const html = renderEmailHtml({ template: "sealed", subject: "s", text: "x", data: {}, siteUrl: "https://site.example/" });

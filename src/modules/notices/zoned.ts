@@ -25,3 +25,9 @@ export function atLocalHour(at: Date, tz: string, hour: number): Date {
 export function dayText(at: Date, tz: string): string {
   return new Intl.DateTimeFormat("en-GB", { timeZone: tz, day: "numeric", month: "long", year: "numeric" }).format(at);
 }
+
+/** "12 December 2026, 14:05" in the zone. */
+export function dayTimeText(at: Date, tz: string): string {
+  const t = new Intl.DateTimeFormat("en-GB", { timeZone: tz, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(at);
+  return `${dayText(at, tz)}, ${t}`;
+}

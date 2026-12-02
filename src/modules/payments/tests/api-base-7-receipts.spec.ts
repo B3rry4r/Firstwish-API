@@ -92,9 +92,9 @@ describe("HW1 receipts", () => {
     expect(mail[0].text).toContain("Hi Ada");
     expect(mail[0].text).toContain("Line ticket.keepsake");
     expect(mail[0].text).toContain(p.reference);
-    expect(mail[0].text).toMatch(/Thank you\. We received your payment of NGN [\d,]+\.\d\d\./);
+    expect(mail[0].text).toMatch(/Thank you\. We received your payment of ₦[\d,]+(\.\d\d)?\./);
     const vat = (await db.ledgerEntry.findMany({ where: { paymentId: p.id, account: "vat_payable" } })).reduce((n, r) => n + r.amountKobo, 0n);
-    if (vat > 0n) expect(mail[0].text).toContain("VAT included in this amount: NGN");
+    if (vat > 0n) expect(mail[0].text).toContain("VAT included in this amount: ₦");
     else expect(mail[0].text).not.toContain("VAT");
     expect(await db.messageDelivery.findFirstOrThrow({ where: { idempotencyKey: `receipt:${p.id}` } })).toMatchObject({ templateKey: "receipt", purpose: "receipt", status: "delivered" });
   });

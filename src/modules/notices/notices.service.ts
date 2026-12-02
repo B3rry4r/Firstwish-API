@@ -7,7 +7,7 @@ import type { Env } from "../../common/env/env";
 import { normaliseEmail } from "../../common/normalise/email";
 import { Clock } from "../../common/ports/clock.port";
 import { EmailPort } from "../../common/ports/email.port";
-import { renderEmailHtml } from "./email-layout";
+import { renderEmailHtml, siteMoney } from "./email-layout";
 import { IdGenerator } from "../../common/ports/ids.port";
 import { isPortTimeout } from "../../common/ports/time-limit";
 import { isTimeZone } from "../../common/time/time";
@@ -250,6 +250,8 @@ export class NoticesService implements OnModuleInit {
     if (key !== "code" && (await this.suppression.has(to))) return this.settle(row.id, key, "dropped", "Dropped: this address asked not to get email.");
     const t = await this.template(this.prisma, key);
     if (!t) return this.settle(row.id, key, "failed", "There is no wording for this message.");
+    // E3: money is written the site's way ("₦12,500") in the subject, the text part and the HTML alike.
+    vars.data = Object.fromEntries(Object.entries(vars.data).map(([k, v]) => [k, typeof v === "string" ? siteMoney(v) : v]));
     let subject: string;
     let text: string;
     try {

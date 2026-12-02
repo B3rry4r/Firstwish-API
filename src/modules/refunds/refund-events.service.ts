@@ -1,4 +1,5 @@
 import { Injectable } from "@nestjs/common";
+import { lagosText } from "../payments/receipt";
 import type { Prisma } from "@prisma/client";
 import { lockAccount } from "../../common/db/account-lock";
 import { PrismaService } from "../../common/db/prisma.service";
@@ -74,7 +75,7 @@ export class RefundEvents implements RefundEventSink {
   /** HW1: the refund's own notice, to the account's email or the payer's email on the payment (once per refund). */
   private async notice(tx: Prisma.TransactionClient, payment: { accountId: string | null; payerContact: string | null; providerReference: string }, refundId: string, amountKobo: bigint): Promise<void> {
     const name = payment.accountId ? (await tx.account.findUnique({ where: { id: payment.accountId }, select: { name: true } }))?.name ?? null : null;
-    const data = { name: name?.trim() || "there", amount: nairaText(amountKobo), reference: payment.providerReference };
+    const data = { name: name?.trim() || "there", amount: nairaText(amountKobo), reference: payment.providerReference, when: lagosText(this.clock.now()) };
     const key = `refund:${refundId}`;
     if (payment.accountId) await this.notices.send(tx, { template: "refund", toAccountId: payment.accountId, data, key });
     else if (payment.payerContact) await this.notices.send(tx, { template: "refund", toEmail: payment.payerContact, data, key });

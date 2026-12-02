@@ -142,7 +142,7 @@ const HERO_LINES: Partial<Record<TemplateKey, string>> = {
 const BUTTONS: Partial<Record<TemplateKey, string>> = { opens: "See the wish", resting: "Keep the wish", reveal: "See your photos" };
 
 /** The templates that carry a picture, made from the site's own imagery (web: public/email/hero-<key>.png, 1200 x 440 shown at 600 x 220). */
-const HERO_KEYS: readonly TemplateKey[] = ["sealed", "opens", "opened", "resting", "reveal", "concierge-delivered", "invite", "login-invite"];
+const HERO_KEYS: readonly TemplateKey[] = ["sealed", "opens", "opened", "resting", "reveal", "concierge-delivered", "invite", "login-invite", "receipt", "refund"];
 const HERO = { width: 600, height: 220 } as const;
 
 /** The site's own money form (lib/api.ts formatKobo): "NGN 12,500" or "NGN 12,500.00" is written "₦12,500"; a fraction of a naira stays ("₦1,500.50"). */
@@ -187,20 +187,28 @@ function facts(t: TemplateKey, d: (k: string) => string | null, body: string): [
       case "support": return [["About", d("subject")]];
       case "concierge-delivered": return [["Made for you", d("count")]];
       case "reveal": return [["From", d("business")]];
-      case "receipt": return [["Amount", d("amount")], ["Paid for", d("items")], ["Reference", d("reference")]];
-      case "refund": return [["Amount", d("amount")], ["Reference", d("reference")]];
+      case "receipt": return [["Paid for", d("items")], ["Reference", d("reference")], ["Date", d("when")], ["Paid with", d("method")]];
+      case "refund": return [["Reference", d("reference")], ["Date", d("when")]];
     }
   })();
   const said = (v: string) => new RegExp(`(^|[^\\p{L}\\p{N}])${v.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}($|[^\\p{L}\\p{N}])`, "iu").test(body);
-  return rows.filter((r): r is [string, string] => !!r[1] && !said(r[1])).map(([k, v]) => [k, siteMoney(v)]);
+  // A receipt and a refund state every fact in their table, even when the letter mentions it.
+  const keep = t === "receipt" || t === "refund";
+  return rows.filter((r): r is [string, string] => !!r[1] && (keep || !said(r[1]))).map(([k, v]) => [k, siteMoney(v)]);
 }
 
-function detailsBlock(rows: [string, string][]): string {
-  if (!rows.length) return "";
-  const tr = rows
+/** The total line that closes a receipt or a refund table, from the notice's amount. */
+function totalRow(t: TemplateKey, d: (k: string) => string | null): [string, string] | null {
+  const a = d("amount");
+  return a && (t === "receipt" || t === "refund") ? [t === "receipt" ? "Total paid" : "Total refunded", siteMoney(a)] : null;
+}
+
+function detailsBlock(rows: [string, string][], total: [string, string] | null = null): string {
+  if (!rows.length && !total) return "";
+  const tr = [...rows.map(([k, v]) => [k, v, false] as const), ...(total ? [[total[0], total[1], true] as const] : [])]
     .map(
-      ([k, v], i) =>
-        `<tr><td class="fw-muted" valign="top" style="padding:11px 12px 11px 16px;${i ? `border-top:1px solid ${C.line};` : ""}font-family:${SANS};font-size:11px;line-height:18px;letter-spacing:1.4px;text-transform:uppercase;color:${C.muted};width:38%;">${escapeHtml(k)}</td><td class="fw-p" valign="top" style="padding:11px 16px 11px 0;${i ? `border-top:1px solid ${C.line};` : ""}font-family:${SANS};font-size:15px;line-height:20px;font-weight:600;color:${C.ink};word-break:break-word;">${escapeHtml(v)}</td></tr>`,
+      ([k, v, big], i) =>
+        `<tr><td class="fw-muted" valign="top" style="padding:11px 12px 11px 16px;${i ? `border-top:1px solid ${C.line};` : ""}font-family:${SANS};${big ? `border-top:2px solid ${C.line2};` : ""}font-size:11px;line-height:18px;letter-spacing:1.4px;text-transform:uppercase;color:${C.muted};width:38%;">${escapeHtml(k)}</td><td class="fw-p" valign="top" style="padding:11px 16px 11px 0;${i ? `border-top:1px solid ${C.line};` : ""}font-family:${SANS};${big ? `border-top:2px solid ${C.line2};font-size:18px;line-height:24px;` : "font-size:15px;line-height:20px;"}font-weight:600;color:${C.ink};word-break:break-word;">${escapeHtml(v).replace(/\r?\n/g, "<br>")}</td></tr>`,
     )
     .join("");
   return `<table role="presentation" class="fw-det" cellpadding="0" cellspacing="0" border="0" width="100%" bgcolor="${C.codeBg}" style="width:100%;margin:6px 0 22px 0;background-color:${C.codeBg};border:1px solid ${C.line};border-radius:3px;">${tr}</table>`;
@@ -238,7 +246,7 @@ export function renderEmailHtml(input: EmailLayoutInput): string {
 <tr><td class="fw-card fw-pad" bgcolor="${C.page}" style="background-color:${C.page};border:1px solid ${C.line};border-bottom:3px solid ${C.accent};border-radius:3px 3px 0 0;padding:18px 24px 14px 24px;"><a href="${escapeHtml(site)}" style="text-decoration:none;color:${C.ink};">${lockup}</a></td></tr>
 ${hero}<tr><td class="fw-card fw-pad" bgcolor="${C.card}" style="background-color:${C.card};border:1px solid ${C.line};border-top:0;border-radius:0 0 3px 3px;padding:30px 24px 18px 24px;">
 <h1 class="fw-h" style="margin:0 0 8px 0;font-family:${DISPLAY};font-size:44px;line-height:42px;letter-spacing:1px;font-weight:400;text-transform:uppercase;color:${C.ink};">${escapeHtml(title)}</h1>
-${heroLine ? `<p class="fw-muted" style="margin:0 0 24px 0;font-family:${SANS};font-size:17px;line-height:26px;color:${C.muted};">${escapeHtml(heroLine)}</p>` : ""}${code ? codeBlock(code) : ""}${bodyHtml(input.text, link, label)}${detailsBlock(spec ? facts(input.template, d, input.text) : [])}
+${heroLine ? `<p class="fw-muted" style="margin:0 0 24px 0;font-family:${SANS};font-size:17px;line-height:26px;color:${C.muted};">${escapeHtml(heroLine)}</p>` : ""}${code ? codeBlock(code) : ""}${bodyHtml(input.text, link, label)}${detailsBlock(spec ? facts(input.template, d, input.text) : [], spec ? totalRow(input.template, d) : null)}
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-top:1px solid ${C.line};"><tr><td class="fw-muted" style="padding:16px 0 4px 0;font-family:${SANS};font-size:14px;line-height:22px;color:${C.muted};">Need help? Write to us on our ${a(site + "/contact", "contact page")} and we will answer.</td></tr></table>
 </td></tr>
 <tr><td align="center" class="fw-muted" style="padding:26px 8px 0 8px;font-family:${SANS};font-size:12.5px;line-height:20px;color:${C.muted};">

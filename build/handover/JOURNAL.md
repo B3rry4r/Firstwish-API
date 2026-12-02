@@ -569,3 +569,9 @@ escaped; images only from the site's /email/; footer routes real). Waiting for t
 W25 handed back (w25 1f709f0): the plan sheet as one card per plan; "Apply to build" to sign-up then /app/creator, Contact as a small
 "Questions?" link. Started VERIFY-W25.
 Running: VERIFY-W25 (verifier).
+
+### 2026-12-02 · second chat · ccr-91b3ed11-fx445c
+Did: VERIFY-W25: FIX FIRST (a signed-in person went to /app, not /app/creator; the main button wrapped at 360). P-W25 (594e16c, 3 lines: the
+signed-in redirect reads `next` from the address through safeNext; shorter button words) accepted on the lead's diff read. MERGED W25 into the
+web (wm15 all EXIT 0). Deployed to Vercel production.
+Waiting on the owner: the emails' yes (e2 branches verified MERGE), the renumber run in Railway, Signed kept apart or folded into Creator.

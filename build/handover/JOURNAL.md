@@ -535,3 +535,11 @@ Did: E2 handed back (web e2 448de32: public/email lockup PNGs from Brand.tsx and
 from PUBLIC_SITE_URL/email/lockup.png, the site's paper, card and copper). The lead looked at the sheets: thin Arial headline (the site uses
 Bebas Neue), the code said three times, the lockup in a white box when darkened. Started P-E2 (round 1). Sheets sent to the owner for a look.
 Running: VX1 (builder); P-E2 (patch).
+
+### 2026-12-02 · second chat · ccr-91b3ed11-fx445c
+Did: P-E2 (API e2 41b48ed, web e2 490a62d): Bebas Neue headline with a condensed fallback, short titles ("Your sign-in code"), the dark lockup
+under prefers-color-scheme dark; sheets sent to the owner; waiting for the owner's yes. VX1 handed back (API vx1 603ceb6, web vx1 95b185a):
+cause chromium-video-renderer.ts:683, `MAP * ~NOTFOUND` made Chromium 150+ resolve the proxy's own 127.0.0.1 as not found; chromiumHostRules()
+EXCLUDEs 127.0.0.1 and localhost; failures logged with their stage; the wish page watches the video while asked or rendering. Proven with
+Playwright's Chromium 158 (Debian's build could not be installed here). Started VERIFY-VX1 (T2).
+Running: VERIFY-VX1 (verifier).

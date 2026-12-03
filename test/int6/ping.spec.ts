@@ -26,6 +26,7 @@ interface Seen {
   url: string;
   auth: string | undefined;
   apiKey: string | undefined;
+  body?: unknown;
 }
 
 describe("FB4: ping on every port", () => {
@@ -36,9 +37,15 @@ describe("FB4: ping on every port", () => {
 
   beforeAll(async () => {
     server = createServer((req: IncomingMessage, res) => {
-      seen.push({ method: req.method ?? "", url: req.url ?? "", auth: req.headers.authorization, apiKey: req.headers["x-api-key"] as string | undefined });
-      res.writeHead(answer.status, { "content-type": "application/json" });
-      res.end(answer.body);
+      let raw = "";
+      req.on("data", (c: Buffer) => (raw += c.toString()));
+      req.on("end", () => {
+        let body: unknown;
+        try { body = raw ? JSON.parse(raw) : undefined; } catch { body = undefined; }
+        seen.push({ method: req.method ?? "", url: req.url ?? "", auth: req.headers.authorization, apiKey: req.headers["x-api-key"] as string | undefined, body });
+        res.writeHead(answer.status, { "content-type": "application/json" });
+        res.end(answer.body);
+      });
     });
     await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
     base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
@@ -55,7 +62,6 @@ describe("FB4: ping on every port", () => {
       ["refunds", () => new PaystackRefundProvider(SECRET, base).ping(), "/refund?perPage=1"],
       ["payouts", () => new PaystackPayoutProvider(SECRET, base).ping(), "/transfer?perPage=1"],
       ["email", () => new ResendEmail("re_KEY1234567", "Firstwish <a@b.example>", base).ping(), "/domains"],
-      ["ai", () => new AnthropicWriting("sk-ant-KEY123456", "model", base).ping(), "/v1/models?limit=1"],
     ];
     for (const [name, call, path] of asks) {
       seen.length = 0;
@@ -64,6 +70,24 @@ describe("FB4: ping on every port", () => {
       expect(seen[0]).toMatchObject({ method: "GET", url: path });
       expect([name, Boolean(seen[0].auth ?? seen[0].apiKey)]).toEqual([name, true]);
     }
+  });
+
+  it("MK3: the AI check asks the model for one short word (max_tokens 5); a model error says what failed, without the key", async () => {
+    answer = { status: 200, body: JSON.stringify({ model: "m", content: [{ type: "text", text: "ok" }] }) };
+    expect(await new AnthropicWriting("sk-ant-KEY123456", "model-x", base).ping()).toEqual({ state: "ok" });
+    expect(seen).toHaveLength(1);
+    expect(seen[0]).toMatchObject({ method: "POST", url: "/v1/messages", apiKey: "sk-ant-KEY123456" });
+    expect(seen[0].body as object).toMatchObject({ model: "model-x", max_tokens: 5 });
+    answer = { status: 200, body: JSON.stringify({ model: "m", content: [] }) };
+    expect(((await new AnthropicWriting("sk-ant-KEY123456", "model-x", base).ping()) as { error: string }).error).toContain("no words");
+    answer = { status: 404, body: JSON.stringify({ type: "error", error: { type: "not_found_error", message: "model: model-x" } }) };
+    const missing = await new AnthropicWriting("sk-ant-KEY123456", "model-x", base).ping();
+    expect(missing).toEqual({ state: "error", error: "Model not found: model-x. Check ANTHROPIC_MODEL." });
+    answer = { status: 401, body: JSON.stringify({ error: { message: "invalid x-api-key sk-ant-api03-REALLYSECRET" } }) };
+    const refused = await new AnthropicWriting("sk-ant-api03-REALLYSECRET", "model-x", base).ping();
+    expect(refused).toEqual({ state: "error", error: "The key was refused (401)." });
+    answer = { status: 529, body: "overloaded sk-ant-api03-REALLYSECRET" };
+    expect(JSON.stringify(await new AnthropicWriting("sk-ant-api03-REALLYSECRET", "model-x", base).ping())).not.toContain("REALLYSECRET");
   });
 
   it("the provider's error comes back short, and no secret is in it, even when the provider echoes the key", async () => {

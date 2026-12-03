@@ -1,6 +1,6 @@
 import { AiWritingPort, WriteRequest, WriteResult } from "../ai.port";
-import { getJson, postJson } from "./http";
-import { type PortPing, pingWith } from "../ping";
+import { postJson, ProviderError } from "./http";
+import { PING_OK, type PortPing, pingError } from "../ping";
 
 export const ANTHROPIC_BASE_URL = "https://api.anthropic.com";
 
@@ -19,9 +19,21 @@ export class AnthropicWriting extends AiWritingPort {
     super();
   }
 
-  /** FB4: one authenticated read of the model list (a page of one); it costs nothing. NOT RUN against Anthropic. */
-  ping(): Promise<PortPing> {
-    return pingWith(() => getJson("anthropic", `${this.baseUrl}/v1/models?limit=1`, { "x-api-key": this.apiKey, "anthropic-version": "2023-06-01" }), [this.apiKey]);
+  /**
+   * FB4, MK3: the check asks the configured model for one short word (max_tokens 5, the smallest answer), so the staff line proves the model writes,
+   * not only that the key lists models. On a model error the line says what failed (model not found, key refused, other), never the key. NOT RUN against Anthropic.
+   */
+  async ping(): Promise<PortPing> {
+    try {
+      const r = await this.write({ prompt: "Reply with one word: ok", maxTokens: 5 });
+      if (!r.text.trim()) return { state: "error", error: `The model ${this.model} answered with no words.` };
+      return PING_OK;
+    } catch (e) {
+      const status = e instanceof ProviderError ? e.status : 0;
+      if (status === 404) return { state: "error", error: `Model not found: ${this.model}. Check ANTHROPIC_MODEL.` };
+      if (status === 401 || status === 403) return { state: "error", error: `The key was refused (${status}).` };
+      return pingError(e, [this.apiKey]);
+    }
   }
 
   async write(input: WriteRequest): Promise<WriteResult> {

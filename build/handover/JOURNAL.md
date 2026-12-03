@@ -605,3 +605,8 @@ confusion is the screen: voice note, letter box and a second "Write it for me" b
 in the browser zone, a 500 after 8 photos at once (FK on signed_url), small layout faults. Rulings MK1-MK3.
 Start: MK1 (words step pattern, T1), MK2 (photo order, ticket zone, small faults, T1), MK3 (stuck draft after many photos; AI check asks the
 model for one word, T1), all Sonnet, in parallel on disjoint files and ports.
+Hand-back MK3 (api mk3 436bf80): cause in the API: a save re-checked every file the draft already named, so one pending, refused or erased
+file made every save 422; a file erased during the read made the signed-url record fail (FK) and the read 500. Fix: named files are not
+re-checked, link rows skip files no longer held, the FK failure is a 404 and the picture is left out. The AI check asks the model for one
+word. The 8-photo pick was not reproduced (the builder looked for the stack script in the API repo). Start: VERIFY-MK3 (Sonnet), with
+attacks on the skipped re-check (role or purpose change, another account's file) and on how often the AI check runs.

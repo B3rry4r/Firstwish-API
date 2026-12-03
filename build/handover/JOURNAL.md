@@ -630,3 +630,5 @@ viewer's own zone, unchanged). Merge: MK2 into web 289be98 (not pushed yet; web 
 Hand-back P-MK1 (web mk1 4e0d7b4): the flow passes (97 PASS), the help state is measured as sent and trimmed to fit (never the letter), a
 long paste says it was cut, Speak is a mic button beside "Write my letter" with Close at the top. 63 lines, so not accepted on a diff read;
 the lead's look at the picture: "WRITE MY LETTER" wraps to two lines at 360. Start: P2-MK1 (round 2, that one line), then a re-check.
+Hand-back P2-MK1 (web mk1 c97b782, css only): "Write my letter" on one line at 360 and 390; the lead looked at the picture. Start: RV-MK1
+(re-check of the round-1 findings, Sonnet).

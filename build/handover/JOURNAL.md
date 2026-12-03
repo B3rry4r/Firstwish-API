@@ -598,3 +598,10 @@ settings; serviceInstanceDeployV2 (or a new upload) takes the current ones.
 Start: MA1 (audit, findings only, Sonnet) walks the whole maker on a local stack for 4+ kinds, maps every way to give words, checks the
 layout, reads "Write it for me" end to end (web to server to the AI) and reads the live AI line on the staff Providers page. Builders and
 verifiers are cut from its report. The owner gets a plain artifact "Making a wish: fixes", updated at each step.
+Hand-back MA1: "Write it for me" is real AI when live (web -> POST /ai/letter|reasons -> Anthropic messages, the person's words in the prompt;
+canned text only under PROVIDERS=standin; no fallback, no cache). Live Providers line: AI connected (that check only lists models). The
+confusion is the screen: voice note, letter box and a second "Write it for me" box do the same job three ways and do not feed each other;
+"Use this" overwrites typed words with no undo; the helper hides behind Continue at 360. Also: photo order 422 with no captions, ticket time
+in the browser zone, a 500 after 8 photos at once (FK on signed_url), small layout faults. Rulings MK1-MK3.
+Start: MK1 (words step pattern, T1), MK2 (photo order, ticket zone, small faults, T1), MK3 (stuck draft after many photos; AI check asks the
+model for one word, T1), all Sonnet, in parallel on disjoint files and ports.

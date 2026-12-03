@@ -593,3 +593,8 @@ at once (this machine cannot reach port 22; the key is deleted here too). Done i
 failed on the house numbers and rolled back; the second gave wish numbers ["0001"] -> ["0002"], client_wish and published_wish copied, the
 sequence next 3. The pre-deploy step is back to `npm run migrate && npm run seed`. Note: a Railway "redeploy" keeps the old deployment's
 settings; serviceInstanceDeployV2 (or a new upload) takes the current ones.
+
+## 2026-12-03 — Owner: making a wish is confusing ("Say it", "Type it", "Write it for me"); is the AI real?
+Start: MA1 (audit, findings only, Sonnet) walks the whole maker on a local stack for 4+ kinds, maps every way to give words, checks the
+layout, reads "Write it for me" end to end (web to server to the AI) and reads the live AI line on the staff Providers page. Builders and
+verifiers are cut from its report. The owner gets a plain artifact "Making a wish: fixes", updated at each step.

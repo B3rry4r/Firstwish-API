@@ -616,3 +616,7 @@ No cover caption row: the story keeps the cover caption-free by design. Start: V
 Verdict VERIFY-MK3: MERGE (one low, to the api sweep). The 8-photo case did not reproduce on base as a 500: photos 7 and 8 were refused
 "Over the limit for this ticket" (sweep MK-L2); the 500 and 422 come only from a named pending, refused or erased file, which the new spec
 covers. AI check: only the staff Settings read calls it, at most 1 model call a minute. Merge: MK3 into API af21077; full checks m63 running.
+Hand-back MK1 (web mk1 4111625): the words step is box, "Help me write it", voice note (optional, named for what it is); Use this asks Replace
+or Add after, with Undo; the same on Celebration and Group letters, Group notes and reasons; the panel's words and draft kept in makerNote.help;
+1440 column and a full-width Continue on every maker step at 1000+. Not driven: Wedding, Team. Left: the w5-maker2 flow still uses the old
+words. Lead's look at the pictures: the pattern reads clearly; Speak sits as a small link under the main button. Start: VERIFY-MK1 (Sonnet).

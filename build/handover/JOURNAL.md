@@ -610,3 +610,6 @@ file made every save 422; a file erased during the read made the signed-url reco
 re-checked, link rows skip files no longer held, the FK failure is a 404 and the picture is left out. The AI check asks the model for one
 word. The 8-photo pick was not reproduced (the builder looked for the stack script in the API repo). Start: VERIFY-MK3 (Sonnet), with
 attacks on the skipped re-check (role or purpose change, another account's file) and on how often the AI check runs.
+Hand-back MK2 (web mk2 f7df2c1): "Order by my captions" off with its reason until 2 captions; opening time in the chosen zone in the ticket and
+previews (lib/engine/adapt.ts wall(), the maker note carries zone, not saved); label and gap fixed; Photos says "Add N more photos to continue".
+No cover caption row: the story keeps the cover caption-free by design. Start: VERIFY-MK2 (Sonnet).

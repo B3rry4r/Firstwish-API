@@ -620,3 +620,5 @@ Hand-back MK1 (web mk1 4111625): the words step is box, "Help me write it", voic
 or Add after, with Undo; the same on Celebration and Group letters, Group notes and reasons; the panel's words and draft kept in makerNote.help;
 1440 column and a full-width Continue on every maker step at 1000+. Not driven: Wedding, Team. Left: the w5-maker2 flow still uses the old
 words. Lead's look at the pictures: the pattern reads clearly; Speak sits as a small link under the main button. Start: VERIFY-MK1 (Sonnet).
+Merge checks m63 (API af21077): npm, prisma, seed, tsc, lint, gates, contracts, drift, routes all EXIT 0; full suite 1,823 of 1,823.
+Deploy: api (8ba9617c) and render-worker (74713c38) uploaded from af21077+journal by `railway up`.

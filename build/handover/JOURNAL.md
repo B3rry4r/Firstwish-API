@@ -627,3 +627,6 @@ state with many quotes or line breaks can pass the 8192 note cap and the same PA
 words) and takes LOW 7 in the same round (Speak as a mic button beside "Write my letter"). Start: P-MK1 round 1 (Sonnet).
 Verdict VERIFY-MK2: MERGE (no findings; the base 422 did not reproduce, the base sent nothing with 0 captions; the recipient page shows the
 viewer's own zone, unchanged). Merge: MK2 into web 289be98 (not pushed yet; web checks run once MK1's patch is merged too).
+Hand-back P-MK1 (web mk1 4e0d7b4): the flow passes (97 PASS), the help state is measured as sent and trimmed to fit (never the letter), a
+long paste says it was cut, Speak is a mic button beside "Write my letter" with Close at the top. 63 lines, so not accepted on a diff read;
+the lead's look at the picture: "WRITE MY LETTER" wraps to two lines at 360. Start: P2-MK1 (round 2, that one line), then a re-check.

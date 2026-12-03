@@ -622,3 +622,6 @@ or Add after, with Undo; the same on Celebration and Group letters, Group notes 
 words. Lead's look at the pictures: the pattern reads clearly; Speak sits as a small link under the main button. Start: VERIFY-MK1 (Sonnet).
 Merge checks m63 (API af21077): npm, prisma, seed, tsc, lint, gates, contracts, drift, routes all EXIT 0; full suite 1,823 of 1,823.
 Deploy: api (8ba9617c) and render-worker (74713c38) uploaded from af21077+journal by `railway up`.
+Verdict VERIFY-MK1: MERGE with one MED (the w5-maker2 flow still uses the old words: 3 FAIL) and two LOW. The lead raises LOW 6 to MED (a help
+state with many quotes or line breaks can pass the 8192 note cap and the same PATCH loses the letter save: the owner's complaint is losing
+words) and takes LOW 7 in the same round (Speak as a mic button beside "Write my letter"). Start: P-MK1 round 1 (Sonnet).

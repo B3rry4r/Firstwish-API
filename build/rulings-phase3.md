@@ -1437,3 +1437,14 @@ HG1 (give race) Two staff giving one Concierge order: the code is right (overlap
   for the logo because the brief said "a wordmark in text or an inline SVG, never a remote image" and did not point at the real lockup. That
   was the lead's brief, and wrong. Every email shows the real lockup (components/site/Brand.tsx: the seal mark and the lowercase "firstwish"
   with a flame for the i's dot) as a PNG served from the site, with alt text, and follows the live site's look.
+- MK1 (3 Dec, the lead, from MA1 and the owner's "Say it / Type it / Write it for me is confusing"): the words step has ONE place for the
+  words: the letter box, labelled "Your letter", first on the step. "Write it for me" becomes a clear button right under the box, "Help me
+  write it", that opens a panel: "Tell us what you want to say, any way it comes out. Type it or tap Speak. We turn it into a letter using
+  only your words." It writes a draft; "Use this" puts it in the box. When the box already holds words it asks "Replace what you wrote" or
+  "Add it after", and an Undo stays for the last change. The voice recorder moves below, named for what it is: "Add a voice note
+  (optional): your own voice, played inside the wish. It is not turned into text." The same pattern on every kind's words step and the
+  reasons list. No control hides behind the sticky Continue at 360.
+- MK2 (3 Dec, the lead): "Put them in order for me" reads the captions only, so it is named "Order by my captions" and stays off, with the
+  reason shown, until at least two photos have captions. The opening time shown anywhere in the maker uses the zone chosen on the day step.
+- MK3 (3 Dec, the lead): the AI line on the staff Providers page proves the configured model writes, not only that the key lists models: the
+  check asks the model for one short word (smallest output) at most once per provider check.

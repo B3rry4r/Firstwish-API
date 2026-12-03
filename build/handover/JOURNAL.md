@@ -613,3 +613,6 @@ attacks on the skipped re-check (role or purpose change, another account's file)
 Hand-back MK2 (web mk2 f7df2c1): "Order by my captions" off with its reason until 2 captions; opening time in the chosen zone in the ticket and
 previews (lib/engine/adapt.ts wall(), the maker note carries zone, not saved); label and gap fixed; Photos says "Add N more photos to continue".
 No cover caption row: the story keeps the cover caption-free by design. Start: VERIFY-MK2 (Sonnet).
+Verdict VERIFY-MK3: MERGE (one low, to the api sweep). The 8-photo case did not reproduce on base as a 500: photos 7 and 8 were refused
+"Over the limit for this ticket" (sweep MK-L2); the 500 and 422 come only from a named pending, refused or erased file, which the new spec
+covers. AI check: only the staff Settings read calls it, at most 1 model call a minute. Merge: MK3 into API af21077; full checks m63 running.

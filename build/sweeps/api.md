@@ -174,3 +174,8 @@
 - WEB-10D request: the server sends `variants` only on Wish.pictures and PublicWishView.files: the Vault, a reveal and staff reads still hand out full copies (an additive registry reopen, its own task).
 - WL2 L12: signed-out pages call /v1/auth/refresh and log a 401 in the browser console; the refresh cookie is httpOnly with no readable hint. A small readable "has a session" cookie (no secret) set and cleared with the refresh cookie would let the web skip the call.
 - VX1 verify LOW: a stopped worker's failure words read "render aborted" with no stage (chromium-video-renderer.ts:962-964); the stage is named only for real failures.
+- MK3-L1 (VERIFY-MK3, low): the "named" skip in wishes.service.ts checkFiles is keyed by fileId only, so a file already named and now pending or
+  rejected can be moved into voice, cover, clip or opening sound with 200 (base 422) and a wish_file row in that role. Not exposed (owner read
+  gives no url; receiver reads need ready). Key the skip by fileId and role.
+- MK-L2 (VERIFY-MK3 repro, low, web): picking more photos than the ticket holds sends them all; the extra ones come back "Over the limit for
+  this ticket". The picker could stop at the ticket's limit and say "This ticket holds 6 photos" before sending.

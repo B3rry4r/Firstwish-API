@@ -57,6 +57,8 @@ export class WishPictures {
         list.push({ fileId: r.fileId, role: r.role as "photo" | "cover", status, reason: null, url: s.url, expiresAt: s.expiresAt, variants: sizes });
       } catch (e) {
         // IM1/IM2: a picture the server cannot open (a HEIC stored before) is shown as refused with words, never as a broken picture
+        // MK3: a file erased while the read ran (404, not the "cannot be shown" words) is left out, never a 500 for the whole wish
+        if (e instanceof AppError && e.code !== PHOTO_NOT_SHOWN_CODE && e.getStatus() === 404) continue;
         if (!(e instanceof AppError) || e.code !== PHOTO_NOT_SHOWN_CODE) throw e;
         list.push({ fileId: r.fileId, role: r.role as "photo" | "cover", status: "refused", reason: PHOTO_NOT_SHOWN, url: null, expiresAt: null });
       }

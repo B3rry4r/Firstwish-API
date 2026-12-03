@@ -95,7 +95,13 @@ export class SignedUrlsService {
     }
     const expiresAt = new Date(this.clock.now().getTime() + ttlSeconds * 1000);
     // X20: the row records the read granted (file, size, expiry); the link itself is never stored.
-    await this.db.signedUrl.create({ data: { id: this.ids.id(), fileId: file.id, variant, expiresAt } });
+    try {
+      await this.db.signedUrl.create({ data: { id: this.ids.id(), fileId: file.id, variant, expiresAt } });
+    } catch (e) {
+      // MK3: the file was erased between the read and the record (a sweep, or the person removing it): the file is gone, never a 500
+      if ((e as { code?: string } | null)?.code === "P2003") throw AppError.notFound("No such file.");
+      throw e;
+    }
     const url = await this.storage.signDownload(key, ttlSeconds);
     return { fileId: file.id, variant, url, expiresAt: toWireInstant(expiresAt) };
   }

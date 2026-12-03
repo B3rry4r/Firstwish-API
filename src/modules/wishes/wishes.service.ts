@@ -502,9 +502,11 @@ export class WishesService {
   }
 
   /** A file the content names must be the caller's own and confirmed (uploaded, screening or ready), else 422. */
-  private async checkFiles(tx: Tx, accountId: string, biz: string | null, refs: { fileId: string }[]): Promise<void> {
+  private async checkFiles(tx: Tx, accountId: string, biz: string | null, refs: { fileId: string }[], named: ReadonlySet<string> = new Set()): Promise<void> {
     if (!refs.length) return;
-    const ids = [...new Set(refs.map((r) => r.fileId))];
+    // MK3: a file the wish already names is not asked again: one that is still being sent, was refused or has gone must never block saving the rest of the draft
+    const ids = [...new Set(refs.map((r) => r.fileId))].filter((i) => !named.has(i));
+    if (!ids.length) return;
     const ok = await tx.storedFile.findMany({
       where: {
         id: { in: ids }, status: { in: ["uploaded", "screening", "ready"] },
@@ -529,7 +531,13 @@ export class WishesService {
    */
   private async applyContent(tx: Tx, accountId: string, biz: string | null, book: EntitlementsRow, cur: Wish, content: Obj): Promise<Prisma.InputJsonValue> {
     const { refs } = readContent(content, await this.contentMax(tx));
-    await this.checkFiles(tx, accountId, biz, refs);
+    let named = new Set<string>();
+    try {
+      named = new Set(readContent(cur.content ?? {}, Number.MAX_SAFE_INTEGER).refs.map((r) => r.fileId));
+    } catch {
+      /* a stored document that no longer reads names nothing */
+    }
+    await this.checkFiles(tx, accountId, biz, refs, named);
     this.checkLimits(book, content, refs, cur, await friendPhotosArrived(tx, cur.id));
     await this.syncFiles(tx, cur.id, refs);
     return withoutSecrets(content) as Prisma.InputJsonValue; // IK1c: the code and the answer are never kept in the document
@@ -537,6 +545,9 @@ export class WishesService {
 
   private async syncFiles(tx: Tx, wishId: string, refs: FileRef[]): Promise<void> {
     await tx.wishFile.deleteMany({ where: { wishId, NOT: refs.map((r) => ({ fileId: r.fileId, role: r.role })) } });
+    // MK3: a file the document still names but the server no longer holds has no row to join (the document keeps the name; the read leaves the picture out)
+    const held = new Set((await tx.storedFile.findMany({ where: { id: { in: refs.map((r) => r.fileId) } }, select: { id: true } })).map((f) => f.id));
+    refs = refs.filter((r) => held.has(r.fileId));
     if (refs.length) {
       await tx.wishFile.createMany({ data: refs.map((r) => ({ id: this.ids.id(), wishId, fileId: r.fileId, role: r.role })), skipDuplicates: true });
     }

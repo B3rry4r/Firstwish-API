@@ -625,3 +625,5 @@ Deploy: api (8ba9617c) and render-worker (74713c38) uploaded from af21077+journa
 Verdict VERIFY-MK1: MERGE with one MED (the w5-maker2 flow still uses the old words: 3 FAIL) and two LOW. The lead raises LOW 6 to MED (a help
 state with many quotes or line breaks can pass the 8192 note cap and the same PATCH loses the letter save: the owner's complaint is losing
 words) and takes LOW 7 in the same round (Speak as a mic button beside "Write my letter"). Start: P-MK1 round 1 (Sonnet).
+Verdict VERIFY-MK2: MERGE (no findings; the base 422 did not reproduce, the base sent nothing with 0 captions; the recipient page shows the
+viewer's own zone, unchanged). Merge: MK2 into web 289be98 (not pushed yet; web checks run once MK1's patch is merged too).

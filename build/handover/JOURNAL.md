@@ -672,3 +672,5 @@ Verdict VERIFY-ST3 (+ re-check of P-ST1): MERGE. One MED, test-only: the stand-i
 branch, so local stacks never show ST3's realistic stand-in draft (the verifier fed it through the wire); a T0 fix on st-int. Lows: the
 full-screen Preview toolbar clipped at 390; Ctrl+Enter not named on the box (web sweep). Start: T0-SI.
 Web checks wm-st3 on f7332c9 (ST3 merged): all EXIT 0; web pushed (not deployed: waits for ST1 and ST4).
+Hand-back T0-SI (st-int 8e90538): a Studio forced-tool request gets the realistic stand-in answer; spec added. Lead's diff read: 2 lines, accepted.
+Merge: st-int (ST1 + round 1, ST3's stand-in, T0-SI) into API 8f05fc4; full checks m64 running.

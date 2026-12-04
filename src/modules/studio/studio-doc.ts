@@ -179,3 +179,55 @@ export function toWire(row: StudioStyleRow, level: string | null, review: Review
 }
 
 export const json = (v: Obj): Prisma.InputJsonObject => v as Prisma.InputJsonObject;
+
+/**
+ * ST1: the lists the Studio AI is told and held to (its instruction and its answer's schema are built from these, never typed twice).
+ * The theme: six colours (a #rrggbb each), and a few plain settings. A scene (SceneEdit in the web app) holds only these parts.
+ */
+export const THEME_COLOURS: readonly string[] = ["ground", "ground2", "ink", "muted", "accent", "soft"];
+/** One settable field: its type and its bounds (the UI's own ranges, so an answer never leaves what a creator can set). */
+export type FieldSpec = { t: "number"; min: number; max: number } | { t: "boolean" } | { t: "string"; max: number } | { t: "enum"; of: readonly string[] };
+const num = (min: number, max: number): FieldSpec => ({ t: "number", min, max });
+const str = (max: number): FieldSpec => ({ t: "string", max });
+const bool: FieldSpec = { t: "boolean" };
+const oneOf = (...of: string[]): FieldSpec => ({ t: "enum", of });
+/** The theme's plain settings; the type's size scale and letter spacing are the Look panel's own ranges (0.85 to 1.3, -0.04 to 0.30). */
+export const THEME_SETTINGS: Readonly<Record<string, FieldSpec>> = { italic: bool, upper: bool, track: num(-0.04, 0.3), scale: num(0.85, 1.3), display: str(40), body: str(40), script: str(40) };
+/** What a thing placed on a scene must carry for the web to play it (lib/studio.ts normalize keeps only things with a numeric x; Added needs the rest). */
+export const ADDED_REQUIRED: readonly string[] = ["id", "kind", "what", "name", "x", "y", "w"];
+export const ALIGNS: readonly string[] = ["start", "center", "end"];
+/** The fields a `change` op's `set` (and an `add` op's `with`) may hold, with the bounds the editor's own controls have. */
+export const CHANGE_FIELDS: Readonly<Record<string, FieldSpec>> = {
+  x: num(0, 100), y: num(0, 100), w: num(1, 100), h: num(0.05, 5), turn: num(-180, 180), opacity: num(0, 100), hidden: bool, name: str(80),
+  colour: str(40), stroke: str(40), strokeW: num(0, 16), corner: num(0, 120), blur: num(0, 40),
+  text: str(500), size: num(8, 240), track: num(-0.08, 0.6), weight: num(300, 800), italic: bool, upper: bool, align: oneOf(...ALIGNS), lineH: num(0.8, 3), curve: num(-100, 100),
+  amount: num(20, 200), speed: num(20, 200), scale: num(40, 200), behind: bool,
+};
+export const EASES: readonly string[] = ["soft", "even", "snap", "bounce", "gentle", "sharp", "back", "drift"];
+export const LOOP_KINDS: readonly string[] = ["float", "pulse", "spin", "sway", "breathe", "shimmer", "marquee"];
+export const SCROLL_KINDS: readonly string[] = ["parallax", "tied", "pin", "turn", "grow", "strip"];
+export const TOUCH_KINDS: readonly string[] = ["follow", "flip", "grow"];
+/** The fields an `animate` op's `set` may hold (a layer's moves); speed, delay and end are milliseconds on the scene's clock. */
+export const ANIMATE_FIELDS: Readonly<Record<string, FieldSpec>> = {
+  speed: num(100, 6000), delay: num(0, 12000), end: num(200, 12000), ease: oneOf(...EASES), opacity: num(0, 100), size: num(8, 240), hidden: bool,
+};
+/** The moves that carry a kind and an amount (`loop`, `scroll`, `touch`), as the web's Loop, OnScroll and OnTouch. */
+export const MOVE_KINDS: Readonly<Record<string, readonly string[]>> = { loop: LOOP_KINDS, scroll: SCROLL_KINDS, touch: TOUCH_KINDS };
+export const MOVE_AMOUNT = num(20, 300);
+/** A shared bound for the lists of words a style carries (tags, kinds). */
+export const LIST_WORDS = { items: 12, length: 40 } as const;
+export const SCENE_TEMPOS: readonly string[] = ["calm", "steady", "quick"];
+export const SCENE_TEXTURES: readonly string[] = ["paper", "grain", "linen", "dust"];
+export const SCENE_PART_KEYS: readonly string[] = ["tempo", "texture", "ground", "layout", "added", "look"];
+/** The scenes every style has; the rest are the chapters' kinds (the chapter table's types). */
+export const FIXED_SCENES: readonly string[] = ["opening", "cover", "ending"];
+/** The changes a change may list (the web's StudioOp), each with the fields it must carry. */
+export const OPS: Readonly<Record<string, { needs: readonly string[]; says: string }>> = {
+  add: { needs: ["scene", "bank"], says: "put a ready-made thing (by its bank id) on a scene, optionally at {x,y} in percent" },
+  change: { needs: ["scene", "id", "set"], says: "restyle or move one added thing" },
+  animate: { needs: ["scene", "layer", "set"], says: "set a layer's moves" },
+  remove: { needs: ["scene", "id"], says: "take an added thing off a scene" },
+  order: { needs: ["scene", "id", "to"], says: "stack an added thing: up, down or a place number" },
+  layout: { needs: ["scene", "layout"], says: "set a scene's layout {mode, board, fit}" },
+  look: { needs: ["theme"], says: "change the theme colours, for the whole style or for one scene" },
+};

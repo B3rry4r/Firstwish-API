@@ -1,0 +1,527 @@
+{
+ "from": "Firstwish-web components/app/studio/bank.ts (bank())",
+ "items": [
+  {
+   "id": "text-heading",
+   "name": "Heading",
+   "section": "text",
+   "group": "Text"
+  },
+  {
+   "id": "text-subheading",
+   "name": "Subheading",
+   "section": "text",
+   "group": "Text"
+  },
+  {
+   "id": "text-body",
+   "name": "Body",
+   "section": "text",
+   "group": "Text"
+  },
+  {
+   "id": "text-caption",
+   "name": "Caption",
+   "section": "text",
+   "group": "Text"
+  },
+  {
+   "id": "text-quote",
+   "name": "Quote",
+   "section": "text",
+   "group": "Text"
+  },
+  {
+   "id": "text-label",
+   "name": "Label",
+   "section": "text",
+   "group": "Text"
+  },
+  {
+   "id": "text-box",
+   "name": "Text box",
+   "section": "text",
+   "group": "Text"
+  },
+  {
+   "id": "bind-names",
+   "name": "Their name",
+   "section": "text",
+   "group": "From the wish"
+  },
+  {
+   "id": "bind-from",
+   "name": "Your name",
+   "section": "text",
+   "group": "From the wish"
+  },
+  {
+   "id": "bind-call",
+   "name": "What you call them",
+   "section": "text",
+   "group": "From the wish"
+  },
+  {
+   "id": "bind-date",
+   "name": "The date",
+   "section": "text",
+   "group": "From the wish"
+  },
+  {
+   "id": "bind-occasion",
+   "name": "The occasion",
+   "section": "text",
+   "group": "From the wish"
+  },
+  {
+   "id": "bind-title",
+   "name": "Chapter title",
+   "section": "text",
+   "group": "From the wish"
+  },
+  {
+   "id": "bind-words",
+   "name": "Chapter words",
+   "section": "text",
+   "group": "From the wish"
+  },
+  {
+   "id": "tstyle-outlined",
+   "name": "Outlined",
+   "section": "text",
+   "group": "Text styles"
+  },
+  {
+   "id": "tstyle-shadowed",
+   "name": "Shadowed",
+   "section": "text",
+   "group": "Text styles"
+  },
+  {
+   "id": "tstyle-gradient",
+   "name": "Gradient",
+   "section": "text",
+   "group": "Text styles"
+  },
+  {
+   "id": "tstyle-glow",
+   "name": "Glow",
+   "section": "text",
+   "group": "Text styles"
+  },
+  {
+   "id": "tstyle-stamped",
+   "name": "Stamped",
+   "section": "text",
+   "group": "Text styles"
+  },
+  {
+   "id": "tstyle-hand",
+   "name": "Handwritten",
+   "section": "text",
+   "group": "Text styles"
+  },
+  {
+   "id": "tstyle-highlight",
+   "name": "Highlighted",
+   "section": "text",
+   "group": "Text styles"
+  },
+  {
+   "id": "text-curve",
+   "name": "On a curve",
+   "section": "text",
+   "group": "Text shapes"
+  },
+  {
+   "id": "text-upright",
+   "name": "Upright",
+   "section": "text",
+   "group": "Text shapes"
+  },
+  {
+   "id": "photo-rect",
+   "name": "Rectangle",
+   "section": "photos",
+   "group": "A photo"
+  },
+  {
+   "id": "photo-arch",
+   "name": "Arch",
+   "section": "photos",
+   "group": "A photo"
+  },
+  {
+   "id": "photo-circle",
+   "name": "Circle",
+   "section": "photos",
+   "group": "A photo"
+  },
+  {
+   "id": "photo-polaroid",
+   "name": "Polaroid",
+   "section": "photos",
+   "group": "A photo"
+  },
+  {
+   "id": "photo-torn",
+   "name": "Torn edge",
+   "section": "photos",
+   "group": "A photo"
+  },
+  {
+   "id": "photo-film",
+   "name": "Film strip",
+   "section": "photos",
+   "group": "A photo"
+  },
+  {
+   "id": "photo-blob",
+   "name": "Soft blob",
+   "section": "photos",
+   "group": "A photo"
+  },
+  {
+   "id": "set-two",
+   "name": "Two up",
+   "section": "photos",
+   "group": "Sets"
+  },
+  {
+   "id": "set-three",
+   "name": "Three up",
+   "section": "photos",
+   "group": "Sets"
+  },
+  {
+   "id": "set-stack",
+   "name": "A stack",
+   "section": "photos",
+   "group": "Sets"
+  },
+  {
+   "id": "set-strip",
+   "name": "A strip",
+   "section": "photos",
+   "group": "Sets"
+  },
+  {
+   "id": "set-grid",
+   "name": "A grid",
+   "section": "photos",
+   "group": "Sets"
+  },
+  {
+   "id": "photo-cover",
+   "name": "The cover photo",
+   "section": "photos",
+   "group": "A photo"
+  },
+  {
+   "id": "shape-rect",
+   "name": "Rectangle",
+   "section": "shapes",
+   "group": "Shapes"
+  },
+  {
+   "id": "shape-frame",
+   "name": "Frame",
+   "section": "shapes",
+   "group": "Shapes"
+  },
+  {
+   "id": "shape-circle",
+   "name": "Circle",
+   "section": "shapes",
+   "group": "Shapes"
+  },
+  {
+   "id": "shape-ring",
+   "name": "Ring",
+   "section": "shapes",
+   "group": "Shapes"
+  },
+  {
+   "id": "shape-arch",
+   "name": "Arch",
+   "section": "shapes",
+   "group": "Shapes"
+  },
+  {
+   "id": "shape-triangle",
+   "name": "Triangle",
+   "section": "shapes",
+   "group": "Shapes"
+  },
+  {
+   "id": "shape-star",
+   "name": "Star",
+   "section": "shapes",
+   "group": "Shapes"
+  },
+  {
+   "id": "shape-polygon",
+   "name": "Polygon",
+   "section": "shapes",
+   "group": "Shapes"
+  },
+  {
+   "id": "shape-blob",
+   "name": "Blob",
+   "section": "shapes",
+   "group": "Shapes"
+  },
+  {
+   "id": "shape-arrow",
+   "name": "Arrow",
+   "section": "shapes",
+   "group": "Shapes"
+  },
+  {
+   "id": "shape-heart",
+   "name": "Heart",
+   "section": "shapes",
+   "group": "Shapes"
+  },
+  {
+   "id": "shape-spark",
+   "name": "Spark",
+   "section": "shapes",
+   "group": "Shapes"
+  },
+  {
+   "id": "shape-line",
+   "name": "Line",
+   "section": "shapes",
+   "group": "Lines and dividers"
+  },
+  {
+   "id": "shape-wave",
+   "name": "Wave divider",
+   "section": "shapes",
+   "group": "Lines and dividers"
+  },
+  {
+   "id": "shape-curve",
+   "name": "Curve divider",
+   "section": "shapes",
+   "group": "Lines and dividers"
+  },
+  {
+   "id": "el-divider",
+   "name": "Divider",
+   "section": "elements",
+   "group": "Dividers"
+  },
+  {
+   "id": "el-dots",
+   "name": "Three dots",
+   "section": "elements",
+   "group": "Dividers"
+  },
+  {
+   "id": "el-flourish",
+   "name": "Flourish",
+   "section": "elements",
+   "group": "Dividers"
+  },
+  {
+   "id": "el-scroll",
+   "name": "Scroll",
+   "section": "elements",
+   "group": "Dividers"
+  },
+  {
+   "id": "el-stamp",
+   "name": "Stamp",
+   "section": "elements",
+   "group": "Marks"
+  },
+  {
+   "id": "el-tape",
+   "name": "Tape",
+   "section": "elements",
+   "group": "Marks"
+  },
+  {
+   "id": "el-corners",
+   "name": "Corner marks",
+   "section": "elements",
+   "group": "Marks"
+  },
+  {
+   "id": "el-monogram",
+   "name": "Monogram",
+   "section": "elements",
+   "group": "Marks"
+  },
+  {
+   "id": "el-date",
+   "name": "Date block",
+   "section": "elements",
+   "group": "From the wish"
+  },
+  {
+   "id": "el-countdown",
+   "name": "Countdown",
+   "section": "elements",
+   "group": "From the wish"
+  },
+  {
+   "id": "el-hearts",
+   "name": "Hearts",
+   "section": "elements",
+   "group": "Little things"
+  },
+  {
+   "id": "el-stars",
+   "name": "Stars",
+   "section": "elements",
+   "group": "Little things"
+  },
+  {
+   "id": "el-sparkles",
+   "name": "Sparkles",
+   "section": "elements",
+   "group": "Little things"
+  },
+  {
+   "id": "el-petal",
+   "name": "Petal",
+   "section": "elements",
+   "group": "Little things"
+  },
+  {
+   "id": "el-bk-barcode",
+   "name": "Barcode",
+   "section": "elements",
+   "group": "From the styles"
+  },
+  {
+   "id": "el-bk-route",
+   "name": "Route line",
+   "section": "elements",
+   "group": "From the styles"
+  },
+  {
+   "id": "el-bk-ticket",
+   "name": "Ticket stub",
+   "section": "elements",
+   "group": "From the styles"
+  },
+  {
+   "id": "el-bk-wax",
+   "name": "Wax seal",
+   "section": "elements",
+   "group": "From the styles"
+  },
+  {
+   "id": "el-bk-chop",
+   "name": "Red seal",
+   "section": "elements",
+   "group": "From the styles"
+  },
+  {
+   "id": "el-bk-ribbon",
+   "name": "Ribbon banner",
+   "section": "elements",
+   "group": "From the styles"
+  },
+  {
+   "id": "el-bk-lights",
+   "name": "Strand of lights",
+   "section": "elements",
+   "group": "From the styles"
+  },
+  {
+   "id": "el-bk-tile",
+   "name": "Name tile",
+   "section": "elements",
+   "group": "From the styles"
+  },
+  {
+   "id": "el-bk-pass",
+   "name": "Staff pass",
+   "section": "elements",
+   "group": "From the styles"
+  },
+  {
+   "id": "el-bk-record",
+   "name": "Record",
+   "section": "elements",
+   "group": "From the styles"
+  },
+  {
+   "id": "el-bk-crest",
+   "name": "Crest of initials",
+   "section": "elements",
+   "group": "From the styles"
+  },
+  {
+   "id": "el-bk-typing",
+   "name": "Typing bubble",
+   "section": "elements",
+   "group": "From the styles"
+  },
+  {
+   "id": "el-bk-pin",
+   "name": "Brass pin",
+   "section": "elements",
+   "group": "From the styles"
+  },
+  {
+   "id": "3d-text",
+   "name": "3D text",
+   "section": "3d",
+   "group": "3D"
+  },
+  {
+   "id": "3d-sphere",
+   "name": "Sphere",
+   "section": "3d",
+   "group": "3D"
+  },
+  {
+   "id": "3d-cube",
+   "name": "Cube",
+   "section": "3d",
+   "group": "3D"
+  },
+  {
+   "id": "3d-torus",
+   "name": "Torus",
+   "section": "3d",
+   "group": "3D"
+  },
+  {
+   "id": "3d-heart",
+   "name": "Heart",
+   "section": "3d",
+   "group": "3D"
+  },
+  {
+   "id": "3d-ring",
+   "name": "Ring",
+   "section": "3d",
+   "group": "3D"
+  },
+  {
+   "id": "3d-balloon",
+   "name": "Balloon",
+   "section": "3d",
+   "group": "3D"
+  },
+  {
+   "id": "3d-gift",
+   "name": "Gift box",
+   "section": "3d",
+   "group": "3D"
+  },
+  {
+   "id": "3d-card",
+   "name": "Photo card",
+   "section": "3d",
+   "group": "3D"
+  }
+ ]
+}

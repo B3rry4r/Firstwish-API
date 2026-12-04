@@ -4,6 +4,8 @@ export interface WriteRequest {
   system?: string;
   prompt: string;
   maxTokens: number;
+  /** ST1: the answer must come through this one tool (a forced tool call with a JSON schema); the text returned is the tool's input as JSON. */
+  tool?: { name: string; description: string; schema: Record<string, unknown> };
 }
 export interface WriteResult {
   text: string;

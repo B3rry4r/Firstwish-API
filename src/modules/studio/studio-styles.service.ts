@@ -120,6 +120,11 @@ export class StudioStylesService {
     }
   }
 
+  /** ST1 (SA1d): whether the creator may hold one more draft; 402 draft_limit when not. The AI asks this before it draws any credit. */
+  async assertRoomForNewDraft(tx: Tx, accountId: string): Promise<void> {
+    await this.assertRoomForDraft(tx, accountId, await this.state.planOf(tx, accountId));
+  }
+
   /**
    * T-23 and T-67: what a new draft was made from. Firstwish's own templates are free. A catalogue style that is Premium needs a
    * paid plan (402), and one made by another creator only opens as a template if that creator allowed it (403). The server writes

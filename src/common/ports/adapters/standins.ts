@@ -452,6 +452,52 @@ export class StandinClipLength extends ClipLengthPort {
   }
 }
 
+/** ST1: the stand-in honours a forced tool: it answers with the smallest object its schema allows (its required keys, the first allowed value). */
+function fillSchema(schema: unknown, key = "", root: unknown = schema): unknown {
+  let s = (schema ?? {}) as { $ref?: string; type?: string; enum?: unknown[]; properties?: Record<string, unknown>; required?: string[]; items?: unknown; minItems?: number };
+  // a shape defined once under $defs and referenced
+  if (typeof s.$ref === "string") s = (s.$ref.replace(/^#\//, "").split("/").reduce((o: unknown, k) => (o as Record<string, unknown> | undefined)?.[k], root) ?? {});
+  if (Array.isArray(s.enum) && s.enum.length) return s.enum[0];
+  if (s.type === "object") return Object.fromEntries((s.required ?? []).map((k) => [k, fillSchema(s.properties?.[k], k, root)]));
+  if (s.type === "array") return key === "said" || (s.minItems ?? 0) > 0 ? [fillSchema(s.items, key, root)] : [];
+  if (s.type === "string") return key === "said" || key === "" ? "[stand-in writing] Nothing was changed." : "";
+  if (s.type === "number" || s.type === "integer") return 0;
+  if (s.type === "boolean") return false;
+  return null;
+}
+
+/**
+ * ST3: the stand-in's Studio answer is a whole, valid style so a stack shows what the web does with one. A draft names a scene set, a
+ * theme, a changed scene, what it is made for and its tags; a change gives a theme part and a look op on the scene it was asked about.
+ * Marked as stand-in in its first sentence. Nothing here is a model's answer.
+ */
+function standinStyle(prompt: string): string {
+  let task = "";
+  let target: Record<string, unknown> = {};
+  try {
+    const p = JSON.parse(prompt) as { task?: string; target?: Record<string, unknown> };
+    task = p.task ?? "";
+    target = p.target ?? {};
+  } catch { /* an unreadable prompt gets the draft answer */ }
+  if (task === "change") {
+    const scene = typeof target.scene === "string" && target.scene ? target.scene : "cover";
+    return JSON.stringify({
+      said: ["[stand-in writing] Made it warmer."],
+      theme: { accent: "#d9822b" },
+      ops: [{ op: "look", scene, theme: { ground: "#3a1d0c", ink: "#fff1de" } }],
+    });
+  }
+  return JSON.stringify({
+    said: ["[stand-in writing] A warm, golden style on the sunset scene set, slow and soft."],
+    base: "golden",
+    theme: { ground: "#2a1408", ground2: "#7a3b1a", ink: "#fff1de", accent: "#f2b45c", italic: true },
+    scenes: { cover: { tempo: "calm", ground: "#2a1408" }, ending: { tempo: "calm" } },
+    made: { kinds: ["love", "celebration"], occasions: {}, best: "portrait" },
+    tags: { mood: ["warm", "golden", "soft"], palette: "Amber and cream", family: "Sunset" },
+    ops: [{ op: "look", scene: "cover", theme: { scale: 1.1 } }],
+  });
+}
+
 /**
  * HQ3: with nothing queued the stand-in answers in the shape each AI route asks for (the system text names it), so a request on a
  * stack is answered for real: a letter's paragraphs, the reasons, a photo order, a style change. Marked as stand-in text; any
@@ -459,6 +505,9 @@ export class StandinClipLength extends ClipLengthPort {
  */
 function standinAnswer(input: WriteRequest): string {
   const sys = input.system ?? "";
+  // a Studio request with a forced tool still gets the realistic draft or change; other tool requests keep the minimal schema fill
+  if (input.tool && sys.includes("Studio style")) return standinStyle(input.prompt);
+  if (input.tool) return JSON.stringify(fillSchema(input.tool.schema));
   const quoted = input.prompt.replace(/\s+/g, " ").slice(0, 80);
   if (sys.includes('"paras"')) return JSON.stringify({ paras: [`[stand-in writing] ${quoted}`] });
   if (sys.includes('"reasons"')) return JSON.stringify({ reasons: [{ title: "[stand-in writing]" }] });
@@ -466,7 +515,7 @@ function standinAnswer(input: WriteRequest): string {
     const n = Number(/There are (\d+) photos/.exec(input.prompt)?.[1] ?? 1);
     return JSON.stringify({ order: Array.from({ length: Math.max(1, n) }, (_, i) => i + 1) });
   }
-  if (sys.includes("Studio style")) return JSON.stringify({ said: ["[stand-in writing] Nothing was changed."], ops: [] });
+  if (sys.includes("Studio style")) return standinStyle(input.prompt);
   return `[stand-in writing] ${input.prompt.slice(0, 80)}`;
 }
 

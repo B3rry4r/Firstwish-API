@@ -238,7 +238,7 @@ describe("case 1: drafts and settings on the server", () => {
 });
 
 describe("case 3: AI through the port only", () => {
-  const answer = (said = "Warmer.") => JSON.stringify({ said: [said], ops: [{ set: "theme.ink" }], theme: { ink: "#111111" } });
+  const answer = (said = "Warmer.") => JSON.stringify({ said: [said], ops: [], theme: { ink: "#111111" } });
 
   it("a change costs 1 credit and a full draft 4 (from the book); the answer carries the balance left", async () => {
     const c = await creator({ plan: "creator", credits: 10 });
@@ -248,7 +248,7 @@ describe("case 3: AI through the port only", () => {
     expect(r.status).toBe(200);
     expect(r.body).toMatchObject({ said: ["Warmer."], credits: 9, theme: { ink: "#111111" } });
     t.ai.queue(answer("Drafted."));
-    const dr = await post(c, "/ai/studio-draft", { prompt: "a quiet blue birthday", base: "scroll", made: { kinds: ["love"] } });
+    const dr = await post(c, "/ai/studio-draft", { prompt: "a quiet blue birthday", base: "golden", made: { kinds: ["love"] } });
     expect(dr.status).toBe(200);
     expect(dr.body.credits).toBe(5);
     expect((await stateOf(c.id)).credits).toBe(5);
@@ -295,7 +295,7 @@ describe("case 3: AI through the port only", () => {
       const slow = await post(c, "/ai/studio-draft", { prompt: "x" });
       expect(slow.status).toBe(504);
       expect((await stateOf(c.id)).credits).toBe(5);
-      spy.mockResolvedValueOnce({ text: "this is not json", model: "standin" });
+      spy.mockResolvedValueOnce({ text: "this is not json", model: "standin" }).mockResolvedValueOnce({ text: "still not json", model: "standin" });
       const junk = await post(c, "/ai/studio-draft", { prompt: "x" });
       expect(junk.status).toBe(502);
       expect(junk.body.error.code).toBe("ai_failed");

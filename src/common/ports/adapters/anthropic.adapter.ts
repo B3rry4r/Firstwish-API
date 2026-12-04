@@ -6,7 +6,7 @@ export const ANTHROPIC_BASE_URL = "https://api.anthropic.com";
 
 interface MessagesResponse {
   model: string;
-  content: { type: string; text?: string }[];
+  content: { type: string; text?: string; input?: unknown }[];
 }
 
 /** Anthropic Messages API. The model id comes from ANTHROPIC_MODEL. */
@@ -46,8 +46,15 @@ export class AnthropicWriting extends AiWritingPort {
         max_tokens: input.maxTokens,
         ...(input.system ? { system: input.system } : {}),
         messages: [{ role: "user", content: input.prompt }],
+        ...(input.tool
+          ? { tools: [{ name: input.tool.name, description: input.tool.description, input_schema: input.tool.schema }], tool_choice: { type: "tool", name: input.tool.name } }
+          : {}),
       },
     );
+    if (input.tool) {
+      const use = r.content.find((c) => c.type === "tool_use" && c.input !== undefined);
+      return { text: use ? JSON.stringify(use.input) : "", model: r.model };
+    }
     const text = r.content
       .filter((c) => c.type === "text" && typeof c.text === "string")
       .map((c) => c.text)

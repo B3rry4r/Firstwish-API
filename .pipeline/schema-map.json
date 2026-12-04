@@ -166,6 +166,10 @@
      "rule": "keep",
      "why": "the AI model's name, not personal"
     },
+    "reason": {
+     "rule": "keep",
+     "why": "why a request failed (provider error, timeout, or the shape problems found): never the person's words or a key"
+    },
     "base": {
      "rule": "keep",
      "why": "the style or kind the request started from, not personal"

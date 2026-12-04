@@ -636,3 +636,10 @@ Verdict RV-MK1: MERGE (help state never fails a save, 11 of 11; fitHelp ends and
 360 and 390). Merge: MK1 into web 5e301c5 (lib/maker.ts conflict with MK2 resolved by keeping both `zone` and `help` in the blank note).
 Web checks wm-mk: npm, tsc, records, gates, baseline, test:client, contracts, lint (0 errors), css, build all EXIT 0. Web pushed.
 Deploy: Vercel production dpl_2tpZeS7vfFAmqpr63Y34jr8ebuF5 from 5e301c5.
+
+## 2026-12-04 — Owner: the PA's creator-side faults (AI helper fails and refunds, cannot start fresh, 3 free credits vs a 4-credit draft, text and
+background edits do not work, no guidance for the describe box; is the AI set up to make a real style; what else was missed)
+Deploy done: web 5e301c5 READY on firstwish.moxnafrica.com (MK1 + MK2 live). Lead's read: live logs 3 Dec 23:54-23:55 show 5 x studio-draft 502
+"could not answer"; the Studio AI's system prompt is four lines and never gives the style document's shape, and its answer is checked strictly,
+so it is refused and refunded. The seed gives Open 3 credits once and a draft costs 4: a new creator cannot use the AI at all. Why it was missed:
+every local walk and test ran the AI on stand-ins that always answer in shape; no real-model check of the Studio AI ran. Start: CS1 (audit).

@@ -44,10 +44,10 @@ export async function askAiChecked<T>(
   let model = "";
   const elapsedMs: number[] = [];
   for (let attempts = 1; attempts <= 2; attempts++) {
-    const began = Date.now();
+    const began = performance.now();
     try {
       const r = await ai.write({ ...req, prompt });
-      elapsedMs.push(Date.now() - began);
+      elapsedMs.push(performance.now() - began);
       model = r.model;
       // the model ran out of room or declined: a second ask would only repeat it
       if (r.stop) return { value: null, model, failure: null, problems: [{ code: r.stop.code + (r.stop.detail ? ` (${r.stop.detail})` : ""), hint: r.stop.code }], attempts, elapsedMs };
@@ -55,7 +55,7 @@ export async function askAiChecked<T>(
       if ("value" in c) return { value: c.value, model, failure: null, problems: [], attempts, elapsedMs };
       problems = c.problems;
     } catch (failure) {
-      elapsedMs.push(Date.now() - began);
+      elapsedMs.push(performance.now() - began);
       return { value: null, model, failure, problems: [], attempts, elapsedMs };
     }
     prompt = `${req.prompt}\n\nYour last answer was refused. Fix these problems and answer again through the tool:\n${problems.map((p) => `- ${p.hint}`).join("\n")}`;

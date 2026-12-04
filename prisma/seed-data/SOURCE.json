@@ -554,7 +554,7 @@
   },
   {
    "path": "lib/occasions.ts",
-   "sha256": "30fb4272e76e32972b98243cc76f199161a5c936adb7d804268cbd37a6d3472b"
+   "sha256": "6d0a5f259462883da625189fd9f5548e27f59b67fece3f34d722d456d55e0045"
   },
   {
    "path": "lib/pics.ts",
@@ -562,7 +562,7 @@
   },
   {
    "path": "lib/studio.ts",
-   "sha256": "5164a7855c0695f384531519bc5471fdb0c00c5d26a2c5ae2920e0e7fdadf67f"
+   "sha256": "94b12b854c5c7b3d0ab316bbccff7c8b53cf22401942c50cbcbf790bdc34cab5"
   },
   {
    "path": "lib/styles.ts",

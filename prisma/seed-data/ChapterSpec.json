@@ -3,9 +3,9 @@
  "from": "Firstwish-web lib/occasions.ts (RECIPES[].chapters, each distinct spec once)",
  "rows": [
   {
-   "seedKey": "letter:ec52fef799b3",
+   "seedKey": "letter:a1c983fa6dff",
    "ask": {
-    "hint": "Talk or type. Say it the way you would say it to them.",
+    "hint": "Write it the way you would say it to them. Stuck? Tap Help me write it.",
     "input": "text",
     "title": "What do you want to say?"
    },
@@ -82,9 +82,9 @@
    "why": "This is what makes it an anniversary wish."
   },
   {
-   "seedKey": "letter:d2af573db18f",
+   "seedKey": "letter:4efd2cb77ab0",
    "ask": {
-    "hint": "Talk or type. Say it the way you would say it to them.",
+    "hint": "Write it the way you would say it to them. Stuck? Tap Help me write it.",
     "input": "text",
     "title": "What do you want to say?"
    },
@@ -121,9 +121,9 @@
    "type": "memory"
   },
   {
-   "seedKey": "letter:448c5a85c0b2",
+   "seedKey": "letter:caece029f37d",
    "ask": {
-    "hint": "Talk or type. Say it the way you would say it to them.",
+    "hint": "Write it the way you would say it to them. Stuck? Tap Help me write it.",
     "input": "text",
     "title": "What do you want to say?"
    },
@@ -162,9 +162,9 @@
    "why": "This is what makes it a proposal."
   },
   {
-   "seedKey": "letter:146516c7ee74",
+   "seedKey": "letter:23cb2c1496b4",
    "ask": {
-    "hint": "Talk or type. Say it the way you would say it to them.",
+    "hint": "Write it the way you would say it to them. Stuck? Tap Help me write it.",
     "input": "text",
     "title": "What do you want to say?"
    },
@@ -215,9 +215,9 @@
    "type": "memory"
   },
   {
-   "seedKey": "letter:8f3b1aba3857",
+   "seedKey": "letter:42ae853a4de5",
    "ask": {
-    "hint": "Talk or type. Say it the way you would say it to them.",
+    "hint": "Write it the way you would say it to them. Stuck? Tap Help me write it.",
     "input": "text",
     "title": "What do you want to say?"
    },
@@ -228,9 +228,9 @@
    "why": "This is what makes it a long-distance wish."
   },
   {
-   "seedKey": "letter:76a0b1d1ab72",
+   "seedKey": "letter:10000bd4a441",
    "ask": {
-    "hint": "Talk or type. Say it the way you would say it to them.",
+    "hint": "Write it the way you would say it to them. Stuck? Tap Help me write it.",
     "input": "text",
     "title": "What do you want to say?"
    },

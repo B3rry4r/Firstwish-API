@@ -1,9 +1,12 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { UuidV7Maker } from "../../../common/ids/uuidv7";
 import { PrismaService } from "../../../common/db/prisma.service";
 import { StandinAiWriting } from "../../../common/ports/adapters/standins";
 import { createTestApp, TestApp } from "../../../../test/kit/app";
 import { tag } from "../../staff-accounts/tests/staff-kit";
 import { parseChange } from "../../studio/studio-ai.service";
+import { bankEntries, buildInstruction, chaptersOf, setsOf } from "../../studio/studio-ai-prompt";
 import { RUN } from "../../../../test/kit/unique";
 
 const ids = new UuidV7Maker();
@@ -46,7 +49,21 @@ describe("API-BASE-5 case 1: the stand-in AI answers in the contract's shape", (
   });
 
   it("the studio routes' answer parses as a style change", async () => {
-    const out = await new StandinAiWriting().write({ system: "You help a creator edit one Firstwish Studio style: a design document.", prompt: "{}", maxTokens: 10 });
-    expect(parseChange(out.text)).toEqual({ said: [expect.any(String)], ops: [] });
+    const seed = (name: string) => JSON.parse(readFileSync(join(__dirname, "../../../../prisma/seed-data", `${name}.json`), "utf8")).rows as never[];
+    const templates = seed("Template");
+    const chapters = seed("ChapterSpec");
+    const cat = { sets: setsOf(templates), chapters: chaptersOf(chapters), bank: bankEntries() };
+    const slugs = cat.sets.map((x) => x.base);
+    const systems = ["You help a creator edit one Firstwish Studio style: a design document.", buildInstruction(cat)];
+    for (const system of systems) {
+      for (const task of ["draft", "change"]) {
+        const out = await new StandinAiWriting().write({ system, prompt: JSON.stringify({ task, target: {} }), maxTokens: 10 });
+        const change = parseChange(out.text);
+        expect(change).not.toBeNull();
+        expect(change?.said.length).toBeGreaterThanOrEqual(1);
+        for (const line of change?.said ?? []) expect(typeof line).toBe("string");
+        if (change?.base !== undefined) expect([...slugs, "blank"]).toContain(change.base);
+      }
+    }
   });
 });

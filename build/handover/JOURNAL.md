@@ -679,3 +679,6 @@ moved ChapterSpec and SOURCE (the web's occasions hint). Start: T0-AB5 (the spec
 Verdict VERIFY-ST4: MERGE (no findings; 19 edit kinds each save). Merge: ST4 into web.
 Web: ST4 merged bdd4366 (app-studio.css conflict: both appended blocks kept); checks wm-st4 all EXIT 0; pushed. Deploy waits for T0-AB5 and the API's green suite.
 Hand-back T0-AB5 (085ee0a): the spec keeps its point (parses, plain said, real slug) for both system texts; seed export committed. Lead's diff read: accepted. Merge a5ced83; full checks m65 running.
+m65 (API a5ced83): all EXIT 0; full suite 1,863 of 1,863. Deploy: api 1fdf46ef and worker bab8f135 SUCCESS; migration
+20261214090000_ai_request_reason_st1 applied; health ok. Web: Vercel production dpl_7Mh9FDFPuXWbBcohQPL7GXVV8cGz from bdd4366.
+Start: LIVE-AI (owner ruling OW4; at most 10 real AI requests from a new test creator account), Sonnet.

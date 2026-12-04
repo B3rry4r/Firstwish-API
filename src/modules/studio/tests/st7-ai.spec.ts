@@ -41,8 +41,30 @@ describe("ST7 text on the ground of a photo scene", () => {
     expect("value" in ask([], { ...doc, scenes: { cover: { added: [photo, onPhoto] } } })).toBe(true);
   });
 
-  it("a text where the photo fades into the ground is judged", () => {
-    const fading = { ...onPhoto, id: "a-fade", y: 40, colour: "#ffffff" };
-    expect(codes(ask([], { ...doc, scenes: { cover: { added: [photo, fading] } } }))).toContain("scenes.cover.added[1] contrast under 4.5:1");
+  it("a text just below the photo's box is on the ground and judged (no fade is guessed)", () => {
+    const below = { ...onPhoto, id: "a-below", y: 60, colour: "#ffffff" };
+    expect(codes(ask([], { ...doc, scenes: { cover: { added: [photo, below] } } }))).toContain("scenes.cover.added[1] contrast under 4.5:1");
+    const inside = { ...onPhoto, id: "a-inside", y: 40, colour: "#ffffff" };
+    expect("value" in ask([], { ...doc, scenes: { cover: { added: [photo, inside] } } })).toBe(true);
+  });
+
+  it("the scene's height comes from its board: the same photo covers a landscape scene, so the text on it passes", () => {
+    const line = small("#ffffff");
+    const land = { ...doc, scenes: { cover: { layout: { mode: "free", board: "landscape" }, added: [photo, line] } } };
+    expect("value" in ask([], land)).toBe(true);
+    const port = { ...doc, scenes: { cover: { layout: { mode: "free", board: "portrait" }, added: [photo, line] } } };
+    expect(codes(ask([], port))).toContain("scenes.cover.added[1] contrast under 4.5:1");
+  });
+
+  it("a small photo and no words layer in the request (a whole-style theme): white ink on the light ground is still refused", () => {
+    const small40 = { ...photo, w: 40, x: 70 };
+    const d = { ...doc, scenes: { cover: { added: [small40] } } };
+    const c = checkChange(json({ said, theme: { ink: "#ffffff" } }), cat, { doc: d });
+    expect(codes(c)).toContain("scenes.cover.ink contrast under 4.5:1");
+  });
+
+  it("accent and muted words an answer sets are judged on the ground too (at 3)", () => {
+    const c = ask([{ op: "look", scene: "cover", theme: { accent: "#f2c9a6", muted: "#f0c8a4" } }]);
+    expect(codes(c)).toEqual(expect.arrayContaining(["scenes.cover.accent contrast under 3:1", "scenes.cover.muted contrast under 3:1"]));
   });
 });

@@ -11,9 +11,8 @@ export const MIN_CONTRAST = 3;
 /** ST7: on a scene with a photo, text on the ground needs 3:1 at 24 px and up, 4.5:1 below (WCAG large and normal text). */
 export const MIN_SMALL = 4.5;
 export const LARGE_PX = 24;
-/** A phone scene is about 2.1 times as tall as it is wide; the photo's fade takes the lower share of its box. */
-const SCENE_H = 2.1;
-const FADE = 0.35;
+/** The boards the web draws (lib/studio.ts BOARD): width and height of a portrait and a landscape scene. */
+const BOARD: Record<string, [number, number]> = { portrait: [390, 844], landscape: [844, 390] };
 const HEX = /^#[0-9a-fA-F]{6}$/;
 const THEME_KEYS = ["ground", "ground2", "ink", "muted", "accent", "soft"] as const;
 
@@ -52,13 +51,12 @@ interface Text {
 
 const num = (v: unknown, d: number): number => (typeof v === "number" && Number.isFinite(v) ? v : d);
 
-/** The photos a creator put on a scene, as boxes in % of the scene width (x, y centre) and % of its height (y): the part that fades into the ground is left out. */
-function photoBoxes(added: Obj[]): { l: number; r: number; t: number; b: number }[] {
+/** The photos a creator put on a scene, as boxes in % of the scene: x and w are % of its width, y % of its height (the scene's own board gives the height). The web draws no fade: a photo is its box and the rest is ground. */
+function photoBoxes(added: Obj[], board: string): { l: number; r: number; t: number; b: number }[] {
+  const [bw, bh] = BOARD[board] ?? BOARD.portrait;
   return added.filter((a) => a.kind === "photo" && a.hidden !== true).map((a) => {
-    const w = num(a.w, 40), h = num(a.h, 1.25) * w / SCENE_H, cx = num(a.x, 50), cy = num(a.y, 50);
-    const top = cy - h / 2, bottom = cy + h / 2;
-    // a photo that runs past the scene's foot has nothing to fade into; one that ends inside it fades over its lower part
-    return { l: cx - w / 2, r: cx + w / 2, t: top, b: bottom >= 98 ? bottom : top + (bottom - top) * (1 - FADE) };
+    const w = num(a.w, 40), h = (num(a.h, 1.25) * w * bw) / bh, cx = num(a.x, 50), cy = num(a.y, 50);
+    return { l: cx - w / 2, r: cx + w / 2, t: cy - h / 2, b: cy + h / 2 };
   });
 }
 
@@ -101,22 +99,30 @@ export function contrastProblems(v: Obj, ctx: ContrastContext): Problem[] {
     // the scene's own set layers: a photo or picture layer the request lists for the asked scene has no box here, so the scene is unknown, not a problem
     const own = scene === ctx.target?.scene && Array.isArray(ctx.target?.layers) && ctx.target.layers.some((l) => isObj(l) && l.added !== true && (l.kind === "photo" || l.kind === "picture"));
     if (own) continue;
-    // ST7: a photo the creator added: text whose box sits on the photo is left out; text on the ground (outside it, or where it fades) is judged
-    const boxes = photoBoxes(added);
+    // ST7: a photo the creator added: text whose box sits on the photo is left out; text on the ground is judged (3:1 at 24 px and up, 4.5:1 below)
+    const lay = isObj(now.layout) ? now.layout : isObj(was.layout) ? was.layout : {};
+    const boxes = photoBoxes(added, typeof lay.board === "string" ? lay.board : "portrait");
     if (boxes.length) {
       const sits = (x: number, y: number) => boxes.some((b) => x >= b.l && x <= b.r && y >= b.t && y <= b.b);
       const judged: Text[] = [];
       added.forEach((a, i) => {
-        if (a.kind !== "text" || a.hidden === true) return;
-        if (sits(num(a.x, 50), num(a.y, 50))) return;
+        if (a.kind !== "text" || a.hidden === true || sits(num(a.x, 50), num(a.y, 50))) return;
         const c = typeof a.colour === "string" ? (a.colour in look ? look[a.colour] : hexOf(a.colour)) : look.ink;
         judged.push({ path: `scenes.${scene}.added[${i}]`, colour: c, need: num(a.size, 28) >= LARGE_PX ? MIN_CONTRAST : MIN_SMALL });
       });
-      // the set's own small lines (anything but the title) sit on the ground under a photo across the top; the title sits on the photo
-      const lines = scene === ctx.target?.scene && Array.isArray(ctx.target?.layers) && ctx.target.layers.some((l) => isObj(l) && l.added !== true && l.title !== true && l.kind === "words");
-      if (lines) judged.unshift({ path: `scenes.${scene}.ink`, colour: look.ink, need: MIN_SMALL });
+      // the set's own words have no box here: the scene's inks are judged on the ground (as before a photo was added), at 3 when the request says the scene has only its title, else 4.5
+      const layers = scene === ctx.target?.scene && Array.isArray(ctx.target?.layers) ? ctx.target.layers.filter(isObj) : [];
+      const small = !layers.length || layers.some((l) => l.added !== true && l.title !== true && l.kind === "words");
+      const inks: Text[] = [{ path: `scenes.${scene}.ink`, colour: look.ink, need: small ? MIN_SMALL : MIN_CONTRAST }];
+      // the quiet inks (kicker, date) are judged at 3 when a change request's answer sets them (a fresh draft's own palette is the model's design, not a change)
+      if (ctx.doc) {
+        const set = new Set<string>([...Object.keys(colours(v.theme)), ...Object.keys(colours(now.look)), ...ops.filter((o) => o.op === "look" && (o.scene === undefined || o.scene === scene)).flatMap((o) => Object.keys(colours(o.theme)))]);
+        for (const k of ["accent", "muted"]) if (set.has(k)) inks.push({ path: `scenes.${scene}.${k}`, colour: look[k], need: MIN_CONTRAST });
+      }
+      // a photo that covers the whole scene leaves no ground for the set's own words to sit on
+      const whole = boxes.some((b) => b.l <= 5 && b.r >= 95 && b.t <= 5 && b.b >= 95);
       texts.length = 0;
-      texts.push(...judged);
+      texts.push(...(whole ? [] : inks), ...judged);
     }
     for (const t of texts) {
       if (!t.colour) continue;

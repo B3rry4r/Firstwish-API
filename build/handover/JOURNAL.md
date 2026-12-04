@@ -651,3 +651,7 @@ under photos. Rulings SA1-SA3. Start: ST1 (Studio AI, T2), ST2 (6 credits and th
 background, T1), all Sonnet, disjoint files and ports.
 Hand-back ST2 (api st2 8ffaa06): seed creditsOnce 6; a guarded one-off top-up (+3 to Open creators who never bought, once, by a settings marker
 under the seed lock); specs moved from 3 to 6. No hand-written 3 in the web. Start: VERIFY-ST2 (Sonnet).
+Hand-back ST1 (api st1 6adeadf): one instruction built from the Template rows and studio-doc lists (43 scene sets, ~2,700 tokens), a forced
+tool `answer_style` with a schema from the same lists, one retry with the problems listed, refund once on a second failure; the draft limit
+before any credit; every failure logged and kept in ai_request.reason (migration 20261214090000). Start: VERIFY-ST1 (Sonnet), including a play
+of AI-shaped documents through the web's engine.

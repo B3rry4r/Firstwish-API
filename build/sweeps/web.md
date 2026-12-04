@@ -137,3 +137,6 @@
 - ST3-L2 (VERIFY-ST3, low): the describe box does not name Ctrl+Enter to send.
 | PB1-L2 | low | lib/occasions.ts:126, lib/site-book.ts:261 | typed photo ranges (unused) and a typed 20 fallback | open |
 | ST6-L1 | low | lib/engine/rig.ts keepMargin ~337-358 | a 33-character two-word name shrinks to 20px and still overflows the frame (114%) | open |
+- ST7-L1 (low): transparent-fill outline numerals ("01") over a photo carry no halo (legibility.ts).
+- ST7-L2 (low): the PHOTOS selector counts a decorative element as a photo; the "tailored" Preview gives its opening tag words a halo (pixel-identical to base).
+- ST7-L3 (low): the resting styles card is a drawn Poster with no halo until pointed at; the 700 ms halo interval keeps running while idle.

@@ -712,3 +712,4 @@ Hand-back ST6 (API st6 aac350d, web st6 39b0feb after one extra item: the grown 
 Verdict VERIFY-ST6: MERGE (2 low to the sweep). Merge API 9720819.
 m70 (API 5e813c3) all EXIT 0, 1,895 of 1,895; web wm-st6 (5422d9b) all EXIT 0. Deploy: api, worker, web.
 Deploy ST6: api 6952be14, worker 7dd8d550 SUCCESS; web dpl_3x88NXdULyjLtbu6y7KaJ5QbNYeA READY from 5422d9b. Start: LIVE-AI4 (at most 2 real AI requests; a third test creator alias).
+Hand-back LIVE-AI4: draft 200 in 12.1 s, change 200 in 6.6 s (9 of 10 real AI requests used); set Love · Birthday YES, birthday words in editor and Preview YES, gold YES, cover photo on the canvas at 390 and 1440 YES, title grows on one line inside the edges YES, card YES; test style deleted through the product. Found: MEDIUM text on a photo cover hard to read after "darker" (white on peach, light small lines; the contrast check skips photo scenes); LOW the card shows the undarkened cover. Start: ST7 (T1), Sonnet.

@@ -702,3 +702,4 @@ m68 gates: FAIL on toFixed in studio-contrast.ts:89 (a ratio, not money). Hand-b
 Owner (via a tester): photo counts differ between /make and /pricing; the Pass shows ₦20,000 as 40% off ₦35,000 (43%); footer 'Made in PH'. Ruling OW5: Pass ₦21,000. Start: PB1 (T2 bundle), Sonnet.
 m68 (API 27bda7f..32b27b8 + T0-ST5G): full suite 1,885 of 1,885; gates EXIT 0 after T0-ST5G; web wm-st5 all EXIT 0. Deploy: api, worker, web 1ad0f63.
 Hand-back PB1 (API pb1 e66e832, web pb1 4f3ccd7): Pass sale 2100000 through a new book version on deploy (marker; only if the Pass is still 2000000); promo-math spec; photo counts from the book; Port Harcourt. Found: pro.starter 35,000 and pro.pack 17,500 are not exactly 40% off (34,800 / 17,400): owner asked. Start: VERIFY-PB1.
+Ruling OW6: pro.starter and pro.pack keep 35,000 / 17,500 (the spec's two named exceptions stand).

@@ -1467,3 +1467,4 @@ HG1 (give race) Two staff giving one Concierge order: the code is right (overlap
   says so in one line. Added text has an "Edit text" button (not only a double-click); "Your own words" works or is removed. Each scene has a
   plain "Background" control in its own panel; when a photo covers the ground, it says "A photo covers this background" with a way to the photo.
 OW5 (owner, 4 Dec): the Firstwish Pass sale price is ₦21,000, a true 40% off its ₦35,000 list, like every other item in the "40% off until 31 January" promotion (it showed ₦20,000).
+OW6 (owner, 4 Dec): the Pro Starter (₦35,000, list ₦58,000) and the Pro credit pack (₦17,500, list ₦29,000) keep their round prices (39.7% off, shown as 40%); the promo-math check names them as the only exceptions.

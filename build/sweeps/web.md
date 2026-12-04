@@ -136,3 +136,4 @@
 - ST3-L1 (VERIFY-ST3, low): full-screen Preview toolbar clipped at the right at 390 ("Slow phone…"); not compared with base.
 - ST3-L2 (VERIFY-ST3, low): the describe box does not name Ctrl+Enter to send.
 | PB1-L2 | low | lib/occasions.ts:126, lib/site-book.ts:261 | typed photo ranges (unused) and a typed 20 fallback | open |
+| ST6-L1 | low | lib/engine/rig.ts keepMargin ~337-358 | a 33-character two-word name shrinks to 20px and still overflows the frame (114%) | open |

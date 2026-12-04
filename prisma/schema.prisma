@@ -88,6 +88,7 @@ model AiRequest {
   target       Json?
   voiceFileId  String?         @db.Uuid
   wishId       String?         @db.Uuid
+  reason       String?
   account      Account         @relation("AiRequest_accountId", fields: [accountId], references: [id])
   style        Style?          @relation("AiRequest_styleId", fields: [styleId], references: [id])
   wish         Wish?           @relation("AiRequest_wishId", fields: [wishId], references: [id])

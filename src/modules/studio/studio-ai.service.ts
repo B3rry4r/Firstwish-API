@@ -10,8 +10,10 @@ import { AiWritingPort } from "../../common/ports/ai.port";
 import { IdGenerator } from "../../common/ports/ids.port";
 import type { StyleChange } from "../../contracts";
 import { JobsService, type JobContext, type JobResult } from "../jobs/jobs.service";
-import { askAi } from "./ai-call";
+import { askAiChecked, type Checked } from "./ai-call";
 import { CreatorStateService } from "./creator-state.service";
+import { StudioStylesService } from "./studio-styles.service";
+import { buildInstruction, buildSchema, chaptersOf, listProblems, setsOf, TOOL_DESCRIPTION, TOOL_NAME, type Catalogue } from "./studio-ai-prompt";
 import { cleanDoc, isObj, json, MAX_DOC_BYTES, obj, shapeParts, type Obj, UUID } from "./studio-doc";
 
 /**
@@ -36,13 +38,6 @@ const AI_SWEEP_PREFIX = "ai-sweep:";
 
 const MAX_WORDS = 2000;
 const MAX_TOKENS = 4000;
-
-const SYSTEM = [
-  "You help a creator edit one Firstwish Studio style: a design document made of a theme, scenes, art, a poster and tags.",
-  "Answer with ONE JSON object and nothing else. Keys: said (a list of one to three short plain sentences saying what you did),",
-  "ops (a list of change objects, may be empty), and any of base, theme, scenes, made, tags that you change.",
-  "You are given only the style document and the creator's own words. Never invent a photo, a person's words or a sound.",
-].join(" ");
 
 const DESIGN_KEYS = ["name", "base", "brief", "theme", "scenes", "art", "made", "tags", "still", "fallback", "poster", "holds", "ending", "opening", "piece", "sound", "soundSet", "moments", "style"];
 
@@ -75,34 +70,53 @@ function designOf(doc: Obj): Obj {
 const plain = (v: unknown): v is string => typeof v === "string" && v.trim() !== "" && v.length <= 500 && !/[<>]/.test(v);
 
 /**
- * The AI's answer as a StyleChange, or null when it is not one (the credits come back and nothing invented is shown). The parts it
- * changes go through the same shape check as a save (SA3); `said` is plain text; anything off in any field refuses the answer.
+ * The AI's answer as a StyleChange, or the problems that refuse it (in words, for the next ask). The parts it changes go through the same
+ * shape check as a save (SA3); `said` is plain text; with the catalogue, a scene set, scene id, theme colour or op outside the lists refuses.
  */
-export function parseChange(text: string): Omit<StyleChange, "credits"> | null {
+export function checkChange(text: string, cat?: Catalogue): Checked<Omit<StyleChange, "credits">> {
   const start = text.indexOf("{");
   const end = text.lastIndexOf("}");
-  if (start < 0 || end <= start) return null;
+  if (start < 0 || end <= start) return { problems: ["The answer was not one JSON object."] };
   let v: unknown;
   try {
     v = JSON.parse(text.slice(start, end + 1));
   } catch {
-    return null;
+    return { problems: ["The answer was not valid JSON."] };
   }
-  if (!isObj(v)) return null;
-  if (!Array.isArray(v.said) || v.said.length < 1 || v.said.length > 5 || !v.said.every(plain)) return null;
-  if (v.ops !== undefined && (!Array.isArray(v.ops) || v.ops.length > 50 || !v.ops.every(isObj))) return null;
+  if (!isObj(v)) return { problems: ["The answer was not one JSON object."] };
+  const problems: string[] = [];
+  if (!Array.isArray(v.said) || v.said.length < 1 || v.said.length > 5 || !v.said.every(plain)) problems.push("`said` must be a list of one to three short plain sentences (text only, no < or >, at most 500 characters each).");
+  if (v.ops !== undefined && (!Array.isArray(v.ops) || v.ops.length > 50 || !v.ops.every(isObj))) problems.push("`ops` must be a list of at most 50 objects.");
   const parts: Obj = {};
-  if (Object.keys(shapeParts(v, "answer", parts)).length) return null;
-  if (v.base !== undefined && (typeof v.base !== "string" || !v.base.trim() || v.base.length > 80)) return null;
-  const out: Omit<StyleChange, "credits"> = { said: v.said.map((s) => s.trim()) };
-  if (v.base !== undefined) out.base = v.base.trim();
+  for (const [k, m] of Object.entries(shapeParts(v, "answer", parts))) problems.push(`${k}: ${m}`);
+  if (v.base !== undefined && (typeof v.base !== "string" || !v.base.trim() || v.base.length > 80)) problems.push("`base` must be the slug of a scene set.");
+  if (cat) problems.push(...listProblems(v, cat));
+  if (problems.length) return { problems: problems.slice(0, 12) };
+  const out: Omit<StyleChange, "credits"> = { said: (v.said as string[]).map((s) => s.trim()) };
+  if (v.base !== undefined) out.base = (v.base as string).trim();
   if (parts.theme !== undefined) out.theme = parts.theme;
   if (parts.scenes !== undefined) out.scenes = parts.scenes as Record<string, unknown>;
   if (parts.made !== undefined) out.made = parts.made;
   if (parts.tags !== undefined) out.tags = parts.tags;
-  if (v.ops !== undefined) out.ops = v.ops;
-  if (Buffer.byteLength(JSON.stringify(out), "utf8") > MAX_DOC_BYTES) return null;
-  return out;
+  if (v.ops !== undefined) out.ops = v.ops as Obj[];
+  if (Buffer.byteLength(JSON.stringify(out), "utf8") > MAX_DOC_BYTES) return { problems: ["The answer is too big."] };
+  return { value: out };
+}
+
+/** The answer as a StyleChange, or null when it is refused. */
+export function parseChange(text: string, cat?: Catalogue): Omit<StyleChange, "credits"> | null {
+  const c = checkChange(text, cat);
+  return "value" in c ? c.value : null;
+}
+
+/** What a failure is, for the log and the request row: never the creator's words, never a key. */
+export function reasonOf(failure: unknown, problems: string[]): { kind: "timeout" | "provider" | "refused"; reason: string } {
+  if (failure !== null && failure !== undefined) {
+    if (isPortTimeout(failure)) return { kind: "timeout", reason: "timeout: the provider did not answer in time" };
+    const m = (failure instanceof Error ? failure.message : JSON.stringify(failure) ?? "unknown").replace(/sk-[A-Za-z0-9_-]+/g, "[key]").replace(/\s+/g, " ").slice(0, 300);
+    return { kind: "provider", reason: `provider error: ${m}` };
+  }
+  return { kind: "refused", reason: `refused: ${problems.join(" | ").slice(0, 600)}` };
 }
 
 /**
@@ -122,6 +136,7 @@ export class StudioAiService implements OnModuleInit, OnApplicationBootstrap {
     private readonly ai: AiWritingPort,
     private readonly ids: IdGenerator,
     private readonly state: CreatorStateService,
+    private readonly styles: StudioStylesService,
     @Inject(AI_AVAILABILITY) private readonly availability: AiAvailability,
   ) {}
 
@@ -152,7 +167,7 @@ export class StudioAiService implements OnModuleInit, OnApplicationBootstrap {
     const cutoff = new Date(this.clock.now().getTime() - AI_WAIT_MS);
     return this.db.$transaction(async (tx) => {
       const rows = await tx.$queryRaw<{ accountId: string; credits: number }[]>`
-        UPDATE ai_request SET status = 'failed'
+        UPDATE ai_request SET status = 'failed', reason = 'timeout: no answer in five minutes'
          WHERE id IN (SELECT id FROM ai_request WHERE status = 'queued' AND kind IN ('studio-draft', 'studio-change') AND "createdAt" <= ${cutoff}
                        ORDER BY "createdAt", id LIMIT 200 FOR UPDATE SKIP LOCKED)
         RETURNING "accountId"::text AS "accountId", "creditsSpent" AS credits`;
@@ -214,17 +229,30 @@ export class StudioAiService implements OnModuleInit, OnApplicationBootstrap {
     return cleanDoc(sent);
   }
 
+  /** The scene sets and chapter kinds the catalogue holds now: what the instruction and the schema are built from. */
+  async catalogue(): Promise<Catalogue> {
+    const [templates, chapters] = await Promise.all([this.db.template.findMany(), this.db.chapterSpec.findMany({ select: { type: true } })]);
+    return { sets: setsOf(templates), chapters: chaptersOf(chapters) };
+  }
+
   private async run(accountId: string, plan: Plan): Promise<StyleChange> {
-    // 1. one short transaction: the credits go out in ONE statement and the request is written with them.
+    const cat = await this.catalogue();
+    // 1. one short transaction: the limit and the credits are checked BEFORE any credit goes out, then the credits go in ONE statement
+    // and the request is written with them.
     const id = this.ids.id();
     await this.db.$transaction(async (tx) => {
       await lockAccount(tx, accountId);
+      if (plan.kind === "studio_draft") await this.styles.assertRoomForNewDraft(tx, accountId);
       const left = await this.state.draw(tx, accountId, plan.cost);
       if (left === null) throw new AppError(HttpStatus.PAYMENT_REQUIRED, "credits_needed", `This needs ${plan.cost} credit${plan.cost === 1 ? "" : "s"}. Buy a credit pack to go on.`);
       await tx.aiRequest.create({ data: { id, accountId, kind: plan.kind, creditsSpent: plan.cost, status: "queued", model: "pending", createdAt: this.clock.now(), ...plan.row } });
     });
-    // 2. the provider call, outside any transaction (the port holds its own time limit).
-    const asked = await askAi(this.ai, { system: SYSTEM, prompt: plan.prompt, maxTokens: MAX_TOKENS }, parseChange);
+    // 2. the provider call (a forced tool with a schema; one more ask on a refusal), outside any transaction (the port holds its own time limit).
+    const asked = await askAiChecked(
+      this.ai,
+      { system: buildInstruction(cat), prompt: plan.prompt, maxTokens: MAX_TOKENS, tool: { name: TOOL_NAME, description: TOOL_DESCRIPTION, schema: buildSchema(cat) } },
+      (text) => checkChange(text, cat),
+    );
     const change = asked.value;
     const model = asked.model;
     const failure = asked.failure;
@@ -239,15 +267,17 @@ export class StudioAiService implements OnModuleInit, OnApplicationBootstrap {
       if (credits !== null) return { ...out, credits };
       throw new AppError(HttpStatus.BAD_GATEWAY, "ai_failed", "The AI helper took too long. Your credits are back.");
     }
-    await this.refund(accountId, id, plan.cost);
+    const why = reasonOf(failure, asked.problems);
+    this.log.warn(`studio ai request ${id} (${plan.kind}) failed: ${why.kind}: ${why.reason} (asked ${asked.attempts}x)`);
+    await this.refund(accountId, id, plan.cost, why.reason);
     if (failure && isPortTimeout(failure)) throw failure;
     throw new AppError(HttpStatus.BAD_GATEWAY, "ai_failed", "The AI helper could not answer. Your credits are back.");
   }
 
   /** Marks the request failed and gives its credits back, once: a second call (a retry) finds it already failed and gives nothing. */
-  async refund(accountId: string, requestId: string, cost: number): Promise<void> {
+  async refund(accountId: string, requestId: string, cost: number, reason?: string): Promise<void> {
     await this.db.$transaction(async (tx) => {
-      const hit = await tx.$queryRaw<{ id: string }[]>`UPDATE ai_request SET status = 'failed' WHERE id = ${requestId}::uuid AND status = 'queued' RETURNING id::text AS id`;
+      const hit = await tx.$queryRaw<{ id: string }[]>`UPDATE ai_request SET status = 'failed', reason = ${reason ?? null} WHERE id = ${requestId}::uuid AND status = 'queued' RETURNING id::text AS id`;
       if (hit.length) await this.state.giveBack(tx, accountId, cost);
     });
   }

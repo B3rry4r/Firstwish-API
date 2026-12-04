@@ -246,7 +246,7 @@ describe("SA3: the AI's answer goes through the save's shape check", () => {
   ];
   it.each(rubbish)("%s: 502, and the credits come back once", async (_name, answer) => {
     const c = await creator({ credits: 4 });
-    t.ai.queue(JSON.stringify(answer));
+    t.ai.queue(JSON.stringify(answer), JSON.stringify(answer)); // refused, asked once more, refused again
     const r = await post(c, "/ai/studio-change", { instruction: "warmer", style: webDoc() });
     expect(r.status).toBe(502);
     expect(await credits(c)).toBe(4);

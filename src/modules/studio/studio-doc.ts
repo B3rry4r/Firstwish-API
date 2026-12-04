@@ -179,3 +179,25 @@ export function toWire(row: StudioStyleRow, level: string | null, review: Review
 }
 
 export const json = (v: Obj): Prisma.InputJsonObject => v as Prisma.InputJsonObject;
+
+/**
+ * ST1: the lists the Studio AI is told and held to (its instruction and its answer's schema are built from these, never typed twice).
+ * The theme: six colours (a #rrggbb each), and a few plain settings. A scene (SceneEdit in the web app) holds only these parts.
+ */
+export const THEME_COLOURS: readonly string[] = ["ground", "ground2", "ink", "muted", "accent", "soft"];
+export const THEME_SETTINGS = { italic: "boolean", upper: "boolean", track: "number", scale: "number" } as const;
+export const SCENE_TEMPOS: readonly string[] = ["calm", "steady", "quick"];
+export const SCENE_TEXTURES: readonly string[] = ["paper", "grain", "linen", "dust"];
+export const SCENE_PART_KEYS: readonly string[] = ["tempo", "texture", "ground", "layout", "added", "look"];
+/** The scenes every style has; the rest are the chapters' kinds (the chapter table's types). */
+export const FIXED_SCENES: readonly string[] = ["opening", "cover", "ending"];
+/** The changes a change may list (the web's StudioOp), each with the fields it must carry. */
+export const OPS: Readonly<Record<string, { needs: readonly string[]; says: string }>> = {
+  add: { needs: ["scene", "bank"], says: "put a ready-made thing (by its bank id) on a scene, optionally at {x,y} in percent" },
+  change: { needs: ["scene", "id", "set"], says: "restyle or move one added thing" },
+  animate: { needs: ["scene", "layer", "set"], says: "set a layer's moves" },
+  remove: { needs: ["scene", "id"], says: "take an added thing off a scene" },
+  order: { needs: ["scene", "id", "to"], says: "stack an added thing: up, down or a place number" },
+  layout: { needs: ["scene", "layout"], says: "set a scene's layout {mode, board, fit}" },
+  look: { needs: ["theme"], says: "change the theme colours, for the whole style or for one scene" },
+};

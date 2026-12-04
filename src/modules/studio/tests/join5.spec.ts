@@ -53,7 +53,7 @@ describe("wave 5 join: Studio re-check (J8)", () => {
     await db.creatorState.create({ data: { id: ids.next(), accountId: c.id, plan: "open", credits: 5, reviewsLeft: 1, extraReviews: 0, packs: 0, periodEndsAt: new Date(NOW.getTime() + 86_400_000), on: true, signed: false } });
     const spy = jest.spyOn(t.app.get(AiWritingPort), "write");
     try {
-      spy.mockResolvedValueOnce({ text: JSON.stringify({ said: ["Made it warmer."], art: "not a list" }), model: "standin" });
+      spy.mockResolvedValueOnce({ text: JSON.stringify({ said: ["Made it warmer."], art: "not a list" }), model: "standin" }).mockResolvedValueOnce({ text: JSON.stringify({ said: ["Made it warmer."], art: "not a list" }), model: "standin" });
       const bad = await t.http().post("/v1/ai/studio-change").set(c.h).send({ instruction: "warmer", style: { name: "Gold", base: "noir", art: [] } });
       expect(bad.status).toBe(502);
       expect(bad.body.error.code).toBe("ai_failed");

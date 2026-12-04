@@ -452,6 +452,18 @@ export class StandinClipLength extends ClipLengthPort {
   }
 }
 
+/** ST1: the stand-in honours a forced tool: it answers with the smallest object its schema allows (its required keys, the first allowed value). */
+function fillSchema(schema: unknown, key = ""): unknown {
+  const s = (schema ?? {}) as { type?: string; enum?: unknown[]; properties?: Record<string, unknown>; required?: string[]; items?: unknown; minItems?: number };
+  if (Array.isArray(s.enum) && s.enum.length) return s.enum[0];
+  if (s.type === "object") return Object.fromEntries((s.required ?? []).map((k) => [k, fillSchema(s.properties?.[k], k)]));
+  if (s.type === "array") return key === "said" || (s.minItems ?? 0) > 0 ? [fillSchema(s.items, key)] : [];
+  if (s.type === "string") return key === "said" || key === "" ? "[stand-in writing] Nothing was changed." : "";
+  if (s.type === "number" || s.type === "integer") return 0;
+  if (s.type === "boolean") return false;
+  return null;
+}
+
 /**
  * HQ3: with nothing queued the stand-in answers in the shape each AI route asks for (the system text names it), so a request on a
  * stack is answered for real: a letter's paragraphs, the reasons, a photo order, a style change. Marked as stand-in text; any
@@ -459,6 +471,7 @@ export class StandinClipLength extends ClipLengthPort {
  */
 function standinAnswer(input: WriteRequest): string {
   const sys = input.system ?? "";
+  if (input.tool) return JSON.stringify(fillSchema(input.tool.schema));
   const quoted = input.prompt.replace(/\s+/g, " ").slice(0, 80);
   if (sys.includes('"paras"')) return JSON.stringify({ paras: [`[stand-in writing] ${quoted}`] });
   if (sys.includes('"reasons"')) return JSON.stringify({ reasons: [{ title: "[stand-in writing]" }] });

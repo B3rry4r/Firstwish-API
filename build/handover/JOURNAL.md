@@ -711,3 +711,4 @@ Deploy PB1: api 8550c3d8, worker 7317bddb SUCCESS; live price book version 2, pa
 Hand-back ST6 (API st6 aac350d, web st6 39b0feb after one extra item: the grown title shrinks to fit, never wraps inside a word): sets listed with their occasions, a base that fits none refused; cover photo paths fixed (live cause not reproduced); card shows the style's cover. Start: VERIFY-ST6.
 Verdict VERIFY-ST6: MERGE (2 low to the sweep). Merge API 9720819.
 m70 (API 5e813c3) all EXIT 0, 1,895 of 1,895; web wm-st6 (5422d9b) all EXIT 0. Deploy: api, worker, web.
+Deploy ST6: api 6952be14, worker 7dd8d550 SUCCESS; web dpl_3x88NXdULyjLtbu6y7KaJ5QbNYeA READY from 5422d9b. Start: LIVE-AI4 (at most 2 real AI requests; a third test creator alias).

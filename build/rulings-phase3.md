@@ -1452,3 +1452,17 @@ HG1 (give race) Two staff giving one Concierge order: the code is right (overlap
   Everywhere the site and the app say what Open gives follows the price book (lib/plan-gives.ts reads it).
 - OW4 (4 Dec, the owner): the lead may run up to about 10 real AI requests on the live site from a test creator account to prove the Studio AI
   works after its fix. Nothing a real user sees changes.
+- SA1 (4 Dec, the lead, from CS1 and the owner's "is the AI set up to make our own style"): the Studio AI makes a real Firstwish style. (a) It is
+  told exactly what a style is, built from the code's own lists so it never drifts: the scene sets (slug and one line each), each set's scene
+  ids, the theme keys and allowed values, the layout values, the parts it may set, the ops grammar for a change. (b) It answers through a tool
+  with a JSON schema (forced), so the shape is right by construction; the server still checks it; on a refusal it asks once more listing what
+  was wrong; only then the credits come back. (c) The web applies the whole draft it made, not only the scene set and tint. (d) The draft limit
+  and the credits are checked before any credit is drawn. (e) Every failure is logged and kept on the request row with its reason (never the
+  creator's words or the key).
+- SA2 (4 Dec, the lead): "start fresh": when the plan's draft limit is reached, Start says so before any action ("You have one draft on the Open
+  plan: open it, or delete it to start a new one", with both buttons), never a clipped toast after the click. The describe box is a real
+  brief: a multi-line box with what makes a good ask (who it is for, the occasion, the mood, colours, pace, any must-have moment) and two full
+  examples, and one line on what the AI makes ("a full style from our scene sets, which you then edit").
+- SA3 (4 Dec, the lead): editing words and background in the Studio says what it does. A template's words come from each wish: the Text pane
+  says so in one line. Added text has an "Edit text" button (not only a double-click); "Your own words" works or is removed. Each scene has a
+  plain "Background" control in its own panel; when a photo covers the ground, it says "A photo covers this background" with a way to the photo.

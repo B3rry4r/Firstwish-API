@@ -302,8 +302,8 @@ export class StudioAiService implements OnModuleInit, OnApplicationBootstrap {
 
   /** The scene sets and chapter kinds the catalogue holds now: what the instruction and the schema are built from. */
   async catalogue(): Promise<Catalogue> {
-    const [templates, chapters] = await Promise.all([this.db.template.findMany(), this.db.chapterSpec.findMany({ select: { type: true } })]);
-    return { sets: setsOf(templates), chapters: chaptersOf(chapters), bank: bankEntries() };
+    const [templates, chapters, styles] = await Promise.all([this.db.template.findMany(), this.db.chapterSpec.findMany({ select: { type: true } }), this.db.style.findMany({ where: { packaged: true }, select: { slug: true, kinds: true, occasions: true } })]);
+    return { sets: setsOf(templates, styles), chapters: chaptersOf(chapters), bank: bankEntries() };
   }
 
   private async run(accountId: string, plan: Plan): Promise<StyleChange> {

@@ -40,6 +40,15 @@ describe("ST5 contrast of text on its ground", () => {
     expect("problems" in c && c.problems.map((p) => p.code)).toContain("scenes.cover.ink contrast under 3:1");
   });
 
+  it("a set scene with its own photo layer, light ink on a light ground, is not judged; dark on dark with no photo is refused", () => {
+    const ask = { said, ops: [{ op: "look", scene: "cover", theme: { ink: "#f6e9d2" } }] };
+    const onPhoto = { ...target, layers: [...target.layers, { id: "photo#1", kind: "photo", name: "Photo" }] };
+    expect("value" in checkChange(json(ask), cat, { doc, target: onPhoto })).toBe(true);
+    const dark = { said, ops: [{ op: "look", scene: "cover", theme: { ground: "#2a1b0f" } }] };
+    const c = checkChange(json(dark), cat, { doc, target });
+    expect("problems" in c && c.problems.map((p) => p.code)).toContain("scenes.cover.ink contrast under 3:1");
+  });
+
   it("the one retry fixes it: the second ask lists the layer, and the fixed answer is kept", async () => {
     const ai = new StandinAiWriting();
     ai.queue(json({ said, ops: [{ op: "look", scene: "cover", theme: { ground: "#2a1b0f" } }] }), json({ said, ops: [{ op: "look", scene: "cover", theme: { ground: "#2a1b0f", ink: "#f6e9d2" } }] }));

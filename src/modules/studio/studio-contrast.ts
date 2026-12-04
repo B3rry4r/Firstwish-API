@@ -79,6 +79,9 @@ export function contrastProblems(v: Obj, ctx: ContrastContext): Problem[] {
       texts.push({ path: `scenes.${scene}.added[${i}]`, colour: c });
     });
     // a picture that covers the scene (a full-width, shown photo) is what the text sits on: the hex ground says nothing, so the scene is unknown, not a problem
+    // the scene's own set layers: a photo or picture layer the request lists for the asked scene is what its text sits on
+    const own = scene === ctx.target?.scene && Array.isArray(ctx.target?.layers) && ctx.target.layers.some((l) => isObj(l) && l.added !== true && (l.kind === "photo" || l.kind === "picture"));
+    if (own) continue;
     if (added.some((a) => a.kind === "photo" && a.hidden !== true && typeof a.w === "number" && a.w >= 90)) continue;
     for (const t of texts) {
       if (!t.colour) continue;

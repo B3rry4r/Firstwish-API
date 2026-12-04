@@ -674,3 +674,6 @@ full-screen Preview toolbar clipped at 390; Ctrl+Enter not named on the box (web
 Web checks wm-st3 on f7332c9 (ST3 merged): all EXIT 0; web pushed (not deployed: waits for ST1 and ST4).
 Hand-back T0-SI (st-int 8e90538): a Studio forced-tool request gets the realistic stand-in answer; spec added. Lead's diff read: 2 lines, accepted.
 Merge: st-int (ST1 + round 1, ST3's stand-in, T0-SI) into API 8f05fc4; full checks m64 running.
+m64 (API 8f05fc4): all EXIT 0 but the full suite 1,862 of 1,863: api-base-5-ai expects the old minimal stand-in Studio answer; the seed export
+moved ChapterSpec and SOURCE (the web's occasions hint). Start: T0-AB5 (the spec keeps its point; the seed files committed).
+Verdict VERIFY-ST4: MERGE (no findings; 19 edit kinds each save). Merge: ST4 into web.

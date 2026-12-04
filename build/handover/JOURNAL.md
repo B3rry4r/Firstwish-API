@@ -692,3 +692,6 @@ m66 (API e7e6733): all EXIT 0 but the full suite 1,870 of 1,872: V7 (Date.now in
 Hand-back T0-P2 (3f74dce): performance.now in ai-call.ts; ping spec 64. Lead's diff read: accepted. Merge 1f68e2f; full checks m67 running.
 m67 (API 1888b97): all EXIT 0; full suite 1,861 of 1,872, the 11 failures from the local Redis refusing writes (no save folder); fixed the local Redis, the 4 suites rerun 60 of 60. Deploy: api and worker.
 Deploy 1888b97: api b38c38fd and worker 42d8ebca SUCCESS. Start: LIVE-AI2 (at most 4 real AI requests), Sonnet.
+Hand-back LIVE-AI2: Studio draft 200 (about 5 s AI), change 200 (about 3 s), only the cover changed, draft-limit notice and delete work; 2 AI
+requests (5 of 10 used). Medium: the draft's cover shows Mother's Day sample words and a grey ground (theme gold), the added photo does not show;
+"title bigger" resized the AI's small name, not the set's title, dark on dark. Low: the styles card thumbnail blank. Start: ST5 (T1), Sonnet.

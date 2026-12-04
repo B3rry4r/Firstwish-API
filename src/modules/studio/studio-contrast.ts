@@ -86,7 +86,9 @@ export function contrastProblems(v: Obj, ctx: ContrastContext): Problem[] {
     for (const t of texts) {
       if (!t.colour) continue;
       const r = contrastRatio(t.colour, ground);
-      if (r < MIN_CONTRAST) problems.push({ code: `${t.path} contrast under ${MIN_CONTRAST}:1`, hint: `${t.path} would be ${t.colour} on the ground ${ground}, a contrast of ${r.toFixed(1)} to 1; every text on a scene must keep at least ${MIN_CONTRAST} to 1 with its ground. Change the ink (or the text's colour) and the ground together so one is light and the other dark.` });
+      const tenths = Math.round(r * 10);
+      const shown = `${Math.floor(tenths / 10)}.${tenths % 10}`;
+      if (r < MIN_CONTRAST) problems.push({ code: `${t.path} contrast under ${MIN_CONTRAST}:1`, hint: `${t.path} would be ${t.colour} on the ground ${ground}, a contrast of ${shown} to 1; every text on a scene must keep at least ${MIN_CONTRAST} to 1 with its ground. Change the ink (or the text's colour) and the ground together so one is light and the other dark.` });
     }
   }
   return problems;

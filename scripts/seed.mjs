@@ -241,6 +241,7 @@ export async function seed(db) {
   await seedHouse(db);
   await seedHouseWishes(db);
   await topUpOpenCredits(db);
+  await passPriceOw5(db);
 }
 
 /** OW3: the Open plan starts with 6 credits once, not 3. Each Open creator who has never bought a pack, a plan, Signed or a review and was made
@@ -253,6 +254,38 @@ export async function topUpOpenCredits(db) {
   if (made === 0) return 0;
   return db.$executeRaw`UPDATE creator_state SET credits = credits + ${OPEN_TOPUP_CREDITS}, version = version + 1
     WHERE plan = 'open' AND credits IS NOT NULL AND COALESCE(packs, 0) = 0 AND COALESCE("extraReviews", 0) = 0 AND signed IS NOT TRUE AND "signedUntil" IS NULL AND renews IS NULL`;
+}
+
+/** OW5: the Pass's sale price is 21,000 naira (kobo 2100000), a true 40% off its 35,000 list. A seed never edits a sold line, so a live book
+ *  gets a NEW version (every line copied, the Pass's sale price changed), once: the marker row goes in first and only that run writes. It
+ *  only acts when the newest published Pass sale price is still the old 2000000; a price staff set is never put back. A fresh database
+ *  already has 2100000 from the declaration and gets no extra version. Answers whether a version was written. */
+export const PASS_SALE_KOBO = 2100000n;
+export async function passPriceOw5(db) {
+  const id = seedId("setting:price.pass21k.ow5");
+  const made = await db.$executeRaw`INSERT INTO settings (id, key, "on", choice) VALUES (${id}::uuid, ${'"price.pass21k.ow5"'}::jsonb, true, ${JSON.stringify({ sku: "pass.year", promoKobo: 2100000 })}::jsonb) ON CONFLICT (id) DO NOTHING`;
+  if (made === 0) return false;
+  const rows = await db.$queryRaw`SELECT v.version FROM price_book_version v WHERE EXISTS (SELECT 1 FROM price p WHERE p.version = v.version) ORDER BY v.version DESC LIMIT 1`;
+  if (!rows.length) return false;
+  const latest = rows[0].version;
+  const lines = await db.price.findMany({ where: { version: latest }, orderBy: { sku: "asc" } });
+  const pass = lines.find((l) => l.sku === "pass.year");
+  if (!pass || pass.promoKobo !== 2000000n) return false;
+  const max = await db.priceBookVersion.aggregate({ _max: { version: true } });
+  const version = (max._max.version ?? 0) + 1;
+  const now = new Date();
+  const promos = await db.promotion.findMany({ orderBy: { id: "asc" } });
+  const next = lines.map((l) => ({ ...l, promoKobo: l.sku === "pass.year" ? PASS_SALE_KOBO : l.promoKobo }));
+  await db.priceBookVersion.create({
+    data: {
+      id: seedId(`price-book:${version}:ow5`), version, effectiveFrom: now, createdBy: "seed", note: "OW5: the Firstwish Pass sale price is 21,000 naira (40% off 35,000)", createdAt: now,
+      prices: next.map((l) => ({ sku: l.sku, listKobo: Number(l.listKobo), promoKobo: l.promoKobo === null ? null : Number(l.promoKobo), promotionId: promos.find((x) => x.appliesTo.includes(l.sku))?.id ?? null })),
+    },
+  });
+  await db.price.createMany({
+    data: next.map((l) => ({ id: seedId(`price:${l.sku}:${version}`), sku: l.sku, name: l.name, listKobo: l.listKobo, promoKobo: l.promoKobo, discountable: l.discountable, vatIncluded: l.vatIncluded, version })),
+  });
+  return true;
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {

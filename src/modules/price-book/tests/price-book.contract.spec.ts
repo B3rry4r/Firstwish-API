@@ -93,7 +93,7 @@ describe("price book (contract)", () => {
         "extra.five-photos": [200000, 120000], "extra.premium-style": [400000, 240000], "extra.portrait-video": [350000, 210000],
         "extra.qr-card": [250000, 150000], "extra.clip-15s": [250000, 150000], "extra.clip-60s": [500000, 300000],
         "keep.month": [150000, null], "keep.half": [400000, null], "keep.year": [600000, null],
-        "pass.year": [3500000, 2000000], "concierge.single": [2500000, 1500000],
+        "pass.year": [3500000, 2100000], "concierge.single": [2500000, 1500000],
         "pro.starter": [5800000, 3500000], "pro.studio": [17500000, 10500000], "pro.pack": [2900000, 1750000],
         "vault.block": [300000, null], "vault.block-bulk": [250000, null],
         "creator.plan": [750000, null], "creator.signed": [500000, null], "creator.credit-pack": [300000, null], "creator.extra-review": [250000, null],

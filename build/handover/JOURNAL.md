@@ -695,3 +695,4 @@ Deploy 1888b97: api b38c38fd and worker 42d8ebca SUCCESS. Start: LIVE-AI2 (at mo
 Hand-back LIVE-AI2: Studio draft 200 (about 5 s AI), change 200 (about 3 s), only the cover changed, draft-limit notice and delete work; 2 AI
 requests (5 of 10 used). Medium: the draft's cover shows Mother's Day sample words and a grey ground (theme gold), the added photo does not show;
 "title bigger" resized the AI's small name, not the set's title, dark on dark. Low: the styles card thumbnail blank. Start: ST5 (T1), Sonnet.
+Hand-back ST5 (API st5 a646688, web st5 b096108): made-for picks the sample; grain specks softened on light grounds; photo fallback; layers sent with a change + 3:1 contrast check; poster always drawn. Start: VERIFY-ST5.

@@ -490,7 +490,7 @@ function standinStyle(prompt: string): string {
       const title = layers.find((l) => l.title === true) ?? layers.find((l) => l.kind === "text" || l.kind === "words");
       if (title && typeof title.id === "string") ops.push(title.kind === "text" && title.added === true
         ? { op: "change", scene, id: title.id, set: { size: 64 } }
-        : { op: "animate", scene, layer: title.id, set: { size: 150 } });
+        : { op: "animate", scene, layer: title.id, set: { size: 125 } });
     }
     return JSON.stringify({ said: ["[stand-in writing] Made the cover darker and the title bigger."], theme: { accent: "#d9822b" }, ops });
   }

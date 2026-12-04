@@ -67,7 +67,7 @@ describe("ST5 the change request names the scene's real layers", () => {
     const prompt = JSON.stringify({ task: "change", target, instruction: "Make the cover darker and the title bigger." });
     const { text } = await new StandinAiWriting().write({ system: buildInstruction(cat), prompt, maxTokens: 1000, tool: { name: TOOL_NAME, description: TOOL_DESCRIPTION, schema: buildSchema(cat) } });
     const ops = (JSON.parse(text) as { ops: Record<string, unknown>[] }).ops;
-    expect(ops).toContainEqual({ op: "animate", scene: "cover", layer: "title#1", set: { size: 150 } });
+    expect(ops).toContainEqual({ op: "animate", scene: "cover", layer: "title#1", set: { size: 125 } });
     expect(checkChange(text, cat, { doc, target })).toHaveProperty("value");
   });
 });

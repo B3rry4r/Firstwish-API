@@ -697,3 +697,4 @@ requests (5 of 10 used). Medium: the draft's cover shows Mother's Day sample wor
 "title bigger" resized the AI's small name, not the set's title, dark on dark. Low: the styles card thumbnail blank. Start: ST5 (T1), Sonnet.
 Hand-back ST5 (API st5 a646688, web st5 b096108): made-for picks the sample; grain specks softened on light grounds; photo fallback; layers sent with a change + 3:1 contrast check; poster always drawn. Start: VERIFY-ST5.
 Verdict VERIFY-ST5: MERGE with one MED-LOW (contrast judged on the hex ground under a full-bleed photo: a wrong refusal) and one LOW (opening frame). Lead: one patch round. Start: P-ST5.
+Hand-back P-ST5 (API st5 2e9e4c9, web st5 86f3e52): photo scenes skipped by the contrast check (added and the set's own), opening frame waits. Lead's diff read: accepted (sweep ST5-L1). Merge API 0f2ef5d; web next; full checks m68 and wm-st5.

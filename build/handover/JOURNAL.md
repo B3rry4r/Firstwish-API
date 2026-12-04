@@ -668,3 +668,6 @@ Start: VERIFY-ST3, which also re-checks P-ST1 (Sonnet).
 Hand-back ST4 (web st4 c18d990): template Text pane says the words come from each wish; "Edit text" button (touch at 390 driven); the dead
 "Your own words" removed; a Background card in Layers with This scene / Every scene and "A photo covers this background"; no style save on
 open (a `touched` flag). Start: VERIFY-ST4 (Sonnet), first attack: every kind of edit still saves.
+Verdict VERIFY-ST3 (+ re-check of P-ST1): MERGE. One MED, test-only: the stand-in answers every forced tool with fillSchema before its Studio
+branch, so local stacks never show ST3's realistic stand-in draft (the verifier fed it through the wire); a T0 fix on st-int. Lows: the
+full-screen Preview toolbar clipped at 390; Ctrl+Enter not named on the box (web sweep). Start: T0-SI.

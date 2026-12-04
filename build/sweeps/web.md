@@ -133,3 +133,5 @@
 - WL3 L7: missing wish, gather and reveal links answer 200 with the "no link" page (soft 404). A real 404 needs a server answer that does not spend the link read's rate limit.
 - VX1 verify LOW: the wish page's "Take it as a video" row has no hover change (page.tsx:317, .fl-rows); W24 gave it focus-visible only. v1-video.mjs counts it as its one FAIL.
 - W26 verify (cosmetic): at 1440 the two creator tickets sit left with the right half empty, and the Creator button sits lower than Open's (4 list items against 3).
+- ST3-L1 (VERIFY-ST3, low): full-screen Preview toolbar clipped at the right at 390 ("Slow phone…"); not compared with base.
+- ST3-L2 (VERIFY-ST3, low): the describe box does not name Ctrl+Enter to send.

@@ -8,6 +8,12 @@ import { isObj, obj, type Obj } from "./studio-doc";
  * scene set's own look and the request did not carry) is not judged: the check never guesses a colour.
  */
 export const MIN_CONTRAST = 3;
+/** ST7: on a scene with a photo, text on the ground needs 3:1 at 24 px and up, 4.5:1 below (WCAG large and normal text). */
+export const MIN_SMALL = 4.5;
+export const LARGE_PX = 24;
+/** A phone scene is about 2.1 times as tall as it is wide; the photo's fade takes the lower share of its box. */
+const SCENE_H = 2.1;
+const FADE = 0.35;
 const HEX = /^#[0-9a-fA-F]{6}$/;
 const THEME_KEYS = ["ground", "ground2", "ink", "muted", "accent", "soft"] as const;
 
@@ -40,6 +46,20 @@ export interface ContrastContext {
 interface Text {
   path: string;
   colour: string | undefined;
+  /** The ratio it must reach: set for a text on a photo scene's ground, else the plain minimum. */
+  need?: number;
+}
+
+const num = (v: unknown, d: number): number => (typeof v === "number" && Number.isFinite(v) ? v : d);
+
+/** The photos a creator put on a scene, as boxes in % of the scene width (x, y centre) and % of its height (y): the part that fades into the ground is left out. */
+function photoBoxes(added: Obj[]): { l: number; r: number; t: number; b: number }[] {
+  return added.filter((a) => a.kind === "photo" && a.hidden !== true).map((a) => {
+    const w = num(a.w, 40), h = num(a.h, 1.25) * w / SCENE_H, cx = num(a.x, 50), cy = num(a.y, 50);
+    const top = cy - h / 2, bottom = cy + h / 2;
+    // a photo that runs past the scene's foot has nothing to fade into; one that ends inside it fades over its lower part
+    return { l: cx - w / 2, r: cx + w / 2, t: top, b: bottom >= 98 ? bottom : top + (bottom - top) * (1 - FADE) };
+  });
 }
 
 /** The scenes an answer touches: the ones it names in `scenes` and in its ops, the request's scene, and every scene the style has when the theme changes. */
@@ -78,17 +98,33 @@ export function contrastProblems(v: Obj, ctx: ContrastContext): Problem[] {
       const c = typeof a.colour === "string" ? (a.colour in look ? look[a.colour] : hexOf(a.colour)) : look.ink;
       texts.push({ path: `scenes.${scene}.added[${i}]`, colour: c });
     });
-    // a picture that covers the scene (a full-width, shown photo) is what the text sits on: the hex ground says nothing, so the scene is unknown, not a problem
-    // the scene's own set layers: a photo or picture layer the request lists for the asked scene is what its text sits on
+    // the scene's own set layers: a photo or picture layer the request lists for the asked scene has no box here, so the scene is unknown, not a problem
     const own = scene === ctx.target?.scene && Array.isArray(ctx.target?.layers) && ctx.target.layers.some((l) => isObj(l) && l.added !== true && (l.kind === "photo" || l.kind === "picture"));
     if (own) continue;
-    if (added.some((a) => a.kind === "photo" && a.hidden !== true && typeof a.w === "number" && a.w >= 90)) continue;
+    // ST7: a photo the creator added: text whose box sits on the photo is left out; text on the ground (outside it, or where it fades) is judged
+    const boxes = photoBoxes(added);
+    if (boxes.length) {
+      const sits = (x: number, y: number) => boxes.some((b) => x >= b.l && x <= b.r && y >= b.t && y <= b.b);
+      const judged: Text[] = [];
+      added.forEach((a, i) => {
+        if (a.kind !== "text" || a.hidden === true) return;
+        if (sits(num(a.x, 50), num(a.y, 50))) return;
+        const c = typeof a.colour === "string" ? (a.colour in look ? look[a.colour] : hexOf(a.colour)) : look.ink;
+        judged.push({ path: `scenes.${scene}.added[${i}]`, colour: c, need: num(a.size, 28) >= LARGE_PX ? MIN_CONTRAST : MIN_SMALL });
+      });
+      // the set's own small lines (anything but the title) sit on the ground under a photo across the top; the title sits on the photo
+      const lines = scene === ctx.target?.scene && Array.isArray(ctx.target?.layers) && ctx.target.layers.some((l) => isObj(l) && l.added !== true && l.title !== true && l.kind === "words");
+      if (lines) judged.unshift({ path: `scenes.${scene}.ink`, colour: look.ink, need: MIN_SMALL });
+      texts.length = 0;
+      texts.push(...judged);
+    }
     for (const t of texts) {
       if (!t.colour) continue;
       const r = contrastRatio(t.colour, ground);
       const tenths = Math.round(r * 10);
       const shown = `${Math.floor(tenths / 10)}.${tenths % 10}`;
-      if (r < MIN_CONTRAST) problems.push({ code: `${t.path} contrast under ${MIN_CONTRAST}:1`, hint: `${t.path} would be ${t.colour} on the ground ${ground}, a contrast of ${shown} to 1; every text on a scene must keep at least ${MIN_CONTRAST} to 1 with its ground. Change the ink (or the text's colour) and the ground together so one is light and the other dark.` });
+      const need = t.need ?? MIN_CONTRAST;
+      if (r < need) problems.push({ code: `${t.path} contrast under ${need}:1`, hint: `${t.path} would be ${t.colour} on the ground ${ground}, a contrast of ${shown} to 1; text on the ground of a scene must keep at least ${need} to 1 with it (3 for text 24 px and up, 4.5 below; text on the photo itself is not counted). Change the ink (or the text's colour) and the ground together so one is light and the other dark, or move the text onto the photo.` });
     }
   }
   return problems;

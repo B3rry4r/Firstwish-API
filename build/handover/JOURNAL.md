@@ -700,3 +700,4 @@ Verdict VERIFY-ST5: MERGE with one MED-LOW (contrast judged on the hex ground un
 Hand-back P-ST5 (API st5 2e9e4c9, web st5 86f3e52): photo scenes skipped by the contrast check (added and the set's own), opening frame waits. Lead's diff read: accepted (sweep ST5-L1). Merge API 0f2ef5d; web next; full checks m68 and wm-st5.
 m68 gates: FAIL on toFixed in studio-contrast.ts:89 (a ratio, not money). Hand-back T0-ST5G (74cfdab): Math.round. Lead's diff read: accepted. Merge adf38b1.
 Owner (via a tester): photo counts differ between /make and /pricing; the Pass shows ₦20,000 as 40% off ₦35,000 (43%); footer 'Made in PH'. Ruling OW5: Pass ₦21,000. Start: PB1 (T2 bundle), Sonnet.
+m68 (API 27bda7f..32b27b8 + T0-ST5G): full suite 1,885 of 1,885; gates EXIT 0 after T0-ST5G; web wm-st5 all EXIT 0. Deploy: api, worker, web 1ad0f63.

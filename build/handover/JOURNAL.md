@@ -660,3 +660,8 @@ Verdict VERIFY-ST1: "MERGE" but with four mediums, so a fix round by the rules: 
 reason and log can echo the creator's words and mask only sk- keys; the tool schema repeats 16 scene copies (~5k tokens a call) and a change
 carries the whole style; a "blank" draft dead-ends in the web (sent to ST3 while it runs). Low (unbounded scale and track) in the same round.
 Start: P-ST1 round 1 (Sonnet).
+Hand-back ST3 (web st3 bd3c01a; api st3-api bdf0ee9 stand-in answers only): lib/studio-draft.ts applies a draft whole ("blank" included, no
+credits-used dead end), Limit.tsx says the draft limit up front with Open and Delete, Brief.tsx is the describe box with guidance. Hand-back
+P-ST1 (api st1 a868e9b): engine-true schema (87 bank ids from a new seed export), reason and log codes and paths only, keys masked, $defs
+(instruction + schema ~6.0k tokens), a change sends only its scene, theme bounds. Integration branch st-int = st1 + st3-api (clean merge).
+Start: VERIFY-ST3, which also re-checks P-ST1 (Sonnet).

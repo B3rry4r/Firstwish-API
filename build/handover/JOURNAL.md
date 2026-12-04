@@ -703,3 +703,4 @@ Owner (via a tester): photo counts differ between /make and /pricing; the Pass s
 m68 (API 27bda7f..32b27b8 + T0-ST5G): full suite 1,885 of 1,885; gates EXIT 0 after T0-ST5G; web wm-st5 all EXIT 0. Deploy: api, worker, web 1ad0f63.
 Hand-back PB1 (API pb1 e66e832, web pb1 4f3ccd7): Pass sale 2100000 through a new book version on deploy (marker; only if the Pass is still 2000000); promo-math spec; photo counts from the book; Port Harcourt. Found: pro.starter 35,000 and pro.pack 17,500 are not exactly 40% off (34,800 / 17,400): owner asked. Start: VERIFY-PB1.
 Ruling OW6: pro.starter and pro.pack keep 35,000 / 17,500 (the spec's two named exceptions stand).
+Web: Vercel production dpl_2eUnF4p4uoi9CKwqK4LjKPDQoDCr READY from 1ad0f63 (ST5). Start: LIVE-AI3 (at most 3 real AI requests; a second test creator alias), Sonnet.

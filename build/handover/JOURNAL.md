@@ -632,3 +632,7 @@ long paste says it was cut, Speak is a mic button beside "Write my letter" with 
 the lead's look at the picture: "WRITE MY LETTER" wraps to two lines at 360. Start: P2-MK1 (round 2, that one line), then a re-check.
 Hand-back P2-MK1 (web mk1 c97b782, css only): "Write my letter" on one line at 360 and 390; the lead looked at the picture. Start: RV-MK1
 (re-check of the round-1 findings, Sonnet).
+Verdict RV-MK1: MERGE (help state never fails a save, 11 of 11; fitHelp ends and never touches the letter; flow 97 PASS; panel one line at
+360 and 390). Merge: MK1 into web 5e301c5 (lib/maker.ts conflict with MK2 resolved by keeping both `zone` and `help` in the blank note).
+Web checks wm-mk: npm, tsc, records, gates, baseline, test:client, contracts, lint (0 errors), css, build all EXIT 0. Web pushed.
+Deploy: Vercel production dpl_2tpZeS7vfFAmqpr63Y34jr8ebuF5 from 5e301c5.

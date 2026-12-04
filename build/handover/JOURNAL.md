@@ -677,3 +677,4 @@ Merge: st-int (ST1 + round 1, ST3's stand-in, T0-SI) into API 8f05fc4; full chec
 m64 (API 8f05fc4): all EXIT 0 but the full suite 1,862 of 1,863: api-base-5-ai expects the old minimal stand-in Studio answer; the seed export
 moved ChapterSpec and SOURCE (the web's occasions hint). Start: T0-AB5 (the spec keeps its point; the seed files committed).
 Verdict VERIFY-ST4: MERGE (no findings; 19 edit kinds each save). Merge: ST4 into web.
+Web: ST4 merged bdd4366 (app-studio.css conflict: both appended blocks kept); checks wm-st4 all EXIT 0; pushed. Deploy waits for T0-AB5 and the API's green suite.

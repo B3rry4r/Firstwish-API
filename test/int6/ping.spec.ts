@@ -72,12 +72,12 @@ describe("FB4: ping on every port", () => {
     }
   });
 
-  it("MK3: the AI check asks the model for one short word (max_tokens 5); a model error says what failed, without the key", async () => {
+  it("MK3: the AI check asks the model for one short word (max_tokens 64); a model error says what failed, without the key", async () => {
     answer = { status: 200, body: JSON.stringify({ model: "m", content: [{ type: "text", text: "ok" }] }) };
     expect(await new AnthropicWriting("sk-ant-KEY123456", "model-x", base).ping()).toEqual({ state: "ok" });
     expect(seen).toHaveLength(1);
     expect(seen[0]).toMatchObject({ method: "POST", url: "/v1/messages", apiKey: "sk-ant-KEY123456" });
-    expect(seen[0].body as object).toMatchObject({ model: "model-x", max_tokens: 5 });
+    expect(seen[0].body as object).toMatchObject({ model: "model-x", max_tokens: 64 });
     answer = { status: 200, body: JSON.stringify({ model: "m", content: [] }) };
     expect(((await new AnthropicWriting("sk-ant-KEY123456", "model-x", base).ping()) as { error: string }).error).toContain("no words");
     answer = { status: 404, body: JSON.stringify({ type: "error", error: { type: "not_found_error", message: "model: model-x" } }) };

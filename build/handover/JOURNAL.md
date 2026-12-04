@@ -709,3 +709,4 @@ Verdict VERIFY-PB1: MERGE (2 low to the sweep). Merge API f5dbf3f.
 m69 (API 5ff7862) all EXIT 0, 1,887 of 1,887; web wm-pb1 (db760f1) all EXIT 0. Deploy: api, worker, web.
 Deploy PB1: api 8550c3d8, worker 7317bddb SUCCESS; live price book version 2, pass.year 2100000 (list 3500000), other lines unchanged; web dpl_6mUwoKQnyNqbLRZvvDhGBpct3Ldv from db760f1: /pricing '₦21,000 at 40% off, list ₦35,000', cards 6/15/15/20 photos, /make 'up to 20 photos', footer 'Made in Port Harcourt'.
 Hand-back ST6 (API st6 aac350d, web st6 39b0feb after one extra item: the grown title shrinks to fit, never wraps inside a word): sets listed with their occasions, a base that fits none refused; cover photo paths fixed (live cause not reproduced); card shows the style's cover. Start: VERIFY-ST6.
+Verdict VERIFY-ST6: MERGE (2 low to the sweep). Merge API 9720819.

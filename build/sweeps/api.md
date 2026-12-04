@@ -185,3 +185,4 @@
 | P2ST1-L2 | low | ai-writing.service.ts:190 | Help-me-write fetch 45 s under the 120 s port limit: a slow answer ends as generic 502 ai_failed | open |
 | ST5-L1 | low | studio-contrast.ts:~82 | a whole draft has no target layers: a set's own photo scene is judged on its hex ground (a wrong refusal is possible; the retry then refund covers it) | open |
 | PB1-L1 | low | scripts/seed.mjs passPriceOw5 | a Pass checkout opened before the deploy settles at 20,000 (the price shown when it opened); a new one is 21,000 | open |
+| ST6-L2 | low | (live look) | the sample line 'Happy birthday, Sis.' reads dark on a darkened cover (set text colour; check after the live test) | open |

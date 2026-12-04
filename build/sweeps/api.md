@@ -179,3 +179,5 @@
   gives no url; receiver reads need ready). Key the skip by fileId and role.
 - MK-L2 (VERIFY-MK3 repro, low, web): picking more photos than the ticket holds sends them all; the extra ones come back "Over the limit for
   this ticket". The picker could stop at the ticket's limit and say "This ticket holds 6 photos" before sending.
+- ST2-L1 (VERIFY-ST2, low): the OW3 top-up leaves no per-creator trace (only the settings marker); staff cannot see who got +3.
+- ST2-L2 (VERIFY-ST2, low): erased and suspended Open creators were topped up too (harmless).

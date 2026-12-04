@@ -655,3 +655,4 @@ Hand-back ST1 (api st1 6adeadf): one instruction built from the Template rows an
 tool `answer_style` with a schema from the same lists, one retry with the problems listed, refund once on a second failure; the draft limit
 before any credit; every failure logged and kept in ai_request.reason (migration 20261214090000). Start: VERIFY-ST1 (Sonnet), including a play
 of AI-shaped documents through the web's engine.
+Verdict VERIFY-ST2: MERGE (two lows to the api sweep). Merge: ST2 into API (full checks once ST1 is merged too).

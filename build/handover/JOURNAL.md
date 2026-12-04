@@ -656,3 +656,7 @@ tool `answer_style` with a schema from the same lists, one retry with the proble
 before any credit; every failure logged and kept in ai_request.reason (migration 20261214090000). Start: VERIFY-ST1 (Sonnet), including a play
 of AI-shaped documents through the web's engine.
 Verdict VERIFY-ST2: MERGE (two lows to the api sweep). Merge: ST2 into API (full checks once ST1 is merged too).
+Verdict VERIFY-ST1: "MERGE" but with four mediums, so a fix round by the rules: the schema accepts added items and ops the engine drops; the
+reason and log can echo the creator's words and mask only sk- keys; the tool schema repeats 16 scene copies (~5k tokens a call) and a change
+carries the whole style; a "blank" draft dead-ends in the web (sent to ST3 while it runs). Low (unbounded scale and track) in the same round.
+Start: P-ST1 round 1 (Sonnet).

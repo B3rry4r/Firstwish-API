@@ -682,3 +682,7 @@ Hand-back T0-AB5 (085ee0a): the spec keeps its point (parses, plain said, real s
 m65 (API a5ced83): all EXIT 0; full suite 1,863 of 1,863. Deploy: api 1fdf46ef and worker bab8f135 SUCCESS; migration
 20261214090000_ai_request_reason_st1 applied; health ok. Web: Vercel production dpl_7Mh9FDFPuXWbBcohQPL7GXVV8cGz from bdd4366.
 Start: LIVE-AI (owner ruling OW4; at most 10 real AI requests from a new test creator account), Sonnet.
+Hand-back LIVE-AI: Help me write it works live (200 in 4.2 s, the real model). Studio draft fails live twice (502, credits back to 6): Railway log
+"provider error: anthropic answered 400". Lead's diagnosis from Anthropic's current docs: the adapter forces tool_choice "tool", which
+claude-sonnet-5-5 refuses with 400; also the 20 s fetch abort and 4000 max_tokens (the model thinks by default) would fail a real draft next.
+3 of 10 real requests used. Start: P2-ST1 (T2, round 2 of ST1), Sonnet.

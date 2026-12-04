@@ -135,3 +135,4 @@
 - W26 verify (cosmetic): at 1440 the two creator tickets sit left with the right half empty, and the Creator button sits lower than Open's (4 list items against 3).
 - ST3-L1 (VERIFY-ST3, low): full-screen Preview toolbar clipped at the right at 390 ("Slow phone…"); not compared with base.
 - ST3-L2 (VERIFY-ST3, low): the describe box does not name Ctrl+Enter to send.
+| PB1-L2 | low | lib/occasions.ts:126, lib/site-book.ts:261 | typed photo ranges (unused) and a typed 20 fallback | open |

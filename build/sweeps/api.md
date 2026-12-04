@@ -184,3 +184,4 @@
 | P2ST1-L1 | low | studio-ai.service.ts:150-158 | a bare hex string is not masked; a non-JSON 500 body is kept in the reason (200 chars) | open |
 | P2ST1-L2 | low | ai-writing.service.ts:190 | Help-me-write fetch 45 s under the 120 s port limit: a slow answer ends as generic 502 ai_failed | open |
 | ST5-L1 | low | studio-contrast.ts:~82 | a whole draft has no target layers: a set's own photo scene is judged on its hex ground (a wrong refusal is possible; the retry then refund covers it) | open |
+| PB1-L1 | low | scripts/seed.mjs passPriceOw5 | a Pass checkout opened before the deploy settles at 20,000 (the price shown when it opened); a new one is 21,000 | open |

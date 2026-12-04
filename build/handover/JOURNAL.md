@@ -705,3 +705,4 @@ Hand-back PB1 (API pb1 e66e832, web pb1 4f3ccd7): Pass sale 2100000 through a ne
 Ruling OW6: pro.starter and pro.pack keep 35,000 / 17,500 (the spec's two named exceptions stand).
 Web: Vercel production dpl_2eUnF4p4uoi9CKwqK4LjKPDQoDCr READY from 1ad0f63 (ST5). Start: LIVE-AI3 (at most 3 real AI requests; a second test creator alias), Sonnet.
 Hand-back LIVE-AI3: draft 200 in 9.7 s, change 200 in 6.6 s (7 of 10 real AI requests used); gold cover YES, title grows and readable YES, opening YES, card draws YES; Mother's Day words remain (the model picks harvest-light, a set with no birthday); cover photo missing on the free-form canvas. Leftover browser daemon stopped by PID. Start: ST6 (T1), Sonnet.
+Verdict VERIFY-PB1: MERGE (2 low to the sweep). Merge API f5dbf3f.

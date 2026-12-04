@@ -181,3 +181,5 @@
   this ticket". The picker could stop at the ticket's limit and say "This ticket holds 6 photos" before sending.
 - ST2-L1 (VERIFY-ST2, low): the OW3 top-up leaves no per-creator trace (only the settings marker); staff cannot see who got +3.
 - ST2-L2 (VERIFY-ST2, low): erased and suspended Open creators were topped up too (harmless).
+| P2ST1-L1 | low | studio-ai.service.ts:150-158 | a bare hex string is not masked; a non-JSON 500 body is kept in the reason (200 chars) | open |
+| P2ST1-L2 | low | ai-writing.service.ts:190 | Help-me-write fetch 45 s under the 120 s port limit: a slow answer ends as generic 502 ai_failed | open |

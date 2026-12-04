@@ -19,7 +19,16 @@ export async function askAi<T>(
 }
 
 /** What a check of an answer says: the answer, or the problems that make it refused (in words, for the next ask). */
-export type Checked<T> = { value: T } | { problems: string[] };
+export type Checked<T> = { value: T } | { problems: Problem[] };
+
+/**
+ * One thing wrong with an answer. `code` is only a field path and a fixed phrase (for example "scenes.cover.added[0].x missing"): it is
+ * what the log and the request row keep, so it never holds a word the model or the creator wrote. `hint` is what the model is told on the retry.
+ */
+export interface Problem {
+  code: string;
+  hint: string;
+}
 
 /**
  * ST1 (SA1b): like askAi, but the caller's check names what is wrong, and a refused answer is asked for once more with those problems
@@ -29,9 +38,9 @@ export async function askAiChecked<T>(
   ai: AiWritingPort,
   req: { system?: string; prompt: string; maxTokens: number; tool?: { name: string; description: string; schema: Record<string, unknown> } },
   check: (text: string) => Checked<T>,
-): Promise<{ value: T | null; model: string; failure: unknown; problems: string[]; attempts: number }> {
+): Promise<{ value: T | null; model: string; failure: unknown; problems: Problem[]; attempts: number }> {
   let prompt = req.prompt;
-  let problems: string[] = [];
+  let problems: Problem[] = [];
   let model = "";
   for (let attempts = 1; attempts <= 2; attempts++) {
     try {
@@ -43,7 +52,7 @@ export async function askAiChecked<T>(
     } catch (failure) {
       return { value: null, model, failure, problems: [], attempts };
     }
-    prompt = `${req.prompt}\n\nYour last answer was refused. Fix these problems and answer again through the tool:\n${problems.map((p) => `- ${p}`).join("\n")}`;
+    prompt = `${req.prompt}\n\nYour last answer was refused. Fix these problems and answer again through the tool:\n${problems.map((p) => `- ${p.hint}`).join("\n")}`;
   }
   return { value: null, model, failure: null, problems, attempts: 2 };
 }

@@ -1,6 +1,30 @@
 {
  "files": [
   {
+   "path": "components/SizedImg.tsx",
+   "sha256": "cb9ce726ff6c977bf801e8208a83eca9aadfea40a9b0f65b7d4cf2b36d202f7b"
+  },
+  {
+   "path": "components/app/studio/bank.ts",
+   "sha256": "04dfac773f693630112f1fcefc014347baed4f2076b37e170756c59c19aae322"
+  },
+  {
+   "path": "components/app/studio/fx.ts",
+   "sha256": "227b007adae5c71a678573023950686f135d15b1ddbb41d598c1443e55ac6a2e"
+  },
+  {
+   "path": "components/app/studio/nodes.tsx",
+   "sha256": "124f54c5ca26f52cd06d91d141287b231f35461be61e3e15f7a3703badaa32ca"
+  },
+  {
+   "path": "components/app/studio/paint.ts",
+   "sha256": "abec9845b9ce37c53a8e22fb9569f57cc8ffe90821763e02a40c7638a7fe252c"
+  },
+  {
+   "path": "components/bank/elements.tsx",
+   "sha256": "c37e60291b349374a378c6e69acad7a739a69ec5836eed28879294c6b95e4647"
+  },
+  {
    "path": "components/bank/endings.ts",
    "sha256": "31f29fe75cdf03fcddc395de09b130cc31e4aac6333d525acb5b402fa4745f51"
   },
@@ -15,6 +39,10 @@
   {
    "path": "components/bank/packages.ts",
    "sha256": "af5489f22fb14611c788e3b80879820d1d1dd0ae1351c62bdf93ffcdbbb5ed9c"
+  },
+  {
+   "path": "components/engine/made/bind.ts",
+   "sha256": "8b18f796bc08a90ed59682b873911baf026789adf310fd701d8a89f2c03e7114"
   },
   {
    "path": "components/engine/made/index.ts",
@@ -527,6 +555,10 @@
   {
    "path": "lib/occasions.ts",
    "sha256": "30fb4272e76e32972b98243cc76f199161a5c936adb7d804268cbd37a6d3472b"
+  },
+  {
+   "path": "lib/pics.ts",
+   "sha256": "d479160d49ea171fccbd2e3ab225d7d88a21a87d7f1b19ebb2c74706beecd5ce"
   },
   {
    "path": "lib/studio.ts",

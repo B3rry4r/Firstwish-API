@@ -177,6 +177,16 @@ for (const [table, t] of Object.entries(TABLES)) {
   console.log(`${table}: ${rows.length} rows from ${t.from}`);
 }
 
+// ST1 (P-ST1): the ids a Studio AI `add` op may name, from the web's own bank (components/app/studio/bank.ts), never typed by hand.
+// Not a table: the AI's instruction and schema read this file (src/modules/studio/studio-ai-prompt.ts). `x`/`y` are what a placed thing needs.
+{
+  const items = web("components/app/studio/bank.ts").bank().map((b) => ({ id: b.id, name: b.name, section: b.section, group: b.group, ...(b.needs ? { needs: b.needs } : {}) }));
+  if (!items.length) throw new Error("StudioBank: the web app's bank gave no entries");
+  if (new Set(items.map((i) => i.id)).size !== items.length) throw new Error("StudioBank: two entries share an id");
+  writeFileSync(join(OUT, "StudioBank.json"), JSON.stringify({ from: "Firstwish-web components/app/studio/bank.ts (bank())", items }, null, 1) + "\n");
+  console.log(`StudioBank: ${items.length} entries`);
+}
+
 const filesOfTables = [...readFiles];
 for (const table of ONCE) console.log(`${table}: owned here since its first export, left as it is`);
 

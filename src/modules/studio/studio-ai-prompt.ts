@@ -1,4 +1,10 @@
-import { isObj, type Obj, ADDED_KINDS, FIXED_SCENES, LAYOUT_BOARDS, LAYOUT_FITS, LAYOUT_MODES, OPS, SCENE_PART_KEYS, SCENE_TEMPOS, SCENE_TEXTURES, THEME_COLOURS, THEME_SETTINGS } from "./studio-doc";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import type { Problem } from "./ai-call";
+import {
+  ADDED_KINDS, ADDED_REQUIRED, ANIMATE_FIELDS, CHANGE_FIELDS, FIXED_SCENES, isObj, LAYOUT_BOARDS, LAYOUT_FITS, LAYOUT_MODES, LIST_WORDS, MOVE_AMOUNT, MOVE_KINDS, OPS, SCENE_PART_KEYS,
+  SCENE_TEMPOS, SCENE_TEXTURES, THEME_COLOURS, THEME_SETTINGS, type FieldSpec, type Obj,
+} from "./studio-doc";
 
 /**
  * ST1 (SA1a, SA1b): what the Studio AI is told and the shape it must answer in, both built from the code's own lists
@@ -22,6 +28,25 @@ export interface Catalogue {
   sets: SceneSetInfo[];
   /** The chapters' kinds (letter, reasons, ...). */
   chapters: string[];
+  /** The ids an `add` op may name: the web's own bank (prisma/seed-data/StudioBank.json, exported from components/app/studio/bank.ts). */
+  bank: BankEntry[];
+}
+
+export interface BankEntry {
+  id: string;
+  name: string;
+  section: string;
+}
+
+/** The bank's ids as the seed export holds them (read when the first request is built; a missing file is a loud failure, never an empty list). */
+let bankCache: BankEntry[] | null = null;
+export function bankEntries(): BankEntry[] {
+  if (!bankCache) {
+    const file = JSON.parse(readFileSync(join(__dirname, "../../../prisma/seed-data/StudioBank.json"), "utf8")) as { items: BankEntry[] };
+    if (!Array.isArray(file.items) || !file.items.length) throw new Error("prisma/seed-data/StudioBank.json holds no bank entries");
+    bankCache = file.items;
+  }
+  return bankCache;
 }
 
 export const BLANK_SET = "blank";
@@ -48,6 +73,19 @@ export const sceneIds = (cat: Catalogue): string[] => [...FIXED_SCENES, ...cat.c
 const oneSet = (s: SceneSetInfo): string =>
   `- ${s.base}: ${s.name}. ${s.line}${s.line.endsWith(".") ? "" : "."} ${s.dimension}, best in ${s.orientation}, ${s.pace}.${s.kinds.length ? ` For ${s.kinds.join(", ")}.` : ""}${s.mood.length ? ` Mood: ${s.mood.join(", ")}.` : ""}`;
 
+/** A field as the instruction states it: its name and what it takes. */
+const fieldSays = (k: string, f: FieldSpec): string =>
+  f.t === "number" ? `${k} ${f.min} to ${f.max}` : f.t === "enum" ? `${k} ${f.of.join(" | ")}` : f.t === "string" ? `${k} text up to ${f.max} characters` : `${k} true or false`;
+const fieldsSay = (fields: Readonly<Record<string, FieldSpec>>): string => Object.entries(fields).map(([k, f]) => fieldSays(k, f)).join("; ");
+const moveSays = (): string => Object.entries(MOVE_KINDS).map(([k, kinds]) => `${k}: {kind: ${kinds.join(" | ")}, amount: ${MOVE_AMOUNT.t === "number" ? `${MOVE_AMOUNT.min} to ${MOVE_AMOUNT.max}` : ""}}`).join("; ");
+
+/** The bank ids an `add` op may name, by section. */
+const bankSays = (cat: Catalogue): string => {
+  const by = new Map<string, string[]>();
+  for (const b of cat.bank) by.set(b.section, [...(by.get(b.section) ?? []), b.id]);
+  return [...by].map(([sec, ids]) => `${sec}: ${ids.join(", ")}`).join(". ");
+};
+
 /** The one instruction, for a draft and a change alike. */
 export function buildInstruction(cat: Catalogue): string {
   const first = cat.sets[0]?.base ?? BLANK_SET;
@@ -55,9 +93,14 @@ export function buildInstruction(cat: Catalogue): string {
   const ids = sceneIds(cat).join(", ");
   const example1 = { said: ["I started from a warm scene set and tinted it gold.", "The words stay easy to read."], base: first, theme: { accent: "#c8693a", soft: "#e3a37c" }, ops: [] };
   const example2 = {
-    said: ["I made the cover a free board with a soft gold glow."],
-    scenes: { cover: { tempo: "calm", texture: "grain", layout: { mode: "free", board: "portrait", fit: "cover" } } },
-    ops: [{ op: "look", theme: { ink: "#2b2119" }, scene: "cover" }],
+    said: ["I made the cover a free board with a soft gold glow and a heart."],
+    scenes: {
+      cover: {
+        tempo: "calm", texture: "grain", layout: { mode: "free", board: "portrait", fit: "cover" },
+        added: [{ id: "a1", kind: "shape", what: "heart", name: "Heart", x: 50, y: 30, w: 20, colour: "accent" }],
+      },
+    },
+    ops: [{ op: "look", theme: { ink: "#2b2119" }, scene: "cover" }, { op: "add", scene: "cover", bank: "text-heading", at: { x: 50, y: 60 } }],
   };
   return [
     "You help a creator make a Firstwish Studio style. A Firstwish wish is a short, scene by scene film or page made from a person's own photos and words; a Studio style is the look and the way it moves.",
@@ -68,14 +111,18 @@ export function buildInstruction(cat: Catalogue): string {
     ...cat.sets.map(oneSet),
     "",
     "THEME. Six colours, each as " + hex + " (six hex digits): " + THEME_COLOURS.join(", ") + ". ground is the background, ground2 a second background, ink the words, muted the quiet words, accent the highlight, soft a gentler accent. Settings: " +
-      Object.entries(THEME_SETTINGS).map(([k, t]) => `${k} (${t})`).join(", ") + ". Keep words readable: ink on ground must be strongly different in lightness (dark on light, or light on dark).",
+      fieldsSay(THEME_SETTINGS) + ". Keep words readable: ink on ground must be strongly different in lightness (dark on light, or light on dark).",
     "SCENES. Keys of `scenes` are scene ids: " + ids + ". Not every wish has every chapter. A scene may hold only these parts: " + SCENE_PART_KEYS.join(", ") + ".",
     `- tempo: ${SCENE_TEMPOS.join(" | ")}. texture: ${SCENE_TEXTURES.join(" | ")}. ground: a ${hex} colour for that scene. look: a theme object for that scene alone.`,
     `- layout: {mode: ${LAYOUT_MODES.join(" | ")}, board: ${LAYOUT_BOARDS.join(" | ")}, fit: ${LAYOUT_FITS.join(" | ")}}. Any other word is refused (for example "stack" is not a mode).`,
-    `- added: a list of things placed on the scene, each with kind: ${ADDED_KINDS.join(" | ")}.`,
-    "MADE and TAGS. made: {kinds: the kinds of wish it suits, occasions: {kind: [occasion, ...]}, best: portrait | landscape | either}. tags: {mood: [words], palette: a word, family: a scene set slug}.",
+    `- added: up to ${MAX_ADDED} things placed on the scene. Each MUST carry ${ADDED_REQUIRED.join(", ")}: id (your own short unique text), kind (${ADDED_KINDS.join(" | ")}), what (the thing, such as heart, circle, text), name, and x, y, w as numbers (the thing's centre and its width, in percent of the scene, 0 to 100). A thing without a numeric x, y and w is not shown, so it is refused. Other fields it may carry: ${fieldsSay(CHANGE_FIELDS)}.`,
+    "MADE and TAGS. made: {kinds: the kinds of wish it suits, occasions: {kind: [occasion, ...]}, best: portrait | landscape | either}. tags: {mood: [words], palette: a word, family: a scene set slug}. " +
+      `Lists hold at most ${LIST_WORDS.items} words of at most ${LIST_WORDS.length} characters each.`,
     "OPS. A list (up to 50) of named changes, each an object with `op`:",
     ...Object.entries(OPS).map(([k, o]) => `- ${k} (needs ${o.needs.join(", ")}): ${o.says}.`),
+    "- add: `bank` is one of these ready-made ids, never another word. " + bankSays(cat) + ". `at` is {x, y} (0 to 100); `with` may carry any field of an added thing.",
+    `- change: \`set\` holds only these fields of the thing named by \`id\`: ${fieldsSay(CHANGE_FIELDS)}.`,
+    `- animate: \`layer\` is a layer key such as a scene's part or an added thing's id; \`set\` holds only: ${fieldsSay(ANIMATE_FIELDS)}; ${moveSays()}.`,
     "",
     "HOW TO ANSWER. `said` is one to three short plain sentences saying what you did (plain words, no markup, no < or >). For a full draft, choose a base, a theme that carries the mood, and the scenes and made/tags that fit; do not leave a draft as an empty answer. For a change, answer only what changes and keep every other part as it is. If the ask cannot be done with these lists, say so in `said` and change nothing; never use a name outside the lists.",
     "EXAMPLES of a good answer (the tool input):",
@@ -85,87 +132,228 @@ export function buildInstruction(cat: Catalogue): string {
 }
 
 const HEX = "^#[0-9a-fA-F]{6}$";
-const themeSchema = (): Obj => ({
-  type: "object",
-  additionalProperties: false,
-  properties: {
-    ...Object.fromEntries(THEME_COLOURS.map((k) => [k, { type: "string", pattern: HEX }])),
-    ...Object.fromEntries(Object.entries(THEME_SETTINGS).map(([k, t]) => [k, { type: t }])),
-  },
-});
+const MAX_ADDED = 10;
 
-/** The JSON schema of the tool's input, from the same lists as the instruction. */
+/** A field's JSON schema. */
+const fieldSchema = (f: FieldSpec): Obj => (f.t === "number" ? { type: "number", minimum: f.min, maximum: f.max } : f.t === "enum" ? { type: "string", enum: [...f.of] } : f.t === "string" ? { type: "string", maxLength: f.max } : { type: "boolean" });
+const fieldsSchema = (fields: Readonly<Record<string, FieldSpec>>): Obj => Object.fromEntries(Object.entries(fields).map(([k, f]) => [k, fieldSchema(f)]));
+const ref = (name: string): Obj => ({ $ref: `#/$defs/${name}` });
+const LIST = { type: "array", maxItems: LIST_WORDS.items, items: { type: "string", maxLength: LIST_WORDS.length } };
+
+/**
+ * The JSON schema of the tool's input, from the same lists as the instruction. Each shape is defined ONCE under $defs and referenced
+ * (the scene shape is not repeated for every scene id), so the schema stays small however many scene ids there are.
+ */
 export function buildSchema(cat: Catalogue): Obj {
-  const sceneSchema = {
-    type: "object",
-    properties: {
-      tempo: { type: "string", enum: [...SCENE_TEMPOS] },
-      texture: { type: "string", enum: [...SCENE_TEXTURES] },
-      ground: { type: "string", pattern: HEX },
-      look: themeSchema(),
-      layout: {
-        type: "object",
-        properties: { mode: { type: "string", enum: [...LAYOUT_MODES] }, board: { type: "string", enum: [...LAYOUT_BOARDS] }, fit: { type: "string", enum: [...LAYOUT_FITS] } },
-        required: ["mode"],
-      },
-      added: { type: "array", maxItems: 10, items: { type: "object", properties: { kind: { type: "string", enum: [...ADDED_KINDS] } }, required: ["kind"] } },
-    },
-  };
   const ids = sceneIds(cat);
+  const moves = Object.fromEntries(Object.entries(MOVE_KINDS).map(([k, kinds]) => [k, { type: "object", properties: { kind: { type: "string", enum: [...kinds] }, amount: fieldSchema(MOVE_AMOUNT) }, required: ["kind"] }]));
   return {
     type: "object",
     additionalProperties: false,
     required: ["said"],
+    $defs: {
+      theme: {
+        type: "object",
+        additionalProperties: false,
+        properties: { ...Object.fromEntries(THEME_COLOURS.map((k) => [k, { type: "string", pattern: HEX }])), ...fieldsSchema(THEME_SETTINGS) },
+      },
+      added: {
+        type: "object",
+        properties: { id: { type: "string", maxLength: 40 }, kind: { type: "string", enum: [...ADDED_KINDS] }, what: { type: "string", maxLength: 40 }, ...fieldsSchema(CHANGE_FIELDS) },
+        required: [...ADDED_REQUIRED],
+      },
+      scene: {
+        type: "object",
+        properties: {
+          tempo: { type: "string", enum: [...SCENE_TEMPOS] },
+          texture: { type: "string", enum: [...SCENE_TEXTURES] },
+          ground: { type: "string", pattern: HEX },
+          look: ref("theme"),
+          layout: {
+            type: "object",
+            properties: { mode: { type: "string", enum: [...LAYOUT_MODES] }, board: { type: "string", enum: [...LAYOUT_BOARDS] }, fit: { type: "string", enum: [...LAYOUT_FITS] } },
+            required: ["mode"],
+          },
+          added: { type: "array", maxItems: MAX_ADDED, items: ref("added") },
+        },
+      },
+      op: {
+        type: "object",
+        properties: {
+          op: { type: "string", enum: Object.keys(OPS) },
+          scene: { type: "string", maxLength: 40 },
+          bank: { type: "string", enum: cat.bank.map((b) => b.id) },
+          id: { type: "string", maxLength: 40 },
+          layer: { type: "string", maxLength: 80 },
+          at: { type: "object", properties: { x: { type: "number", minimum: 0, maximum: 100 }, y: { type: "number", minimum: 0, maximum: 100 } } },
+          with: { type: "object", properties: fieldsSchema(CHANGE_FIELDS) },
+          set: { type: "object", properties: { ...fieldsSchema(CHANGE_FIELDS), ...fieldsSchema(ANIMATE_FIELDS), ...moves } },
+          to: { anyOf: [{ type: "string", enum: ["up", "down"] }, { type: "integer", minimum: 0, maximum: 100 }] },
+          layout: { type: "object", properties: { mode: { type: "string", enum: [...LAYOUT_MODES] }, board: { type: "string", enum: [...LAYOUT_BOARDS] }, fit: { type: "string", enum: [...LAYOUT_FITS] } }, required: ["mode"] },
+          theme: ref("theme"),
+        },
+        required: ["op"],
+      },
+    },
     properties: {
       said: { type: "array", minItems: 1, maxItems: 3, items: { type: "string", maxLength: 300 } },
       base: { type: "string", enum: [...cat.sets.map((s) => s.base), BLANK_SET] },
-      theme: themeSchema(),
-      scenes: { type: "object", additionalProperties: false, properties: Object.fromEntries(ids.map((id) => [id, sceneSchema])) },
+      theme: ref("theme"),
+      scenes: { type: "object", additionalProperties: false, properties: Object.fromEntries(ids.map((id) => [id, ref("scene")])) },
       made: {
         type: "object",
         properties: {
-          kinds: { type: "array", items: { type: "string" } },
-          occasions: { type: "object", additionalProperties: { type: "array", items: { type: "string" } } },
+          kinds: LIST,
+          occasions: { type: "object", additionalProperties: LIST },
           best: { type: "string", enum: ["portrait", "landscape", "either"] },
         },
       },
-      tags: { type: "object", properties: { mood: { type: "array", items: { type: "string" } }, palette: { type: "string" }, family: { type: "string" } } },
-      ops: {
-        type: "array",
-        maxItems: 50,
-        items: { type: "object", properties: { op: { type: "string", enum: Object.keys(OPS) } }, required: ["op"] },
-      },
+      tags: { type: "object", properties: { mood: LIST, palette: { type: "string", maxLength: LIST_WORDS.length }, family: { type: "string", maxLength: LIST_WORDS.length } } },
+      ops: { type: "array", maxItems: 50, items: ref("op") },
     },
   };
 }
 
-/** The checks of the answer's lists the schema also states (the server never takes the schema's word). Answers the problems, in words. */
-export function listProblems(v: Obj, cat: Catalogue): string[] {
-  const out: string[] = [];
+/* ---------- the server's own check of what the schema also states ---------- */
+
+const P = (code: string, hint?: string): Problem => ({ code, hint: hint ?? code });
+const isNum = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
+
+/** Why a value does not fit a field, as a short constant phrase (never the value), or null when it fits. */
+export function fieldFault(f: FieldSpec, v: unknown): string | null {
+  switch (f.t) {
+    case "number": return !isNum(v) ? "must be a number" : v < f.min || v > f.max ? `must be ${f.min} to ${f.max}` : null;
+    case "boolean": return typeof v === "boolean" ? null : "must be true or false";
+    case "string": return typeof v !== "string" ? "must be text" : v.length > f.max ? `must be at most ${f.max} characters` : null;
+    case "enum": return typeof v === "string" && f.of.includes(v) ? null : `must be ${f.of.join(" or ")}`;
+  }
+}
+
+/** A path with a scene id only where the id is one the lists know: a made-up id (the model may echo a sentence there) is `<id>`, never kept. */
+export const safePath = (path: string, cat: Catalogue): string => {
+  const known = new Set(sceneIds(cat));
+  return path.replace(/^(answer\.)?/, "").replace(/(^|\.)(scenes)\.([^.[\]]*)/g, (_m, dot: string, k: string, id: string) => `${dot}${k}.${known.has(id) ? id : "<id>"}`).replace(/[^A-Za-z0-9_.<>[\]-]/g, "?").slice(0, 80);
+};
+
+/** The fields of an object checked against a table. Unknown names are refused when `closed`. */
+function fieldsProblems(o: unknown, table: Readonly<Record<string, FieldSpec>>, at: string, out: Problem[], closed: boolean): void {
+  if (!isObj(o)) {
+    out.push(P(`${at} not an object`));
+    return;
+  }
+  for (const [k, v] of Object.entries(o)) {
+    const f = table[k];
+    if (!f) {
+      if (closed) out.push(P(`${at}.<field> unknown`, `${at} holds a field that is not in the list. Use only the listed fields.`));
+      continue;
+    }
+    const bad = fieldFault(f, v);
+    if (bad) out.push(P(`${at}.${k} ${bad}`));
+  }
+}
+
+function themeProblems(t: unknown, at: string, out: Problem[]): void {
+  if (t === undefined || t === null) return;
+  if (!isObj(t)) {
+    out.push(P(`${at} not an object`));
+    return;
+  }
   const hex = new RegExp(HEX);
-  const theme = (t: unknown, at: string) => {
-    if (!isObj(t)) return;
-    for (const k of THEME_COLOURS) if (t[k] !== undefined && !(typeof t[k] === "string" && hex.test(t[k]))) out.push(`${at}.${k} must be a colour like #c8693a.`);
-  };
-  if (typeof v.base === "string" && v.base.trim() !== BLANK_SET && !cat.sets.some((s) => s.base === (v.base as string).trim())) out.push(`base "${String(v.base).slice(0, 40)}" is not a scene set. Use one of the listed slugs, or "${BLANK_SET}".`);
-  theme(v.theme, "theme");
+  for (const k of THEME_COLOURS) if (t[k] !== undefined && !(typeof t[k] === "string" && hex.test(t[k]))) out.push(P(`${at}.${k} must be a colour like #c8693a`));
+  fieldsProblems(Object.fromEntries(Object.entries(t).filter(([k]) => k in THEME_SETTINGS)), THEME_SETTINGS, at, out, false);
+}
+
+function layoutProblems(l: unknown, at: string, out: Problem[]): void {
+  if (!isObj(l)) return;
+  if (!LAYOUT_MODES.includes(l.mode as string)) out.push(P(`${at}.mode must be ${LAYOUT_MODES.join(" or ")}`));
+  if (l.board !== undefined && !LAYOUT_BOARDS.includes(l.board as string)) out.push(P(`${at}.board must be ${LAYOUT_BOARDS.join(" or ")}`));
+  if (l.fit !== undefined && !LAYOUT_FITS.includes(l.fit as string)) out.push(P(`${at}.fit must be ${LAYOUT_FITS.join(" or ")}`));
+}
+
+/** A thing placed on a scene: what the web needs to play it (a numeric x, y and w, an id, a kind, what, a name), within the editor's ranges. */
+function addedProblems(a: unknown, at: string, out: Problem[]): void {
+  if (!isObj(a)) {
+    out.push(P(`${at} not an object`));
+    return;
+  }
+  for (const k of ADDED_REQUIRED) if (a[k] === undefined) out.push(P(`${at}.${k} missing`));
+  for (const k of ["id", "what", "name"]) if (a[k] !== undefined && (typeof a[k] !== "string" || !(a[k]).trim() || (a[k]).length > 80)) out.push(P(`${at}.${k} must be short text`));
+  fieldsProblems(Object.fromEntries(Object.entries(a).filter(([k]) => k in CHANGE_FIELDS)), CHANGE_FIELDS, at, out, false);
+}
+
+const wordsProblems = (v: unknown, at: string, out: Problem[]): void => {
+  if (v === undefined) return;
+  if (!Array.isArray(v) || v.length > LIST_WORDS.items || !v.every((x) => typeof x === "string" && x.length <= LIST_WORDS.length)) out.push(P(`${at} must be a list of at most ${LIST_WORDS.items} words of ${LIST_WORDS.length} characters`));
+};
+
+/** One op: its name, the fields it needs, and each field within the lists. */
+function opProblems(o: unknown, i: number, cat: Catalogue, out: Problem[]): void {
+  const at = `ops[${i}]`;
+  const spec = isObj(o) && typeof o.op === "string" ? OPS[o.op] : undefined;
+  if (!isObj(o) || !spec) {
+    out.push(P(`${at}.op unknown`, `${at}.op must be one of ${Object.keys(OPS).join(", ")}.`));
+    return;
+  }
+  for (const k of spec.needs) if (o[k] === undefined) out.push(P(`${at}.${k} missing`, `${at} (${o.op as string}) needs ${k}.`));
+  const ids = sceneIds(cat);
+  if (o.scene !== undefined && !(typeof o.scene === "string" && (ids.includes(o.scene) || !cat.chapters.length))) out.push(P(`${at}.scene unknown`, `${at}.scene must be one of ${ids.join(", ")}.`));
+  for (const k of ["id", "layer"]) if (o[k] !== undefined && (typeof o[k] !== "string" || !(o[k]).trim() || (o[k]).length > 80)) out.push(P(`${at}.${k} must be short text`));
+  if (o.op === "add") {
+    if (o.bank !== undefined && !cat.bank.some((b) => b.id === o.bank)) out.push(P(`${at}.bank unknown`, `${at}.bank must be one of the listed bank ids.`));
+    if (o.at !== undefined) fieldsProblems(o.at, { x: CHANGE_FIELDS.x, y: CHANGE_FIELDS.y }, `${at}.at`, out, true);
+    if (o.with !== undefined) fieldsProblems(o.with, CHANGE_FIELDS, `${at}.with`, out, true);
+  } else if (o.op === "change") {
+    if (o.set !== undefined) fieldsProblems(o.set, CHANGE_FIELDS, `${at}.set`, out, true);
+  } else if (o.op === "animate") {
+    if (isObj(o.set)) {
+      const plain = Object.fromEntries(Object.entries(o.set).filter(([k]) => !(k in MOVE_KINDS)));
+      fieldsProblems(plain, ANIMATE_FIELDS, `${at}.set`, out, true);
+      for (const [k, kinds] of Object.entries(MOVE_KINDS)) {
+        const m = (o.set)[k];
+        if (m === undefined) continue;
+        if (!isObj(m) || !kinds.includes(m.kind as string)) out.push(P(`${at}.set.${k}.kind must be ${kinds.join(" or ")}`));
+        else if (m.amount !== undefined && fieldFault(MOVE_AMOUNT, m.amount)) out.push(P(`${at}.set.${k}.amount ${fieldFault(MOVE_AMOUNT, m.amount) ?? ""}`));
+      }
+    } else if (o.set !== undefined) out.push(P(`${at}.set not an object`));
+  } else if (o.op === "order") {
+    if (o.to !== undefined && !(o.to === "up" || o.to === "down" || (Number.isInteger(o.to) && (o.to as number) >= 0 && (o.to as number) <= 100))) out.push(P(`${at}.to must be up, down or a place number`));
+  } else if (o.op === "layout") layoutProblems(o.layout, `${at}.layout`, out);
+  else if (o.op === "look") themeProblems(o.theme, `${at}.theme`, out);
+}
+
+/**
+ * The checks of the answer's lists the schema also states (the server never takes the schema's word). Each problem has a `code` (only
+ * a field path and a fixed phrase: what is kept in the log and on the request row) and a `hint` (what the model is told on the retry).
+ * Neither holds a value the model or the creator wrote: a path's scene id is `<id>` unless it is one of the lists' own.
+ */
+export function listProblems(v: Obj, cat: Catalogue): Problem[] {
+  const out: Problem[] = [];
+  if (typeof v.base === "string" && v.base.trim() !== BLANK_SET && !cat.sets.some((s) => s.base === (v.base as string).trim())) out.push(P("base unknown", `base "${v.base.slice(0, 40)}" is not a scene set. Use one of the listed slugs, or "${BLANK_SET}".`));
+  themeProblems(v.theme, "theme", out);
   if (isObj(v.scenes)) {
     const ids = sceneIds(cat);
     for (const [id, sc] of Object.entries(v.scenes)) {
-      if (cat.chapters.length && !ids.includes(id)) out.push(`scenes.${id}: "${id.slice(0, 40)}" is not a scene id. Use ${ids.join(", ")}.`);
+      const at = `scenes.${ids.includes(id) ? id : "<id>"}`;
+      if (cat.chapters.length && !ids.includes(id)) out.push(P(`${at} unknown scene id`, `scenes."${id.slice(0, 40)}" is not a scene id. Use ${ids.join(", ")}.`));
       if (!isObj(sc)) continue;
-      if (sc.tempo !== undefined && !SCENE_TEMPOS.includes(sc.tempo as string)) out.push(`scenes.${id}.tempo must be ${SCENE_TEMPOS.join(" or ")}.`);
-      if (sc.texture !== undefined && !SCENE_TEXTURES.includes(sc.texture as string)) out.push(`scenes.${id}.texture must be ${SCENE_TEXTURES.join(" or ")}.`);
-      if (sc.ground !== undefined && !(typeof sc.ground === "string" && hex.test(sc.ground))) out.push(`scenes.${id}.ground must be a colour like #c8693a.`);
-      theme(sc.look, `scenes.${id}.look`);
+      if (sc.tempo !== undefined && !SCENE_TEMPOS.includes(sc.tempo as string)) out.push(P(`${at}.tempo must be ${SCENE_TEMPOS.join(" or ")}`));
+      if (sc.texture !== undefined && !SCENE_TEXTURES.includes(sc.texture as string)) out.push(P(`${at}.texture must be ${SCENE_TEXTURES.join(" or ")}`));
+      if (sc.ground !== undefined && !(typeof sc.ground === "string" && new RegExp(HEX).test(sc.ground))) out.push(P(`${at}.ground must be a colour like #c8693a`));
+      themeProblems(sc.look, `${at}.look`, out);
+      if (Array.isArray(sc.added)) {
+        if (sc.added.length > MAX_ADDED) out.push(P(`${at}.added at most ${MAX_ADDED} things`));
+        sc.added.slice(0, MAX_ADDED).forEach((a, i) => addedProblems(a, `${at}.added[${i}]`, out));
+      }
     }
   }
-  if (Array.isArray(v.ops)) {
-    v.ops.forEach((o, i) => {
-      const spec = isObj(o) && typeof o.op === "string" ? OPS[o.op] : undefined;
-      if (!spec) out.push(`ops[${i}].op must be one of ${Object.keys(OPS).join(", ")}.`);
-      else for (const k of spec.needs) if ((o as Obj)[k] === undefined) out.push(`ops[${i}] (${(o as Obj).op as string}) needs ${k}.`);
-    });
+  if (isObj(v.made)) {
+    wordsProblems(v.made.kinds, "made.kinds", out);
+    if (isObj(v.made.occasions)) for (const l of Object.values(v.made.occasions)) wordsProblems(l, "made.occasions", out);
   }
+  if (isObj(v.tags)) {
+    wordsProblems(v.tags.mood, "tags.mood", out);
+    for (const k of ["palette", "family"]) if (v.tags[k] !== undefined && (typeof v.tags[k] !== "string" || (v.tags[k]).length > LIST_WORDS.length)) out.push(P(`tags.${k} must be at most ${LIST_WORDS.length} characters`));
+  }
+  if (Array.isArray(v.ops)) v.ops.forEach((o, i) => opProblems(o, i, cat, out));
   return out;
 }

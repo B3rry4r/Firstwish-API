@@ -10,10 +10,10 @@ import { AiWritingPort } from "../../common/ports/ai.port";
 import { IdGenerator } from "../../common/ports/ids.port";
 import type { StyleChange } from "../../contracts";
 import { JobsService, type JobContext, type JobResult } from "../jobs/jobs.service";
-import { askAiChecked, type Checked } from "./ai-call";
+import { askAiChecked, type Checked, type Problem } from "./ai-call";
 import { CreatorStateService } from "./creator-state.service";
 import { StudioStylesService } from "./studio-styles.service";
-import { buildInstruction, buildSchema, chaptersOf, listProblems, setsOf, TOOL_DESCRIPTION, TOOL_NAME, type Catalogue } from "./studio-ai-prompt";
+import { bankEntries, buildInstruction, buildSchema, chaptersOf, listProblems, safePath, setsOf, TOOL_DESCRIPTION, TOOL_NAME, type Catalogue } from "./studio-ai-prompt";
 import { cleanDoc, isObj, json, MAX_DOC_BYTES, obj, shapeParts, type Obj, UUID } from "./studio-doc";
 
 /**
@@ -66,6 +66,24 @@ function designOf(doc: Obj): Obj {
   return out;
 }
 
+/** What a change about ONE scene needs: the scene set, the look, who it is for and that scene's own edits; not the other scenes, the art list or the rest. */
+const SCENE_KEYS = ["name", "base", "theme", "made", "tags"];
+function sceneDesignOf(doc: Obj, scene: string): Obj {
+  const out: Obj = {};
+  for (const k of SCENE_KEYS) if (doc[k] !== undefined && doc[k] !== null) out[k] = doc[k];
+  const scenes = obj(doc.scenes);
+  if (isObj(scenes[scene])) out.scenes = { [scene]: scenes[scene] };
+  return out;
+}
+
+/** What a draft needs of a style it starts from: its name, scene set, look and who it is for (the scenes are not sent: the draft answers its own). */
+const START_KEYS = ["name", "base", "theme", "made", "tags", "brief"];
+function startDesignOf(doc: Obj): Obj {
+  const out: Obj = {};
+  for (const k of START_KEYS) if (doc[k] !== undefined && doc[k] !== null) out[k] = doc[k];
+  return out;
+}
+
 /** What the AI says is plain text: a short sentence, no markup. */
 const plain = (v: unknown): v is string => typeof v === "string" && v.trim() !== "" && v.length <= 500 && !/[<>]/.test(v);
 
@@ -74,22 +92,24 @@ const plain = (v: unknown): v is string => typeof v === "string" && v.trim() !==
  * shape check as a save (SA3); `said` is plain text; with the catalogue, a scene set, scene id, theme colour or op outside the lists refuses.
  */
 export function checkChange(text: string, cat?: Catalogue): Checked<Omit<StyleChange, "credits">> {
+  const known: Catalogue = cat ?? { sets: [], chapters: [], bank: [] };
+  const P = (code: string, hint?: string): Problem => ({ code, hint: hint ?? code });
   const start = text.indexOf("{");
   const end = text.lastIndexOf("}");
-  if (start < 0 || end <= start) return { problems: ["The answer was not one JSON object."] };
+  if (start < 0 || end <= start) return { problems: [P("answer not one JSON object", "The answer was not one JSON object.")] };
   let v: unknown;
   try {
     v = JSON.parse(text.slice(start, end + 1));
   } catch {
-    return { problems: ["The answer was not valid JSON."] };
+    return { problems: [P("answer not valid JSON", "The answer was not valid JSON.")] };
   }
-  if (!isObj(v)) return { problems: ["The answer was not one JSON object."] };
-  const problems: string[] = [];
-  if (!Array.isArray(v.said) || v.said.length < 1 || v.said.length > 5 || !v.said.every(plain)) problems.push("`said` must be a list of one to three short plain sentences (text only, no < or >, at most 500 characters each).");
-  if (v.ops !== undefined && (!Array.isArray(v.ops) || v.ops.length > 50 || !v.ops.every(isObj))) problems.push("`ops` must be a list of at most 50 objects.");
+  if (!isObj(v)) return { problems: [P("answer not one JSON object", "The answer was not one JSON object.")] };
+  const problems: Problem[] = [];
+  if (!Array.isArray(v.said) || v.said.length < 1 || v.said.length > 5 || !v.said.every(plain)) problems.push(P("said invalid", "`said` must be a list of one to three short plain sentences (text only, no < or >, at most 500 characters each)."));
+  if (v.ops !== undefined && (!Array.isArray(v.ops) || v.ops.length > 50 || !v.ops.every(isObj))) problems.push(P("ops invalid", "`ops` must be a list of at most 50 objects."));
   const parts: Obj = {};
-  for (const [k, m] of Object.entries(shapeParts(v, "answer", parts))) problems.push(`${k}: ${m}`);
-  if (v.base !== undefined && (typeof v.base !== "string" || !v.base.trim() || v.base.length > 80)) problems.push("`base` must be the slug of a scene set.");
+  for (const [k, m] of Object.entries(shapeParts(v, "answer", parts))) problems.push(P(safePath(k, known), `${k}: ${m}`));
+  if (v.base !== undefined && (typeof v.base !== "string" || !v.base.trim() || v.base.length > 80)) problems.push(P("base invalid", "`base` must be the slug of a scene set."));
   if (cat) problems.push(...listProblems(v, cat));
   if (problems.length) return { problems: problems.slice(0, 12) };
   const out: Omit<StyleChange, "credits"> = { said: (v.said as string[]).map((s) => s.trim()) };
@@ -99,7 +119,7 @@ export function checkChange(text: string, cat?: Catalogue): Checked<Omit<StyleCh
   if (parts.made !== undefined) out.made = parts.made;
   if (parts.tags !== undefined) out.tags = parts.tags;
   if (v.ops !== undefined) out.ops = v.ops as Obj[];
-  if (Buffer.byteLength(JSON.stringify(out), "utf8") > MAX_DOC_BYTES) return { problems: ["The answer is too big."] };
+  if (Buffer.byteLength(JSON.stringify(out), "utf8") > MAX_DOC_BYTES) return { problems: [P("answer too big", "The answer is too big.")] };
   return { value: out };
 }
 
@@ -110,13 +130,27 @@ export function parseChange(text: string, cat?: Catalogue): Omit<StyleChange, "c
 }
 
 /** What a failure is, for the log and the request row: never the creator's words, never a key. */
-export function reasonOf(failure: unknown, problems: string[]): { kind: "timeout" | "provider" | "refused"; reason: string } {
+export function reasonOf(failure: unknown, problems: Problem[]): { kind: "timeout" | "provider" | "refused"; reason: string } {
   if (failure !== null && failure !== undefined) {
     if (isPortTimeout(failure)) return { kind: "timeout", reason: "timeout: the provider did not answer in time" };
-    const m = (failure instanceof Error ? failure.message : JSON.stringify(failure) ?? "unknown").replace(/sk-[A-Za-z0-9_-]+/g, "[key]").replace(/\s+/g, " ").slice(0, 300);
-    return { kind: "provider", reason: `provider error: ${m}` };
+    // only who answered, with what status and error type: never the provider's body (which may echo a request or a key)
+    const m = failure instanceof Error ? failure.message : "";
+    const who = /^([a-z]+) answered (\d{3})/.exec(m);
+    const type = /"type"\s*:\s*"([a-z_]{3,40})"/.exec(m)?.[1];
+    return { kind: "provider", reason: maskSecrets(`provider error: ${who ? `${who[1]} answered ${who[2]}${type ? ` (${type})` : ""}` : "no readable answer"}`) };
   }
-  return { kind: "refused", reason: `refused: ${problems.join(" | ").slice(0, 600)}` };
+  return { kind: "refused", reason: `refused: ${problems.map((p) => maskSecrets(p.code)).join("; ")}`.slice(0, 600) };
+}
+
+/** The secret-looking text of a line blanked: keys (sk-...), x-api-key and authorization headers, Bearer tokens, and the value of any secret the process is configured with. */
+export function maskSecrets(text: string, extra: readonly string[] = []): string {
+  let t = text;
+  const configured = Object.entries(process.env).filter(([k, v]) => /KEY|SECRET|TOKEN|PASSWORD|PASSPHRASE/i.test(k) && (v ?? "").length >= 8).map(([, v]) => v as string);
+  for (const s of [...configured, ...extra]) if (s.length >= 8) t = t.split(s).join("[hidden]");
+  return t
+    .replace(/\b(?:sk|pk|rk|re)[_-][A-Za-z0-9_-]{6,}/g, "[hidden]")
+    .replace(/(x-api-key|api[_-]?key|authorization|auth[_-]?token|secret|password)(["']?\s*[:=]\s*["']?)(?:(?:Basic|Bearer|Token|Key)\s+)?[^\s"',;}]+/gi, "$1$2[hidden]")
+    .replace(/Bearer\s+[^\s"',;}]+/gi, "Bearer [hidden]");
 }
 
 /**
@@ -189,7 +223,7 @@ export class StudioAiService implements OnModuleInit, OnApplicationBootstrap {
       kind: "studio_change",
       cost,
       row: { ask, instruction, target: json(target) },
-      prompt: JSON.stringify({ task: "change", style: designOf(doc), target, instruction, ask }),
+      prompt: JSON.stringify({ task: "change", ...(typeof target.scene === "string" && target.scene ? { scene: target.scene, style: sceneDesignOf(doc, target.scene) } : { style: designOf(doc) }), target, instruction, ask }),
     });
   }
 
@@ -203,7 +237,7 @@ export class StudioAiService implements OnModuleInit, OnApplicationBootstrap {
     if (body.styleId !== undefined && !UUID.test(body.styleId)) throw AppError.notFound("No style has this id.");
     const made = isObj(body.made) ? body.made : {};
     let start: Obj = {};
-    if (body.styleId) start = designOf(await this.styleOf(accountId, undefined, body.styleId));
+    if (body.styleId) start = startDesignOf(await this.styleOf(accountId, undefined, body.styleId));
     const cost = (await this.state.rules(this.db)).costDraft;
     return this.run(accountId, {
       kind: "studio_draft",
@@ -232,7 +266,7 @@ export class StudioAiService implements OnModuleInit, OnApplicationBootstrap {
   /** The scene sets and chapter kinds the catalogue holds now: what the instruction and the schema are built from. */
   async catalogue(): Promise<Catalogue> {
     const [templates, chapters] = await Promise.all([this.db.template.findMany(), this.db.chapterSpec.findMany({ select: { type: true } })]);
-    return { sets: setsOf(templates), chapters: chaptersOf(chapters) };
+    return { sets: setsOf(templates), chapters: chaptersOf(chapters), bank: bankEntries() };
   }
 
   private async run(accountId: string, plan: Plan): Promise<StyleChange> {
@@ -268,7 +302,7 @@ export class StudioAiService implements OnModuleInit, OnApplicationBootstrap {
       throw new AppError(HttpStatus.BAD_GATEWAY, "ai_failed", "The AI helper took too long. Your credits are back.");
     }
     const why = reasonOf(failure, asked.problems);
-    this.log.warn(`studio ai request ${id} (${plan.kind}) failed: ${why.kind}: ${why.reason} (asked ${asked.attempts}x)`);
+    this.log.warn(`studio ai request ${id} (${plan.kind}) failed: ${why.reason} (asked ${asked.attempts}x)`);
     await this.refund(accountId, id, plan.cost, why.reason);
     if (failure && isPortTimeout(failure)) throw failure;
     throw new AppError(HttpStatus.BAD_GATEWAY, "ai_failed", "The AI helper could not answer. Your credits are back.");

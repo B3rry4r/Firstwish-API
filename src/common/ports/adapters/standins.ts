@@ -453,11 +453,13 @@ export class StandinClipLength extends ClipLengthPort {
 }
 
 /** ST1: the stand-in honours a forced tool: it answers with the smallest object its schema allows (its required keys, the first allowed value). */
-function fillSchema(schema: unknown, key = ""): unknown {
-  const s = (schema ?? {}) as { type?: string; enum?: unknown[]; properties?: Record<string, unknown>; required?: string[]; items?: unknown; minItems?: number };
+function fillSchema(schema: unknown, key = "", root: unknown = schema): unknown {
+  let s = (schema ?? {}) as { $ref?: string; type?: string; enum?: unknown[]; properties?: Record<string, unknown>; required?: string[]; items?: unknown; minItems?: number };
+  // a shape defined once under $defs and referenced
+  if (typeof s.$ref === "string") s = (s.$ref.replace(/^#\//, "").split("/").reduce((o: unknown, k) => (o as Record<string, unknown> | undefined)?.[k], root) ?? {});
   if (Array.isArray(s.enum) && s.enum.length) return s.enum[0];
-  if (s.type === "object") return Object.fromEntries((s.required ?? []).map((k) => [k, fillSchema(s.properties?.[k], k)]));
-  if (s.type === "array") return key === "said" || (s.minItems ?? 0) > 0 ? [fillSchema(s.items, key)] : [];
+  if (s.type === "object") return Object.fromEntries((s.required ?? []).map((k) => [k, fillSchema(s.properties?.[k], k, root)]));
+  if (s.type === "array") return key === "said" || (s.minItems ?? 0) > 0 ? [fillSchema(s.items, key, root)] : [];
   if (s.type === "string") return key === "said" || key === "" ? "[stand-in writing] Nothing was changed." : "";
   if (s.type === "number" || s.type === "integer") return 0;
   if (s.type === "boolean") return false;

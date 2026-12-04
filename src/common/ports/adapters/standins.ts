@@ -508,7 +508,7 @@ function standinStyle(prompt: string, system = ""): string {
   return JSON.stringify({
     said: ["[stand-in writing] A warm, golden style for a 60th birthday, slow and soft."],
     base: standinBase(system),
-    theme: { ground: "#fbf1e0", ground2: "#f1dcb8", ink: "#3b2a14", muted: "#7a6342", accent: "#c98a1e", soft: "#e8c27a" },
+    theme: { ground: "#fbf1e0", ground2: "#f1dcb8", ink: "#3b2a14", muted: "#7a6342", accent: "#7a5208", soft: "#e8c27a" },
     scenes: {
       cover: {
         tempo: "calm", layout: { mode: "free", board: "portrait", fit: "cover" },

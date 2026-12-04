@@ -32,7 +32,8 @@ describe("ST5 contrast of text on its ground", () => {
   });
 
   it("light ink over a full-width photo on a light ground is not judged; the same scene without the photo is refused", () => {
-    const photo = { id: "a-photo", kind: "photo", what: "f1", name: "Photo", x: 0, y: 0, w: 100 };
+    // ST7: the photo covers the whole scene, so the name sits on it (text on the ground of a photo scene is judged: st7-ai.spec.ts)
+    const photo = { id: "a-photo", kind: "photo", what: "f1", name: "Photo", x: 50, y: 50, w: 100, h: 2.4 };
     const withPhoto = { ...doc, scenes: { cover: { added: [photo, ...doc.scenes.cover.added] } } };
     const ask = { said, ops: [{ op: "look", scene: "cover", theme: { ink: "#f6e9d2" } }] };
     expect("value" in checkChange(json(ask), cat, { doc: withPhoto, target })).toBe(true);

@@ -707,3 +707,4 @@ Web: Vercel production dpl_2eUnF4p4uoi9CKwqK4LjKPDQoDCr READY from 1ad0f63 (ST5)
 Hand-back LIVE-AI3: draft 200 in 9.7 s, change 200 in 6.6 s (7 of 10 real AI requests used); gold cover YES, title grows and readable YES, opening YES, card draws YES; Mother's Day words remain (the model picks harvest-light, a set with no birthday); cover photo missing on the free-form canvas. Leftover browser daemon stopped by PID. Start: ST6 (T1), Sonnet.
 Verdict VERIFY-PB1: MERGE (2 low to the sweep). Merge API f5dbf3f.
 m69 (API 5ff7862) all EXIT 0, 1,887 of 1,887; web wm-pb1 (db760f1) all EXIT 0. Deploy: api, worker, web.
+Deploy PB1: api 8550c3d8, worker 7317bddb SUCCESS; live price book version 2, pass.year 2100000 (list 3500000), other lines unchanged; web dpl_6mUwoKQnyNqbLRZvvDhGBpct3Ldv from db760f1: /pricing '₦21,000 at 40% off, list ₦35,000', cards 6/15/15/20 photos, /make 'up to 20 photos', footer 'Made in Port Harcourt'.

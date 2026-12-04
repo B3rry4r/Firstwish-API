@@ -187,7 +187,7 @@ export class AiWritingService {
     const id = this.ids.id();
     const now = this.clock.now();
     await this.reserve(accountId, id, r, now);
-    const asked = await askAi(this.ai, { system, prompt, maxTokens: MAX_TOKENS }, parse);
+    const asked = await askAi(this.ai, { system, prompt, maxTokens: MAX_TOKENS, effort: "low", timeoutMs: 45_000 }, parse);
     try {
       return await this.finish(id, r, now, asked);
     } catch (e) {

@@ -10,7 +10,7 @@ export const DEFAULT_PORT_TIMEOUTS_MS: Readonly<Record<LimitedPort, number>> = {
   payments: 10_000,
   email: 10_000,
   storage: 30_000,
-  ai: 60_000,
+  ai: 120_000,
   google: 10_000,
   screening: 20_000,
   imageSizes: 60_000,

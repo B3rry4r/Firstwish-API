@@ -37,7 +37,9 @@ export const AI_SWEEP_KEY = "ai-sweep:all";
 const AI_SWEEP_PREFIX = "ai-sweep:";
 
 const MAX_WORDS = 2000;
-const MAX_TOKENS = 4000;
+const MAX_TOKENS = 16_000;
+/** One attempt may take two minutes (the fetch and the ai port limit); two attempts end inside AI_WAIT_MS. */
+const ATTEMPT_MS = 120_000;
 
 const DESIGN_KEYS = ["name", "base", "brief", "theme", "scenes", "art", "made", "tags", "still", "fallback", "poster", "holds", "ending", "opening", "piece", "sound", "soundSet", "moments", "style"];
 
@@ -133,11 +135,13 @@ export function parseChange(text: string, cat?: Catalogue): Omit<StyleChange, "c
 export function reasonOf(failure: unknown, problems: Problem[]): { kind: "timeout" | "provider" | "refused"; reason: string } {
   if (failure !== null && failure !== undefined) {
     if (isPortTimeout(failure)) return { kind: "timeout", reason: "timeout: the provider did not answer in time" };
-    // only who answered, with what status and error type: never the provider's body (which may echo a request or a key)
+    // who answered, with what status, and the provider's own error type and message (cut short, keys blanked)
     const m = failure instanceof Error ? failure.message : "";
-    const who = /^([a-z]+) answered (\d{3})/.exec(m);
-    const type = /"type"\s*:\s*"([a-z_]{3,40})"/.exec(m)?.[1];
-    return { kind: "provider", reason: maskSecrets(`provider error: ${who ? `${who[1]} answered ${who[2]}${type ? ` (${type})` : ""}` : "no readable answer"}`) };
+    const who = /^([a-z]+) answered (\d{3})(?:: ([\s\S]*))?/.exec(m);
+    const rest = (who?.[3] ?? "").replace(/\s+/g, " ").trim();
+    // an adapter gives "type: message"; a raw JSON body (which may echo a request) gives only its first error type
+    const detail = rest.startsWith("{") ? (/"type"\s*:\s*"([a-z_]{3,40})"/.exec(rest)?.[1] ?? "") : rest.slice(0, 200);
+    return { kind: "provider", reason: maskSecrets(`provider error: ${who ? `${who[1]} answered ${who[2]}${detail ? ` (${detail})` : ""}` : "no readable answer"}`) };
   }
   return { kind: "refused", reason: `refused: ${problems.map((p) => maskSecrets(p.code)).join("; ")}`.slice(0, 600) };
 }
@@ -284,7 +288,7 @@ export class StudioAiService implements OnModuleInit, OnApplicationBootstrap {
     // 2. the provider call (a forced tool with a schema; one more ask on a refusal), outside any transaction (the port holds its own time limit).
     const asked = await askAiChecked(
       this.ai,
-      { system: buildInstruction(cat), prompt: plan.prompt, maxTokens: MAX_TOKENS, tool: { name: TOOL_NAME, description: TOOL_DESCRIPTION, schema: buildSchema(cat) } },
+      { system: buildInstruction(cat), prompt: plan.prompt, maxTokens: MAX_TOKENS, effort: "medium", timeoutMs: ATTEMPT_MS, tool: { name: TOOL_NAME, description: TOOL_DESCRIPTION, schema: buildSchema(cat) } },
       (text) => checkChange(text, cat),
     );
     const change = asked.value;
@@ -302,7 +306,7 @@ export class StudioAiService implements OnModuleInit, OnApplicationBootstrap {
       throw new AppError(HttpStatus.BAD_GATEWAY, "ai_failed", "The AI helper took too long. Your credits are back.");
     }
     const why = reasonOf(failure, asked.problems);
-    this.log.warn(`studio ai request ${id} (${plan.kind}) failed: ${why.reason} (asked ${asked.attempts}x)`);
+    this.log.warn(`studio ai request ${id} (${plan.kind}) failed: ${why.reason} (asked ${asked.attempts}x, ${asked.elapsedMs.join(" ms, ")} ms)`);
     await this.refund(accountId, id, plan.cost, why.reason);
     if (failure && isPortTimeout(failure)) throw failure;
     throw new AppError(HttpStatus.BAD_GATEWAY, "ai_failed", "The AI helper could not answer. Your credits are back.");

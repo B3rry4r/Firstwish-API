@@ -78,6 +78,8 @@ export function contrastProblems(v: Obj, ctx: ContrastContext): Problem[] {
       const c = typeof a.colour === "string" ? (a.colour in look ? look[a.colour] : hexOf(a.colour)) : look.ink;
       texts.push({ path: `scenes.${scene}.added[${i}]`, colour: c });
     });
+    // a picture that covers the scene (a full-width, shown photo) is what the text sits on: the hex ground says nothing, so the scene is unknown, not a problem
+    if (added.some((a) => a.kind === "photo" && a.hidden !== true && typeof a.w === "number" && a.w >= 90)) continue;
     for (const t of texts) {
       if (!t.colour) continue;
       const r = contrastRatio(t.colour, ground);

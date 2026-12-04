@@ -530,7 +530,7 @@
   },
   {
    "path": "lib/catalog.ts",
-   "sha256": "29820236673c072c8f97b5368c4514379f8275cb97f51a0dfb55267267f65c9a"
+   "sha256": "d139a3f6c327d93246feefd86883b17e343fef8652ceaea8400d861f91c3fcad"
   },
   {
    "path": "lib/engine/moments.ts",

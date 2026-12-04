@@ -688,3 +688,4 @@ claude-sonnet-5-5 refuses with 400; also the 20 s fetch abort and 4000 max_token
 3 of 10 real requests used. Start: P2-ST1 (T2, round 2 of ST1), Sonnet.
 Hand-back P2-ST1 (p2st1 005db85): tool_choice auto, 120 s Studio attempts, 16000 max_tokens, effort medium, error type and message kept; new spec. Lead's diff read: matches the brief. Start: VERIFY-P2ST1.
 Verdict VERIFY-P2ST1: MERGE (2 low to the sweep). Merge: p2st1 into API eb5f5da; full checks m66 running.
+m66 (API e7e6733): all EXIT 0 but the full suite 1,870 of 1,872: V7 (Date.now in ai-call.ts) and the ping spec expects max_tokens 5. Start: T0-P2.

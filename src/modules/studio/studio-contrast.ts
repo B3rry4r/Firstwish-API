@@ -114,11 +114,8 @@ export function contrastProblems(v: Obj, ctx: ContrastContext): Problem[] {
       const layers = scene === ctx.target?.scene && Array.isArray(ctx.target?.layers) ? ctx.target.layers.filter(isObj) : [];
       const small = !layers.length || layers.some((l) => l.added !== true && l.title !== true && l.kind === "words");
       const inks: Text[] = [{ path: `scenes.${scene}.ink`, colour: look.ink, need: small ? MIN_SMALL : MIN_CONTRAST }];
-      // the quiet inks (kicker, date) are judged at 3 when a change request's answer sets them (a fresh draft's own palette is the model's design, not a change)
-      if (ctx.doc) {
-        const set = new Set<string>([...Object.keys(colours(v.theme)), ...Object.keys(colours(now.look)), ...ops.filter((o) => o.op === "look" && (o.scene === undefined || o.scene === scene)).flatMap((o) => Object.keys(colours(o.theme)))]);
-        for (const k of ["accent", "muted"]) if (set.has(k)) inks.push({ path: `scenes.${scene}.${k}`, colour: look[k], need: MIN_CONTRAST });
-      }
+      // the quiet inks (kicker, date, small lines) are small words on the ground: 4.5 to 1, in a change and in a draft
+      if (small) for (const k of ["accent", "muted"]) inks.push({ path: `scenes.${scene}.${k}`, colour: look[k], need: MIN_SMALL });
       // a photo that covers the whole scene leaves no ground for the set's own words to sit on
       const whole = boxes.some((b) => b.l <= 5 && b.r >= 95 && b.t <= 5 && b.b >= 95);
       texts.length = 0;

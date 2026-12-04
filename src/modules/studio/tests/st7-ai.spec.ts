@@ -63,8 +63,14 @@ describe("ST7 text on the ground of a photo scene", () => {
     expect(codes(c)).toContain("scenes.cover.ink contrast under 4.5:1");
   });
 
-  it("accent and muted words an answer sets are judged on the ground too (at 3)", () => {
-    const c = ask([{ op: "look", scene: "cover", theme: { accent: "#f2c9a6", muted: "#f0c8a4" } }]);
-    expect(codes(c)).toEqual(expect.arrayContaining(["scenes.cover.accent contrast under 3:1", "scenes.cover.muted contrast under 3:1"]));
+  it("accent and muted words are small words on the ground: 4.5:1, so the live case's muted 3.75:1 is refused with a path", () => {
+    const c = ask([{ op: "look", scene: "cover", theme: { ink: "#2a1020", muted: "#7a6342", accent: "#f2c9a6" } }]);
+    expect(codes(c)).toEqual(expect.arrayContaining(["scenes.cover.muted contrast under 4.5:1", "scenes.cover.accent contrast under 4.5:1"]));
+    expect("value" in ask([{ op: "look", scene: "cover", theme: { ink: "#2a1020", muted: "#5a4630", accent: "#6a3a00" } }])).toBe(true);
+  });
+
+  it("a draft is judged the same way", () => {
+    const c = checkChange(json({ said, theme: { ground: "#f6c9a8", ink: "#2a1020", muted: "#7a6342" }, scenes: { cover: { added: [photo] } } }), cat, {});
+    expect(codes(c)).toContain("scenes.cover.muted contrast under 4.5:1");
   });
 });

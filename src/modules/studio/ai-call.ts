@@ -1,4 +1,4 @@
-import type { AiWritingPort } from "../../common/ports/ai.port";
+import type { AiWritingPort, WriteRequest } from "../../common/ports/ai.port";
 
 /**
  * The one way an answer is asked of the AI port and checked: the call, then the caller's own check of the text. A throw (a timeout, a
@@ -7,7 +7,7 @@ import type { AiWritingPort } from "../../common/ports/ai.port";
  */
 export async function askAi<T>(
   ai: AiWritingPort,
-  req: { system?: string; prompt: string; maxTokens: number },
+  req: WriteRequest,
   parse: (text: string) => T | null,
 ): Promise<{ value: T | null; model: string; failure: unknown }> {
   try {
@@ -36,23 +36,29 @@ export interface Problem {
  */
 export async function askAiChecked<T>(
   ai: AiWritingPort,
-  req: { system?: string; prompt: string; maxTokens: number; tool?: { name: string; description: string; schema: Record<string, unknown> } },
+  req: WriteRequest,
   check: (text: string) => Checked<T>,
-): Promise<{ value: T | null; model: string; failure: unknown; problems: Problem[]; attempts: number }> {
+): Promise<{ value: T | null; model: string; failure: unknown; problems: Problem[]; attempts: number; elapsedMs: number[] }> {
   let prompt = req.prompt;
   let problems: Problem[] = [];
   let model = "";
+  const elapsedMs: number[] = [];
   for (let attempts = 1; attempts <= 2; attempts++) {
+    const began = Date.now();
     try {
       const r = await ai.write({ ...req, prompt });
+      elapsedMs.push(Date.now() - began);
       model = r.model;
+      // the model ran out of room or declined: a second ask would only repeat it
+      if (r.stop) return { value: null, model, failure: null, problems: [{ code: r.stop.code + (r.stop.detail ? ` (${r.stop.detail})` : ""), hint: r.stop.code }], attempts, elapsedMs };
       const c = check(r.text);
-      if ("value" in c) return { value: c.value, model, failure: null, problems: [], attempts };
+      if ("value" in c) return { value: c.value, model, failure: null, problems: [], attempts, elapsedMs };
       problems = c.problems;
     } catch (failure) {
-      return { value: null, model, failure, problems: [], attempts };
+      elapsedMs.push(Date.now() - began);
+      return { value: null, model, failure, problems: [], attempts, elapsedMs };
     }
     prompt = `${req.prompt}\n\nYour last answer was refused. Fix these problems and answer again through the tool:\n${problems.map((p) => `- ${p.hint}`).join("\n")}`;
   }
-  return { value: null, model, failure: null, problems, attempts: 2 };
+  return { value: null, model, failure: null, problems, attempts: 2, elapsedMs };
 }

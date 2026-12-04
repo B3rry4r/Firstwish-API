@@ -1448,3 +1448,7 @@ HG1 (give race) Two staff giving one Concierge order: the code is right (overlap
   reason shown, until at least two photos have captions. The opening time shown anywhere in the maker uses the zone chosen on the day step.
 - MK3 (3 Dec, the lead): the AI line on the staff Providers page proves the configured model writes, not only that the key lists models: the
   check asks the model for one short word (smallest output) at most once per provider check.
+- OW3 (4 Dec, the owner): the Open plan starts with 6 credits once (one AI draft at 4 plus two AI changes at 1); the draft price stays 4.
+  Everywhere the site and the app say what Open gives follows the price book (lib/plan-gives.ts reads it).
+- OW4 (4 Dec, the owner): the lead may run up to about 10 real AI requests on the live site from a test creator account to prove the Studio AI
+  works after its fix. Nothing a real user sees changes.

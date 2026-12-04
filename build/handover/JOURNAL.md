@@ -643,3 +643,4 @@ Deploy done: web 5e301c5 READY on firstwish.moxnafrica.com (MK1 + MK2 live). Lea
 "could not answer"; the Studio AI's system prompt is four lines and never gives the style document's shape, and its answer is checked strictly,
 so it is refused and refunded. The seed gives Open 3 credits once and a draft costs 4: a new creator cannot use the AI at all. Why it was missed:
 every local walk and test ran the AI on stand-ins that always answer in shape; no real-model check of the Studio AI ran. Start: CS1 (audit).
+Owner rulings OW3 (Open starts with 6 credits once; draft stays 4) and OW4 (up to ~10 real live AI requests from a test creator account).

@@ -218,7 +218,7 @@ const findRecipe = (kind: string, occasion: string): Recipe | undefined => {
   const o = ALIAS[norm(occasion)] ?? norm(occasion);
   return occasionsOf(kind).find((r) => r.slug === o || norm(r.name) === o);
 };
-const fits = (m: Manifest, kind: string, occasion?: string): boolean =>
+export const fits = (m: Manifest, kind: string, occasion?: string): boolean =>
   baseKinds(kind).some((k) => {
     if (!m.kinds.includes(k)) return false;
     const only = m.occasions?.[k];

@@ -4,7 +4,7 @@ import { parseChange } from "../studio-ai.service";
 
 /** T0-SI: a Studio request with a forced tool gets the stand-in's realistic draft or change, not the bare schema fill. */
 describe("stand-in Studio answer with a forced tool", () => {
-  const cat: Catalogue = { sets: [{ base: "harvest-light", name: "Harvest Light", line: "warm", dimension: "film", orientation: "wide", pace: "calm", kinds: ["love"], mood: ["warm"] }], chapters: [], bank: [] };
+  const cat: Catalogue = { sets: [{ base: "harvest-light", name: "Harvest Light", line: "warm", dimension: "film", orientation: "wide", pace: "calm", kinds: ["celebration"], mood: ["warm"] }], chapters: [], bank: [] };
   const ask = (prompt: string, system = buildInstruction(cat)) =>
     new StandinAiWriting().write({ system, prompt, maxTokens: 1000, tool: { name: TOOL_NAME, description: TOOL_DESCRIPTION, schema: buildSchema(cat) } });
 

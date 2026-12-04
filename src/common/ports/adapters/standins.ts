@@ -466,12 +466,22 @@ function fillSchema(schema: unknown, key = "", root: unknown = schema): unknown 
   return null;
 }
 
+/** ST6: the set the stand-in draft starts from: a set that fits a celebration birthday (as the instruction's "Fits only" lists say), else harvest-light. The last such one: the list is by name, and a stack's Open plan cannot open the premium sets early in it. */
+function standinBase(system: string): string {
+  let pick = "harvest-light";
+  for (const line of system.split("\n")) {
+    const m = /^- ([a-z0-9-]+): .*Fits only: (.*?)\.( Mood:|$)/.exec(line);
+    if (m && /celebration \((every occasion|[^)]*\bbirthday\b[^)]*)\)/.test(m[2])) pick = m[1];
+  }
+  return pick;
+}
+
 /**
  * ST3: the stand-in's Studio answer is a whole, valid style so a stack shows what the web does with one. A draft names a scene set, a
  * theme, a changed scene, what it is made for and its tags; a change gives a theme part and a look op on the scene it was asked about.
  * Marked as stand-in in its first sentence. Nothing here is a model's answer.
  */
-function standinStyle(prompt: string): string {
+function standinStyle(prompt: string, system = ""): string {
   let task = "";
   let target: Record<string, unknown> = {};
   let ask = "";
@@ -497,7 +507,7 @@ function standinStyle(prompt: string): string {
   // a draft like the live one: a harvest-light base, a gold theme, a cover with an added photo and name, an ending with a quote and hearts
   return JSON.stringify({
     said: ["[stand-in writing] A warm, golden style for a 60th birthday, slow and soft."],
-    base: "harvest-light",
+    base: standinBase(system),
     theme: { ground: "#fbf1e0", ground2: "#f1dcb8", ink: "#3b2a14", muted: "#7a6342", accent: "#c98a1e", soft: "#e8c27a" },
     scenes: {
       cover: {
@@ -529,7 +539,7 @@ function standinStyle(prompt: string): string {
 function standinAnswer(input: WriteRequest): string {
   const sys = input.system ?? "";
   // a Studio request with a forced tool still gets the realistic draft or change; other tool requests keep the minimal schema fill
-  if (input.tool && sys.includes("Studio style")) return standinStyle(input.prompt);
+  if (input.tool && sys.includes("Studio style")) return standinStyle(input.prompt, sys);
   if (input.tool) return JSON.stringify(fillSchema(input.tool.schema));
   const quoted = input.prompt.replace(/\s+/g, " ").slice(0, 80);
   if (sys.includes('"paras"')) return JSON.stringify({ paras: [`[stand-in writing] ${quoted}`] });
@@ -538,7 +548,7 @@ function standinAnswer(input: WriteRequest): string {
     const n = Number(/There are (\d+) photos/.exec(input.prompt)?.[1] ?? 1);
     return JSON.stringify({ order: Array.from({ length: Math.max(1, n) }, (_, i) => i + 1) });
   }
-  if (sys.includes("Studio style")) return standinStyle(input.prompt);
+  if (sys.includes("Studio style")) return standinStyle(input.prompt, sys);
   return `[stand-in writing] ${input.prompt.slice(0, 80)}`;
 }
 

@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Problem } from "./ai-call";
 import { RECIPES } from "./studio-recipes";
+import { fits } from "./submission-checks";
 import {
   ADDED_KINDS, ADDED_REQUIRED, ANIMATE_FIELDS, CHANGE_FIELDS, FIXED_SCENES, isObj, LAYOUT_BOARDS, LAYOUT_FITS, LAYOUT_MODES, LIST_WORDS, MOVE_AMOUNT, MOVE_KINDS, OPS, SCENE_PART_KEYS,
   SCENE_TEMPOS, SCENE_TEXTURES, THEME_COLOURS, THEME_SETTINGS, type FieldSpec, type Obj,
@@ -21,6 +22,8 @@ export interface SceneSetInfo {
   orientation: string;
   pace: string;
   kinds: string[];
+  /** ST6: per kind, the occasions the set is made for (a kind with no entry: every occasion of it), from the catalogue's Style row of the same slug. */
+  occasions?: Record<string, string[]>;
   mood: string[];
 }
 
@@ -56,15 +59,43 @@ export const TOOL_DESCRIPTION = "Give the Firstwish Studio style (or the change 
 
 const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
 
-/** The Template rows as scene set infos (a row without a base is not a scene set). */
-export function setsOf(rows: { base: string | null; name: string | null; line: string | null; dimension: string | null; orientation: string | null; pace: string | null; kinds: unknown; mood: unknown }[]): SceneSetInfo[] {
+/** The occasions a Style row names, as a plain map of kind to slugs (anything else is dropped). */
+const occasionsMap = (v: unknown): Record<string, string[]> | undefined => {
+  if (!isObj(v)) return undefined;
+  const out: Record<string, string[]> = {};
+  for (const [k, l] of Object.entries(v)) if (Array.isArray(l)) out[k] = l.filter((x): x is string => typeof x === "string");
+  return Object.keys(out).length ? out : undefined;
+};
+
+/**
+ * The Template rows as scene set infos (a row without a base is not a scene set). ST6: `styles` are the catalogue's Style rows; the one
+ * whose slug is a set's base says which occasions the set is made for (and its kinds when the Template row holds none).
+ */
+export function setsOf(
+  rows: { base: string | null; name: string | null; line: string | null; dimension: string | null; orientation: string | null; pace: string | null; kinds: unknown; mood: unknown }[],
+  styles: { slug: string | null; kinds: unknown; occasions: unknown }[] = [],
+): SceneSetInfo[] {
   const out: SceneSetInfo[] = [];
   for (const r of rows) {
     if (!r.base || out.some((s) => s.base === r.base)) continue;
-    out.push({ base: r.base, name: r.name ?? r.base, line: r.line ?? "", dimension: r.dimension ?? "flat", orientation: r.orientation ?? "portrait", pace: r.pace ?? "scroll", kinds: strings(r.kinds), mood: strings(r.mood) });
+    const st = styles.find((x) => x.slug === r.base);
+    const kinds = strings(r.kinds).length ? strings(r.kinds) : strings(st?.kinds);
+    out.push({ base: r.base, name: r.name ?? r.base, line: r.line ?? "", dimension: r.dimension ?? "flat", orientation: r.orientation ?? "portrait", pace: r.pace ?? "scroll", kinds, occasions: occasionsMap(st?.occasions), mood: strings(r.mood) });
   }
   return out.sort((a, b) => a.base.localeCompare(b.base));
 }
+
+/** Whether a scene set fits a kind, and an occasion of it (the same rule as the web's `fits` and the submission checks). */
+export const setFits = (s: SceneSetInfo, kind: string, occasion?: string): boolean => fits({ slug: s.base, dimension: s.dimension, kinds: s.kinds, occasions: s.occasions ?? null }, kind, occasion);
+
+/** What a set is for, as the instruction says it: each kind with its occasions (the slugs of RECIPES), or "every occasion". */
+const fitsSays = (s: SceneSetInfo): string =>
+  s.kinds.map((k) => {
+    const only = s.occasions?.[k];
+    const all = (RECIPES[k] ?? []).map((r) => r[0]);
+    const list = only?.length ? only.filter((o) => all.includes(o)) : [];
+    return list.length ? `${k} (${list.join(", ")})` : `${k} (every occasion)`;
+  }).join("; ");
 
 /** The chapter kinds from the chapter table's `type` (a JSON string). */
 export const chaptersOf = (rows: { type: unknown }[]): string[] => [...new Set(rows.map((r) => r.type).filter((t): t is string => typeof t === "string" && t !== ""))].sort();
@@ -72,7 +103,7 @@ export const chaptersOf = (rows: { type: unknown }[]): string[] => [...new Set(r
 export const sceneIds = (cat: Catalogue): string[] => [...FIXED_SCENES, ...cat.chapters.filter((c) => !FIXED_SCENES.includes(c))];
 
 const oneSet = (s: SceneSetInfo): string =>
-  `- ${s.base}: ${s.name}. ${s.line}${s.line.endsWith(".") ? "" : "."} ${s.dimension}, best in ${s.orientation}, ${s.pace}.${s.kinds.length ? ` For ${s.kinds.join(", ")}.` : ""}${s.mood.length ? ` Mood: ${s.mood.join(", ")}.` : ""}`;
+  `- ${s.base}: ${s.name}. ${s.line}${s.line.endsWith(".") ? "" : "."} ${s.dimension}, best in ${s.orientation}, ${s.pace}.${s.kinds.length ? ` Fits only: ${fitsSays(s)}.` : ""}${s.mood.length ? ` Mood: ${s.mood.join(", ")}.` : ""}`;
 
 /** A field as the instruction states it: its name and what it takes. */
 const fieldSays = (k: string, f: FieldSpec): string =>
@@ -108,7 +139,7 @@ export function buildInstruction(cat: Catalogue): string {
     "A style is a design document: a base (the scene set it starts from), a theme (colours), scenes (changes to single scenes), made (who it is for), tags, and a list of ops (named changes).",
     "You answer ONLY by calling the tool " + TOOL_NAME + ". Never write text outside the tool. Never invent a photo, a person's words or a sound; you have only the style and the creator's own words.",
     "",
-    "SCENE SETS. `base` must be one of these slugs, or \"" + BLANK_SET + "\" for a style made from nothing. Pick the one whose mood, kinds and pace fit the ask; a name that is not in this list is refused:",
+    "SCENE SETS. `base` must be one of these slugs, or \"" + BLANK_SET + "\" for a style made from nothing. Pick the one whose mood and pace fit the ask AND whose \"Fits only\" list holds the kind and the occasion of the brief (for a birthday, a set that lists birthday; a set that lacks the occasion cannot show the wish's words, so it is refused). `made` must name only kinds and occasions the chosen set fits. A name that is not in this list is refused:",
     ...cat.sets.map(oneSet),
     "",
     "THEME. Six colours, each as " + hex + " (six hex digits): " + THEME_COLOURS.join(", ") + ". ground is the background, ground2 a second background, ink the words, muted the quiet words, accent the highlight, soft a gentler accent. Settings: " +
@@ -324,6 +355,21 @@ function opProblems(o: unknown, i: number, cat: Catalogue, out: Problem[]): void
   else if (o.op === "look") themeProblems(o.theme, `${at}.theme`, out);
 }
 
+/** The (kind, occasion) pairs an answer's `made` names: each listed occasion of a kind, or the bare kind when it lists none. Words outside RECIPES are left to the other checks. */
+function madePairs(made: Obj): [string, string | undefined][] {
+  const kinds = new Set<string>(Array.isArray(made.kinds) ? made.kinds.filter((k): k is string => typeof k === "string" && k in RECIPES) : []);
+  const occ = isObj(made.occasions) ? made.occasions : {};
+  for (const k of Object.keys(occ)) if (k in RECIPES) kinds.add(k);
+  const out: [string, string | undefined][] = [];
+  for (const k of kinds) {
+    const slugs = (RECIPES[k] ?? []).map((r) => r[0]);
+    const list = Array.isArray(occ[k]) ? (occ[k] as unknown[]).filter((o): o is string => typeof o === "string" && slugs.includes(o)) : [];
+    if (list.length) for (const o of list) out.push([k, o]);
+    else out.push([k, undefined]);
+  }
+  return out;
+}
+
 /**
  * The checks of the answer's lists the schema also states (the server never takes the schema's word). Each problem has a `code` (only
  * a field path and a fixed phrase: what is kept in the log and on the request row) and a `hint` (what the model is told on the retry).
@@ -332,6 +378,14 @@ function opProblems(o: unknown, i: number, cat: Catalogue, out: Problem[]): void
 export function listProblems(v: Obj, cat: Catalogue): Problem[] {
   const out: Problem[] = [];
   if (typeof v.base === "string" && v.base.trim() !== BLANK_SET && !cat.sets.some((s) => s.base === (v.base as string).trim())) out.push(P("base unknown", `base "${v.base.slice(0, 40)}" is not a scene set. Use one of the listed slugs, or "${BLANK_SET}".`));
+  if (typeof v.base === "string" && v.base.trim() !== BLANK_SET && isObj(v.made)) {
+    const set = cat.sets.find((s) => s.base === (v.base as string).trim());
+    const pairs = madePairs(v.made);
+    if (set && pairs.length && !pairs.some(([k, o]) => setFits(set, k, o))) {
+      const fitting = cat.sets.filter((s) => pairs.some(([k, o]) => setFits(s, k, o))).map((s) => s.base);
+      out.push(P("base fits none of made", `The scene set "${set.base}" fits none of the kinds and occasions in made (${pairs.map(([k, o]) => (o ? `${k}/${o}` : k)).join(", ")}). Use a set whose Fits only list holds them${fitting.length ? `: ${fitting.slice(0, 12).join(", ")}` : ""}, or change made.`));
+    }
+  }
   themeProblems(v.theme, "theme", out);
   if (isObj(v.scenes)) {
     const ids = sceneIds(cat);

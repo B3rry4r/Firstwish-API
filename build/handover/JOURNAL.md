@@ -665,3 +665,6 @@ credits-used dead end), Limit.tsx says the draft limit up front with Open and De
 P-ST1 (api st1 a868e9b): engine-true schema (87 bank ids from a new seed export), reason and log codes and paths only, keys masked, $defs
 (instruction + schema ~6.0k tokens), a change sends only its scene, theme bounds. Integration branch st-int = st1 + st3-api (clean merge).
 Start: VERIFY-ST3, which also re-checks P-ST1 (Sonnet).
+Hand-back ST4 (web st4 c18d990): template Text pane says the words come from each wish; "Edit text" button (touch at 390 driven); the dead
+"Your own words" removed; a Background card in Layers with This scene / Every scene and "A photo covers this background"; no style save on
+open (a `touched` flag). Start: VERIFY-ST4 (Sonnet), first attack: every kind of edit still saves.

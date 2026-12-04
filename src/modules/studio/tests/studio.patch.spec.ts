@@ -408,7 +408,7 @@ describe("XX2: an AI request left waiting 5 minutes is failed and its credits co
   });
 });
 
-describe("XX3: Open's 3 credits are given once whichever code makes the creator's row first", () => {
+describe("XX3: Open's 6 credits are given once whichever code makes the creator's row first", () => {
   const handlers = () => t.app.get<{ lockState: (tx: unknown, id: string) => Promise<unknown> }>(CreatorHandlers);
   /** As a settlement does it: the account is locked, then the handler makes or reads the row. */
   const locked = (id: string) =>
@@ -425,28 +425,28 @@ describe("XX3: Open's 3 credits are given once whichever code makes the creator'
   };
   const state = (id: string) => db.creatorState.findUniqueOrThrow({ where: { accountId: id } });
 
-  it("the Studio first, then a purchase's handler: 3 credits, once", async () => {
+  it("the Studio first, then a purchase's handler: 6 credits, once", async () => {
     const a = await person();
-    expect((await t.http().get("/v1/studio/me").set(a.h)).body.credits).toBe(3);
+    expect((await t.http().get("/v1/studio/me").set(a.h)).body.credits).toBe(6);
     await locked(a.id);
     await locked(a.id);
-    expect((await state(a.id)).credits).toBe(3);
-    expect((await t.http().get("/v1/studio/me").set(a.h)).body.credits).toBe(3);
+    expect((await state(a.id)).credits).toBe(6);
+    expect((await t.http().get("/v1/studio/me").set(a.h)).body.credits).toBe(6);
   });
 
-  it("a purchase's handler first, then the Studio: 3 credits, once, with the month's review and the Studio on", async () => {
+  it("a purchase's handler first, then the Studio: 6 credits, once, with the month's review and the Studio on", async () => {
     const a = await person();
     await locked(a.id);
-    expect(await state(a.id)).toMatchObject({ credits: 3, plan: "open", on: true, reviewsLeft: 1 });
+    expect(await state(a.id)).toMatchObject({ credits: 6, plan: "open", on: true, reviewsLeft: 1 });
     const me = await t.http().get("/v1/studio/me").set(a.h);
-    expect(me.body).toMatchObject({ credits: 3, plan: "open", reviewsLeft: 1, on: true });
-    expect((await t.http().get("/v1/studio/me").set(a.h)).body.credits).toBe(3);
+    expect(me.body).toMatchObject({ credits: 6, plan: "open", reviewsLeft: 1, on: true });
+    expect((await t.http().get("/v1/studio/me").set(a.h)).body.credits).toBe(6);
   });
 
-  it("both at once: one row, 3 credits", async () => {
+  it("both at once: one row, 6 credits", async () => {
     const a = await person();
     await Promise.all([locked(a.id), t.http().get("/v1/studio/me").set(a.h), t.http().get("/v1/studio/me").set(a.h)]);
     expect(await db.creatorState.count({ where: { accountId: a.id } })).toBe(1);
-    expect((await state(a.id)).credits).toBe(3);
+    expect((await state(a.id)).credits).toBe(6);
   });
 });

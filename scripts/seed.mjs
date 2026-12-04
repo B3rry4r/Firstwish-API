@@ -74,7 +74,7 @@ const ENTITLEMENTS = {
   conciergePassDiscountPercent: 20,
   vatRate: "7.5",
   creator: {
-    open: { creditsOnce: 3, reviewsPerMonth: 1, drafts: 1 },
+    open: { creditsOnce: 6, reviewsPerMonth: 1, drafts: 1 },
     creator: { credits: 10, reviewsPerMonth: 2, drafts: "unlimited" },
     signed: { signed: true, days: 30 },
     creditPack: { credits: 5 },
@@ -240,6 +240,19 @@ export async function seed(db) {
   await seedStyles(db);
   await seedHouse(db);
   await seedHouseWishes(db);
+  await topUpOpenCredits(db);
+}
+
+/** OW3: the Open plan starts with 6 credits once, not 3. Each Open creator who has never bought a pack, a plan, Signed or a review and was made
+ *  with the old 3 gets +3, once: the marker row is inserted first in the same transaction and only the run that inserts it tops up, so a second
+ *  run, or two deploys at once, add nothing. Answers how many creators were topped up. */
+export const OPEN_TOPUP_CREDITS = 3;
+export async function topUpOpenCredits(db) {
+  const id = seedId("setting:creditsOnce.topup.ow3");
+  const made = await db.$executeRaw`INSERT INTO settings (id, key, "on", choice) VALUES (${id}::uuid, ${'"creditsOnce.topup.ow3"'}::jsonb, true, ${JSON.stringify({ credits: OPEN_TOPUP_CREDITS })}::jsonb) ON CONFLICT (id) DO NOTHING`;
+  if (made === 0) return 0;
+  return db.$executeRaw`UPDATE creator_state SET credits = credits + ${OPEN_TOPUP_CREDITS}, version = version + 1
+    WHERE plan = 'open' AND credits IS NOT NULL AND COALESCE(packs, 0) = 0 AND COALESCE("extraReviews", 0) = 0 AND signed IS NOT TRUE AND "signedUntil" IS NULL AND renews IS NULL`;
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {

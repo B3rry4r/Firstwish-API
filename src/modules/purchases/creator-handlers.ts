@@ -36,7 +36,7 @@ export class CreatorHandlers {
   private async lockState(tx: Tx, accountId: string | null): Promise<State | null> {
     if (!accountId) return null;
     // XX3: the row is made with the Open plan's start whichever code makes it first (the Studio's own read makes the same row):
-    // its 3 credits once, this month's review, the Studio on.
+    // its 6 credits once, this month's review, the Studio on.
     const rules = await rulesFrom(this.ent, tx);
     await tx.$executeRaw`
       INSERT INTO creator_state (id, "accountId", credits, "extraReviews", packs, plan, "reviewsLeft", "on", signed, "periodEndsAt", version)

@@ -106,11 +106,11 @@ describe("access", () => {
 });
 
 describe("case 2: CreatorState", () => {
-  it("a new creator is on Open: 3 credits once, this month's review, worked out on the server", async () => {
+  it("a new creator is on Open: 6 credits once, this month's review, worked out on the server", async () => {
     const c = await creator();
     const r = await get(c, "/studio/me");
     expect(r.status).toBe(200);
-    expect(r.body).toMatchObject({ accountId: c.id, plan: "open", credits: 3, reviewsLeft: 1, extraReviews: 0, packs: 0, signed: false, on: true });
+    expect(r.body).toMatchObject({ accountId: c.id, plan: "open", credits: 6, reviewsLeft: 1, extraReviews: 0, packs: 0, signed: false, on: true });
     expect(r.body.periodEndsAt).toBe("2027-01-01T00:00:00.000Z");
   });
 

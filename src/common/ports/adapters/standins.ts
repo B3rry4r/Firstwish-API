@@ -505,6 +505,8 @@ function standinStyle(prompt: string): string {
  */
 function standinAnswer(input: WriteRequest): string {
   const sys = input.system ?? "";
+  // a Studio request with a forced tool still gets the realistic draft or change; other tool requests keep the minimal schema fill
+  if (input.tool && sys.includes("Studio style")) return standinStyle(input.prompt);
   if (input.tool) return JSON.stringify(fillSchema(input.tool.schema));
   const quoted = input.prompt.replace(/\s+/g, " ").slice(0, 80);
   if (sys.includes('"paras"')) return JSON.stringify({ paras: [`[stand-in writing] ${quoted}`] });

@@ -678,3 +678,4 @@ m64 (API 8f05fc4): all EXIT 0 but the full suite 1,862 of 1,863: api-base-5-ai e
 moved ChapterSpec and SOURCE (the web's occasions hint). Start: T0-AB5 (the spec keeps its point; the seed files committed).
 Verdict VERIFY-ST4: MERGE (no findings; 19 edit kinds each save). Merge: ST4 into web.
 Web: ST4 merged bdd4366 (app-studio.css conflict: both appended blocks kept); checks wm-st4 all EXIT 0; pushed. Deploy waits for T0-AB5 and the API's green suite.
+Hand-back T0-AB5 (085ee0a): the spec keeps its point (parses, plain said, real slug) for both system texts; seed export committed. Lead's diff read: accepted. Merge a5ced83; full checks m65 running.

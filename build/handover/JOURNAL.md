@@ -649,3 +649,5 @@ spend credits for nothing; the failure reason is never kept; Open's 3 credits ca
 toast and the describe path spends credits first; template words cannot be reworded and nothing says why; background sits behind Layers and
 under photos. Rulings SA1-SA3. Start: ST1 (Studio AI, T2), ST2 (6 credits and the top-up, T2), ST3 (Start, T1), ST4 (editor words and
 background, T1), all Sonnet, disjoint files and ports.
+Hand-back ST2 (api st2 8ffaa06): seed creditsOnce 6; a guarded one-off top-up (+3 to Open creators who never bought, once, by a settings marker
+under the seed lock); specs moved from 3 to 6. No hand-written 3 in the web. Start: VERIFY-ST2 (Sonnet).

@@ -671,3 +671,4 @@ open (a `touched` flag). Start: VERIFY-ST4 (Sonnet), first attack: every kind of
 Verdict VERIFY-ST3 (+ re-check of P-ST1): MERGE. One MED, test-only: the stand-in answers every forced tool with fillSchema before its Studio
 branch, so local stacks never show ST3's realistic stand-in draft (the verifier fed it through the wire); a T0 fix on st-int. Lows: the
 full-screen Preview toolbar clipped at 390; Ctrl+Enter not named on the box (web sweep). Start: T0-SI.
+Web checks wm-st3 on f7332c9 (ST3 merged): all EXIT 0; web pushed (not deployed: waits for ST1 and ST4).

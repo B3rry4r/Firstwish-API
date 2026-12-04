@@ -644,3 +644,8 @@ Deploy done: web 5e301c5 READY on firstwish.moxnafrica.com (MK1 + MK2 live). Lea
 so it is refused and refunded. The seed gives Open 3 credits once and a draft costs 4: a new creator cannot use the AI at all. Why it was missed:
 every local walk and test ran the AI on stand-ins that always answer in shape; no real-model check of the Studio AI ran. Start: CS1 (audit).
 Owner rulings OW3 (Open starts with 6 credits once; draft stays 4) and OW4 (up to ~10 real live AI requests from a test creator account).
+Hand-back CS1 (report copied to $S/build/cs1/REPORT.md): the Studio AI is never told what a style is; 4 of 5 plausible answers are refused or
+spend credits for nothing; the failure reason is never kept; Open's 3 credits cannot draft; at the 1-draft limit every start fails as a clipped
+toast and the describe path spends credits first; template words cannot be reworded and nothing says why; background sits behind Layers and
+under photos. Rulings SA1-SA3. Start: ST1 (Studio AI, T2), ST2 (6 credits and the top-up, T2), ST3 (Start, T1), ST4 (editor words and
+background, T1), all Sonnet, disjoint files and ports.

@@ -474,27 +474,50 @@ function fillSchema(schema: unknown, key = "", root: unknown = schema): unknown 
 function standinStyle(prompt: string): string {
   let task = "";
   let target: Record<string, unknown> = {};
+  let ask = "";
   try {
-    const p = JSON.parse(prompt) as { task?: string; target?: Record<string, unknown> };
+    const p = JSON.parse(prompt) as { task?: string; target?: Record<string, unknown>; instruction?: string; prompt?: string };
     task = p.task ?? "";
     target = p.target ?? {};
+    ask = `${p.instruction ?? ""} ${p.prompt ?? ""}`.toLowerCase();
   } catch { /* an unreadable prompt gets the draft answer */ }
   if (task === "change") {
     const scene = typeof target.scene === "string" && target.scene ? target.scene : "cover";
-    return JSON.stringify({
-      said: ["[stand-in writing] Made it warmer."],
-      theme: { accent: "#d9822b" },
-      ops: [{ op: "look", scene, theme: { ground: "#3a1d0c", ink: "#fff1de" } }],
-    });
+    const layers = Array.isArray(target.layers) ? (target.layers as Record<string, unknown>[]) : [];
+    const ops: Record<string, unknown>[] = [{ op: "look", scene, theme: { ground: "#2a1b0f", ink: "#f6e9d2", muted: "#d9c7a8" } }];
+    if (/bigger|larger/.test(ask)) {
+      // like a capable model: the layer the request calls the title; with none named, the first text it can see (as the live one did)
+      const title = layers.find((l) => l.title === true) ?? layers.find((l) => l.kind === "text" || l.kind === "words");
+      if (title && typeof title.id === "string") ops.push(title.kind === "text" && title.added === true
+        ? { op: "change", scene, id: title.id, set: { size: 64 } }
+        : { op: "animate", scene, layer: title.id, set: { size: 150 } });
+    }
+    return JSON.stringify({ said: ["[stand-in writing] Made the cover darker and the title bigger."], theme: { accent: "#d9822b" }, ops });
   }
+  // a draft like the live one: a harvest-light base, a gold theme, a cover with an added photo and name, an ending with a quote and hearts
   return JSON.stringify({
-    said: ["[stand-in writing] A warm, golden style on the sunset scene set, slow and soft."],
-    base: "golden",
-    theme: { ground: "#2a1408", ground2: "#7a3b1a", ink: "#fff1de", accent: "#f2b45c", italic: true },
-    scenes: { cover: { tempo: "calm", ground: "#2a1408" }, ending: { tempo: "calm" } },
-    made: { kinds: ["love", "celebration"], occasions: {}, best: "portrait" },
-    tags: { mood: ["warm", "golden", "soft"], palette: "Amber and cream", family: "Sunset" },
-    ops: [{ op: "look", scene: "cover", theme: { scale: 1.1 } }],
+    said: ["[stand-in writing] A warm, golden style for a 60th birthday, slow and soft."],
+    base: "harvest-light",
+    theme: { ground: "#fbf1e0", ground2: "#f1dcb8", ink: "#3b2a14", muted: "#7a6342", accent: "#c98a1e", soft: "#e8c27a" },
+    scenes: {
+      cover: {
+        tempo: "calm", layout: { mode: "free", board: "portrait", fit: "cover" },
+        added: [
+          { id: "a-photo", kind: "photo", what: "photo", name: "Photo", x: 76, y: 20, w: 34 },
+          { id: "a-name", kind: "text", what: "text", name: "Name", text: "Aisha", x: 26, y: 90, w: 40, size: 40, colour: "ink" },
+        ],
+      },
+      ending: {
+        tempo: "calm", texture: "paper",
+        added: [
+          { id: "a-quote", kind: "text", what: "text", name: "Quote", text: "Thank you, Mum, from all of us.", x: 50, y: 40, w: 70, size: 28, colour: "ink" },
+          { id: "a-heart", kind: "shape", what: "heart", name: "Heart", x: 50, y: 68, w: 16, colour: "accent" },
+        ],
+      },
+    },
+    made: { kinds: ["celebration"], occasions: { celebration: ["birthday"] }, best: "portrait" },
+    tags: { mood: ["warm", "tender", "calm", "golden"], palette: "golden amber", family: "Light" },
+    ops: [],
   });
 }
 

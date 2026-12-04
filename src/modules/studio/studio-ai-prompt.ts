@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Problem } from "./ai-call";
+import { RECIPES } from "./studio-recipes";
 import {
   ADDED_KINDS, ADDED_REQUIRED, ANIMATE_FIELDS, CHANGE_FIELDS, FIXED_SCENES, isObj, LAYOUT_BOARDS, LAYOUT_FITS, LAYOUT_MODES, LIST_WORDS, MOVE_AMOUNT, MOVE_KINDS, OPS, SCENE_PART_KEYS,
   SCENE_TEMPOS, SCENE_TEXTURES, THEME_COLOURS, THEME_SETTINGS, type FieldSpec, type Obj,
@@ -96,7 +97,7 @@ export function buildInstruction(cat: Catalogue): string {
     said: ["I made the cover a free board with a soft gold glow and a heart."],
     scenes: {
       cover: {
-        tempo: "calm", texture: "grain", layout: { mode: "free", board: "portrait", fit: "cover" },
+        tempo: "calm", layout: { mode: "free", board: "portrait", fit: "cover" },
         added: [{ id: "a1", kind: "shape", what: "heart", name: "Heart", x: 50, y: 30, w: 20, colour: "accent" }],
       },
     },
@@ -116,7 +117,8 @@ export function buildInstruction(cat: Catalogue): string {
     `- tempo: ${SCENE_TEMPOS.join(" | ")}. texture: ${SCENE_TEXTURES.join(" | ")}. ground: a ${hex} colour for that scene. look: a theme object for that scene alone.`,
     `- layout: {mode: ${LAYOUT_MODES.join(" | ")}, board: ${LAYOUT_BOARDS.join(" | ")}, fit: ${LAYOUT_FITS.join(" | ")}}. Any other word is refused (for example "stack" is not a mode).`,
     `- added: up to ${MAX_ADDED} things placed on the scene. Each MUST carry ${ADDED_REQUIRED.join(", ")}: id (your own short unique text), kind (${ADDED_KINDS.join(" | ")}), what (the thing, such as heart, circle, text), name, and x, y, w as numbers (the thing's centre and its width, in percent of the scene, 0 to 100). A thing without a numeric x, y and w is not shown, so it is refused. Other fields it may carry: ${fieldsSay(CHANGE_FIELDS)}.`,
-    "MADE and TAGS. made: {kinds: the kinds of wish it suits, occasions: {kind: [occasion, ...]}, best: portrait | landscape | either}. tags: {mood: [words], palette: a word, family: a scene set slug}. " +
+    "- A texture (grain, paper, linen, specks) is drawn over the ground and darkens a light one, so a pale ground turns grey-beige: leave texture out unless the ask names a feel such as paper or grain. A photo you add (kind photo) takes the wish's own photo: never give it a file, a link or a name of one.",
+    "MADE and TAGS. made: {kinds: the kinds of wish it suits, occasions: {kind: [occasion, ...]}, best: portrait | landscape | either}. A kind is only one of: " + Object.keys(RECIPES).join(", ") + ". An occasion is only a slug of that kind: " + Object.entries(RECIPES).map(([k, o]) => `${k}: ${o.map((r) => r[0]).join(", ")}`).join("; ") + ". A free word such as \"birthday\" or \"60th birthday\" in kinds is refused. tags: {mood: [words], palette: a word, family: a scene set slug}. " +
       `Lists hold at most ${LIST_WORDS.items} words of at most ${LIST_WORDS.length} characters each.`,
     "OPS. A list (up to 50) of named changes, each an object with `op`:",
     ...Object.entries(OPS).map(([k, o]) => `- ${k} (needs ${o.needs.join(", ")}): ${o.says}.`),
@@ -124,6 +126,7 @@ export function buildInstruction(cat: Catalogue): string {
     `- change: \`set\` holds only these fields of the thing named by \`id\`: ${fieldsSay(CHANGE_FIELDS)}.`,
     `- animate: \`layer\` is a layer key such as a scene's part or an added thing's id; \`set\` holds only: ${fieldsSay(ANIMATE_FIELDS)}; ${moveSays()}.`,
     "",
+    "CHANGE REQUESTS. The request names the scene and its real layers in `target.layers`: each has an id, a kind and a name; `title: true` marks the scene's title (the big words, which is what \"the title\" means); `added: true` marks a thing put on the scene by a creator or an earlier answer (a small name or caption is not the title). `target.look` holds the colours drawn now. To change a layer of the scene set itself (no `added`), use an animate op with `layer` = its id and `set` {size: percent of its own size, opacity, hidden}; to change an added thing use a change op with its `id`. To make a scene darker or lighter, send a look op for that scene with ground AND ink together. After your change every text on a scene must keep a contrast of at least 3 to 1 with its ground; an answer that breaks it is refused, naming the layer.",
     "HOW TO ANSWER. `said` is one to three short plain sentences saying what you did (plain words, no markup, no < or >). For a full draft, choose a base, a theme that carries the mood, and the scenes and made/tags that fit; do not leave a draft as an empty answer. For a change, answer only what changes and keep every other part as it is. If the ask cannot be done with these lists, say so in `said` and change nothing; never use a name outside the lists.",
     "EXAMPLES of a good answer (the tool input):",
     JSON.stringify(example1),
@@ -203,8 +206,8 @@ export function buildSchema(cat: Catalogue): Obj {
       made: {
         type: "object",
         properties: {
-          kinds: LIST,
-          occasions: { type: "object", additionalProperties: LIST },
+          kinds: { type: "array", maxItems: LIST_WORDS.items, items: { type: "string", enum: Object.keys(RECIPES) } },
+          occasions: { type: "object", propertyNames: { enum: Object.keys(RECIPES) }, additionalProperties: { type: "array", maxItems: LIST_WORDS.items, items: { type: "string", enum: [...new Set(Object.values(RECIPES).flatMap((o) => o.map((r) => r[0])))] } } },
           best: { type: "string", enum: ["portrait", "landscape", "either"] },
         },
       },
@@ -348,7 +351,15 @@ export function listProblems(v: Obj, cat: Catalogue): Problem[] {
   }
   if (isObj(v.made)) {
     wordsProblems(v.made.kinds, "made.kinds", out);
-    if (isObj(v.made.occasions)) for (const l of Object.values(v.made.occasions)) wordsProblems(l, "made.occasions", out);
+    if (Array.isArray(v.made.kinds) && v.made.kinds.some((k) => typeof k === "string" && !(k in RECIPES))) out.push(P("made.kinds unknown kind", `made.kinds may only hold these kinds: ${Object.keys(RECIPES).join(", ")}.`));
+    if (isObj(v.made.occasions)) {
+      for (const [k, l] of Object.entries(v.made.occasions)) {
+        wordsProblems(l, "made.occasions", out);
+        const slugs = (RECIPES[k] ?? []).map((r) => r[0]);
+        if (!(k in RECIPES)) out.push(P("made.occasions unknown kind", `made.occasions is keyed by a kind: ${Object.keys(RECIPES).join(", ")}.`));
+        else if (Array.isArray(l) && l.some((o) => typeof o === "string" && !slugs.includes(o))) out.push(P("made.occasions unknown occasion", `made.occasions.${k} may only hold: ${slugs.join(", ")}.`));
+      }
+    }
   }
   if (isObj(v.tags)) {
     wordsProblems(v.tags.mood, "tags.mood", out);

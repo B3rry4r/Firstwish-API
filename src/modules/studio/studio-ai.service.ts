@@ -14,6 +14,7 @@ import { askAiChecked, type Checked, type Problem } from "./ai-call";
 import { CreatorStateService } from "./creator-state.service";
 import { StudioStylesService } from "./studio-styles.service";
 import { bankEntries, buildInstruction, buildSchema, chaptersOf, listProblems, safePath, setsOf, TOOL_DESCRIPTION, TOOL_NAME, type Catalogue } from "./studio-ai-prompt";
+import { contrastProblems, type ContrastContext } from "./studio-contrast";
 import { cleanDoc, isObj, json, MAX_DOC_BYTES, obj, shapeParts, type Obj, UUID } from "./studio-doc";
 
 /**
@@ -52,6 +53,8 @@ interface Plan {
   row: { ask?: string; instruction?: string; prompt?: string; description?: string; base?: string; made?: Prisma.InputJsonValue; target?: Prisma.InputJsonValue };
   /** The text sent to the provider: the style document and the creator's words, nothing else (T-74, R13). */
   prompt: string;
+  /** What the colour check knows: the style a change is about and the request's own target. */
+  ctx?: ContrastContext;
 }
 
 const words = (v: unknown, field: string, max: number): string => {
@@ -86,6 +89,33 @@ function startDesignOf(doc: Obj): Obj {
   return out;
 }
 
+/**
+ * The change request's target: the scene and layer asked about, the scene's real layers (id, kind, name, whether it is the title)
+ * and the colours drawn now. Cut to what the instruction says it holds, each text short, so nothing else rides to the provider.
+ */
+export function cleanTarget(raw: unknown): Obj {
+  const t = isObj(raw) ? raw : {};
+  const out: Obj = {};
+  for (const k of ["scene", "layer"]) if (typeof t[k] === "string" && t[k]) out[k] = t[k].slice(0, 80);
+  if (Array.isArray(t.layers)) {
+    out.layers = t.layers.filter(isObj).slice(0, 40).map((l) => {
+      const str = (v: unknown, n: number) => (typeof v === "string" ? v.slice(0, n) : "");
+      const o: Obj = { id: str(l.id, 80), kind: str(l.kind, 20), name: str(l.name, 60) };
+      if (l.title === true) o.title = true;
+      if (l.added === true) o.added = true;
+      if (typeof l.text === "string") o.text = l.text.slice(0, 60);
+      if (typeof l.size === "number" && Number.isFinite(l.size)) o.size = l.size;
+      return o;
+    });
+  }
+  if (isObj(t.look)) {
+    const look: Obj = {};
+    for (const k of ["ground", "ink", "muted", "accent"]) if (typeof t.look[k] === "string" && /^#[0-9a-fA-F]{6}$/.test(t.look[k])) look[k] = t.look[k];
+    out.look = look;
+  }
+  return out;
+}
+
 /** What the AI says is plain text: a short sentence, no markup. */
 const plain = (v: unknown): v is string => typeof v === "string" && v.trim() !== "" && v.length <= 500 && !/[<>]/.test(v);
 
@@ -93,7 +123,7 @@ const plain = (v: unknown): v is string => typeof v === "string" && v.trim() !==
  * The AI's answer as a StyleChange, or the problems that refuse it (in words, for the next ask). The parts it changes go through the same
  * shape check as a save (SA3); `said` is plain text; with the catalogue, a scene set, scene id, theme colour or op outside the lists refuses.
  */
-export function checkChange(text: string, cat?: Catalogue): Checked<Omit<StyleChange, "credits">> {
+export function checkChange(text: string, cat?: Catalogue, ctx?: ContrastContext): Checked<Omit<StyleChange, "credits">> {
   const known: Catalogue = cat ?? { sets: [], chapters: [], bank: [] };
   const P = (code: string, hint?: string): Problem => ({ code, hint: hint ?? code });
   const start = text.indexOf("{");
@@ -113,6 +143,8 @@ export function checkChange(text: string, cat?: Catalogue): Checked<Omit<StyleCh
   for (const [k, m] of Object.entries(shapeParts(v, "answer", parts))) problems.push(P(safePath(k, known), `${k}: ${m}`));
   if (v.base !== undefined && (typeof v.base !== "string" || !v.base.trim() || v.base.length > 80)) problems.push(P("base invalid", "`base` must be the slug of a scene set."));
   if (cat) problems.push(...listProblems(v, cat));
+  // ST5: no text left unreadable on its ground (only when nothing else is wrong: the colours of a refused answer mean nothing)
+  if (cat && !problems.length) problems.push(...contrastProblems(v, ctx ?? {}));
   if (problems.length) return { problems: problems.slice(0, 12) };
   const out: Omit<StyleChange, "credits"> = { said: (v.said as string[]).map((s) => s.trim()) };
   if (v.base !== undefined) out.base = (v.base as string).trim();
@@ -221,12 +253,13 @@ export class StudioAiService implements OnModuleInit, OnApplicationBootstrap {
     const ask = words(body.ask, "ask", MAX_WORDS);
     if (!instruction && !ask) throw AppError.validation({ instruction: "Say what you want changed." });
     const doc = await this.styleOf(accountId, body.style, body.styleId);
-    const target = isObj(body.target) ? body.target : {};
+    const target = cleanTarget(body.target);
     const cost = (await this.state.rules(this.db)).costChange;
     return this.run(accountId, {
       kind: "studio_change",
       cost,
       row: { ask, instruction, target: json(target) },
+      ctx: { doc, target },
       prompt: JSON.stringify({ task: "change", ...(typeof target.scene === "string" && target.scene ? { scene: target.scene, style: sceneDesignOf(doc, target.scene) } : { style: designOf(doc) }), target, instruction, ask }),
     });
   }
@@ -289,7 +322,7 @@ export class StudioAiService implements OnModuleInit, OnApplicationBootstrap {
     const asked = await askAiChecked(
       this.ai,
       { system: buildInstruction(cat), prompt: plan.prompt, maxTokens: MAX_TOKENS, effort: "medium", timeoutMs: ATTEMPT_MS, tool: { name: TOOL_NAME, description: TOOL_DESCRIPTION, schema: buildSchema(cat) } },
-      (text) => checkChange(text, cat),
+      (text) => checkChange(text, cat, plan.ctx),
     );
     const change = asked.value;
     const model = asked.model;

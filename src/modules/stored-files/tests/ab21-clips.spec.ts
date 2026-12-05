@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { PrismaService } from "../../../common/db/prisma.service";
 import { UuidV7Maker } from "../../../common/ids/uuidv7";
 import { createTestApp, TestApp } from "../../../../test/kit/app";
+import { ownDatabase } from "../../../../test/kit/own-db";
 import { RUN } from "../../../../test/kit/unique";
 import { SettlementService } from "../../payments/settlement.service";
 import { makeStaff, seedRoleTable } from "../../staff-accounts/tests/staff-kit";
@@ -16,6 +17,8 @@ const auth = (token: string) => ({ authorization: `Bearer ${token}` });
 
 /** API-BASE-21 (IL1a): the server enforces the video clips it sells: how many, how long (read from the file), at the upload, the seal, the ticket start and the refund of an extra. */
 describe("API-BASE-21: the clip rules", () => {
+  // A database of its own: the clip rules read the entitlements row (extras, takes) that other specs beside them also write.
+  const own = ownDatabase("clips");
   let t: TestApp;
   let db: PrismaService;
   let settle: SettlementService;
@@ -23,6 +26,7 @@ describe("API-BASE-21: the clip rules", () => {
   type U = { id: string; token: string };
 
   beforeAll(async () => {
+    own.use();
     t = await createTestApp({ now: NOW });
     db = t.app.get(PrismaService);
     settle = t.app.get(SettlementService);
@@ -36,7 +40,10 @@ describe("API-BASE-21: the clip rules", () => {
       staff[name] = { id: s.id, token };
     }
   });
-  afterAll(() => t.close());
+  afterAll(async () => {
+    await t.close();
+    own.drop();
+  });
   beforeEach(() => t.clock.set(NOW));
 
   const person = async (): Promise<U> => {

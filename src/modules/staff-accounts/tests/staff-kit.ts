@@ -1,6 +1,5 @@
 import { Controller, Get } from "@nestjs/common";
 import type { StaffAccountRoles, StaffAccountStatus } from "@prisma/client";
-import { createHash } from "node:crypto";
 import { CurrentPrincipal } from "../../../common/auth/decorators";
 import { AccessTokenVerifier, Principal } from "../../../common/auth/principal";
 import { PrismaService } from "../../../common/db/prisma.service";
@@ -9,6 +8,7 @@ import { createTestApp, TestApp, TestTokens, uniqueAddress } from "../../../../t
 import { SessionTokenVerifier } from "../../../common/auth/session-token.verifier";
 import { StaffAuthService } from "../staff-auth.service";
 import { testHex } from "../../../../test/kit/unique";
+import { seedId } from "../../../../test/kit/seed-id";
 
 /** The role table as scripts/seed.mjs seeds it (same ids, so a seeded database is left as it is). */
 const ALL = ["/admin", "/admin/wishes", "/admin/people", "/admin/moderation", "/admin/showing", "/admin/styles", "/admin/styles/review",
@@ -24,16 +24,6 @@ export const ROLE_SECTIONS: Record<string, string[]> = {
   maker: ["/admin", "/admin/concierge"],
 };
 
-function seedId(key: string): string {
-  const h = createHash("sha256").update(`firstwish-seed:${key}`).digest();
-  const b = Buffer.alloc(16);
-  b.writeUIntBE(Date.UTC(2026, 10, 15), 0, 6);
-  h.copy(b, 6, 0, 10);
-  b[6] = 0x70 | (b[6] & 0x0f);
-  b[8] = 0x80 | (b[8] & 0x3f);
-  const x = b.toString("hex");
-  return `${x.slice(0, 8)}-${x.slice(8, 12)}-${x.slice(12, 16)}-${x.slice(16, 20)}-${x.slice(20)}`;
-}
 
 export async function seedRoleTable(db: PrismaService): Promise<void> {
   await db.roleAccess.createMany({

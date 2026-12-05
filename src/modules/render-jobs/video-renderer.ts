@@ -1,5 +1,5 @@
-import { createWriteStream, existsSync } from "node:fs";
-import { appendFile, rm } from "node:fs/promises";
+import { constants as fsc, createWriteStream, existsSync } from "node:fs";
+import { open, rm } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -125,7 +125,14 @@ export class StandinVideoRenderer extends VideoRenderer {
     try {
       if (this.tokenFile && input.token) {
         const { jobId, wishId, kind, width, height, seconds, token } = input;
-        await appendFile(this.tokenFile, `${JSON.stringify({ jobId, wishId, kind, width, height, seconds, token })}\n`, { mode: 0o600 });
+        /* a link at the path is refused (O_NOFOLLOW) and a file that already exists is made 0600 before the token goes in */
+        const fh = await open(this.tokenFile, fsc.O_WRONLY | fsc.O_APPEND | fsc.O_CREAT | fsc.O_NOFOLLOW, 0o600);
+        try {
+          await fh.chmod(0o600);
+          await fh.appendFile(`${JSON.stringify({ jobId, wishId, kind, width, height, seconds, token })}\n`);
+        } finally {
+          await fh.close();
+        }
       }
       if (this.failWith) throw new Error(this.failWith);
       if (this.holdUntilSpent && (!this.holdFile || existsSync(this.holdFile))) await this.holdTillSpent(input, signal);

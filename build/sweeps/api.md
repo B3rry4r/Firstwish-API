@@ -187,3 +187,4 @@
 | PB1-L1 | low | scripts/seed.mjs passPriceOw5 | a Pass checkout opened before the deploy settles at 20,000 (the price shown when it opened); a new one is 21,000 | open |
 | ST6-L2 | low | (live look) | the sample line 'Happy birthday, Sis.' reads dark on a darkened cover (set text colour; check after the live test) | open |
 - SWA-L1 (low): a style by another creator whose templateCreatorId is the erased creator keeps that id (studio-erasure.ts:47); SWA-L2 (low): no spec for restore-keeps-job (A121) nor other-creator/template untouched (A035). r3-render-token case 4 flakes under load (410 vs 404), passes alone.
+- SWG-L1 (low): ffprobe-clip-length.adapter.ts:36-40 returns null on any failure but ENOENT/EACCES/killed, and wish-clips.ts:92-95 then remembers the clip as unreadable until restart (no expiry): a one-off read error leaves a clip with no length until restart.

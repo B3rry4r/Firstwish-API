@@ -736,3 +736,4 @@ Hand-back sw-g (B08+B09, 0d7a5a5 after one round from the lead's diff read: an a
 Hand-back sw-f (B19-B21, T0, web 547269e): FIXED W019, W020, W021, W022, W062, W063, W113; GONE W061, W102, W103, W104; NOT DONE W015 (hand types to contract types: too big for T0, stays on the sweep). Accepted on the lead's diff read; merged web 014d067 (tsc EXIT 0 on the merge).
 Hand-back sw-h (B10-B12, web a9abeac): W001, W086, W120 FIXED; W029, W109, W116, W114, W115, W091 GONE. Start: VERIFY-SWH.
 Verdict VERIFY-SWG: MERGE (migrations untouched; no new FAIL). Merged API sw-g. LOW to the sweep.
+Hand-back ST8 round 1 (9612ae2, +51/-12): mixtape muted/accent judged on both grounds; a row for every one of the 43 bases (spec fails on a missing one); ink-only sets behave as before. Accepted on the lead's diff read after VERIFY-ST8's MERGE; merged API. LOW for the owner: golden's house accent 2.98:1 stays exempt. Start: sw-l (B06 rest + B13, api ai/render/seed/tools), Sonnet.

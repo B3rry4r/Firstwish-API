@@ -947,7 +947,7 @@ export class ChromiumVideoRenderer extends VideoRenderer {
       stats.allowedRequests = allowedRequests;
       stats.totalMs = Math.round(performance.now() - started);
       this.lastRun = stats;
-      this.log.log(mask(`render ${jobId}: ${stats.keptFrames} of ${stats.frames} frames kept, ${stats.scenes.length} scenes, ${size} bytes, ready in ${stats.readyMs} ms, ${stats.totalMs} ms in all, ${blocked} blocked request(s), ${stats.frameWaitCaps} frame wait(s) hit the 400 ms cap${stats.worldsRemade ? `, ${stats.worldsRemade} script world(s) made again` : ""}${blocked ? ` (${stats.blockedHosts.join(", ")})` : ""}`));
+      this.log.log(mask(`render ${jobId}: ${stats.keptFrames} of ${stats.frames} frames kept, ${stats.scenes.length} scenes, ${size} bytes, ready in ${stats.readyMs} ms, ${stats.totalMs} ms in all, ${blocked} blocked request(s), ${stats.frameWaitCaps} frame wait(s) hit the ${this.o.frameWaitCapMs} ms cap${stats.worldsRemade ? `, ${stats.worldsRemade} script world(s) made again` : ""}${blocked ? ` (${stats.blockedHosts.join(", ")})` : ""}`));
       return { path: finalPath, contentType: "video/mp4", bytes: size, videoMs: Math.round((stats.keptFrames / this.o.fps) * 1000) };
     } catch (e) {
       stats.blocked = blocked;
@@ -962,9 +962,10 @@ export class ChromiumVideoRenderer extends VideoRenderer {
       const raw = failures[0] ?? (e instanceof Error ? e.message : String(e));
       const said = /Execution context was destroyed|frame was detached/i.test(raw) ? "the render page navigated away" : plainWords(mask(raw)).slice(0, 400);
       const words = aborted ? "render aborted" : said;
-      this.log.warn(`render ${jobId} failed${aborted ? "" : ` while ${stage}`}: ${words}`);
+      this.log.warn(`render ${jobId} ${aborted ? "stopped" : "failed"} while ${stage}: ${words}`);
       /* no `cause`: the original error may hold the token; only the masked words travel */
-      throw Object.assign(new Error(words), aborted ? {} : { stage });
+      /* the words stay "render aborted" (the person reads them); the stage rides on the error so the job log says where the stop came */
+      throw Object.assign(new Error(words), { stage });
     } finally {
       signal?.removeEventListener("abort", onAbort);
       proxy.close();

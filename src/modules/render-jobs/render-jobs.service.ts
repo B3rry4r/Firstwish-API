@@ -282,7 +282,7 @@ export class RenderJobsService implements OnModuleInit {
       // IK4a: a render waiting for a place whose wish was erased leaves at once and ends failed
       const erased = async (): Promise<boolean> => {
         const r = await this.db.renderJob.findUnique({ where: { id: jobId }, select: { wish: { select: { erasedAt: true } } } });
-        return !!r?.wish.erasedAt;
+        return !r || !!r.wish.erasedAt; // a row erased with its wish counts as erased
       };
       const leave = async (): Promise<string> => {
         await this.db.renderJob.updateMany({ where: { id: jobId, status: "queued" }, data: { status: "failed" } });

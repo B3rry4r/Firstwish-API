@@ -279,6 +279,7 @@ describe("SA4: the erase of a creator with an accepted style", () => {
     expect(made.status).toBe(201);
     t.ai.queue(JSON.stringify({ said: ["Warmer."] }));
     expect((await post(c, "/ai/studio-change", { instruction: "zq-ask-9912", style: webDoc() })).status).toBe(200);
+    expect(JSON.stringify((await db.style.findUniqueOrThrow({ where: { id: first.styleId } })).creator)).toContain((await db.creator.findFirstOrThrow({ where: { accountId: c.id } })).id);
     const before = await db.$queryRaw<{ n: bigint }[]>`SELECT count(*) AS n FROM style WHERE id = ${first.styleId}::uuid AND ("by" LIKE ${`%${c.handle}%`} OR line LIKE '%zq-brief%')`;
     expect(Number(before[0].n)).toBe(1);
 
@@ -286,6 +287,9 @@ describe("SA4: the erase of a creator with an accepted style", () => {
 
     const style = await db.style.findUniqueOrThrow({ where: { id: first.styleId } });
     expect(style).toMatchObject({ on: true, by: "", house: false });
+    // A035: the style row's own creator document no longer names the creator
+    const creatorRow = await db.creator.findFirstOrThrow({ where: { accountId: c.id } });
+    expect(JSON.stringify(style.creator ?? null)).not.toContain(creatorRow.id);
     expect((await t.http().get(`/v1/styles/studio-${first.styleId}`)).status).toBe(200);
     expect((await db.wish.findUniqueOrThrow({ where: { id: made.body.id as string } })).styleSlug).toBe(`studio-${first.styleId}`);
     const doc = (await db.studioStyle.findUniqueOrThrow({ where: { id: first.styleId } })).document as Body;

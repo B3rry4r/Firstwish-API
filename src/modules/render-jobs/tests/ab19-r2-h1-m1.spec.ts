@@ -170,7 +170,8 @@ describe("API-BASE-19 r2 M1, L1 (IK4a): erased wish, sent refund", () => {
     await k.t.app.get(JobsService).runDue(50, [`${ERASE_WISH_FILE_PREFIX}${fileId}`]);
     expect(await k.db.storedFile.findUnique({ where: { id: fileId } })).toBeNull();
     expect(await k.t.storage.readStart(file.objectKey, 10)).toBeNull();
-    expect((await k.db.renderJob.findUniqueOrThrow({ where: { id: job.id } })).outputFileId).toBeNull();
+    // R7 L1: the erase takes the render job's row too
+    expect(await k.db.renderJob.findUnique({ where: { id: job.id } })).toBeNull();
   });
 
   it("M1: a job that finishes after the erase writes no file", async () => {
@@ -179,7 +180,8 @@ describe("API-BASE-19 r2 M1, L1 (IK4a): erased wish, sent refund", () => {
     const job = (await ask(a.auth, w)).body.item;
     await k.t.app.get(WishLifecycleService).eraseNow(w, "test");
     const files = await k.db.storedFile.count({ where: { ownerAccountId: a.id } });
-    expect(await k.t.app.get(RenderJobsService).run(job.id)).toBe("failed");
+    // R7 L1: the erase took the job row, so the late run finds nothing to claim
+    expect(await k.t.app.get(RenderJobsService).run(job.id)).toBe("skipped");
     expect(await k.db.storedFile.count({ where: { ownerAccountId: a.id } })).toBe(files);
   });
 

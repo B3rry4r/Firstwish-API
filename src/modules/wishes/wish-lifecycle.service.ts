@@ -382,6 +382,8 @@ export class WishLifecycleService implements OnModuleInit {
     const videos = (await tx.renderJob.findMany({ where: { wishId, outputFileId: { not: null } }, select: { outputFileId: true } })).map((r) => r.outputFileId as string);
     const mine = [...new Set([...(await tx.wishFile.findMany({ where: { wishId }, select: { fileId: true } })).map((r) => r.fileId), ...voices, ...gifts, ...videos])];
     await tx.wishFile.deleteMany({ where: { wishId } });
+    // R7 L1: the render jobs of an erased wish go with it (a row holds no words, but the plan says none stays); a run still holding one finds it gone and writes nothing
+    await tx.renderJob.deleteMany({ where: { wishId } });
     if (!mine.length) return;
     const shared = new Set((await tx.wishFile.findMany({ where: { fileId: { in: mine }, wishId: { not: wishId } }, select: { fileId: true } })).map((r) => r.fileId));
     for (const fileId of mine) if (!shared.has(fileId)) await this.jobs.schedule("upload-cleanup", now, `${ERASE_WISH_FILE_PREFIX}${fileId}`, tx);

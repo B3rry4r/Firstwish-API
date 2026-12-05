@@ -11,6 +11,7 @@ import type { Prisma } from "@prisma/client";
  *   (the same three keys removed). Style.by, Style.line and Style.feel: emptied, the line and feel set to the style's name.
  *   Style.record entries the creator made ("Sent in for review", "Withdrawn by its creator"): `by` emptied.
  *   StoredFile (HX4): the files a live style plays with stay and lose their owner; a draft's files and the profile picture go with the account's files.
+ *   Style.creator (A035): the creator's id (and handle and name, where an older row held them) is removed; a template creator's id stays.
  *   CreatorState (credits, plan): kept, ids and counters only. AiRequest: blanked by the account erase itself.
  * Called by the account erase inside its transaction, with the account already locked.
  */
@@ -43,6 +44,13 @@ export class StudioErasure {
       UPDATE style_submission_snapshot SET document = (document - 'byline' - 'brief')
         || CASE WHEN jsonb_typeof(document->'rights') = 'object' THEN jsonb_build_object('rights', (document->'rights') - 'words') ELSE '{}'::jsonb END
        WHERE "accountId" = ${accountId}::uuid`;
+    // A035: the style row's own `creator` document named the creator's id: it goes (a creator whose account is erased earns nothing, so no royalty reads it).
+    const creatorIds = (await tx.creator.findMany({ where: { accountId }, select: { id: true } })).map((c) => c.id);
+    if (creatorIds.length) {
+      await tx.$executeRaw`
+        UPDATE style SET creator = CASE WHEN (creator - 'creatorId' - 'id' - 'handle' - 'name') = '{}'::jsonb THEN NULL ELSE creator - 'creatorId' - 'id' - 'handle' - 'name' END
+         WHERE jsonb_typeof(creator) = 'object' AND (creator->>'creatorId' = ANY(${creatorIds}::text[]) OR creator->>'id' = ANY(${creatorIds}::text[]))`;
+    }
     if (liveIds.length) {
       // HX4: the files such a style plays with are the catalogue's from now on: they stay, and name no owner. The drafts' files and the profile
       // picture still belong to the account and are removed with its other files.

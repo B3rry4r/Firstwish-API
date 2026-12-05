@@ -6,7 +6,7 @@ import { AppError } from "../../common/errors/app-error";
 import { AiWritingPort } from "../../common/ports/ai.port";
 import { Clock } from "../../common/ports/clock.port";
 import { IdGenerator } from "../../common/ports/ids.port";
-import { isPortTimeout } from "../../common/ports/time-limit";
+import { isPortTimeout, PortTimeoutError } from "../../common/ports/time-limit";
 import { toWireInstant } from "../../common/time/time";
 import { askAi } from "../studio/ai-call";
 import { AI_AVAILABILITY, AI_WAIT_MS, AiAvailability } from "../studio/studio-ai.service";
@@ -18,6 +18,8 @@ import { SHOWN_TO_BUYER } from "../wishes/wish-shown";
 export const AI_DAILY_CAP = 20;
 const MAX_WORDS_CHARS = 6000;
 const MAX_TOKENS = 3000;
+/** The adapter fetch limit of one ask (under the ai port limit of 120 s). */
+const ASK_MS = 45_000;
 
 type Kind = "letter_from_voice" | "reasons_from_voice" | "photo_pick";
 const KIND_WIRE: Record<Kind, AiRequest["kind"]> = { letter_from_voice: "letter-from-voice", reasons_from_voice: "reasons-from-voice", photo_pick: "photo-pick" };
@@ -187,7 +189,7 @@ export class AiWritingService {
     const id = this.ids.id();
     const now = this.clock.now();
     await this.reserve(accountId, id, r, now);
-    const asked = await askAi(this.ai, { system, prompt, maxTokens: MAX_TOKENS, effort: "low", timeoutMs: 45_000 }, parse);
+    const asked = await askAi(this.ai, { system, prompt, maxTokens: MAX_TOKENS, effort: "low", timeoutMs: ASK_MS }, parse);
     try {
       return await this.finish(id, r, now, asked);
     } catch (e) {
@@ -207,6 +209,8 @@ export class AiWritingService {
     }
     await this.db.aiRequest.updateMany({ where: { id, status: "queued" }, data: { status: "failed" } });
     if (asked.failure && isPortTimeout(asked.failure)) throw asked.failure;
+    // the adapter's own fetch limit ends first (45 s, under the port's 120 s): a slow answer is a timeout, not a generic failure
+    if (asked.failure instanceof Error && (asked.failure.name === "TimeoutError" || asked.failure.name === "AbortError")) throw new PortTimeoutError("ai", "write", ASK_MS);
     throw new AppError(HttpStatus.BAD_GATEWAY, "ai_failed", "The AI helper could not answer. Nothing was kept.");
   }
 

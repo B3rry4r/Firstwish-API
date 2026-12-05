@@ -172,7 +172,7 @@ export function reasonOf(failure: unknown, problems: Problem[]): { kind: "timeou
     const who = /^([a-z]+) answered (\d{3})(?:: ([\s\S]*))?/.exec(m);
     const rest = (who?.[3] ?? "").replace(/\s+/g, " ").trim();
     // an adapter gives "type: message"; a raw JSON body (which may echo a request) gives only its first error type
-    const detail = rest.startsWith("{") ? (/"type"\s*:\s*"([a-z_]{3,40})"/.exec(rest)?.[1] ?? "") : rest.slice(0, 200);
+    const detail = rest.startsWith("{") ? (/"type"\s*:\s*"([a-z_]{3,40})"/.exec(rest)?.[1] ?? "") : /^[a-z_]{3,40}: /.test(rest) ? rest.slice(0, 200) : "";
     return { kind: "provider", reason: maskSecrets(`provider error: ${who ? `${who[1]} answered ${who[2]}${detail ? ` (${detail})` : ""}` : "no readable answer"}`) };
   }
   return { kind: "refused", reason: `refused: ${problems.map((p) => maskSecrets(p.code)).join("; ")}`.slice(0, 600) };
@@ -186,7 +186,9 @@ export function maskSecrets(text: string, extra: readonly string[] = []): string
   return t
     .replace(/\b(?:sk|pk|rk|re)[_-][A-Za-z0-9_-]{6,}/g, "[hidden]")
     .replace(/(x-api-key|api[_-]?key|authorization|auth[_-]?token|secret|password)(["']?\s*[:=]\s*["']?)(?:(?:Basic|Bearer|Token|Key)\s+)?[^\s"',;}]+/gi, "$1$2[hidden]")
-    .replace(/Bearer\s+[^\s"',;}]+/gi, "Bearer [hidden]");
+    .replace(/Bearer\s+[^\s"',;}]+/gi, "Bearer [hidden]")
+    // a bare hex string (a key, a hash, a request id of 32 or more digits) has no label to find it by
+    .replace(/\b[0-9a-fA-F]{32,}\b/g, "[hidden]");
 }
 
 /**

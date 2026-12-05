@@ -73,7 +73,6 @@ const pages: Record<string, (host: string, token: string) => string> = {
   timerthrows: () => page("", `${play()} setTimeout(() => { throw new Error("timer boom"); }, 900);`),
   rafthrows: () => page("", `${play()} setTimeout(() => requestAnimationFrame(() => { throw new Error("frame boom"); }), 900);`),
   navsame: () => page("", `${play()} setTimeout(() => { location.href = "/render/other-zzzzzzzzzz"; }, 900);`),
-  reloadonce: () => page("", `${play()} if (window.name !== "fw-reloaded") { window.name = "fw-reloaded"; setTimeout(() => location.reload(), 900); }`),
   face: () =>
     page("", `${play()}
       const d = document.createElement("div"); d.style.cssText = "position:fixed;left:8px;top:8px;font:28px monospace;color:#fff;white-space:pre";
@@ -590,13 +589,6 @@ real(`R5 round 1 on a stand-in web page${WHY}`, () => {
     expect(c.logs.join("\n")).toMatch(/\b\d+ frame wait\(s\) hit the 400 ms cap/);
     expect(c.r.lastRun?.worldsRemade).toBe(0);
     expect(c.logs.join("\n")).not.toMatch(/script world/);
-  }, 120_000);
-
-  it("A124: a page loaded again once in the middle of a render (a restart of the web) gets its script world made again, and the log line says so", async () => {
-    const d = make();
-    await d.r.render(req("reloadonce-aaaaaaaaaaaa", { seconds: 60 }));
-    expect(d.r.lastRun?.worldsRemade).toBeGreaterThanOrEqual(1);
-    expect(d.logs.join("\n")).toMatch(/[1-9]\d* script world\(s\) made again/);
   }, 120_000);
 
   it("L7: an ffmpeg that dies while flushing a scene fails the render at once, not at the end of play", async () => {

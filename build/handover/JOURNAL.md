@@ -742,3 +742,4 @@ Hand-back sw-k (B31-B34, T0, web 90a1a5e after one round: the font licence repla
 Hand-back sw-l (B06+B13, 9becb2d): A117, A132, A133 FIXED; A134, A084, A074 GONE. Start: VERIFY-SWL (the render-probe limit may refuse a render worker).
 Verdict VERIFY-SWH: MERGE (W001, W086, W120 pass in a browser; GONE claims confirmed). Merged web. LOWs to the sweep.
 Verdict VERIFY-SWL: MERGE (one API read per render, so 120/min cannot refuse a render; reasons mask only undashed hex; a timeout gives the place back once). Merged API sw-l. LOW to the sweep.
+Verdict VERIFY-SWJ: FIX. MED W149 a grown 33-char two-word name clips each word 8-14 px past the frame at 390 (tooBig misses a clipped word); LOW W151 tailored Preview slots still counted as photos at 390. Round 1 sent to the sw-j builder.

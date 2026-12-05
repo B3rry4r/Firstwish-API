@@ -36,18 +36,18 @@ export const SPEC: Record<RenderKind, { width: number; height: number; seconds: 
  * was taken over writes nothing. A holder that died writes nothing at all.
  */
 export const RENDER_ROW_MARGIN_MS = 30_000;
-/** The row's lease at the default limit (RENDER_TIME_LIMIT_SECONDS says another). */
-export const RENDER_LEASE_MS = 1200 * 1000 + RENDER_ROW_MARGIN_MS;
+/** R1: the limit a render row holds when the environment says nothing (RENDER_TIME_LIMIT_SECONDS). */
+export const RENDER_TIME_LIMIT_DEFAULT_SECONDS = 1200;
+/** The row's lease at the default limit: the same sum leaseMs() makes (RENDER_TIME_LIMIT_SECONDS says another), 20.5 minutes by default. */
+export const RENDER_LEASE_MS = RENDER_TIME_LIMIT_DEFAULT_SECONDS * 1000 + RENDER_ROW_MARGIN_MS;
 /** A job that found no place goes back to the queue for this long (it uses no try). */
 export const RENDER_BUSY_RETRY_MS = 15_000;
-/** R1: the job kind of a render and the limit its row holds when the environment says nothing (RENDER_TIME_LIMIT_SECONDS). */
+/** R1: the job kind of a render. */
 export const RENDER_JOB_KIND = "render-video";
-export const RENDER_TIME_LIMIT_DEFAULT_SECONDS = 1200;
 /** R6: a render lost (its worker died) or failed this many times is failed for good: the person asks again; never a loop. */
 export const RENDER_MAX_LOSSES = 2;
-/** R6: how often a running render looks to renew its lease (it renews only if frames came since the last look), and how soon a failed first try goes back to the queue. */
+/** R6: how often a running render looks to renew its lease (it renews only if frames came since the last look) (a failed run is final at once: R6 counts it as a loss). */
 export const RENDER_RENEW_MS = 30_000;
-export const RENDER_RETRY_MS = 15_000;
 export const LOST_WORDS = "Your video could not be made: the video maker stopped twice while making it. Nothing more is charged, and it is still yours. Press Ask again.";
 const failedWords = (reason: string): string => `Your video could not be made (${reason.replace(/[.\s]+$/, "").slice(0, 160)}). Nothing more is charged, and it is still yours. Press Ask again.`;
 

@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { PrismaService } from "../../../common/db/prisma.service";
 import { UuidV7Maker } from "../../../common/ids/uuidv7";
 import { createTestApp, TestApp } from "../../../../test/kit/app";
+import { ownDatabase } from "../../../../test/kit/own-db";
 import { RUN } from "../../../../test/kit/unique";
 import { SettlementService } from "../../payments/settlement.service";
 import { makeStaff, seedRoleTable } from "../../staff-accounts/tests/staff-kit";
@@ -17,6 +18,8 @@ const auth = (token: string) => ({ authorization: `Bearer ${token}` });
 
 /** P-API-BASE-21: the verifier's findings, each through the real routes. */
 describe("P-API-BASE-21: the clip rules, round 1 (H1, M2, M3, L5, L6, refund approval)", () => {
+  // A database of its own: the clip rules read the entitlements row (extras, takes) that other specs beside them also write.
+  const own = ownDatabase("clips");
   let t: TestApp;
   let db: PrismaService;
   let settle: SettlementService;
@@ -24,6 +27,7 @@ describe("P-API-BASE-21: the clip rules, round 1 (H1, M2, M3, L5, L6, refund app
   type U = { id: string; token: string };
 
   beforeAll(async () => {
+    own.use();
     t = await createTestApp({ now: NOW });
     db = t.app.get(PrismaService);
     settle = t.app.get(SettlementService);
@@ -37,7 +41,10 @@ describe("P-API-BASE-21: the clip rules, round 1 (H1, M2, M3, L5, L6, refund app
       staff[name] = { id: s.id, token };
     }
   });
-  afterAll(() => t.close());
+  afterAll(async () => {
+    await t.close();
+    own.drop();
+  });
   beforeEach(() => t.clock.set(NOW));
 
   const person = async (): Promise<U> => {

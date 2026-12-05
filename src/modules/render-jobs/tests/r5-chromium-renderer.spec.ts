@@ -583,7 +583,7 @@ real(`R5 round 1 on a stand-in web page${WHY}`, () => {
     const b = make({ frameWaitCapMs: 1 });
     await b.r.render(req("good-bbbbbbbbbbbb", { seconds: 60 }));
     expect(b.r.lastRun?.frameWaitCaps).toBeGreaterThanOrEqual(1);
-    expect(b.logs.join("\n")).toMatch(/[1-9]\d* frame wait\(s\) hit the 400 ms cap/);
+    expect(b.logs.join("\n")).toMatch(/[1-9]\d* frame wait\(s\) hit the 1 ms cap/);
     const c = make();
     await c.r.render(req("good-aaaaaaaaaaaa", { seconds: 60 }));
     expect(c.logs.join("\n")).toMatch(/\b\d+ frame wait\(s\) hit the 400 ms cap/);

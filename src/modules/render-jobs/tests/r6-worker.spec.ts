@@ -139,7 +139,9 @@ describe("R6: the video maker's worker", () => {
       expect(existsSync(live)).toBe(true); // a live owner's young folder stays
       expect(existsSync(join(root, "fw-render-job3-ccc.mp4"))).toBe(true); // young: stays
       const later = await sweepRenderLeftovers(10 * MIN, Date.now() + 20 * MIN, root);
-      expect(later.removed).toBeGreaterThanOrEqual(1); // the old result file; a live owner's folder stays whatever its age (see r6-ik6j.spec.ts)
+      expect(later.removed).toBe(1); // exactly the old result file; a live owner's folder stays whatever its age (see r6-ik6j.spec.ts)
+      expect(existsSync(join(root, "fw-render-job3-ccc.mp4"))).toBe(false); // the old .mp4 is gone
+      expect(existsSync(live)).toBe(true); // the live folder is kept
       expect(existsSync(join(root, "keep-me.txt"))).toBe(true);
     } finally {
       for (const c of [child, impostor]) {

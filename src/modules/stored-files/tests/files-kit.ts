@@ -1,10 +1,10 @@
-import { createHash } from "node:crypto";
 import type { WishStatus, WishTicket } from "@prisma/client";
 import { PrismaService } from "../../../common/db/prisma.service";
 import { UuidV7Maker } from "../../../common/ids/uuidv7";
 import { ScreenInput, ScreenResult, UploadScreeningPort } from "../../../common/ports/screening.port";
 import { stagingKeyOf } from "../file-rules";
 import { createTestApp, TestApp } from "../../../../test/kit/app";
+import { seedId } from "../../../../test/kit/seed-id";
 
 export const ids = new UuidV7Maker();
 export const JPEG = (n: number) => Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(Math.max(0, n - 4), 1)]);
@@ -79,17 +79,8 @@ export async function ensureEntitlements(db: PrismaService): Promise<void> {
   await db.entitlements.upsert({ where: { id: ENTITLEMENTS_SEED_ID }, create: { id: ENTITLEMENTS_SEED_ID, ...data }, update: {} });
 }
 
-/** scripts/seed.mjs seedId("entitlements:1"): the same hash, so the kit and the seed name one row. */
-const ENTITLEMENTS_SEED_ID = ((): string => {
-  const h = createHash("sha256").update("firstwish-seed:entitlements:1").digest();
-  const b = Buffer.alloc(16);
-  b.writeUIntBE(Date.UTC(2026, 10, 15), 0, 6);
-  h.copy(b, 6, 0, 10);
-  b[6] = 0x70 | (b[6] & 0x0f);
-  b[8] = 0x80 | (b[8] & 0x3f);
-  const x = b.toString("hex");
-  return `${x.slice(0, 8)}-${x.slice(8, 12)}-${x.slice(12, 16)}-${x.slice(16, 20)}-${x.slice(20)}`;
-})();
+/** scripts/seed.mjs seedId("entitlements:1"): the same hash (one shared helper), so the kit and the seed name one row. */
+const ENTITLEMENTS_SEED_ID = seedId("entitlements:1");
 
 export async function makeAccount(db: PrismaService, t: TestApp, sides: ("person" | "creator" | "business")[] = ["person"]): Promise<{ id: string; token: string }> {
   const id = ids.next();

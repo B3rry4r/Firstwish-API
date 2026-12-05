@@ -31,7 +31,7 @@ one process; use it only on a small test machine.)
 ### Web role only, or set on both
 - `PORT`, `TRUST_PROXY_HOPS` (set to 1 behind one load balancer; at 0 every caller looks like the balancer and one flood of wrong guesses at a public
   link would count against everyone, the render worker too), `JSON_BODY_LIMIT_BYTES`, `PORT_TIMEOUTS_MS`
-- `STAFF_BOOTSTRAP_OWNER_EMAIL`, `RESEND_WEBHOOK_SECRET`, `SCREENING_API_KEY`
+- `STAFF_BOOTSTRAP_OWNER_EMAIL`, `RESEND_WEBHOOK_SECRET`
 - `RENDER_WEB_ORIGIN` and `RENDER_TOKEN_SECRET` must be the same on both services, or the video is not sold (the top tickets stay unsold).
 
 ### Render worker only

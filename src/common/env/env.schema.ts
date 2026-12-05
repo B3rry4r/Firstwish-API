@@ -48,7 +48,6 @@ export const MANIFEST_VARS: readonly VarSpec[] = [
   { name: "SPACES_SECRET_ACCESS_KEY", need: "spaces", kind: "string", purpose: "Spaces secret" },
   { name: "SPACES_BUCKET", need: "spaces", kind: "string", purpose: "private bucket" },
   { name: "SCREENING_PROVIDER", need: "live", kind: { oneOf: ["basic"] }, purpose: "which screening adapter (stand-in in tests)" },
-  { name: "SCREENING_API_KEY", need: "optional", kind: "string", purpose: "screening provider auth" },
   { name: "ANTHROPIC_API_KEY", need: "live", kind: "string", purpose: "Anthropic API (owner key)" },
   { name: "ANTHROPIC_MODEL", need: "live", kind: "string", purpose: "model id used for writing" },
   { name: "RENDER_CONCURRENCY", need: "optional", kind: "int", purpose: "how many videos one process renders at once (a real render needs about 1.5 GB). Not written down: 1 with the real recorder, 2 with the stand-in", default: "2" },

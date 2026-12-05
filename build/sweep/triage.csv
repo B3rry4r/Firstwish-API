@@ -1,0 +1,296 @@
+id,repo,file_hint,summary,class,size,tier,bundle,note
+D001,admin,components/admin shell,Shell shows Ops Lead / Owner while Team lists them apart,GONE,S,T0,,"grep ""Ops Lead"" in app,components,lib: no hit"
+D002,admin,components/admin/ui.tsx:194,One-character reason gives no hint under Send,GONE,S,T0,,"ui.tsx:194 and staff-ui.tsx:52 say ""A few words on why"""
+D003,admin,lib/admin/c-fixtures.ts,"Sample line retypes the 6,000 Keepsake price",GONE,S,T1,,file no longer exists; no 6000 in lib/admin
+D004,admin,lib/admin/terms.ts:9,40% off end date retyped in c-api,GONE,S,T1,,one constant OFFER_ENDS at terms.ts:9; c-api.ts gone
+D005,admin,components/admin/b/Creators.tsx,"""40% off"" retyped in copy",GONE,S,T0,,"grep ""40% off"" in components/admin: no hit"
+D006,admin,wish-lifecycle.service.ts:157,Taking a wish down must unlist it from Now Showing,GONE,S,T1,,showing.dropForWishes called on removal at :157
+D007,admin,lib/admin/terms.ts:5,PAYOUT_THRESHOLD 5000 retyped in b-api,GONE,S,T2,,one shared constant terms.ts:5; b-api.ts gone
+A001,api,pack fallback (TT5),One paid place can be lost on refund when an unrecorded draw was the pack's,ACCEPTED,S,T2,,lead accepted; no live draws exist
+A002,api,B08/INT-7,"Paystack refund lookup, refund, payout, settlement never run on the real provider",ENV,M,T2,,needs real Paystack
+A003,api,draft client wishes,Old draft client wishes removed before 16 Nov give nothing back,ACCEPTED,S,T2,,"none exist, nothing live"
+A004,api,staff routes (W13),"Erase of erased person, repeat take-down, repeat ban answer 200 not 409",GONE,S,T2,,file line 46 says closed by API-BASE-5; not re-grepped
+A005,api,staff wish search,"Staff wish search is exact (case-sensitive number, whole email)",FEATURE,S,T1,,search behaviour change
+A006,api,picture url,Signed picture url still serves 10 minutes after take-down,ACCEPTED,S,T2,,stateless by design
+A007,api,notices.service.ts:217,now() ignores the test clock in notices and reveals,GONE,S,T0,,"clock.now() at notices.service.ts:217, reveals.service.ts:218,314"
+A008,api,staff reads,Typed staff reads (handed back three times),FEATURE,M,T1,,contract work
+A009,api,reveal/keep links,Keep and wake by link for a receiver,FEATURE,M,T2,,"new capability, payment"
+A010,api,seed showcase,"House showcase wishes per style (43 styles, no house wish)",FEATURE,M,T1,,seed work
+A011,api,ending purposes,Ending-purposes display name and line,FEATURE,S,T1,,
+A012,api,gather link,A friend adding a voice through the gather link,OWNER,M,T1,,flow needs ruling
+A013,api,plan read (HR1),Plan read says what a payment now would do; second pending plan start is 409,FEATURE,M,T2,,money
+A014,api,/me (HR3),/me carries businesses the person is a login of; removed login's reads answer in words,FEATURE,M,T2,,identity
+A015,api,HR4,Removed draft's read gives the day its wish returns to the pack,FEATURE,S,T2,,credits
+A016,api,HR5,People import answers per row; bad phone refused not stored blank,FEATURE,M,T1,,
+A017,api,brand.logo,A signed read address for a brand logo,FEATURE,S,T1,,
+A018,api,payments module,Failed payment carries no reason; web shows its own words,FIX,S,T2,B03-T2-api-payments,small write in payments module
+A019,api,GET /business/plan (E-27),Typed NoContent though it answers the plan state,FIX,S,T1,B07-T1-api-contract,contract fix
+A020,api,api-base-5-seal-style.spec.ts,Two tests lower the price book Signature level for a second,FIX,S,T0,B16-T0-api-test,give own price-book version
+A021,api,settled premium extra,Settled premium-style extra on a ticketless draft not attached until a ticket,ACCEPTED,S,T1,,UI note
+A022,api,gather link draft,A draft's gather link answers 404 until sealed,ACCEPTED,S,T0,,
+A023,api,landed key put,Put to a landed key answers 409 before signature check (test stacks),ACCEPTED,S,T0,,
+A024,api,unattached uploads,Sweep for confirmed uploads never attached anywhere,FEATURE,M,T2,,deletes data
+A025,api,price book,"Price book serves Concierge hours, erase-now period, photo limit",FEATURE,M,T1,,
+A026,api,reactions,Reactions for every ticket (API) or Keepsake and above (product doc),OWNER,S,T1,,
+A027,api,staff action roles,Per-action role reads for staff actions,FEATURE,M,T1,,
+A028,api,receipt email,No receipt email after any payment,OWNER,M,T2,,lead default is yes; confirm
+A029,api,studio files,"Studio files: signed read, draft styleId upload, new purposes, Signed off route, publish on list",FEATURE,M,T1,,
+A030,api,style-files read,Style-files read answers past end day and for locked wish,ACCEPTED,S,T1,,catalogue assets
+A031,api,link payer refund due,Link payer with refund-due still gets the paid receipt,ACCEPTED,S,T2,,
+A032,api,failed receipt,"Failed receipt retried by queued job, untimed",ACCEPTED,S,T1,,
+A033,api,payout threshold,Payout run either side of a moved threshold not run,ENV,S,T2,,needs live-like run
+A034,api,book version limits,A book version does not hold its own limits,ACCEPTED,S,T1,,lead accepted
+A035,api,studio style row,Erased creator's live style row still carries the account id,FIX,M,T2,B01-T2-api-files,check against erase rule (Phase 7)
+A036,api,limit refusal words,Per-field words for a bad limit not read,ACCEPTED,S,T0,,
+A037,api,PATCH signed:false,Backfill then PATCH signed:false not run end to end,ENV,S,T1,,
+A038,api,P-CI-275,Ledger-untouched count scoped to rows linked to payments,FIX,S,T0,B16-T0-api-test,tighten with ledger-wide window
+A039,api,HY1,Owner cannot drop a pending plan payment; login's unpaid start blocks 60 minutes,FEATURE,M,T2,,"new route, money"
+A040,api,support staff list,Staff list a support member may read for hand-over,FEATURE,S,T1,,
+A041,api,concierge wire,Concierge order carries payment id and reference,FEATURE,S,T1,,
+A042,api,concierge wish ids,Read giving a maker the buyer's wish ids for an order,FEATURE,S,T1,,
+A043,api,refuse submission,"""Refuse"" a style submission has no route",OWNER,S,T1,,lead rules after design check
+A044,api,GET /payments/{ref},Owner cannot read a plan payment a login started (404),FIX,M,T2,B03-T2-api-payments,money read access
+A045,api,list search q,A q search on support and Concierge lists,FEATURE,M,T1,,
+A046,api,reveal favourites,Client marks favourites at reveal link,FEATURE,M,T1,,
+A047,api,reveal downloads,Download of finals at reveal link,FEATURE,M,T1,,
+A048,api,vault rename,Rename a shoot and a file,FEATURE,S,T1,,
+A049,api,reveal subset,Reveal from a chosen subset of files,FEATURE,M,T1,,
+A050,api,reveal plays,A reveal's play sets openedAt,FEATURE,S,T1,,
+A051,api,concierge make wish,Concierge maker makes a wish in the buyer's name,FEATURE,L,T2,,M cap: product gap
+A052,api,IA1,"One call making client wish and reveal together, idempotent",FEATURE,M,T2,,
+A053,api,IA4 reveal copy-link,Copy-link after a passcode reveal returns a link with no passcode (HIGH),FIX,M,T2,B01-T2-api-files,access
+A054,api,vault upload ticket,A login of the business cannot get a Vault upload ticket,FIX,S,T2,B01-T2-api-files,identity
+A055,api,vault overage,"Lapsed business billed a whole 3,000 block for 210 bytes over",OWNER,S,T2,,
+A056,api,IC7,Concierge buyer gives photos and voice note with the order (HIGH),FEATURE,L,T2,,
+A057,api,b13-kit specs,"Five specs fail alone, pass in full suite",FIX,M,T0,B16-T0-api-test,order dependence
+A058,api,API-BASE-9 second check,"Staff wish count, erase half-made, hearts migration, clock specs, wait",ACCEPTED,S,T1,,lead accepted
+A059,api,wishes.service remove,"Removed personal wish: 30-day restore then erase job, nothing schedules it",FIX,M,T2,B01-T2-api-files,privacy page promises it; default lead
+A060,api,/v1/showing,"Showing fields, styles filter, featured styles, public wishes by style, creator profile",FEATURE,L,T1,,
+A061,api,support-threads/contact,No Idempotency-Key on contact,FIX,S,T1,B07-T1-api-contract,
+A062,api,E-133,Take-down ask: hide at once or within 24 hours,OWNER,S,T2,,waits for owner
+A063,api,return address,Keep/wake start take per-payment return address; PublicWishView house flag,FEATURE,M,T2,,needed before live gate
+A064,api,concierge_order_file,Migration ships no down script,FIX,S,T1,B08-T1-api-files,
+A065,api,gather link,No one-per-friend rule on a gather link,FEATURE,S,T1,,
+A066,api,payment start subjectId,Non-UUID subjectId answers 500 not 422,FIX,S,T2,B03-T2-api-payments,
+A067,api,payment reference case,Upper-case ids and payment references 404 on reads,FIX,S,T2,B03-T2-api-payments,
+A068,api,refund order objects,After refund the order's stored objects go with... (cut),FEATURE,S,T2,,line truncated in source
+A069,api,price-view.ts priceOf,confirmation absent not null on 24 price lines,FIX,S,T1,B07-T1-api-contract,
+A070,api,support_contact_key,No sweep for support_contact_key,ACCEPTED,S,T0,,bounded by threads
+A071,api,webhook case,"Webhook with upper-case reference answers 200, does nothing",ACCEPTED,S,T2,,real provider echoes ours
+A072,api,business header,"People, payments, uploads routes take no business header",FEATURE,M,T2,,
+A073,api,logo screening,Stand-in never screens a logo,ENV,S,T1,,needs provider
+A074,api,gen_schema.py,Generator output differs from committed schema and contracts,FIX,M,T1,B06-T1-api-ai+render+seed+tools,bring in step or retire
+A075,api,E-285 creatorId,Styles with handle but no creatorId listed under nobody,FIX,M,T2,B02-T2-api-files,migration touches identity
+A076,api,api-base-8-plan-drop.spec.ts,Test 8 hits 20 s limit under load,FIX,S,T0,B16-T0-api-test,
+A077,api,favourites on removed file,POST favourites answers 200 for a removed file,FIX,S,T1,B08-T1-api-files,422 in words
+A078,api,PAYSTACK_PUBLIC_KEY,Required in production (env.schema.ts:38) yet no code reads it,ENV,S,T2,,decide with real-provider work
+A079,api,env.schema.ts:51,SCREENING_API_KEY is read by no code,FIX,S,T0,B14-T0-api-env,RENDER_CONCURRENCY is read (render-jobs.service.ts:130)
+A080,api,scripts/smoke-env.mjs,smoke-env checks loadEnv not a built start (cut),FIX,S,T0,B14-T0-api-env,line truncated in source
+A081,api,submission-checks.ts:33,Kept Studio file recognised only via document art list,FIX,S,T2,B02-T2-api-files,deletes data on creator delete
+A082,api,support staff offer,Support hand-over offers roles that cannot open Support,FIX,M,T1,B09-T1-api-staff,
+A083,api,WEB-API-7C,Hand-set switched-off style PATCH gives generic 422,FIX,S,T1,B09-T1-api-staff,
+A084,api,W15C-S1,Photographers/your-finals sample row missing from 44 samples,FIX,S,T1,B06-T1-api-ai+render+seed+tools,seed
+A085,api,P-CI-6 pool read,Pool read inside transaction in support assign,GONE,S,T0,,fixed per record; not re-grepped
+A086,api,Concierge order start,One pool read inside a transaction (TX-POOL),FIX,M,T2,B02-T2-api-files,API-BASE-18 may have closed; verify
+A087,api,static pool check,Static check failing on pool use in transaction callback,FEATURE,M,T0,,owner or later round
+A088,api,videoRefunded,Wishes list asks videoRefunded once per wish,FIX,S,T1,B05-T1-api--,fold into one read
+A089,api,GIVE_SIGNATURE,"List of sku names, test fails on unclassified sku",ACCEPTED,S,T1,,
+A090,api,W16 move,Kind or occasion MOVE with no style should pick one,FIX,M,T1,B05-T1-api--,then web fallback goes
+A091,api,API-18 seal pool test,Seal pool test pins losers' refusal to 409:not_allowed,FIX,S,T0,B17-T0-api-test,
+A092,api,Concierge place(),Unpaid brief with no idempotency key and no cap,OWNER,S,T2,,listed to owner
+A093,api,WEB-10B adds,Wish read never sent what the wish holds (adds),GONE,S,T1,,wishes.service.ts:239 sends adds and limits
+A094,api,RENDER_LEASE_MS,Default 20.5 minutes beside one lease rule,FIX,S,T0,B15-T0-api-render,render-jobs.service.ts:40
+A095,api,erase poll,Erase poll reads every 5 s per running render,ACCEPTED,S,T0,,
+A096,api,direct run(),Direct run waits for a place; attempts reset after busy,ACCEPTED,S,T0,,
+A097,api,clip reader,"Stand-in clip reader believes header, reads 1 MB",ACCEPTED,S,T0,,real ffprobe differs
+A098,api,clip upload places,Unconfirmed clip uploads hold three places 15 min,ACCEPTED,S,T1,,DELETE frees one
+A099,api,Wish.limits registry,Wish.limits on owner reads but not in registry,OWNER,S,T1,,needs one registry reopen (owner asked)
+A100,api,wish-clips.ts,Old clip with no length probed once per reader,FIX,S,T1,B08-T1-api-files,"read once, remember unreadable"
+A101,api,api-base-5-staff,Possible random failure once in full run,ACCEPTED,S,T0,,
+A102,api,video-renderer.ts:105,"Stand-in token file keeps loose mode, follows symlink",FIX,S,T0,B17-T0-api-test,harness makes file fresh
+A103,api,video-render.json,Declared statusMaxSeconds 30 vs code 60,GONE,S,T0,,video-render.json:151 value 60
+A104,api,sharp-image-sizes.adapter.ts,Would size an SVG sent as image/png,ACCEPTED,S,T0,,unreachable
+A105,api,ab21-clips specs,Fail beside ports/stored-files folders on shared row,FIX,S,T0,B17-T0-api-test,own database
+A106,api,readObject real store,readObject on real store unproven,ENV,S,T1,,needs a bucket
+A107,api,playwright-core,Not in package.json,GONE,S,T0,,package.json:38 has 1.63.0
+A108,api,clock path on disk,Clock by a path on disk (IK6c),FEATURE,S,T0,,
+A109,api,PNG/APNG,"16-bit PNG comes out 8-bit, APNG flattened",ACCEPTED,S,T1,,
+A110,api,studio-files.service.ts:40,"Legacy-HEIC 404 not caught, one old file 404s the read",FIX,S,T1,B08-T1-api-files,no such row exists
+A111,api,re-encode,Second confirm of clean JPEG re-encodes it,ACCEPTED,S,T1,,
+A112,api,signed urls at bytes,"Feed cover, group friend, client read, video, export never fetched at bytes",ENV,M,T1,,Phase 7 smoke
+A113,api,files-kit.ts,Re-computes seedId by hand,FIX,S,T0,B17-T0-api-test,share one helper
+A114,api,RenderJob failure words,No wire field for failure words,FEATURE,S,T1,,
+A115,api,deep check route,Video maker deep check has no HTTP route,FEATURE,S,T0,,
+A116,api,RENDER_RETRY_MS,"Defined (render-jobs.service.ts:50), read nowhere, comment wrong",FIX,S,T0,B15-T0-api-render,grep shows only the definition
+A117,api,render read isKnown,isKnown reads DB before address limit,FIX,S,T1,B06-T1-api-ai+render+seed+tools,
+A118,api,r6-worker.spec.ts:142,removed >= 1 is loose,FIX,S,T0,B18-T0-api-test,
+A119,api,SIGTERM render,Worker killed leaves row rendering until lease ends,FEATURE,M,T1,,
+A120,api,IK6k,r5 M3 fails under load,ENV,S,T0,,
+A121,api,file-jobs.ts:319,Erase nulls outputFileId but keeps RenderJob row,FIX,S,T2,B02-T2-api-files,erase rule
+A122,api,refunded video file,File stays stored until erase; address serves 10 minutes,ACCEPTED,S,T2,,
+A123,api,IK6l,Recorder first recording can differ in every frame,ACCEPTED,S,T0,,invisible
+A124,api,R5F re-check,"Untested path, log says 400 ms, numbers.md cites :682",FIX,S,T0,B18-T0-api-test,
+A125,api,IK6m,Chromium temp folders pile in /tmp,ENV,S,T0,,build machine
+A126,api,variants,"Vault, reveal, staff reads still give full copies",FEATURE,M,T1,,registry reopen
+A127,api,refresh cookie hint,Signed-out pages log 401 on refresh,FEATURE,M,T2,,identity cookie
+A128,api,chromium-video-renderer.ts:962,"Stopped worker words ""render aborted"" with no stage",FIX,S,T0,B15-T0-api-render,
+A129,api,wishes.service.ts checkFiles,"Named skip keyed by fileId only, role mix possible",FIX,S,T1,B08-T1-api-files,
+W001,web,Maker photo picker,Picker sends more photos than ticket holds,FIX,S,T1,B11-T1-web-maker,"stop at limit, say it"
+A130,api,ST2-L1,Top-up leaves no per-creator trace,FEATURE,S,T2,,credits
+A131,api,ST2-L2,Erased and suspended creators topped up,ACCEPTED,S,T2,,harmless
+A132,api,studio-ai.service.ts:150,Bare hex not masked; non-JSON 500 body kept in reason,FIX,S,T0,B13-T0-api-ai,
+A133,api,ai-writing.service.ts:190,"Fetch 45 s under 120 s limit, slow answer is generic 502",FIX,S,T0,B13-T0-api-ai,
+A134,api,studio-contrast.ts:82,"Whole draft has no target layers, wrong refusal possible",FIX,S,T1,B06-T1-api-ai+render+seed+tools,credit refunded on retry
+A135,api,PB1-L1 seed,"Pass checkout opened before deploy settles at old 20,000",ACCEPTED,S,T2,,price shown when opened
+A136,api,ST6-L2,Sample line reads dark on darkened cover,ENV,S,T0,,live look
+W002,web,HK2,Light choosers see dark 0.4 s on reload,FEATURE,M,T1,,server-set cookie; owner asked
+W003,web,lib/account.ts uid,uid() uses Math.random,GONE,S,T0,,grep Math.random lib/account.ts: no hit
+W004,web,Welcome date picker,Date picker opens upward over heading at 360,ACCEPTED,S,T0,,nothing cut
+W005,web,ui-align rows,"UA-647, 651, 710 empty rows not states",ACCEPTED,S,T0,,marked not-a-state
+W006,web,date fields,"Placeholder ""Choose a d"" truncates in half-width date fields",FIX,S,T0,B22-T0-web-app,
+W007,web,inert previews,Tab reach of inert preview scenes,FIX,S,T0,B22-T0-web-app,
+W008,web,field border token,Field rest border contrast 1.7-2.2:1,OWNER,S,T0,,design-system change
+W009,web,erased reload,"After erased account reload, sign-up shows no words",FEATURE,M,T2,,needs API distinct code
+W010,web,W3 reload marks,Heart or save shows unset after reload; wish cards mark until photo urls,FEATURE,M,T1,,waits on API; not re-checked
+W011,web,lib/person.ts,10 named casts to go when contract fixed,FIX,S,T0,B22-T0-web-app,
+W012,web,scripts/live/flows/w11.mjs:69,Deletes payments while grants exist; flows must own data,FIX,M,T0,B27-T0-web-flows,
+W013,web,W4 Event,"One uncaught ""Event"" at wedding-day step; maker on font-host failure",FIX,S,T0,B27-T0-web-flows,
+W014,web,W13 held photo,Held photo and days 1-6 of wish of day not drawn after reload,GONE,S,T1,,by record: WEB-API-4 draws them; not re-grepped
+W015,web,lib/admin/w13-api.ts,Re-declares about 20 staff view types by hand,FIX,M,T0,B19-T0-web-admin,
+W016,web,Idempotency-Key staff,"Mark paid, payout run, bans send no Idempotency-Key",GONE,S,T2,,"w13-api.ts:111,116,145 idempotency: true"
+W017,web,creator waiting amount,"Waiting amount can show negative ""-2,500""",FIX,S,T2,B04-T2-web-admin,server figure; show zero or words
+W018,web,Mark paid,Mark paid stays drawn after payout succeeded,FIX,S,T2,B04-T2-web-admin,
+W019,web,Mark-paid sheet,Sheet X touches its title at 390,FIX,S,T0,B19-T0-web-admin,
+W020,web,wish or person 404,"A 404 wish or person shows ""Try again""",FIX,S,T0,B19-T0-web-admin,
+W021,web,Picked just now,Names an unlisted wish until reload,FIX,S,T0,B19-T0-web-admin,
+W022,web,c-types.ts casts,Staff payment/refund/ledger reads typed with as unknown as,FIX,M,T0,B20-T0-web-admin,after contract fix
+W023,web,W12 price edit,"Zero, negative, non-number price gets own words, never sent",ACCEPTED,S,T2,,behaviour note
+W024,web,finance Changes block,Finance sees no Changes block,ACCEPTED,S,T1,,
+W025,web,Seal.tsx:86,Seal tells maker to send /w/mine?id= link,GONE,S,T0,,grep w/mine?id= in Seal.tsx: no hit
+W026,web,pro ui and vault links,Business links built as /w/mine?name=,GONE,S,T0,,"grep w/mine?name in pro/ui.tsx, vault.tsx: no hit"
+W027,web,lib/api.ts headers,headers option must not overwrite Authorization or Idempotency-Key,FIX,S,T2,B04-T2-web-admin,identity
+W028,web,receiver in light mode,Receiver page dark in light mode,OWNER,S,T0,,check against design
+W029,web,ring Yes visit id,Reload then Yes counts a second person (new visit id),FIX,S,T1,B10-T1-web-app,send none
+W030,web,ShowingGallery/Review links,Links to a style's wish drawn from fixtures,GONE,S,T0,,Review.tsx:27 uses showcaseSlug; no fixture in ShowingGallery.tsx
+W031,web,style scenes voices,Voices chapters show text only,FEATURE,M,T1,,
+W032,web,W8 team login,Team login cannot use business screens,FEATURE,M,T2,,identity
+W033,web,W8 two tabs pay,Two tabs can both pay for a plan,FEATURE,S,T2,,
+W034,web,W8 import,Import counts a row with blank phone as added,FEATURE,M,T1,,
+W035,web,lib/site-plans.ts,Second copy of plan prices,GONE,S,T1,,file absent from lib
+W036,web,light pictures dark,W8 light pictures look dark,ACCEPTED,S,T0,,
+W037,web,scripts/live/drive.mjs,w5b flow dies when pics is null,FIX,S,T0,B27-T0-web-flows,
+W038,web,7th photo tile,Tile shows short message not exact field text,FIX,S,T0,B31-T0-web-maker,
+W039,web,/w/mine empty line,"Says ""Write a letter"" for kinds with no letter",FIX,S,T0,B22-T0-web-app,
+W040,web,wedding save-the-date,Has no note chapter,OWNER,S,T0,,product choice
+W041,web,WishCard picture,Does not retry a failed picture,FIX,S,T0,B31-T0-web-maker,
+W042,web,merge chain,WEB-API-4 merge order,ACCEPTED,S,T0,,"process, done"
+W043,web,public/fonts,Bebas Neue SIL OFL text not beside woff2 files,FIX,S,T0,B32-T0-web-site,"ls public/fonts: two woff2, no licence"
+W044,web,first paint,First paint follows device light or dark,ACCEPTED,S,T0,,
+W045,web,showcaseSlug links,Watch it play links use showcaseSlug,GONE,S,T0,,Review.tsx:27
+W046,web,lib/account.ts fromMe,Keeps switcher's creator side after Close,GONE,S,T1,,account.ts:77 creator: me.creator
+W047,web,UA-345/346/347/922,Promotion end date UAs and base look read open,FEATURE,S,T1,,
+W048,web,app frame dark,App frame dark under light mode,OWNER,S,T0,,check against base
+W049,web,Studio uploads blank,Uploaded Studio picture blank after reload,GONE,S,T1,,by record: WEB-API-7 re-check exists; not grepped
+W050,web,W10 untested,"Reversed credit payment, failed AI credit back, placed picture not run",ENV,M,T2,,
+W051,web,web-font link,Font stylesheet link in document twice on /app/new,FIX,S,T0,B23-T0-web-app,from layout once
+W052,web,w11 numbers empty,w11 numbers-empty check conditional,FIX,S,T0,B27-T0-web-flows,
+W053,web,Ban double tap,Ban double tap and Audit Removed not driven,ENV,S,T2,,
+W054,web,W7 resting check,Driver W7 resting check fails,GONE,S,T0,,WEB-API-6A redrew it (line 91)
+W055,web,receiver resting state,What receiver shows for resting wish unknown,ENV,S,T1,,
+W056,web,Plan pending (6B),"Owner sees until when, reads result, drops pending payment",FEATURE,M,T2,,
+W057,web,UA-235/829,Saved logo end to end open,ENV,S,T1,,
+W058,web,Find a thread/order,"""Find a thread"" and ""Find an order"" come back",GONE,S,T1,,"Concierge.tsx:58 ""Find an order"""
+W059,web,Hand to someone,Support hand-over for support member,GONE,S,T1,,by record: W14B check line 139
+W060,web,Concierge payments link,Payments and refunds opens that order's payment,FEATURE,S,T2,,
+W061,web,Support chips,Filter chips above refusal for reviewer,FIX,S,T0,B20-T0-web-admin,
+W062,web,search placeholders,"Search placeholders cut at 360 (Styles, Support, Concierge)",FIX,S,T0,B20-T0-web-admin,Concierge needs 217 px of 154
+W063,web,.pipeline-ui scan-map,scan-map-screens.json lists deleted lib files,FIX,S,T0,B20-T0-web-admin,
+W064,web,admin/wishes 390,Scrolls sideways at 390,GONE,S,T0,,Wishes.tsx:12 WRAP; W14B line 102 says fixed
+W065,web,edited receipt template,Edited receipt template not sent by real payment,ENV,S,T2,,
+W066,web,P-W9 reveal,"Web finds left-behind reveal wish by client, occasion, day",GONE,S,T1,,by record: WEB-API-9 lines 94-99
+W067,web,w12 second run,w12 flow crashes on second run (invoice_link key),FIX,S,T0,B28-T0-web-flows,
+W068,web,readPages,readPages copied in site-book.ts:39 and site-styles.ts:33,FIX,S,T0,B32-T0-web-site,export one
+W069,web,stale cover urls,Cover images are 10-minute signed urls,ACCEPTED,S,T0,,
+W070,web,catalogue states,Catalogue loading/error/retry not measured,ENV,S,T0,,
+W071,web,W2 UA ids,UA-661 679 683 684 688 896 901 908 not done,FEATURE,M,T0,,
+W072,web,StyleCatalog.tsx:5,Kind filter list from bundled catalog,FIX,S,T0,B32-T0-web-site,
+W073,web,terms/privacy fallback,"""Could not be loaded"" when price book unreadable",ACCEPTED,S,T0,,
+W074,web,/showing console,Logs one console error on quiet refetch 500,FIX,S,T0,B32-T0-web-site,
+W075,web,gather turn back on,Owner cannot turn a gather link back on,FEATURE,M,T1,,needs API
+W076,web,lib/maker.ts:333,Gather step summary and draft resume ignore friends' voices,FIX,S,T0,B23-T0-web-app,
+W077,web,Showcase.tsx:127,set-state-in-effect lint warning,FIX,S,T0,B23-T0-web-app,
+W078,web,/g and /w light mode,Ignore light mode (cut),OWNER,S,T0,,check against design
+W079,web,fp-again-note,Reveal form says different client takes one wish when server reuses,FIX,S,T0,B23-T0-web-app,
+W080,web,reveal pack empty,Send with pack empty not driven,ENV,S,T1,,
+W081,web,W12 payout change,Open question for lead's run (cut),ENV,S,T2,,
+W082,web,held photo flow,Held photo in queue flow fails under load; wait on state,FIX,S,T0,B28-T0-web-flows,
+W083,web,real card return,"Never driven, stand-in only",ENV,S,T2,,Phase 8
+W084,web,vault x-business-id,Vault screens send x-business-id,GONE,S,T1,,vault-api.ts:20-25
+W085,web,Prices.tsx limit lines,Limit lines drawn with formatKobo and change sends priceKobo (HIGH),FIX,M,T2,B04-T2-web-admin,"Prices.tsx:29,57; staff price edit"
+W086,web,uploads fileName,Web sends picked file's name on uploads,FIX,S,T1,B12-T1-web-site+studio,
+W087,web,StylePick.tsx:91,Continue active while levels load or failed,FIX,S,T0,B31-T0-web-maker,
+W088,web,sample placeholders,"Cover placeholder ""BSc Architecture"" and ""Tobi, Ada"" sample people",ACCEPTED,S,T0,,
+W089,web,VAT line,VAT line on invoice not measured,ENV,S,T2,,
+W090,web,UA-679/688,Privacy and terms could-not-be-loaded unreachable,ACCEPTED,S,T0,,
+W091,web,/creators regen,"Regenerated without ""four moments"" for 130 s after outage",FIX,S,T1,B12-T1-web-site+studio,
+W092,web,p-w5.mjs:246,Reads moment list before levels load (flow race),FIX,S,T0,B28-T0-web-flows,
+W093,web,held hearts styles,"Held hearts not driven for film, stage, stories, Studio style",ENV,S,T1,,
+W094,web,hearts light/dark,Not measured apart,ENV,S,T0,,
+W095,web,tsconfig.json .next-wa9a,Builder branch carried .next-wa9a lines,FIX,S,T0,B24-T0-web-app,check the file
+W096,web,AppShell.tsx:61,"""Getting your account."" flashes 40-60 ms",FIX,S,T0,B24-T0-web-app,show after short wait
+W097,web,You screen,"Loading block at 80 px, error at 30 px, eyebrow touches top at 360",FIX,S,T0,B24-T0-web-app,
+W098,web,video sheet,"Sheet offers ""Send me the video"" beside ""being made""",FIX,S,T0,B24-T0-web-app,
+W099,web,Studio home,Loading skeleton has no words,FIX,S,T0,B34-T0-web-studio,
+W100,web,Studio placements,"Background, fill, poster, model placements not hand-driven",ENV,S,T1,,
+W101,web,admin/b/Styles.tsx:87,300-char word makes /admin/styles scroll sideways,GONE,S,T0,,"Styles.tsx:20,93 WRAP applied"
+W102,web,Back from thread,Support and Concierge lose word and chips on Back,FIX,S,T0,B21-T0-web-admin,
+W103,web,Concierge.tsx:106,"Failed read of order's wishes says ""No w...""",FIX,S,T0,B21-T0-web-admin,
+W104,web,Table sort at 360,Header sort control unclickable at 360 (card layout),FIX,S,T0,B21-T0-web-admin,
+W105,web,paging,Paging not clicked on any list,ENV,S,T0,,
+W106,web,w11 fresh stack,"""numbers with data"" fails alone on fresh stack",FIX,S,T0,B28-T0-web-flows,
+W107,web,StylePoster.tsx,a.poster overflows 16 px in one run,FIX,S,T0,B33-T0-web-site,
+W108,web,apology style Continue,Continue stayed off for apology-only style,GONE,S,T0,,API-BASE-17 fixed (line 105)
+W109,web,lib/offers.ts:66,"startStyle ignores kind borrowing, second rule in the web",FIX,M,T1,B11-T1-web-maker,use the server's list
+W110,web,w5b 4a,Voice note plays after reload fails on base too,FIX,S,T0,B29-T0-web-flows,
+W111,web,concierge/business maker,Concierge order and business-space maker not reached,ENV,S,T1,,
+W112,web,old draft code,Old draft with code inside content seen only via builder,ENV,S,T1,,
+W113,web,WRAP const,WRAP repeated in seven staff list files,FIX,S,T0,B21-T0-web-admin,one shared export
+W114,web,Back/Forward secret,Back then Forward does not re-check the secret,FIX,S,T1,B11-T1-web-maker,
+W115,web,Ticket.tsx:288,"Seal 422 about secret shows words, no way back",FIX,S,T1,B11-T1-web-maker,
+W116,web,lib/offers.ts moving,Moving branch still second copy of kind rule,FIX,M,T1,B11-T1-web-maker,closes with API pick-on-move
+W117,web,w11.mjs:172,Empty words check (cut),FIX,S,T0,B29-T0-web-flows,
+W118,web,WEB-10B M1+L1-L4,Paid extra hidden until reload etc.,GONE,S,T1,,WEB-10C merged (line 111); wishes.service.ts:239 sends adds
+W119,web,voice note heard,Voice note HEARD after reload never checked,ENV,S,T0,,
+W120,web,RefundDue,"RefundDue reads GET /payments, 7 reads over 8 views",FIX,S,T1,B10-T1-web-app,trace and trim
+W121,web,ticket shut for photos,Cannot be reached (server caps),ACCEPTED,S,T1,,
+W122,web,ui.tsx:28-40,Focus returns behind open staff Drawer on Escape,FIX,S,T0,B25-T0-web-app,
+W123,web,PayStart.tsx,Focus drops to body on waiting panel after Pay,FIX,S,T0,B25-T0-web-app,
+W124,web,kit.mjs:14-20,"passOpening names Watch, Open (cut)",FIX,S,T0,B29-T0-web-flows,
+W125,web,stepped-clock.mjs,Swallows error in timer callback,FIX,S,T0,B29-T0-web-flows,
+W126,web,worker timers,Worker timers and video run on real time,ACCEPTED,S,T0,,render page draws none
+W127,web,film 360x640,Film at 360x640 never reached done,ENV,S,T0,,look in R9
+W128,web,late photo,Render page must wait for every photo and font,ENV,S,T1,,R4C hand-back
+W129,web,W18 lows,Animation end 33 ms early; clock test needs build,ACCEPTED,S,T0,,
+W130,web,list previews,Previews not repeatable,ACCEPTED,S,T0,,owner ruled (R9)
+W131,web,clock shim iframe,Clock shim throws in sandboxed iframe,ACCEPTED,S,T0,,
+W132,web,W20 drive to ending,"Boarding-pass, polaroid, cinema, harvest-light not driven at 360",ENV,S,T0,,tool or style
+W133,web,scrapbook hint,"""Swipe to turn"" shows in some runs",ACCEPTED,S,T0,,flake on base
+W134,web,cut words,"Last frames cut words (midnight, owambe, runway)",ACCEPTED,S,T0,,sweep does not read them
+W135,web,gallery three.js,"Gallery throws ""e is not a function"" 14-18 times",GONE,S,T0,,by record: G1 verify (line 129) lists only plate cut
+W136,web,boarding-pass cells,Flip cells show words of the pass,ACCEPTED,S,T0,,
+W137,web,opening frame,First-day and tailored opening frame near-black,ACCEPTED,S,T0,,
+W138,web,r4rc.mjs press,Receiver press script never committed,FIX,S,T0,B30-T0-web-flows,
+W139,web,pics.ts stage(),Stage asks w1600 where w768 would do (3.4 MB),FIX,S,T0,B33-T0-web-site,ask by drawn box
+W140,web,Scene.tsx:389,Gallery plate and chapter label cut under render page,ACCEPTED,S,T0,,same on base
+W141,web,v1-video.mjs,"Header comment wrong, weak checks assert nothing",FIX,S,T0,B30-T0-web-flows,
+W142,web,video address,Video download address is a bearer link 10 minutes,ACCEPTED,S,T2,,IK4a set it
+W143,web,WL3 soft 404,"Missing wish, gather, reveal links answer 200 with no-link page",FEATURE,M,T1,,
+W144,web,page.tsx:317,"""Take it as a video"" row has no hover change",FIX,S,T0,B25-T0-web-app,
+W145,web,W26 creators,"At 1440 two creator tickets sit left, button lower",FIX,S,T0,B33-T0-web-site,cosmetic
+W146,web,Preview toolbar,Full-screen toolbar clipped at 390,FIX,S,T0,B34-T0-web-studio,
+W147,web,describe box,Describe box does not name Ctrl+Enter,FIX,S,T0,B34-T0-web-studio,
+W148,web,lib/occasions.ts:126,Typed photo ranges (unused) and typed 20 fallback (site-book.ts:261),FIX,S,T0,B33-T0-web-site,
+W149,web,lib/engine rig keepMargin,"33-character two-word name shrinks to 20px, overflows frame",FIX,M,T0,B26-T0-web-engine,
+W150,web,legibility.ts,Transparent outline numerals over photo carry no halo,FIX,S,T0,B26-T0-web-engine,
+W151,web,PHOTOS selector,Counts a decorative element as photo; tailored tags halo,FIX,S,T0,B26-T0-web-engine,
+W152,web,styles card,Resting styles card poster has no halo; 700 ms interval runs idle,FIX,S,T0,B26-T0-web-engine,

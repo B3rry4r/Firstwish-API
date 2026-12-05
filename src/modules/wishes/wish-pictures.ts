@@ -67,11 +67,16 @@ export class WishPictures {
   }
 
   /** `gone`: a status video whose extra was refunded is not shown (the video read is 404 for it): the wish says "none", a state HP5 already has. */
-  async videoStates(ids: string[], gone?: (wishId: string) => Promise<boolean>): Promise<Map<string, VideoState>> {
+  async videoStates(ids: string[], gone?: (wishIds: string[]) => Promise<Set<string>>): Promise<Map<string, VideoState>> {
     const out = new Map<string, VideoState>();
     if (!ids.length) return out;
     const jobs = await this.db.renderJob.findMany({ where: { wishId: { in: ids } }, orderBy: { id: "desc" }, select: { wishId: true, status: true, kind: true } });
-    for (const j of jobs) if (!out.has(j.wishId)) out.set(j.wishId, j.kind === "status_video" && gone && (await gone(j.wishId)) ? "none" : (JOB_STATE[j.status] ?? "none"));
+    // A088: one read for every wish whose newest job is a status video
+    const newest = new Map<string, (typeof jobs)[number]>();
+    for (const j of jobs) if (!newest.has(j.wishId)) newest.set(j.wishId, j);
+    const videoIds = [...newest.values()].filter((j) => j.kind === "status_video").map((j) => j.wishId);
+    const refunded = gone && videoIds.length ? await gone(videoIds) : new Set<string>();
+    for (const j of newest.values()) out.set(j.wishId, refunded.has(j.wishId) ? "none" : (JOB_STATE[j.status] ?? "none"));
     return out;
   }
 }

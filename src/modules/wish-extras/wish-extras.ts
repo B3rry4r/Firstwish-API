@@ -30,3 +30,20 @@ export async function videoRefunded(db: Pick<Prisma.TransactionClient, "purchase
   const status = held ? ["sent"] : ["sent", "succeeded"];
   return !!(await db.purchaseGrant.findFirst({ where: { wishId: w.id, kind: "extra", sku: EXTRA_SKU.portraitVideo, ...live, payment: { refundByPayment: { some: { status: { in: status as never } } } } }, select: { id: true } }));
 }
+
+/** A088: `videoRefunded` for many wishes in one read (a list asks once, not once for each wish). Same rule, same answer for each wish. */
+export async function videosRefunded(db: Pick<Prisma.TransactionClient, "purchaseGrant">, book: EntitlementsRow, ws: { id: string; ticket: string | null; adds: unknown }[]): Promise<Set<string>> {
+  const out = new Set<string>();
+  const open = ws.filter((w) => !wishHas(book, { ticket: w.ticket, adds: [] }, "portraitVideo"));
+  if (!open.length) return out;
+  const grants = await db.purchaseGrant.findMany({
+    where: { wishId: { in: open.map((w) => w.id) }, kind: "extra", sku: EXTRA_SKU.portraitVideo, payment: { refundByPayment: { some: { status: { in: ["sent", "succeeded"] as never } } } } },
+    select: { wishId: true, revokedAt: true, refusedReason: true, payment: { select: { refundByPayment: { select: { status: true } } } } },
+  });
+  for (const w of open) {
+    const held = wishHas(book, w, "portraitVideo");
+    const status: string[] = held ? ["sent"] : ["sent", "succeeded"];
+    if (grants.some((g) => g.wishId === w.id && (!held || (g.revokedAt === null && g.refusedReason === null)) && g.payment.refundByPayment.some((r) => status.includes(String(r.status))))) out.add(w.id);
+  }
+  return out;
+}

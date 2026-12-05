@@ -741,3 +741,4 @@ Hand-back sw-j (B26-B30, web f998904): engine W149, W150, W151 (partly), W152 id
 Hand-back sw-k (B31-B34, T0, web 90a1a5e after one round: the font licence replaced by the upstream copy): FIXED W043, W068, W072, W139, W145, W148 (the typed 20 fallback only), W099, W146, W147; GONE W074, W041, W087, W107; OWNER rest of W148 (per-kind photo minimums typed in the web); W038 left (in Photos.tsx, a file another builder held). Accepted on the lead's diff read; merged into the web.
 Hand-back sw-l (B06+B13, 9becb2d): A117, A132, A133 FIXED; A134, A084, A074 GONE. Start: VERIFY-SWL (the render-probe limit may refuse a render worker).
 Verdict VERIFY-SWH: MERGE (W001, W086, W120 pass in a browser; GONE claims confirmed). Merged web. LOWs to the sweep.
+Verdict VERIFY-SWL: MERGE (one API read per render, so 120/min cannot refuse a render; reasons mask only undashed hex; a timeout gives the place back once). Merged API sw-l. LOW to the sweep.

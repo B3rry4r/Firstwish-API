@@ -140,3 +140,5 @@
 - ST7-L1 (low): transparent-fill outline numerals ("01") over a photo carry no halo (legibility.ts).
 - ST7-L2 (low): the PHOTOS selector counts a decorative element as a photo; the "tailored" Preview gives its opening tag words a halo (pixel-identical to base).
 - ST7-L3 (low): the resting styles card is a drawn Poster with no halo until pointed at; the 700 ms halo interval keeps running while idle.
+- SWH-L1 (low): the photo picker stops at the kind's most (15), not the ticket's (Moment 6): the ticket is picked after photos, so photos 7+ show "Over the limit for this ticket" later.
+- SWH-L2 (low, API): the upload fileName is not stored (no column), so the Vault lists "vault-<id>.png".

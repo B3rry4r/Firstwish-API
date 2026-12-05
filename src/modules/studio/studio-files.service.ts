@@ -11,6 +11,7 @@ import { ApprovedStyleDocuments, NEWEST_APPROVED } from "../styles/approved-docu
 import { fileIdsOf } from "./submission-checks";
 import { NOT_ACCEPTED, refusalsOf } from "../stored-files/refusal-words";
 import { isUuid, mediaKindOf, purposeOnWire } from "../stored-files/file-rules";
+import { PHOTO_NOT_SHOWN_CODE } from "../stored-files/photo-cleaner";
 import { type Reader, SignedUrlsService, type SizedRead } from "../stored-files/signed-urls.service";
 import { hiddenFromBuyer } from "../wishes/wish-shown";
 
@@ -38,10 +39,13 @@ export class StudioFilesService {
     let expiresAt: string | null = null;
     let variants: SizedRead[] | undefined;
     if (f.status === "ready" || (f.status === "screening" && reader.type === "owner")) {
-      const s = await this.signed.signedPhoto({ fileId: f.id }, reader, ttlSeconds);
-      url = s.read.url;
-      expiresAt = s.read.expiresAt;
-      variants = s.variants; // IM4
+      // A110: an old picture the server cannot open (the legacy-HEIC 404) has no address; it does not 404 the whole read
+      const s = await this.signed.signedPhoto({ fileId: f.id }, reader, ttlSeconds).catch((e: unknown) => { if (e instanceof AppError && e.code === PHOTO_NOT_SHOWN_CODE) return null; throw e; });
+      if (s) {
+        url = s.read.url;
+        expiresAt = s.read.expiresAt;
+        variants = s.variants; // IM4
+      }
     }
     return { fileId: f.id, purpose: purposeOnWire(f.purpose), kind: f.kind ?? mediaKindOf(f.contentType), contentType: f.contentType, bytes: Number(f.bytes), status: f.status, reason: f.status === "rejected" ? (reasons ?? (await refusalsOf(this.db, [f]))).get(f.id) ?? NOT_ACCEPTED : null, url, expiresAt, ...(variants ? { variants } : {}), createdAt: toWireInstant(f.createdAt) };
   }

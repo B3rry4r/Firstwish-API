@@ -48,6 +48,15 @@ describe("MK3: a pending, refused or erased photo never blocks the draft", () =>
     expect(r.status).toBe(422);
   });
 
+  it("A129: a photo already named as a photo is still checked when it is moved into another role (the skip is by file and role)", async () => {
+    const { u, id, files } = await draftWith(["pending"]);
+    const moved = await patch(u.auth, id, { content: { voices: { items: [{ name: "Ada", voiceId: files[0] }] } } });
+    expect(moved.status).toBe(422);
+    expect(moved.body.error.fields.content).toMatch(/Not your own confirmed file/);
+    const same = await patch(u.auth, id, { content: { story: { photos: [{ photoId: files[0] }] } } });
+    expect(same.status).toBe(200);
+  });
+
   it("the wish read is 200 with the good photos when a file is erased while the read runs (the signed-url record fails on the missing file)", async () => {
     const { u, id, files } = await draftWith(["ready", "ready"]);
     const real = db.signedUrl.create.bind(db.signedUrl);

@@ -80,10 +80,26 @@ export async function fillClipLengths(db: Pick<Db, "$queryRaw">, port: ClipLengt
        AND (f.id IN (SELECT t.id FROM upload_ticket t WHERE t."subjectId" = ${wishId} AND t.purpose = 'video-clip')
             OR f.id IN (SELECT w."fileId" FROM wish_file w WHERE w."wishId" = ${wishId}::uuid AND w.role::text = 'clip'))`;
   for (const r of rows) {
-    const ms = await readClipLength(port, { key: r.objectKey, contentType: r.contentType });
-    if (ms !== null) await db.$queryRaw`UPDATE stored_file SET "lengthMs" = ${ms}::int WHERE id = ${r.id}::uuid AND "lengthMs" IS NULL`;
+    if (unreadable.has(r.id)) continue; // A100: a file that has no length or no picture is not read again on every read
+    // A100: parallel readers of one old clip share one read of the file
+    let read = reading.get(r.id);
+    if (!read) {
+      read = readClipLength(port, { key: r.objectKey, contentType: r.contentType }).finally(() => reading.delete(r.id));
+      reading.set(r.id, read);
+    }
+    const ms = await read;
+    if (ms === null) {
+      if (unreadable.size >= UNREADABLE_LIMIT) unreadable.delete(unreadable.values().next().value as string);
+      unreadable.add(r.id);
+    } else await db.$queryRaw`UPDATE stored_file SET "lengthMs" = ${ms}::int WHERE id = ${r.id}::uuid AND "lengthMs" IS NULL`;
   }
 }
+
+const reading = new Map<string, Promise<number | null>>();
+const unreadable = new Set<string>();
+const UNREADABLE_LIMIT = 5000;
+/** For tests: forget what fillClipLengths remembers. */
+export const forgetClipReads = (): void => { reading.clear(); unreadable.clear(); };
 
 /**
  * The clips a wish holds: every clip file that arrived for it (uploaded, being screened or ready) by an upload made for this wish, and every clip file its

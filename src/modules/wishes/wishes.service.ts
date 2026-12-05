@@ -37,7 +37,7 @@ import { clipLimitsOf, clipRefusal, clipSlots, fillClipLengths, heldClipSkus, re
 import { ClipLengthPort } from "../../common/ports/clip-length.port";
 import { allowedLevel, firstStyleFor, heldAdds, REFUND_WORDS, levelRank, offeredForWish, styleTakingRefusal } from "./style-rule";
 import { PriceBookService } from "../price-book/price-book.service";
-import { videoRefunded } from "../wish-extras/wish-extras";
+import { videosRefunded } from "../wish-extras/wish-extras";
 import { VideoRenderer } from "../render-jobs/video-renderer";
 import { assessExtra, readWish, unsoldLines } from "../purchases/wish-rules";
 import { DEFAULT_KIND, DEFAULT_OCCASION, isBareStart, START_KEY } from "./wish-start";
@@ -232,7 +232,7 @@ export class WishesService {
     const links = await this.linksFor(rows.map((r) => r.id));
     const shown = rows.slice(0, limit).map((r) => r.id);
     const book = await this.entitlements.row();
-    const [pics, videos] = await Promise.all([this.pictures.forWishes(shown), this.pictures.videoStates(shown, (id) => videoRefunded(this.prisma, book, rows.find((r) => r.id === id) as Wish))]);
+    const [pics, videos] = await Promise.all([this.pictures.forWishes(shown), this.pictures.videoStates(shown, (ids) => videosRefunded(this.prisma, book, rows.filter((r) => ids.includes(r.id))))]);
     // the list carries `publish` as the detail does (where the owner's ask to be shown stands; null when none was made)
     const publishes = await this.showing.showing.publishStateOf(shown);
     const holds = await addsFor(this.prisma, book, rows.slice(0, limit)); // IL2: one query for the page
@@ -248,7 +248,7 @@ export class WishesService {
     const publish = (await this.showing.showing.publishStateOf([row.id])).get(row.id) ?? null;
     const pictures = (await this.pictures.forWishes([row.id])).get(row.id) ?? [];
     const book = await this.entitlements.row();
-    const video = (await this.pictures.videoStates([row.id], () => videoRefunded(this.prisma, book, row))).get(row.id) ?? "none";
+    const video = (await this.pictures.videoStates([row.id], (ids) => videosRefunded(this.prisma, book, ids.length ? [row] : []))).get(row.id) ?? "none";
     const styleLevel = allowedLevel(book, row.ticket, (await heldAdds(this.prisma, row.id, row.adds)).adds);
     const allowedStyles = await this.allowedStyles(styleLevel, row.kind, row.occasion);
     // ID1: the ticket payment of this wish that waits to be paid (which ticket, its reference, when it lapses), null when none waits

@@ -3,37 +3,50 @@
  * the Scene.tsx that maps a theme role to the set's variable, and the CSS rules that set `color` from that variable). Every role listed
  * draws small words (a kicker, a date, a caption, a small line: under 24 px) on the scene's ground, so it is judged at 4.5:1; `ink` also
  * draws the title (24 px and up), so where a scene has only its title it keeps 3:1. A role that only colours a fill, a line or a glow
- * (ground, ground2, a rule) draws no words and is not here. A set missing from this table is one whose roles could not be read from its
- * components: its inks are judged as before and nothing else is guessed.
+ * (ground, ground2, a rule) draws no words and is not here. Every set of the catalogue has a row (a spec checks it against prisma/seed-data/Template.json). banter, gele and marquee draw their words
+ * through the shared scroll scene and wish.css like golden, so they take golden's roles; a set whose words use only ink has `quiet: []`.
  */
-export interface SetWords { ink: boolean; quiet: ("muted" | "accent" | "soft")[] }
+export interface SetWords { ink: boolean; quiet: ("muted" | "accent" | "soft")[]; /** the set draws words on a second ground too (mixtape: paper and night), judged on both */ two?: true }
 export const SET_WORDS: Record<string, SetWords> = {
+  "aso-ebi": { ink: true, quiet: ["muted"] },
+  banter: { ink: true, quiet: ["muted", "accent", "soft"] },
   "before-and-after": { ink: false, quiet: ["muted", "accent"] },
   bloom: { ink: true, quiet: ["muted", "accent"] },
   "boarding-pass": { ink: true, quiet: ["muted", "accent", "soft"] },
+  "cap-toss": { ink: true, quiet: [] },
   cinema: { ink: true, quiet: ["muted", "accent", "soft"] },
   constellation: { ink: true, quiet: ["muted", "accent"] },
+  "contact-sheet": { ink: true, quiet: ["muted"] },
   "first-day": { ink: true, quiet: ["muted", "accent"] },
+  gallery: { ink: true, quiet: ["muted", "accent"] },
+  gele: { ink: true, quiet: ["muted", "accent", "soft"] },
   "gold-card": { ink: true, quiet: ["muted"] },
   golden: { ink: true, quiet: ["muted", "accent", "soft"] },
   grace: { ink: true, quiet: ["muted", "accent", "soft"] },
   "group-chat": { ink: true, quiet: ["muted"] },
+  "harvest-light": { ink: true, quiet: [] },
   "ink-and-wash": { ink: true, quiet: ["muted", "soft"] },
   invitation: { ink: true, quiet: ["muted", "accent"] },
   letter: { ink: true, quiet: ["muted", "accent", "soft"] },
   lookbook: { ink: true, quiet: ["muted", "accent"] },
   lullaby: { ink: true, quiet: ["muted", "accent"] },
+  marquee: { ink: true, quiet: ["muted", "accent", "soft"] },
   midnight: { ink: true, quiet: ["muted", "accent"] },
   milestone: { ink: false, quiet: ["muted"] },
-  mixtape: { ink: true, quiet: [] },
+  mixtape: { ink: true, quiet: ["muted", "accent"], two: true },
   mosaic: { ink: true, quiet: ["muted", "accent"] },
   noir: { ink: true, quiet: ["muted", "accent", "soft"] },
+  owambe: { ink: true, quiet: ["muted", "accent"] },
+  "pidgin-gist": { ink: true, quiet: [] },
   pinboard: { ink: true, quiet: ["muted", "accent"] },
   "polaroid-table": { ink: true, quiet: ["muted", "accent"] },
   quiet: { ink: true, quiet: ["muted", "accent"] },
+  reel: { ink: true, quiet: ["muted", "soft"] },
   runway: { ink: true, quiet: ["muted", "accent"] },
+  scrapbook: { ink: true, quiet: ["muted"] },
   screening: { ink: true, quiet: ["muted", "accent"] },
   showroom: { ink: true, quiet: ["muted"] },
+  status: { ink: true, quiet: [] },
   tailored: { ink: true, quiet: ["muted", "accent"] },
   "the-aisle": { ink: true, quiet: ["muted", "accent", "soft"] },
   "the-question": { ink: true, quiet: ["muted", "accent"] },

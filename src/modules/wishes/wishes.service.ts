@@ -502,10 +502,11 @@ export class WishesService {
   }
 
   /** A file the content names must be the caller's own and confirmed (uploaded, screening or ready), else 422. */
-  private async checkFiles(tx: Tx, accountId: string, biz: string | null, refs: { fileId: string }[], named: ReadonlySet<string> = new Set()): Promise<void> {
+  private async checkFiles(tx: Tx, accountId: string, biz: string | null, refs: { fileId: string; role?: string }[], named: ReadonlySet<string> = new Set()): Promise<void> {
     if (!refs.length) return;
     // MK3: a file the wish already names is not asked again: one that is still being sent, was refused or has gone must never block saving the rest of the draft
-    const ids = [...new Set(refs.map((r) => r.fileId))].filter((i) => !named.has(i));
+    // A129: the skip is keyed by file AND role, so a file named in one role (a photo) is still checked when it is moved into another (voice, cover, clip, opening sound)
+    const ids = [...new Set(refs.filter((r) => !named.has(`${r.fileId}:${r.role ?? ""}`)).map((r) => r.fileId))];
     if (!ids.length) return;
     const ok = await tx.storedFile.findMany({
       where: {
@@ -533,7 +534,7 @@ export class WishesService {
     const { refs } = readContent(content, await this.contentMax(tx));
     let named = new Set<string>();
     try {
-      named = new Set(readContent(cur.content ?? {}, Number.MAX_SAFE_INTEGER).refs.map((r) => r.fileId));
+      named = new Set(readContent(cur.content ?? {}, Number.MAX_SAFE_INTEGER).refs.map((r) => `${r.fileId}:${r.role}`));
     } catch {
       /* a stored document that no longer reads names nothing */
     }

@@ -16,3 +16,6 @@ ALTER TABLE "concierge_order_file" ADD CONSTRAINT "concierge_order_file_fileId_f
 
 -- AddForeignKey
 ALTER TABLE "concierge_order_file" ADD CONSTRAINT "concierge_order_file_orderId_fkey" FOREIGN KEY ("orderId") REFERENCES "concierge_order"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- DOWN (by hand; dropping the table loses the order links, and the stored files stay but are no longer tied to an order, so they are cleaned up only by the stored-file sweep):
+--   DROP TABLE "concierge_order_file";

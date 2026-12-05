@@ -743,3 +743,4 @@ Hand-back sw-l (B06+B13, 9becb2d): A117, A132, A133 FIXED; A134, A084, A074 GONE
 Verdict VERIFY-SWH: MERGE (W001, W086, W120 pass in a browser; GONE claims confirmed). Merged web. LOWs to the sweep.
 Verdict VERIFY-SWL: MERGE (one API read per render, so 120/min cannot refuse a render; reasons mask only undashed hex; a timeout gives the place back once). Merged API sw-l. LOW to the sweep.
 Verdict VERIFY-SWJ: FIX. MED W149 a grown 33-char two-word name clips each word 8-14 px past the frame at 390 (tooBig misses a clipped word); LOW W151 tailored Preview slots still counted as photos at 390. Round 1 sent to the sw-j builder.
+Hand-back sw-i (B14-B18, T0, 2530c74): FIXED A079 (SCREENING_API_KEY retired: unread; if set on Railway it is ignored), A080, A094 (value unchanged), A116, A128, A091, A102, A105, A113, A118; A124 partly; GONE A020, A057, A076; A038 not done (in studio). Accepted on the lead's diff read; merged API 4f70369. Start: m72 full API checks.

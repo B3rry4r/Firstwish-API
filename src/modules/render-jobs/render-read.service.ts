@@ -21,6 +21,8 @@ import { RenderTokens } from "./render-token";
 export const RENDER_FILE_MARGIN_SECONDS = 600;
 /** R6: reads a minute for one token (the page reads once; a few tries are allowed). */
 export const RENDER_READS_PER_MINUTE = 20;
+/** A117: the most token lookups one address makes in a minute, right or wrong, before the database is read. */
+export const RENDER_PROBES_PER_MINUTE = 120;
 
 interface WishRow {
   id: string;
@@ -67,6 +69,8 @@ export class RenderReadService {
   async read(token: string, address: string | null): Promise<RenderWish> {
     // R6: the worker's one read by a RIGHT token has its own bucket, keyed by the token's hash, so a flood of the public link from the same address cannot refuse it;
     // a wrong or malformed token is limited by address, in the public link's shared "read" bucket, as before
+    // A117: the address is limited before the database is asked whether the token is known, so a flood of guesses costs no more than this many reads
+    await this.limits.take("render-probe", this.limits.keyOf(address), RENDER_PROBES_PER_MINUTE, 60);
     if (await this.tokens.isKnown(token)) await this.limits.take("render-read", this.limits.keyOf("render-token", this.tokens.hashOf(token)), RENDER_READS_PER_MINUTE, 60);
     else await this.limits.take("read", this.limits.keyOf(address), READS_PER_MINUTE, 60);
     const job = await this.tokens.consume(token);

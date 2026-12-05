@@ -1,5 +1,6 @@
 import type { Problem } from "./ai-call";
 import { isObj, obj, type Obj } from "./studio-doc";
+import { HOUSE_DEFAULTS, SET_WORDS } from "./studio-set-words";
 
 /**
  * ST5: after any answer, every text on a scene it touches keeps a contrast of at least 3 to 1 with that scene's ground. A "darker"
@@ -47,6 +48,8 @@ interface Text {
   colour: string | undefined;
   /** The ratio it must reach: set for a text on a photo scene's ground, else the plain minimum. */
   need?: number;
+  /** ST8: the ground it sits on when that is not the scene's first ground. */
+  ground?: string;
 }
 
 const num = (v: unknown, d: number): number => (typeof v === "number" && Number.isFinite(v) ? v : d);
@@ -60,6 +63,9 @@ function photoBoxes(added: Obj[], board: string): { l: number; r: number; t: num
   });
 }
 
+/** ST8: the scene set the answer or the style is on (a draft names it in `base`). */
+const baseOf = (v: Obj, ctx: ContrastContext): string => (typeof v.base === "string" ? v.base.trim() : typeof ctx.doc?.base === "string" ? ctx.doc.base.trim() : "");
+
 /** The scenes an answer touches: the ones it names in `scenes` and in its ops, the request's scene, and every scene the style has when the theme changes. */
 function touched(v: Obj, ctx: ContrastContext): string[] {
   const out = new Set<string>(Object.keys(obj(v.scenes)));
@@ -68,6 +74,8 @@ function touched(v: Obj, ctx: ContrastContext): string[] {
   if (typeof asked === "string" && asked) out.add(asked);
   if (isObj(v.theme) || (Array.isArray(v.ops) && v.ops.some((o) => isObj(o) && o.op === "look" && o.scene === undefined))) for (const k of Object.keys(obj(ctx.doc?.scenes))) out.add(k);
   out.delete("*");
+  // ST8: a draft that sets a theme on a set with known words, naming no scene, still has its cover to judge
+  if (!out.size && isObj(v.theme) && SET_WORDS[baseOf(v, ctx)]) out.add("cover");
   return [...out].slice(0, 60);
 }
 
@@ -79,6 +87,8 @@ export function contrastProblems(v: Obj, ctx: ContrastContext): Problem[] {
   const base: Record<string, string> = { ...colours(ctx.target?.look), ...colours(doc.theme), ...colours(v.theme) };
   for (const o of ops) if (o.op === "look" && o.scene === undefined) Object.assign(base, colours(o.theme));
   const problems: Problem[] = [];
+  const words = SET_WORDS[baseOf(v, ctx)];
+  const house = HOUSE_DEFAULTS[baseOf(v, ctx)];
   for (const scene of touched(v, ctx)) {
     const was = obj(obj(doc.scenes)[scene]);
     const now = obj(obj(v.scenes)[scene]);
@@ -97,7 +107,8 @@ export function contrastProblems(v: Obj, ctx: ContrastContext): Problem[] {
       texts.push({ path: `scenes.${scene}.added[${i}]`, colour: c });
     });
     // the scene's own set layers: a photo or picture layer the request lists for the asked scene has no box here, so the scene is unknown, not a problem
-    const own = scene === ctx.target?.scene && Array.isArray(ctx.target?.layers) && ctx.target.layers.some((l) => isObj(l) && l.added !== true && (l.kind === "photo" || l.kind === "picture"));
+    // ST8: a set whose words are known sits them on the ground, so its own photo does not exempt the scene
+    const own = !words?.quiet.length && scene === ctx.target?.scene && Array.isArray(ctx.target?.layers) && ctx.target.layers.some((l) => isObj(l) && l.added !== true && (l.kind === "photo" || l.kind === "picture"));
     if (own) continue;
     // ST7: a photo the creator added: text whose box sits on the photo is left out; text on the ground is judged (3:1 at 24 px and up, 4.5:1 below)
     const lay = isObj(now.layout) ? now.layout : isObj(was.layout) ? was.layout : {};
@@ -113,21 +124,34 @@ export function contrastProblems(v: Obj, ctx: ContrastContext): Problem[] {
       // the set's own words have no box here: the scene's inks are judged on the ground (as before a photo was added), at 3 when the request says the scene has only its title, else 4.5
       const layers = scene === ctx.target?.scene && Array.isArray(ctx.target?.layers) ? ctx.target.layers.filter(isObj) : [];
       const small = !layers.length || layers.some((l) => l.added !== true && l.title !== true && l.kind === "words");
-      const inks: Text[] = [{ path: `scenes.${scene}.ink`, colour: look.ink, need: small ? MIN_SMALL : MIN_CONTRAST }];
+      const inks: Text[] = [{ path: `scenes.${scene}.ink`, colour: look.ink, need: small || words?.quiet.length ? MIN_SMALL : MIN_CONTRAST }];
       // the quiet inks (kicker, date, small lines) are small words on the ground: 4.5 to 1, in a change and in a draft
-      if (small) for (const k of ["accent", "muted"]) inks.push({ path: `scenes.${scene}.${k}`, colour: look[k], need: MIN_SMALL });
+      if (words) for (const k of words.quiet) inks.push({ path: `scenes.${scene}.${k}`, colour: look[k], need: MIN_SMALL });
+      else if (small) for (const k of ["accent", "muted"]) inks.push({ path: `scenes.${scene}.${k}`, colour: look[k], need: MIN_SMALL });
       // a photo that covers the whole scene leaves no ground for the set's own words to sit on
       const whole = boxes.some((b) => b.l <= 5 && b.r >= 95 && b.t <= 5 && b.b >= 95);
       texts.length = 0;
       texts.push(...(whole ? [] : inks), ...judged);
     }
+    // ST8: no photo, or the set's own photo: the set's own words (each role it draws words in) sit on the ground, small ones at 4.5
+    if (words && !boxes.length) {
+      if (words.quiet.length && texts[0]?.path === `scenes.${scene}.ink`) texts[0].need = MIN_SMALL;
+      for (const k of words.quiet) texts.push({ path: `scenes.${scene}.${k}`, colour: look[k], need: MIN_SMALL });
+    }
+    // ST8: a set with two grounds (mixtape: paper and night) draws the same words on both, so each is judged on the second ground too
+    const ground2 = words?.two ? hexOf(look.ground2) ?? ground : undefined;
+    if (ground2 && ground2 !== ground) for (const t of [...texts]) if (/\.(ink|muted|accent|soft)$/.test(t.path)) texts.push({ ...t, ground: ground2 });
     for (const t of texts) {
       if (!t.colour) continue;
-      const r = contrastRatio(t.colour, ground);
+      // a house set's own default pair is the house's to keep
+      const g = t.ground ?? ground;
+      const role = t.path.split(".")[2];
+      if (house && house.ground === g && house[role as "ink"] === t.colour && /^(ink|muted|accent|soft)$/.test(role)) continue;
+      const r = contrastRatio(t.colour, g);
       const tenths = Math.round(r * 10);
       const shown = `${Math.floor(tenths / 10)}.${tenths % 10}`;
       const need = t.need ?? MIN_CONTRAST;
-      if (r < need) problems.push({ code: `${t.path} contrast under ${need}:1`, hint: `${t.path} would be ${t.colour} on the ground ${ground}, a contrast of ${shown} to 1; text on the ground of a scene must keep at least ${need} to 1 with it (3 for text 24 px and up, 4.5 below; text on the photo itself is not counted). Change the ink (or the text's colour) and the ground together so one is light and the other dark, or move the text onto the photo.` });
+      if (r < need) problems.push({ code: `${t.path} contrast under ${need}:1`, hint: `${t.path} would be ${t.colour} on the ground ${g}, a contrast of ${shown} to 1; text on the ground of a scene must keep at least ${need} to 1 with it (3 for text 24 px and up, 4.5 below; text on the photo itself is not counted). Change that colour (the scene's ink, quiet words, accent or soft colour, or the text's own) and the ground together so one is light and the other dark, or move the text onto the photo.` });
     }
   }
   return problems;

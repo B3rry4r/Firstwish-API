@@ -186,3 +186,4 @@
 | ST5-L1 | low | studio-contrast.ts:~82 | a whole draft has no target layers: a set's own photo scene is judged on its hex ground (a wrong refusal is possible; the retry then refund covers it) | open |
 | PB1-L1 | low | scripts/seed.mjs passPriceOw5 | a Pass checkout opened before the deploy settles at 20,000 (the price shown when it opened); a new one is 21,000 | open |
 | ST6-L2 | low | (live look) | the sample line 'Happy birthday, Sis.' reads dark on a darkened cover (set text colour; check after the live test) | open |
+- SWA-L1 (low): a style by another creator whose templateCreatorId is the erased creator keeps that id (studio-erasure.ts:47); SWA-L2 (low): no spec for restore-keeps-job (A121) nor other-creator/template untouched (A035). r3-render-token case 4 flakes under load (410 vs 404), passes alone.

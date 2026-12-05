@@ -10,8 +10,7 @@
       "outbound"
     ],
     "envVars": [
-      "SCREENING_PROVIDER",
-      "SCREENING_API_KEY"
+      "SCREENING_PROVIDER"
     ],
     "sandbox": true,
     "testStandIn": "tests bind the port to an in-memory stand-in; no live call is made from any test or agent run"

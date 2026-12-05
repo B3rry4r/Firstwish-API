@@ -191,14 +191,6 @@
       "refusesStartInProduction": "yes"
     },
     {
-      "name": "SCREENING_API_KEY",
-      "introducedBy": "upload-screening",
-      "purpose": "screening provider auth",
-      "secret": true,
-      "refusesStartInProduction": "no",
-      "readBySource": false
-    },
-    {
       "name": "ANTHROPIC_API_KEY",
       "introducedBy": "ai-writing",
       "purpose": "Anthropic API (owner key)",

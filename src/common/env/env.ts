@@ -50,7 +50,6 @@ export interface Env {
   SPACES_SECRET_ACCESS_KEY?: string;
   SPACES_BUCKET?: string;
   SCREENING_PROVIDER?: "basic";
-  SCREENING_API_KEY?: string;
   ANTHROPIC_API_KEY?: string;
   ANTHROPIC_MODEL?: string;
   RENDER_CONCURRENCY: number;

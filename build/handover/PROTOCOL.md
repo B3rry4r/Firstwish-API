@@ -3,6 +3,17 @@
 More than one Claude chat works on Firstwish, on different accounts, at different times. They never talk to each
 other directly. The REPO is the only shared memory. A chat that does not write it down has not done it.
 
+## 0. How the owner works (owner's rule, 5 Dec 2026: read first)
+
+The owner works on and off. They come back to check progress and test; they do NOT scroll back through the chat.
+1. Every open item that needs the owner (a decision, a question, a feature to pick, a test only they can run, a
+   leftover account) goes on ONE status page: the artifact https://claude.ai/artifact/Snnx1819iKQG8ViUb5enmw
+   (source: build/handover/status-page.html; republish to the same URL, never a new one). Its top section is
+   "Needs you": numbered, plain words, one line each, with a suggested answer.
+2. Update that page whenever an item opens or closes, before telling the owner. Chat replies point to it.
+3. End every update with a short "This is what you need to settle" list (the numbers from "Needs you").
+   Never leave a decision only in chat text.
+
 ## 1. At the start of every chat (before spending anything)
 
 1. Attach BOTH repos: `B3rry4r/Firstwish-API` (server) and `B3rry4r/Firstwish-web` (web).

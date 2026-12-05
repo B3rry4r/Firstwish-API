@@ -1,0 +1,176 @@
+<title>Firstwish: where things stand</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Space+Grotesk:wght@500;700&display=swap">
+<style>
+/* One column, plain list of what was found and what was fixed. */
+:root{--bg:#f7f6fb;--card:#ffffff;--fg:#1d1a2b;--muted:#625d78;--line:#e3e0ee;--accent:#5b3fd1;--ok:#13794a;--wait:#a15c00;--bad:#b3261e;
+--head:"Space Grotesk",system-ui,sans-serif;--body:"Inter",system-ui,sans-serif}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#14121d;--card:#1d1a29;--fg:#eceaf5;--muted:#a29dba;--line:#2f2b40;--accent:#a893ff;--ok:#5fd49a;--wait:#f0b45a;--bad:#ff8a80;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#14121d;--card:#1d1a29;--fg:#eceaf5;--muted:#a29dba;--line:#2f2b40;--accent:#a893ff;--ok:#5fd49a;--wait:#f0b45a;--bad:#ff8a80;color-scheme:dark}
+body{background:var(--bg);color:var(--fg);font-family:var(--body);font-size:15px;line-height:1.55}
+main{max-width:720px;margin:0 auto;padding-block:32px 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:grid;gap:20px}
+h1{font-family:var(--head);font-size:28px;margin:0;text-wrap:balance}
+h2{font-family:var(--head);font-size:18px;margin:0 0 8px}
+.sub{color:var(--muted);margin:4px 0 0}
+section{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px 20px}
+ul{margin:0;padding-left:20px;display:grid;gap:8px}
+.pill{display:inline-block;font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;padding:2px 8px;border-radius:999px;border:1px solid currentColor}
+.wait{color:var(--wait)}.ok{color:var(--ok)}.bad{color:var(--bad)}
+.steps{list-style:none;padding:0}
+.steps li{display:flex;gap:10px;align-items:baseline}
+.steps li span:first-child{min-width:88px}
+.muted{color:var(--muted)}
+.shots{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;margin-top:14px}
+figure{margin:0;display:grid;gap:6px}
+figure img{width:100%;max-width:300px;border:1px solid var(--line);border-radius:8px}
+figcaption{font-size:13px;color:var(--muted)}
+.needs{border:2px solid var(--wait)}
+.ask{margin:10px 0 0;padding-left:24px;display:grid;gap:10px}
+.ask em{color:var(--muted);font-style:normal;display:block;font-size:14px}
+</style>
+<main>
+  <header>
+    <h1>Firstwish: where things stand</h1>
+    <p class="sub">Updated 5 Dec 2026. Start with "Needs you". Everything else below is history.</p>
+  </header>
+
+  <section class="needs">
+    <h2>Needs you <span class="pill wait">17 answers</span></h2>
+    <p class="muted">Nothing is blocked. Reply with the number and your answer, for example "1 yes, 5 every ticket". My suggestion is after each one.</p>
+    <ol class="ask">
+      <li><b>Golden style:</b> its built-in gold text is only just readable. Darken it a little? <em>Suggest: yes.</em></li>
+      <li><b>Real AI tries:</b> all 10 are used. Allow up to 10 more for future live checks? I still tell you before each one. <em>Suggest: yes.</em></li>
+      <li><b>Test accounts:</b> 4 test creators made from your Gmail (+fwtest to +fwtest4) hold leftover credits; one has an unsent "Mum" wish draft. Keep them for future tests, or delete? <em>Suggest: keep.</em></li>
+      <li><b>Receipt emails:</b> send an email receipt after every payment? Today none is sent. <em>Suggest: yes.</em></li>
+      <li><b>Reactions:</b> the site lets every ticket get reactions; your product document says Keepsake and above only. Which? <em>Suggest: every ticket.</em></li>
+      <li><b>Friends' voice notes:</b> on a group wish, may a friend add a voice note through the gather link (today: words and photos only)? <em>Suggest: yes, one per friend.</em></li>
+      <li><b>Creator styles:</b> may a reviewer refuse a style outright, not only approve or send back? <em>Suggest: yes, with a reason shown to the creator.</em></li>
+      <li><b>Vault storage:</b> a business slightly over its storage pays a whole &#8358;3,000 block (even for a tiny amount). Keep that, or let small overages go free? <em>Suggest: free up to a small margin.</em></li>
+      <li><b>Take-downs:</b> when staff take a wish down, hide it at once or within 24 hours? <em>Suggest: at once.</em></li>
+      <li><b>Concierge:</b> limit how many unpaid Concierge requests one account can have open? <em>Suggest: yes, 3.</em></li>
+      <li><b>Photo minimums:</b> the minimum photos for each kind of wish are written into the website, not the server. Move them to the server so you can change them from the dashboard? <em>Suggest: yes, later.</em></li>
+      <li><b>Wish limits:</b> may I add each wish's photo and video limits to what the server sends (one change to the agreed list of fields)? <em>Suggest: yes.</em></li>
+      <li><b>Input boxes:</b> make their borders slightly darker so they're easier to see? <em>Suggest: yes.</em></li>
+      <li><b>Wedding save-the-date:</b> add a written note section? <em>Suggest: yes.</em></li>
+      <li><b>Light mode, wish page:</b> when the receiver's phone is in light mode, keep the wish page dark (it's the show) or follow the phone? <em>Suggest: keep dark.</em></li>
+      <li><b>Light mode, app frame:</b> follow the phone's light mode? <em>Suggest: yes.</em></li>
+      <li><b>Light mode, link pages:</b> should the gather link and wish link pages follow the phone? <em>Suggest: yes.</em></li>
+    </ol>
+  </section>
+
+  <section>
+    <h2>New features you could add <span class="pill wait">pick any</span></h2>
+    <p class="muted">Found during the clean-up. Not bugs, so I left them. Say which groups you want.</p>
+    <ul>
+      <li><b>A. Concierge (most important):</b> the buyer can't send photos and a voice note with their order, though Concierge is sold. Also: the maker making the wish in the buyer's name, and the order showing its payment.</li>
+      <li><b>B. Photographers' reveal:</b> the client marks favourites, downloads the finals, the photographer picks which files to reveal and renames shoots and files.</li>
+      <li><b>C. Business teams:</b> team logins can use the business screens; the owner can cancel a pending plan payment; two open tabs can't both pay; the people import says which rows failed.</li>
+      <li><b>D. Friends and receivers:</b> keep or wake a wish from its link; one entry per friend on a gather link; the owner can turn a gather link back on; the voices chapter plays voices, not only text.</li>
+      <li><b>E. Staff tools:</b> search on Support and Concierge, clearer roles per action, a refund opens its payment.</li>
+      <li><b>F. Behind the scenes:</b> clean up uploads never used, a stopped video worker releases its job at once, the owner sees why a video failed.</li>
+    </ul>
+    <p class="muted">Suggest: A first.</p>
+  </section>
+
+  <section>
+    <h2>Only you can test <span class="pill wait">when you can</span></h2>
+    <ul>
+      <li>A refund and a creator payout with real Paystack (test mode). Payments work (you checked); refunds and payouts have only run against stand-ins.</li>
+      <li>An emailed receipt after a real payment (needs answer 4 first).</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>Admin dashboard</h2>
+    <p>firstwish.moxnafrica.com/admin/sign-in. Sign in with your main Gmail and the emailed code; you are the owner. Add staff on the Team page.</p>
+  </section>
+
+  <section>
+    <h2>What you asked</h2>
+    <ul>
+      <li>"Say it", "Type it" and "Write it for me" are confusing, and the layout looks unbalanced.</li>
+      <li>Check if "Write it for me" really uses AI.</li>
+      <li>Find any other bugs in making a wish and fix them all.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>Where we are</h2>
+    <ul class="steps">
+      <li><span class="pill ok">Live</span><span>All make-a-wish fixes below are live on firstwish.moxnafrica.com (4 Dec). Each passed a separate check and the full test runs.</span></li>
+      <li><span class="pill ok">Live</span><span>Creator side: all 4 fixes are live (4 Dec): the AI, credits, the start screen, text and background editing. Each passed a separate check, and the full tests passed (1,863 server tests).</span></li>
+      <li><span class="pill ok">Works</span><span>Live test: "Help me write it" (make a wish) works on the real AI. It answered in 4 seconds, in the person's own words.</span></li>
+      <li><span class="pill ok">Works</span><span>Live test: the creator AI now works on the real AI. A style draft opened in about 8 seconds and plays in Preview. "Make the cover darker" changed only the cover. The "you already have a draft" notice and Delete work. The first failure was fixed: the newest AI model refused one setting we sent, we stopped waiting after 20 seconds, and the answer was capped too short. A new test now checks the real request.</span></li>
+      <li><span class="pill ok">Live</span><span>How the AI's style looks (tested live): the cover is gold now; "darker cover, bigger title" grows the real title and every word stays readable; the styles card shows a picture; the opening is clean.</span></li>
+      <li><span class="pill ok">Live</span><span>Tested live: a birthday brief now gets a birthday set with birthday words, and the cover photo shows on the big canvas on phone and desktop. A bigger title stays on one line.</span></li>
+      <li><span class="pill ok">Live</span><span>Words on photo covers stay readable. Words over the photo get a soft shadow, including the style's own name, greeting and date. If the AI picks pale words for the plain background, it is sent back to fix them, with a stricter check for small lines. The styles card shows the style's changed cover. Checked twice by a separate checker; all 1,905 tests pass.</span></li>
+      <li><span class="pill ok">Live</span><span>The last real AI try (10 of 10) confirmed it, and caught a pale gold "HAPPY BIRTHDAY" line. Every line of text in all 43 styles is now checked, so the AI is sent back to fix pale text. One note: the built-in Golden style's own gold accent is only just readable; say if you want it darker.</span></li>
+      <li><span class="pill ok">Live</span><span>Small clean-ups: 117 listed fixes worked in 12 batches (many were already fixed and are now proven by a test). Money and data-deletion batches each had a separate checker. All 1,932 server tests and every website check pass. Left for later: 53 new features, 13 questions for you, and a few items that need the real payment or storage services.</span></li>
+      <li><span class="pill ok">Live</span><span>From your tester: the Pass is now ₦21,000 (a true 40% off, your choice; people who already paid keep their price). Photo counts on /make and the pricing cards come from the real limits (6, 15, 15, 20; at most 20). Footer says "Made in Port Harcourt". A new check stops any sale price from disagreeing with its "% off" badge. Pro Starter and the Pro pack keep their round prices (your choice).</span></li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>What we found</h2>
+    <p><strong>Is the AI real? Yes.</strong> "Write it for me" sends your words to the server, and the server asks Claude to turn them into a letter. The live AI key works. Fixed text only appears in our offline test setup, never on the live site.</p>
+    <p><strong>Why it felt fake and confusing:</strong> the screen asked for your words in three places that don't talk to each other.</p>
+    <ul>
+      <li><span class="pill bad">High</span> "Say it" records a voice note that plays in the wish. It is never turned into words and never goes to the AI. The big box is the letter. "Write it for me" opens a <em>second</em> box with its own microphone.</li>
+      <li><span class="pill bad">High</span> "Use this" wipes out what you typed and puts the AI text in its place. It doesn't ask first and there's no undo.</li>
+      <li><span class="pill wait">Medium</span> On a phone, "Write it for me" is hidden behind the Continue button. On a computer it is a small link that's easy to miss.</li>
+      <li><span class="pill wait">Medium</span> "Put them in order for me" (photos) fails with an error when no photo has a caption. It only reads captions, not the photos.</li>
+      <li><span class="pill wait">Medium</span> The ticket shows the opening time in your phone's time zone, not the one you picked (11 pm Sunday instead of midnight Monday).</li>
+      <li><span class="pill wait">Medium</span> Adding 8 photos at once left 2 stuck. After that the draft would not save.</li>
+      <li><span class="pill">Low</span> On a computer, the form is squeezed to the left, plus small spacing and label faults.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>What we changed (make a wish)</h2>
+    <ul>
+      <li><strong>One place for your words:</strong> the "Your letter" box comes first.</li>
+      <li><strong>"Help me write it"</strong> sits right under the box. Type or speak your thoughts and the AI writes a draft. When you use it, it asks "Replace what you wrote" or "Add it after", and you can undo.</li>
+      <li><strong>Voice note</strong> moves below and says what it is: your own voice, played inside the wish, not turned into text.</li>
+      <li>Photo ordering is renamed "Order by my captions" and only turns on once you've written captions.</li>
+      <li>The ticket uses the time zone you picked.</li>
+      <li>A photo that fails to upload no longer blocks the draft. You can retry or remove it.</li>
+      <li>The staff Providers page will show that the AI actually writes, not just that the key is valid.</li>
+    </ul>
+    <p class="muted">Status: live.</p>
+    <div class="shots">
+      <figure><img src="before.jpg" alt="Before: a voice note, a letter box, and a second box for Write it for me"><figcaption>Before: three places for your words</figcaption></figure>
+      <figure><img src="after.jpg" alt="After: Your letter box, Help me write it button, then the optional voice note"><figcaption>After (phone): your letter, then help, then the voice note</figcaption></figure>
+    </div>
+  </section>
+
+  <section>
+    <h2>Creator side: what we found</h2>
+    <ul>
+      <li><span class="pill bad">High</span> <strong>The AI helper fails.</strong> Our server log shows 5 failed tries on 3 Dec. The AI is never told what a Firstwish style is. Of 5 normal answers we tested, 4 were refused (credits back), or spent credits and made nothing. Even a good answer only picked an existing look and tinted it. The reason for each failure was never recorded.</li>
+      <li><span class="pill bad">High</span> <strong>3 free credits, but a draft costs 4.</strong> The free credits were useless.</li>
+      <li><span class="pill bad">High</span> <strong>"Can't start fresh."</strong> The free plan allows one draft style. Once you have one, every "start" button fails with an error that is cut off on a phone. Nothing tells you that you already have a draft or how to delete it. Worse: the AI start took your 4 credits <em>before</em> saying no.</li>
+      <li><span class="pill wait">Medium</span> <strong>Editing text on a template.</strong> A template's words come from each person's wish, so the Text panel only changes the look of the text. Nothing explains this. The "Your own words" button does nothing. Text you add yourself can only be edited by double-clicking, with no hint.</li>
+      <li><span class="pill wait">Medium</span> <strong>Changing a background.</strong> It's hidden under Layers. On a scene covered by a photo, the change happens behind the photo, so it looks like nothing happened.</li>
+      <li><span class="pill wait">Medium</span> <strong>The describe box</strong> is one short line with no guidance on what to write, and doesn't say what the AI makes.</li>
+      <li><span class="pill ok">Works</span> Text size and colour, look presets, theme colour and scene gradients all save and survive a reload.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>Creator side: what we changed</h2>
+    <ul>
+      <li><strong>The AI makes a real Firstwish style.</strong> It gets a full description of our style format: every scene set, its scenes, colours and layouts, all taken from the code so it never goes out of date. It must answer in that exact format. If an answer is still wrong, it tries once more before giving credits back. Every failure is recorded with its reason.</li>
+      <li><strong>The AI's whole design is used</strong>, not just a colour tint.</li>
+      <li><strong>Credits:</strong> new creators get 6 (your choice). Creators who got only 3 and never bought anything get +3 once.</li>
+      <li><strong>No credits lost:</strong> the draft limit is checked before any credit is taken.</li>
+      <li><strong>Start fresh:</strong> if you already have a draft, the start screen says so up front, with "Open my draft" and "Delete it and start again".</li>
+      <li><strong>The describe box</strong> becomes a proper brief. It tells you what to include (who it's for, the occasion, mood, colours, pace, any must-have moment), gives two full examples, and says what the AI will make.</li>
+      <li><strong>Text:</strong> the panel says where a template's words come from. Added text gets a clear "Edit text" button.</li>
+      <li><strong>Background:</strong> a plain "Background" control in each scene's panel. If a photo covers it, it says so and takes you to the photo.</li>
+      <li>After it's live, we run real AI requests on the live site from a test account (with your OK) to prove it works.</li>
+    </ul>
+    <p class="muted">Status: live, except the AI style draft (being fixed after the live test, see above).</p>
+    <h2 style="margin-top:14px">Why our tests missed it</h2>
+    <p>Every test ran the AI on a stand-in that always answers in the right format. Nothing ever sent a real request to the AI on the creator side. From now on, every AI feature gets one real check before we call it done.</p>
+  </section>
+</main>

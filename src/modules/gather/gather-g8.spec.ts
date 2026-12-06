@@ -226,6 +226,19 @@ describe("G8 the gather link, Acts I to III", () => {
     expect((await t.http().post(`/v1/wishes/${w.id}/gather/nudge`).set(w.auth).send({ friends: [{ name: "Late", email: mail() }] })).status).toBe(409);
   });
 
+  it("5b. many nudges at the same moment to one new address send exactly one mail, and keep one friend row", async () => {
+    for (const count of [2, 10, 10, 10]) {
+      const w = await setup("draft");
+      const who = mail();
+      const rs = await Promise.all(Array.from({ length: count }, () => t.http().post(`/v1/wishes/${w.id}/gather/nudge`).set(w.auth).send({ friends: [{ name: "Fresh Friend", email: who }] })));
+      expect(rs.map((x) => x.status)).toEqual(Array(count).fill(200));
+      expect(rs.reduce((a, x) => a + (x.body.sent as number), 0)).toBe(1);
+      await send("gather-nudge:");
+      expect(t.email.sent.filter((e) => e.to === who)).toHaveLength(1);
+      expect(await db.wishGatherFriend.count({ where: { wishId: w.id, email: who } })).toBe(1);
+    }
+  });
+
   it("6. a friend leaves an email; the receiver's first opening sends each one mail, once; a second opening, or a repeat, sends none", async () => {
     const w = await setup("sealed");
     const a = mail(), b = mail();

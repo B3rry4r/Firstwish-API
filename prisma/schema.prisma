@@ -1866,6 +1866,8 @@ model WishGatherFriend {
   createdAt   DateTime @default(now()) @db.Timestamptz(3)
   wish        Wish     @relation("WishGatherFriend_wishId", fields: [wishId], references: [id], onDelete: Cascade, onUpdate: Cascade)
 
+  @@unique([wishId, email])
+  @@unique([wishId, phone])
   @@index([wishId, id])
   @@map("wish_gather_friend")
 }

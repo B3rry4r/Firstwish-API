@@ -2069,6 +2069,8 @@ export interface Wish {
         reason: string | null;
         decidedAt: string | null;
         listed: boolean;
+        /** G1: the receiver took the wish off Now showing from the link in their email */
+        receiverRefused?: boolean;
     } | null;
     reaction?: string | null;
     reason: string;

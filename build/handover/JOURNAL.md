@@ -759,3 +759,4 @@ Owner (6 Dec): answered: OW7, OW8 (recorded). New from the owner's QA: (1) Studi
 - 6 Dec: V-QB2 round 1 MERGE (web 2be64b4, api a1b4e81); LOW: content.listed visible on public read (harmless flag). G1 round 1 fix running (refusal marker, sender told + appeal, staff restore).
 - 6 Dec: m73/wm-73 green after merge fix (int4 II2 invite expectation). V-QB1 MERGE. Merged qb1 (web), qb2, qf2 (both): API 93e3d07, web 14857bc; checks m74/wm-74 running. Start QF1, QF3, QF4 on those heads. G1 round-2 verify running.
 - 6 Dec: V-G1 round 2 MERGE (api ac351a2, web 27aa091); merge after m74. Test accounts 4 and 5 deletion running.
+- 6 Dec: m74 API test 2 fails (int1-rulings U2/V5 hard-coded 5 codes; QF2 made it 10): lead merge fix fa85270 (tests read constants), 34/34 pass. Web wm-74 green. Merged g1 (api d4d2263, web d1236fa); checks m75/wm-75 running; then deploy. Test accounts 4 and 5 deleted (all test accounts gone). QF3 back (web 3348761, api 3ae629f); V-QF3 running.

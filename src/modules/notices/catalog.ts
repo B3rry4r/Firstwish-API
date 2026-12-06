@@ -93,7 +93,7 @@ export const isTemplateKey = (k: unknown): k is TemplateKey => typeof k === "str
 
 /** The sign-in code's wording when no row exists yet (a database before its seed): a missing wording must never lock everyone out. Same words as the seed. */
 export const CODE_WORDING_FALLBACK = {
-  subject: "Your Firstwish code: {code}",
+  subject: "Firstwish sign-in code: {code}",
   body: "Your code is {code}. It works for 10 minutes. If you did not ask for it, you can leave this email.\n\nFirstwish",
 } as const;
 

@@ -153,7 +153,7 @@ export class StaffAuthService {
   private queue(to: string, issued: { id: string; code: string }, template: "code" | "invite" = "code"): void {
     const job: Promise<void> = new Promise<void>((resolve) => setImmediate(resolve))
       .then(async () => {
-        const sent = await this.notices.send(undefined, { template, toEmail: to, data: { code: issued.code }, key: `staff-${template === "invite" ? "invite" : "code"}:${issued.id}` });
+        const sent = await this.notices.send(undefined, { template, toEmail: to, data: { code: issued.code, audience: "team" }, key: `staff-${template === "invite" ? "invite" : "code"}:${issued.id}` });
         await this.notices.deliverNow(sent.deliveryId);
       })
       .then(

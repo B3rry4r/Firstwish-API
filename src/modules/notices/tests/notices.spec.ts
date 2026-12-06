@@ -230,7 +230,9 @@ describe("notices (contract)", () => {
       if (r.status !== "queued") throw new Error("not queued");
       await notices.deliverNow(r.deliveryId);
       const sent = t.email.lastTo(to)!;
-      expect(sent.subject).toBe("Your Firstwish code: 482913");
+      expect(sent.subject).toBe("Firstwish sign-in code: 482913");
+      expect(sent.text).toContain(`for ${to}`);
+      expect(sent.text).toContain("opens the Firstwish app");
       const d = await row(r.deliveryId);
       expect(d.status).toBe("delivered");
       expect(JSON.stringify(d.vars)).not.toContain("482913");

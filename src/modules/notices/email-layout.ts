@@ -1,4 +1,5 @@
 import { TEMPLATES, type TemplateKey } from "./catalog";
+import { codeHtml, isCodeKey } from "./code-email";
 
 /**
  * ME1: the HTML part of every email. One shared layout around the staff-edited wording (the wording and subjects stay the catalog's and the
@@ -216,6 +217,8 @@ function detailsBlock(rows: [string, string][], total: [string, string] | null =
 
 /** The whole HTML document for one message. */
 export function renderEmailHtml(input: EmailLayoutInput): string {
+  // MAIL1: a code email is plain (see code-email.ts), never the branded layout.
+  if (isCodeKey(input.template)) return codeHtml(input.text, typeof input.data.code === "string" || typeof input.data.code === "number" ? String(input.data.code) : "");
   const spec = TEMPLATES[input.template];
   const str = (v: unknown): string | null => (typeof v === "string" || typeof v === "number" ? String(v).trim() || null : null);
   const d = (k: string) => str(input.data[k]);

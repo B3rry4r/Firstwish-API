@@ -8,6 +8,7 @@ import { normaliseEmail } from "../../common/normalise/email";
 import { Clock } from "../../common/ports/clock.port";
 import { EmailPort } from "../../common/ports/email.port";
 import { renderEmailHtml, siteMoney } from "./email-layout";
+import { codeMessage, isCodeKey } from "./code-email";
 import { IdGenerator } from "../../common/ports/ids.port";
 import { isPortTimeout } from "../../common/ports/time-limit";
 import { isTimeZone } from "../../common/time/time";
@@ -257,6 +258,8 @@ export class NoticesService implements OnModuleInit {
     try {
       subject = fillSubject(t.subject, vars.data);
       text = fill(t.body, vars.data);
+      // MAIL1: a code email's subject and words are written in code (code-email.ts): they name the address and what the code opens.
+      if (isCodeKey(key)) ({ subject, text } = codeMessage(key, to, vars.data));
     } catch (e) {
       if (e instanceof MissingValueError) return this.settle(row.id, key, "failed", `No value for ${e.names.map((n) => `{${n}}`).join(", ")}.`);
       throw e;
@@ -264,7 +267,7 @@ export class NoticesService implements OnModuleInit {
 
     try {
       const html = renderEmailHtml({ template: key, subject, text, data: vars.data, siteUrl: this.env.PUBLIC_SITE_URL });
-      const sent = await this.email.send({ to, subject, text, html, idempotencyKey: `delivery:${row.id}`, template: key, ...(vars.replyTo ? { replyTo: vars.replyTo } : {}) });
+      const sent = await this.email.send({ to, subject, text, html, idempotencyKey: `delivery:${row.id}`, template: key, ...(vars.replyTo ? { replyTo: vars.replyTo } : {}), ...(unsubscribable(key) ? { listUnsubscribe: this.unsubscribeMailto() } : {}) });
       return this.settle(row.id, key, "delivered", null, sent.id);
     } catch (e) {
       const { forGood, reason } = classify(e);
@@ -272,6 +275,12 @@ export class NoticesService implements OnModuleInit {
       await this.prisma.messageDelivery.updateMany({ where: { id: row.id, status: "sending" }, data: { status: "queued", error: reason, updatedAt: this.clock.now() } });
       return { outcome: "retry", reason, again: new Date(this.clock.now().getTime() + RETRY_WAIT_MS[Math.min(tries - 1, RETRY_WAIT_MS.length - 1)]) };
     }
+  }
+
+  /** MAIL1: List-Unsubscribe is the reply address with an "unsubscribe" subject (no one-click endpoint exists, so no one-click header). */
+  private unsubscribeMailto(): string | undefined {
+    const from = (this.env.MAIL_FROM ?? "").match(/[^<\s]+@[^>\s]+/)?.[0];
+    return from ? `<mailto:${from}?subject=unsubscribe>` : undefined;
   }
 
   private async settle(
@@ -316,6 +325,11 @@ export class NoticesService implements OnModuleInit {
     });
     return sent;
   }
+}
+
+/** MAIL1: List-Unsubscribe goes only on mail a person may turn off: never a code, an invite, a support reply or a receipt. */
+export function unsubscribable(key: TemplateKey): boolean {
+  return TEMPLATES[key].mutable && TEMPLATES[key].purpose !== "receipt";
 }
 
 /** A 4xx is failed for good (the provider read our message and refused it); 408 and 429, a 5xx, a timeout or no answer retry. */

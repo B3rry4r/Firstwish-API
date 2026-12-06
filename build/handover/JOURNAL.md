@@ -771,3 +771,4 @@ Owner (6 Dec): answered: OW7, OW8 (recorded). New from the owner's QA: (1) Studi
 - 6 Dec: m77 all EXIT 0 (1,977 of 1,977); wm-77 all EXIT 0. Deploy api, worker from b8a264f; web from 6c650ec.
 - 6 Dec: api c568d167, worker f0c93ccb SUCCESS from c543ab8, health ok; live /v1/creators lists only the house now (walkone gone, iam4r and kida have nothing live). Web dpl_52dRB9cWoq6nnrB2Dy1NTGLB6dzy building from 6c650ec.
 - 6 Dec: web dpl_52dRB9cWoq6nnrB2Dy1NTGLB6dzy READY from 6c650ec; live smoke ok (404 page answers 404). QA-FULL HIGH1-4 and the QF1/QF3/QF4 MEDs live. Status page v22. Next: G7 Concierge, G5 emails (receipts), decided small items.
+- 6 Dec: owner: proceed. Started G7-CONCIERGE (T2), G5-EMAILS (T2), SMALL1 (T1) on api b2b6c98, web 6c650ec. Next after these: G3 QR card, G6 Pro billing, G8 gather link, G9 teams.

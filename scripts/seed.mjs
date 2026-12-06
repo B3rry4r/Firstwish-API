@@ -114,6 +114,7 @@ async function seedHouse(db) {
    package (its slug, look, line and the words it says), with sample content marked as the house's (content.house: never shown as a
    person's), live, and linked at /w/house-<slug> (the styles read gives the link). Created once: a re-run makes no second one and never
    undoes a link staff switched off with the style. */
+const HOUSE_PICTURES = [1, 2, 3, 5, 6, 8];
 export async function seedHouseWishes(db) {
   const at = new Date(SEED_MS);
   const ends = new Date(Date.UTC(2099, 11, 31));
@@ -141,14 +142,17 @@ export async function seedHouseWishes(db) {
        The row is what staff approval would write. It is made once: the wish's content is marked `listed` when it is, and a house wish
        that carries the mark is never listed again by a re-run, so a wish staff later unlisted stays unlisted. */
     const pid = seedId(`HouseShowing:${st.slug}`);
+    /* QF3: a house wish holds no stored picture, so its card carries one of the site's sample pictures (never a person's) and no card is a black box */
+    const cover = `/img/aisha-${HOUSE_PICTURES[styles.indexOf(st) % HOUSE_PICTURES.length]}.webp`;
     const showing = {
       wishId: id, wish: id, no: row.no, at, date: at, listedAt: at, publishedAt: at, counts: { reactions: 0, saves: 0 },
-      creator: { name: "Firstwish", handle: HOUSE_HANDLE }, forName: "", from: "Firstwish", href: `/w/${`house-${st.slug}`.slice(0, 32)}`, img: "", kind, occasion: row.occasion,
-      occasionName: row.occasion, pos: "", scope: "public", screen: { result: "house" }, mine: {}, style: st.slug, styleName: st.name || st.slug,
+      creator: { name: "Firstwish", handle: HOUSE_HANDLE }, forName: "", from: "Firstwish", href: `/w/${`house-${st.slug}`.slice(0, 32)}`, img: cover, kind, occasion: row.occasion,
+      occasionName: row.occasion, pos: "50% 25%", scope: "public", screen: { result: "house" }, mine: {}, style: st.slug, styleName: st.name || st.slug,
       title: `${st.name || st.slug}, played by Firstwish`, featured: false, own: false, name: "Firstwish", decided: { at: at.toISOString() },
     };
     const held = await db.wish.findUniqueOrThrow({ where: { id }, select: { content: true } });
     const mark = held.content && typeof held.content === "object" && !Array.isArray(held.content) ? held.content : {};
+    await db.publishedWish.updateMany({ where: { id: pid, img: "" }, data: { img: cover, pos: "50% 25%" } }); // rows listed before QF3 get a picture too
     if (!mark.listed) {
       await db.publishedWish.upsert({ where: { id: pid }, create: { id: pid, ...showing }, update: {} });
       await db.wish.update({ where: { id }, data: { content: { ...mark, listed: true } } });

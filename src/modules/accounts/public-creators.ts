@@ -43,6 +43,21 @@ const VISIBLE = (now: Date) => Prisma.sql`
   'creator' = ANY(a.sides) AND a."erasedAt" IS NULL AND a.handle IS NOT NULL
   AND NOT EXISTS (SELECT 1 FROM ban b WHERE b."accountId" = a.id AND b.scope = 'account' AND (b.until IS NULL OR b.until > ${now}))`;
 
+/*
+ * QF3 (MED2): "Creators to follow" lists only a creator with something to see: the house, or one with a live style or a wish showing now.
+ * A creator page with nothing on it (a test account, a new maker) stays reachable by its handle but is never suggested.
+ */
+const WORTH_FOLLOWING = (now: Date) => Prisma.sql`(
+  c.house IS TRUE
+  OR EXISTS (SELECT 1 FROM style s WHERE s."on" AND s.slug IS NOT NULL AND (s.creator->>'creatorId' = c.id::text
+       OR s.id IN (SELECT "styleId" FROM style_submission WHERE "creatorId" = c.id AND status = 'live')))
+  OR EXISTS (SELECT 1 FROM published_wish pw
+       JOIN wish w ON w.id = pw."wishId"
+       JOIN LATERAL (SELECT active FROM wish_link WHERE "wishId" = w.id ORDER BY "createdAt" DESC, id DESC LIMIT 1) l ON true
+      WHERE w."accountId" = a.id AND w.status = 'live' AND w."opensAt" IS NOT NULL AND w."opensAt" <= ${now}
+        AND w."erasedAt" IS NULL AND w."removedAt" IS NULL AND w."passcodeHash" IS NULL
+        AND w."endsAt" IS NOT NULL AND w."endsAt" > ${now} AND l.active))`;
+
 const SELECT = Prisma.sql`
   SELECT c.id AS "creatorId", a.id AS "accountId", a.handle, c.name, c.house, a.name AS "accountName", c.line, a.bio, c.img,
     (SELECT count(*) FROM follow f JOIN account fa ON fa.id = f."accountId" WHERE f.handle = a.handle AND fa."erasedAt" IS NULL) AS followers
@@ -55,8 +70,9 @@ export async function findPublicCreator(db: Db, handle: string, now: Date): Prom
 
 /** Visible creators after a creator id (ids are UUIDv7, so this is join order), at most `take`. */
 export async function listPublicCreators(db: Db, after: string | null, take: number, now: Date): Promise<PublicCreatorRow[]> {
-  const cursor = after ? Prisma.sql`AND c.id > ${after}::uuid` : Prisma.empty;
-  return db.$queryRaw<PublicCreatorRow[]>`${SELECT} WHERE ${VISIBLE(now)} ${cursor} ORDER BY c.id ASC LIMIT ${take}`;
+  // The house is always first; a later page never repeats it, and a page that ended on the house goes on with everyone else.
+  const cursor = after ? Prisma.sql`AND c.house IS NOT TRUE AND (c.id > ${after}::uuid OR EXISTS (SELECT 1 FROM creator h WHERE h.id = ${after}::uuid AND h.house IS TRUE))` : Prisma.empty;
+  return db.$queryRaw<PublicCreatorRow[]>`${SELECT} WHERE ${VISIBLE(now)} AND ${WORTH_FOLLOWING(now)} ${cursor} ORDER BY c.house DESC NULLS LAST, c.id ASC LIMIT ${take}`;
 }
 
 export function toPublicCreator(r: PublicCreatorRow, viewer: { accountId: string | null; follows: ReadonlySet<string> }): PublicCreator {

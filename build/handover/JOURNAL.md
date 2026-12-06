@@ -769,3 +769,4 @@ Owner (6 Dec): answered: OW7, OW8 (recorded). New from the owner's QA: (1) Studi
 - 6 Dec: QF4 round 1 ac546f3 (+5/-7: no Start-anyway button, copy says starting needs Creator) accepted on lead diff read; merged qf4 web. m76 API full run: 4 fails (creators contract x2, follows toggles, ab16 case 4) from qf3 merge; QF3-M fix started.
 - 6 Dec: QF3-M 9c12c7f (tests only, +24/-6: paging reaches the new creator in a full-run DB; ab16 markers from sampleWish rows) accepted on lead diff read; merged dfc3e4c. m77 running; web wm-77 running.
 - 6 Dec: m77 all EXIT 0 (1,977 of 1,977); wm-77 all EXIT 0. Deploy api, worker from b8a264f; web from 6c650ec.
+- 6 Dec: api c568d167, worker f0c93ccb SUCCESS from c543ab8, health ok; live /v1/creators lists only the house now (walkone gone, iam4r and kida have nothing live). Web dpl_52dRB9cWoq6nnrB2Dy1NTGLB6dzy building from 6c650ec.

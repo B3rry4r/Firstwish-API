@@ -788,3 +788,9 @@ Owner (6 Dec): answered: OW7, OW8 (recorded). New from the owner's QA: (1) Studi
 - 6 Dec: V-S1 part 2 FIX: MED golden 'Chapter I' eyebrow 3.39-3.47 on the gradient (#e38a78); name 3.18-3.31 (large, passes 3:1); save-the-date note and borders not proven (date picker driver, budget). SMALL1 round 1 started (darken until every gold word passes on every gradient stop, full wish; prove note + borders with numbers).
 - 6 Dec: G8 back (api g8 87eb922, web g8 8db1495): question+deadline, hide/reorder, nudge once a day, tell-me-when-opened, friend voice plays; routes E-297..301 (collide with G7/G6: renumber at merge), migration 20261220090000. V-G8 started.
 - 6 Dec: G6 round 1 (api 5704c5c +144/-28, web fe66c34): 7 findings closed with before/after specs. Re-verify V-G6r started (T2, >30 lines).
+
+## 6 Dec evening: owner audit order, status page rewrite
+- Owner: wish actions only behind the three dots; Studio elements can't move; contrast Fix doesn't clear. Spawned STUDIO-FIX1 and WISH-ACTIONS (web).
+- Owner: "spawn lots of checkers per section". Spawned 9 section auditors per build/prompts/AUDIT7-RULES.md: public-site, account, maker-a, maker-b, played-wish, social, studio-editor, studio-home, pro. Output $S/build/audit7/<section>.md. Admin dashboard audit later on a local stack.
+- V-G7 (Concierge): FIX. HIGH quadratic xlsx regex in names-sheet.ts (event-loop DoS from a ~8 KB upload); LOW leading "-" name accepted; LOW kind=list without names accepted. Round 1 (g7r1) spawned on branch g7. Builder thinned ab18-order-start-pool to the 3-unpaid limit (accepted, noted).
+- Status page rewritten: sticky nav, Needs you / Your report / Live / Being checked / Next / Decided / After launch. History moved out (this journal).

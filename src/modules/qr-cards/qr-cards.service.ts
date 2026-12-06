@@ -14,6 +14,7 @@ import { ServerFileWriter } from "../server-files/server-files";
 import { wishHas } from "../wish-extras/wish-extras";
 import { cardSvg } from "./card-svg";
 import { Inject } from "@nestjs/common";
+import { StoragePort } from "../../common/ports/storage.port";
 import { SHOWN_TO_BUYER } from "../wishes/wish-shown";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -33,6 +34,7 @@ export class QrCardsService {
     private readonly ids: IdGenerator,
     private readonly entitlements: EntitlementsService,
     private readonly files: ServerFileWriter,
+    private readonly storage: StoragePort,
     @Inject(ENV) private readonly env: Env,
   ) {}
 
@@ -88,7 +90,7 @@ export class QrCardsService {
       await new Promise((r) => setTimeout(r, WAIT_STEP_MS));
       row = await this.db.qrCard.findUniqueOrThrow({ where: { id: made.id } });
     }
-    return this.wire(row);
+    return this.wire(row, await this.svgOf(row));
   }
 
   /**
@@ -121,7 +123,15 @@ export class QrCardsService {
     }
   }
 
-  private wire(r: { id: string; kind: string; status: string; fileId: string | null; eventId: string | null; wishIds: string[]; names: Prisma.JsonValue | null; createdAt: Date }): QrCard {
+  /** The card's own bytes (a few KB), so the page draws the server's code and never makes one. Null until the card is done. */
+  private async svgOf(r: { status: string; fileId: string | null }): Promise<string | null> {
+    if (r.status !== "done" || !r.fileId) return null;
+    const f = await this.db.storedFile.findUnique({ where: { id: r.fileId }, select: { objectKey: true } });
+    const bytes = f ? await this.storage.readObject(f.objectKey, 2_000_000) : null;
+    return bytes ? bytes.toString("utf8") : null;
+  }
+
+  private wire(r: { id: string; kind: string; status: string; fileId: string | null; eventId: string | null; wishIds: string[]; names: Prisma.JsonValue | null; createdAt: Date }, svg: string | null = null): QrCard {
     return {
       createdAt: toWireInstant(r.createdAt),
       eventId: r.eventId,
@@ -130,6 +140,7 @@ export class QrCardsService {
       kind: r.kind === "table_card" ? "table-card" : "wish-card",
       names: Array.isArray(r.names) ? r.names : [],
       status: r.status as QrCard["status"],
+      svg,
       wishIds: r.wishIds,
     };
   }

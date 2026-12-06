@@ -47,6 +47,7 @@ describe("QR card B19", () => {
     expect(text).toContain("<svg");
     expect(text).toContain(`/w/${w.slug}`);
     expect(text).toContain("Ada");
+    expect(res.body.svg).toBe(text);
     const again = await post(a.auth, { wishIds: [w.id], names: ["Ada"] }).expect(200);
     expect(again.body.id).toBe(res.body.id);
     expect(await k.db.qrCard.count({ where: { wishId: w.id } })).toBe(1);

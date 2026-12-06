@@ -224,7 +224,7 @@ function detailsBlock(rows: [string, string][], total: [string, string] | null =
 /** The whole HTML document for one message. */
 export function renderEmailHtml(input: EmailLayoutInput): string {
   // MAIL1B: a code or invite email keeps this branded look, in a quieter form (see code-email.ts): no hero picture, no row of site links,
-  // two pictures (the lockup and the mark) and two links, a preheader that states the code, no tagline under the headline.
+  // a preheader that states the code. Everything else (lockup swap, tagline, mark) is as before.
   const lean = isCodeKey(input.template);
   const spec = TEMPLATES[input.template];
   const str = (v: unknown): string | null => (typeof v === "string" || typeof v === "number" ? String(v).trim() || null : null);
@@ -236,9 +236,8 @@ export function renderEmailHtml(input: EmailLayoutInput): string {
   const site = (input.siteUrl && /^https?:\/\//i.test(input.siteUrl) ? input.siteUrl : FALLBACK_SITE).replace(/\/+$/, "");
   const imgStyle = `border:0;outline:none;text-decoration:none;width:${LOCKUP.width}px;height:${LOCKUP.height}px;font-family:Georgia,'Times New Roman',serif;font-size:26px;line-height:30px;color:${C.ink};`;
   const lockup = `<img class="fw-lt" src="${escapeHtml(site + LOCKUP.path)}" width="${LOCKUP.width}" height="${LOCKUP.height}" alt="firstwish" style="display:block;${imgStyle}"><!--[if !mso]><!--><img class="fw-dk" src="${escapeHtml(site + LOCKUP.darkPath)}" width="${LOCKUP.width}" height="${LOCKUP.height}" alt="" style="display:none;max-height:0;overflow:hidden;${imgStyle}"><!--<![endif]-->`;
-  const lockupOne = `<img src="${escapeHtml(site + LOCKUP.path)}" width="${LOCKUP.width}" height="${LOCKUP.height}" alt="firstwish" style="display:block;${imgStyle}">`;
   const title = spec ? TITLES[input.template] : input.subject;
-  const heroLine = spec && !lean ? (HERO_LINES[input.template] ?? "") : "";
+  const heroLine = spec ? (HERO_LINES[input.template] ?? "") : "";
   const label = BUTTONS[input.template] ?? "Open it";
   const hero = spec && !lean && HERO_KEYS.includes(input.template)
     ? `<tr><td class="fw-card" bgcolor="${C.card}" style="background-color:${C.card};border-left:1px solid ${C.line};border-right:1px solid ${C.line};padding:0;line-height:0;font-size:0;"><img src="${escapeHtml(`${site}/email/hero-${input.template}.png`)}" width="${HERO.width}" height="${HERO.height}" alt="A portrait from a Firstwish wish" style="display:block;border:0;width:100%;max-width:${HERO.width}px;height:auto;"></td></tr>`
@@ -255,14 +254,14 @@ export function renderEmailHtml(input: EmailLayoutInput): string {
 <div style="display:none;max-height:0;overflow:hidden;opacity:0;font-size:1px;line-height:1px;color:${C.page};">${escapeHtml(pre)}${"&nbsp;&zwnj;".repeat(40)}</div>
 <table role="presentation" class="fw-page" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${C.page}" style="background-color:${C.page};"><tr><td align="center" style="padding:24px 12px;">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:600px;">
-<tr><td class="${lean ? "fw-pad" : "fw-card fw-pad"}" bgcolor="${C.page}" style="background-color:${C.page};border:1px solid ${C.line};border-bottom:3px solid ${C.accent};border-radius:3px 3px 0 0;padding:18px 24px 14px 24px;"><a href="${escapeHtml(site)}" style="text-decoration:none;color:${C.ink};">${lean ? lockupOne : lockup}</a></td></tr>
+<tr><td class="fw-card fw-pad" bgcolor="${C.page}" style="background-color:${C.page};border:1px solid ${C.line};border-bottom:3px solid ${C.accent};border-radius:3px 3px 0 0;padding:18px 24px 14px 24px;"><a href="${escapeHtml(site)}" style="text-decoration:none;color:${C.ink};">${lockup}</a></td></tr>
 ${hero}<tr><td class="fw-card fw-pad" bgcolor="${C.card}" style="background-color:${C.card};border:1px solid ${C.line};border-top:0;border-radius:0 0 3px 3px;padding:30px 24px 18px 24px;">
 <h1 class="fw-h" style="margin:0 0 8px 0;font-family:${DISPLAY};font-size:44px;line-height:42px;letter-spacing:1px;font-weight:400;text-transform:uppercase;color:${C.ink};">${escapeHtml(title)}</h1>
 ${heroLine ? `<p class="fw-muted" style="margin:0 0 24px 0;font-family:${SANS};font-size:17px;line-height:26px;color:${C.muted};">${escapeHtml(heroLine)}</p>` : ""}${code ? codeBlock(code) : ""}${bodyHtml(bodyText, link, label)}${detailsBlock(spec ? facts(input.template, d, input.text) : [], spec ? totalRow(input.template, d) : null)}
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-top:1px solid ${C.line};"><tr><td class="fw-muted" style="padding:16px 0 4px 0;font-family:${SANS};font-size:14px;line-height:22px;color:${C.muted};">Need help? Write to us on our ${a(site + "/contact", "contact page")} and we will answer.</td></tr></table>
 </td></tr>
 <tr><td align="center" class="fw-muted" style="padding:26px 8px 0 8px;font-family:${SANS};font-size:12.5px;line-height:20px;color:${C.muted};">
-${lean ? "" : `<a href="${escapeHtml(site)}" style="text-decoration:none;">`}<img src="${escapeHtml(site + "/email/mark.png")}" width="32" height="32" alt="firstwish" style="display:inline-block;border:0;width:32px;height:32px;">${lean ? "" : "</a>"}<br>
+<a href="${escapeHtml(site)}" style="text-decoration:none;"><img src="${escapeHtml(site + "/email/mark.png")}" width="32" height="32" alt="firstwish" style="display:inline-block;border:0;width:32px;height:32px;"></a><br>
 ${lean ? `<span style="display:block;height:10px;line-height:10px;font-size:1px;">&nbsp;</span>` : `<span style="display:block;padding:10px 0 12px 0;font-size:13px;line-height:22px;">${nav}</span>`}
 ${escapeHtml(why)}
 </td></tr>

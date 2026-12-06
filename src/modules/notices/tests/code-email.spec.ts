@@ -27,14 +27,14 @@ describe("MAIL1 code emails", () => {
     for (const p of [page("code", { code: "482913" }), page("code", { code: "482913", audience: "team" }), page("invite", { code: "482913" })]) {
       expect(p.html).toContain("max-width:600px");
       expect(p.html).toContain("Bebas Neue");
-      expect(p.html).toMatch(/<img src="[^"]+\/email\/lockup\.png"/); // no fw-lt class: the dark rules would hide it
+      expect(p.html).toMatch(/<img class="fw-lt" src="[^"]+\/email\/lockup\.png"/);
+      expect(p.html).toContain("/email/lockup-dark.png");
+      expect(p.html).toContain((p.subject.includes("invited") ? "Your place on the team is ready." : "One step, and you are in."));
       expect(p.html).toMatch(/font-size:34px[^>]*>482913<\/td>/);
       expect(p.html).toContain("border-bottom:3px solid #c8693a");
       expect(p.html).toContain("/email/mark.png");
       expect(p.html).not.toContain("hero-");
       expect(p.html).not.toMatch(/>(Home|How it works|Privacy|Terms)</);
-      expect((p.html.match(/<img /g) ?? []).length).toBeLessThanOrEqual(2);
-      expect((p.html.match(/<a /g) ?? []).length).toBeLessThanOrEqual(2);
       expect(p.html).toContain(">Your sign-in code is 482913&nbsp;");
       expect(p.html.replace(/<style[\s\S]*?<\/style>|<[^>]*>/g, " ")).not.toMatch(/\b(offer|new|discover)\b/i);
       expect(p.text).not.toMatch(/\b(offer|new|discover)\b/i);

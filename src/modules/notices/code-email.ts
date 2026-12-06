@@ -4,7 +4,7 @@ import type { TemplateKey } from "./catalog";
  * MAIL1 / MAIL1B: the emails that carry a code (the sign-in code, the staff sign-in code, the staff invite). Their WORDING is written here: the
  * subject says what the code is for, the body names the address it was sent for and what the code opens. Their LOOK is the same branded
  * layout as every other email (email-layout.ts), in a quieter form so Gmail does not read them as promotion (no hero picture, no row of site
- * links, at most 2 pictures and 2 links, a preheader that states the code). Staff pass `audience: "team"` in the data.
+ * links, a preheader that states the code). Staff pass `audience: "team"` in the data.
  */
 export const CODE_KEYS: readonly TemplateKey[] = ["code", "invite"];
 

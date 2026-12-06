@@ -23,13 +23,13 @@ describe("ME1 email html", () => {
       expect(html).toMatch(/^<!doctype html>/);
       expect(html).toContain("max-width:600px");
       const lean = r.key === "code" || r.key === "invite"; // MAIL1B: the quieter form, checked in code-email.spec.ts
-      expect(html).toMatch(lean ? /<img src="https:\/\/[^"]+\/email\/lockup\.png" width="168" height="45" alt="firstwish"/ : /<img class="fw-lt" src="https:\/\/[^"]+\/email\/lockup\.png" width="168" height="45" alt="firstwish"/);
-      if (!lean) expect(html).toMatch(/<img class="fw-dk" src="https:\/\/[^"]+\/email\/lockup-dark\.png"/);
+      expect(html).toMatch(/<img class="fw-lt" src="https:\/\/[^"]+\/email\/lockup\.png" width="168" height="45" alt="firstwish"/);
+      expect(html).toMatch(/<img class="fw-dk" src="https:\/\/[^"]+\/email\/lockup-dark\.png"/);
       expect(html).toContain("prefers-color-scheme: dark");
       expect(html).toMatch(/<h1[^>]*>[^<]*<\/h1>/);
       expect(html).not.toMatch(new RegExp(`<h1[^>]*>[^<]*${data.code ? String(data.code) : "\\u0000"}`));
       expect(html).not.toMatch(/FIRSTWISH|&#9679;|<script|url\(/);
-      expect(html.match(/<img/g)).toHaveLength(["sealed", "opens", "opened", "resting", "reveal", "concierge-delivered", "invite", "login-invite", "receipt", "refund"].includes(r.key) && !lean ? 4 : lean ? 2 : 3);
+      expect(html.match(/<img/g)).toHaveLength(["sealed", "opens", "opened", "resting", "reveal", "concierge-delivered", "invite", "login-invite", "receipt", "refund"].includes(r.key) && !lean ? 4 : 3);
       expect(html).toMatch(/<div style="display:none[^>]*>[^<]+/);
       expect(html).toContain("Need help?");
       for (const path of lean ? ["/contact"] : ["/contact", "/how", "/privacy", "/terms"]) expect(html).toContain(`href="https://site.example${path}"`);

@@ -259,7 +259,7 @@ describe("G6 Pro billing", () => {
     expect(await biz(b.businessId)).toMatchObject({ autoRenew: false }); // stopped stays stopped
   });
 
-  it("10. a plan payment with a new card turns renewal on; one by a card already kept changes nothing", async () => {
+  it("10. a plan payment with a new card saves it; renewal stays as it was (OW8b)", async () => {
     at("2027-03-01T09:00:00.000Z");
     const o = await owner();
     await pay(o.token);
@@ -267,7 +267,25 @@ describe("G6 Pro billing", () => {
     await pay(o.token); // the same card again
     expect((await biz(o.businessId)).autoRenew).toBe(false);
     await pay(o.token, {}, { ...CARD, code: "AUTH_standin_2", last4: "1111" });
-    expect(await biz(o.businessId)).toMatchObject({ cardAuth: "AUTH_standin_2", autoRenew: true });
+    expect(await biz(o.businessId)).toMatchObject({ cardAuth: "AUTH_standin_2", autoRenew: false });
+  });
+
+  it("13. OW8b: a one-off card payment saves the card but never turns renewal back on; the first plan does, and start-renewal still can", async () => {
+    at("2027-03-01T09:00:00.000Z");
+    const a = await owner();
+    const b = await owner();
+    expect(await biz(a.businessId)).toMatchObject({ plan: null, autoRenew: false });
+    await pay(a.token);
+    expect(await biz(a.businessId)).toMatchObject({ cardAuth: CARD.code, autoRenew: true }); // first subscription
+    await pay(b.token);
+    await t.http().post("/v1/business/plan/billing").set(bearer(a.token)).send({ action: "remove-card" }).expect(200);
+    await pay(a.token, {}, { ...CARD, code: "AUTH_standin_3", last4: "2222" });
+    expect(await biz(a.businessId)).toMatchObject({ cardAuth: "AUTH_standin_3", cardLast4: "2222", autoRenew: false }); // card saved, charging off
+    await t.http().post("/v1/business/plan/billing").set(bearer(b.token)).send({ action: "stop-renewal" }).expect(200);
+    await pay(b.token, {}, { ...CARD, code: "AUTH_standin_4", last4: "3333" });
+    expect(await biz(b.businessId)).toMatchObject({ cardAuth: "AUTH_standin_4", autoRenew: false });
+    await t.http().post("/v1/business/plan/billing").set(bearer(b.token)).send({ action: "start-renewal" }).expect(200);
+    expect((await biz(b.businessId)).autoRenew).toBe(true);
   });
 
   it("11. a bill id that is not an id is 404, not 500; the three-month checkout offers bank transfer only", async () => {

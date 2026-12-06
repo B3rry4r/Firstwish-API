@@ -73,8 +73,7 @@ export class BusinessHandlers {
     const row = await tx.business.findUniqueOrThrow({ where: { id: b.id }, select: { priceLockedAt: true, cardAuth: true } });
     const data: Record<string, unknown> = {};
     // A renewal never writes the card or the renewal switch: the owner may have removed the card or stopped renewal while it was settling.
-    // Any other card payment of the owner's own saves the card it left and turns renewal on only when that card is new (a month paid by
-    // the card already kept changes nothing). Three months ahead is paid by transfer and saves no card.
+    // Any other card payment of the owner's own saves the card it left; renewal starts on only with the first Pro plan (OW8b), else it keeps its value. Three months ahead is paid by transfer and saves no card.
     const renewal = p.idempotencyKey.startsWith("renew:");
     if (!renewal && ctx.line.qty <= 1 && card && typeof card.code === "string" && card.code && p.accountId && p.accountId === b.accountId && card.code !== row.cardAuth) {
       Object.assign(data, {
@@ -83,7 +82,8 @@ export class BusinessHandlers {
         cardBrand: String(card.brand ?? ""),
         cardExp: card.expMonth && card.expYear ? `${card.expMonth}/${card.expYear}` : "",
         cardEmail: p.payerContact ?? null,
-        autoRenew: true,
+        // OW8b: a one-off card payment saves the card but never switches monthly charging back on; only the first Pro plan starts on.
+        ...(b.plan === null || !MONTHLY.has(b.plan) ? { autoRenew: true } : {}),
       });
     }
     if (!row.priceLockedAt) {

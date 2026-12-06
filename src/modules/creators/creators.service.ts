@@ -56,20 +56,23 @@ export class CreatorsService {
       const mine = await this.prisma.follow.findFirst({ where: { accountId: viewerId, handle: row.handle }, select: { id: true } });
       if (mine) follows.add(row.handle);
     }
-    return { ...toPublicCreator(row, { accountId: viewerId, follows }), ...(await this.pictureOf(row.img)) };
+    const base = toPublicCreator(row, { accountId: viewerId, follows });
+    const [wishes, styles] = await Promise.all([this.showing.publicCountOf(row.accountId), this.styleBook.publicCountByCreator(row.creatorId, row.house === true)]);   // QB2: true counts on the one read
+    return { ...base, counts: { ...base.counts, wishes, styles }, ...(await this.pictureOf(row.img)) };
   }
 
   /** The row of a creator whose page is public (a handle that is missing, or whose side is off, or that is banned or erased, is one 404: DEC-157). */
-  private async visible(raw: string): Promise<{ creatorId: string; accountId: string }> {
+  private async visible(raw: string): Promise<{ creatorId: string; accountId: string; house: boolean }> {
     const handle = lookupHandle(raw);
     const row = handle === null ? null : await findPublicCreator(this.prisma, handle, this.clock.now());
     if (!row) throw AppError.notFound("No creator has that handle.");
-    return { creatorId: row.creatorId, accountId: row.accountId };
+    return { creatorId: row.creatorId, accountId: row.accountId, house: row.house === true };
   }
 
   /** E-285 (IF6): the styles of a creator with a public page that are on, paged. */
   async styles(raw: string, q: { cursor?: string; limit?: number }): Promise<Page<StyleOut>> {
-    return this.styleBook.publicListByCreator((await this.visible(raw)).creatorId, q);
+    const who = await this.visible(raw);
+    return this.styleBook.publicListByCreator(who.creatorId, q, who.house); // QB2: the house creator's page lists the styles Firstwish made
   }
 
   /** E-283 (IF6): the wishes of a creator with a public page that are on Now showing now, paged, as the public list gives them (no viewer's marks). */

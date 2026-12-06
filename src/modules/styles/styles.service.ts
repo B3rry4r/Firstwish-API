@@ -106,16 +106,24 @@ export class StylesService {
     return { items: await Promise.all(page.items.map(async (r) => { const w = styleToWire(r, counts.get(r.slug ?? "") ?? zero(), false, shows.get(r.slug ?? "") ?? null); return { ...w, creator: await this.creatorUnlessErased(w.creator) }; })), nextCursor: page.nextCursor };
   }
 
+  /** QB2: how many styles that are on a creator's public page lists (the same test as publicListByCreator). */
+  async publicCountByCreator(creatorId: string, house = false): Promise<number> {
+    const rows = await this.db.$queryRaw<{ n: bigint }[]>`
+      SELECT count(*) AS n FROM style
+       WHERE "on" AND slug IS NOT NULL AND (creator->>'creatorId' = ${creatorId} OR (${house}::boolean AND house IS TRUE) OR id IN (SELECT "styleId" FROM style_submission WHERE "creatorId" = ${creatorId}::uuid AND status = 'live'))`;
+    return Number(rows[0]?.n ?? 0);
+  }
+
   /**
    * E-285 (IF6): the styles that are on and are credited to one creator (the creator row's id: the creator's account, never a handle kept as text on the style), by slug, paged as the catalogue is. A creator's style
    * is in the catalogue (and so in this list) from the day staff accept it; a style staff switch off leaves it.
    */
-  async publicListByCreator(creatorId: string, q: { cursor?: string; limit?: number }): Promise<Page<StyleOut>> {
+  async publicListByCreator(creatorId: string, q: { cursor?: string; limit?: number }, house = false): Promise<Page<StyleOut>> {
     const limit = q.limit ?? DEFAULT_LIMIT;
     const after = this.slugCursor(q.cursor);
     const found = await this.db.$queryRaw<{ id: string }[]>`
       SELECT id::text AS id FROM style
-       WHERE "on" AND slug IS NOT NULL AND (creator->>'creatorId' = ${creatorId} OR id IN (SELECT "styleId" FROM style_submission WHERE "creatorId" = ${creatorId}::uuid AND status = 'live')) AND (${after}::text IS NULL OR slug > ${after}::text)
+       WHERE "on" AND slug IS NOT NULL AND (creator->>'creatorId' = ${creatorId} OR (${house}::boolean AND house IS TRUE) OR id IN (SELECT "styleId" FROM style_submission WHERE "creatorId" = ${creatorId}::uuid AND status = 'live')) AND (${after}::text IS NULL OR slug > ${after}::text)
        ORDER BY slug ASC LIMIT ${limit + 1}`;
     const rows = await this.db.style.findMany({ where: { id: { in: found.map((f) => f.id) } }, orderBy: { slug: "asc" } });
     const page = toPage(rows, limit, (r) => ({ key: r.slug ?? "", id: r.id }));

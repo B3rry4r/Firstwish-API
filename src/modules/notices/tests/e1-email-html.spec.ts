@@ -21,18 +21,18 @@ describe("ME1 email html", () => {
       const data = dataFor(r.key);
       const html = renderEmailHtml({ template: r.key, subject: fillSubject(r.subject, data), text: fill(r.body, data), data, siteUrl: "https://site.example" });
       expect(html).toMatch(/^<!doctype html>/);
-      if (r.key === "code" || r.key === "invite") continue; // MAIL1: plain, tested in code-email.spec.ts
       expect(html).toContain("max-width:600px");
-      expect(html).toMatch(/<img class="fw-lt" src="https:\/\/[^"]+\/email\/lockup\.png" width="168" height="45" alt="firstwish"/);
-      expect(html).toMatch(/<img class="fw-dk" src="https:\/\/[^"]+\/email\/lockup-dark\.png"/);
+      const lean = r.key === "code" || r.key === "invite"; // MAIL1B: the quieter form, checked in code-email.spec.ts
+      expect(html).toMatch(lean ? /<img src="https:\/\/[^"]+\/email\/lockup\.png" width="168" height="45" alt="firstwish"/ : /<img class="fw-lt" src="https:\/\/[^"]+\/email\/lockup\.png" width="168" height="45" alt="firstwish"/);
+      if (!lean) expect(html).toMatch(/<img class="fw-dk" src="https:\/\/[^"]+\/email\/lockup-dark\.png"/);
       expect(html).toContain("prefers-color-scheme: dark");
       expect(html).toMatch(/<h1[^>]*>[^<]*<\/h1>/);
       expect(html).not.toMatch(new RegExp(`<h1[^>]*>[^<]*${data.code ? String(data.code) : "\\u0000"}`));
       expect(html).not.toMatch(/FIRSTWISH|&#9679;|<script|url\(/);
-      expect(html.match(/<img/g)).toHaveLength(["sealed", "opens", "opened", "resting", "reveal", "concierge-delivered", "invite", "login-invite", "receipt", "refund"].includes(r.key) ? 4 : 3);
+      expect(html.match(/<img/g)).toHaveLength(["sealed", "opens", "opened", "resting", "reveal", "concierge-delivered", "invite", "login-invite", "receipt", "refund"].includes(r.key) && !lean ? 4 : lean ? 2 : 3);
       expect(html).toMatch(/<div style="display:none[^>]*>[^<]+/);
       expect(html).toContain("Need help?");
-      for (const path of ["/contact", "/how", "/privacy", "/terms"]) expect(html).toContain(`href="https://site.example${path}"`);
+      for (const path of lean ? ["/contact"] : ["/contact", "/how", "/privacy", "/terms"]) expect(html).toContain(`href="https://site.example${path}"`);
       expect(html).toContain("/email/mark.png");
       expect(html).toContain("You are getting this because");
       expect(html).toContain(TEMPLATES[r.key].mutable ? "turn this message off" : "cannot be turned off");
@@ -65,7 +65,7 @@ describe("ME1 email html", () => {
   });
   it("a code stands out; a link becomes a button", () => {
     const code = renderEmailHtml({ template: "code", subject: "s", text: "Your code is 482915.", data: { code: "482915" } });
-    expect(code).toMatch(/<b [^>]*>482915<\/b>/);
+    expect(code).toMatch(/font-size:34px[^>]*>482915<\/td>/);
     const reveal = renderEmailHtml({ template: "reveal", subject: "s", text: "Open them here:\nhttps://x.example/w/a\n\nBye", data: { link: "https://x.example/w/a", business: "B" } });
     expect(reveal).toContain(">See your photos</a>");
     expect(reveal.match(/href="https:\/\/x\.example\/w\/a"/g)).toHaveLength(2);

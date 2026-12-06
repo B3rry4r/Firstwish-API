@@ -1,12 +1,12 @@
 import { ResendEmail } from "../../../common/ports/adapters/resend.adapter";
 import { TEMPLATE_KEYS } from "../catalog";
 import { codeMessage } from "../code-email";
-import { renderEmailHtml } from "../email-layout";
+import { renderEmailHtml, whyLine } from "../email-layout";
 import { unsubscribable } from "../notices.service";
 
 function page(key: "code" | "invite", data: Record<string, unknown>) {
-  const m = codeMessage(key, "ada@example.com", data);
-  return { ...m, html: renderEmailHtml({ template: key, subject: m.subject, text: m.text, data }) };
+  const m = codeMessage(key, "ada@example.com", data, "https://site.example", whyLine(key));
+  return { ...m, html: renderEmailHtml({ template: key, subject: m.subject, text: m.text, data, siteUrl: "https://site.example" }) };
 }
 
 describe("MAIL1 code emails", () => {
@@ -23,11 +23,23 @@ describe("MAIL1 code emails", () => {
     expect(invite.text).toContain("for ada@example.com");
     expect(invite.text).toContain("team dashboard");
   });
-  it("the html is plain and under 3 KB: no images, fonts, links, scripts or banner", () => {
+  it("the html keeps the branded look, in a quieter form", () => {
     for (const p of [page("code", { code: "482913" }), page("code", { code: "482913", audience: "team" }), page("invite", { code: "482913" })]) {
-      expect(Buffer.byteLength(p.html)).toBeLessThan(3072);
-      expect(p.html).toContain("482913");
-      expect(p.html).not.toMatch(/<img|<link|<script|<a |url\(|@font-face|googleapis|<style|http/i);
+      expect(p.html).toContain("max-width:600px");
+      expect(p.html).toContain("Bebas Neue");
+      expect(p.html).toMatch(/<img src="[^"]+\/email\/lockup\.png"/); // no fw-lt class: the dark rules would hide it
+      expect(p.html).toMatch(/font-size:34px[^>]*>482913<\/td>/);
+      expect(p.html).toContain("border-bottom:3px solid #c8693a");
+      expect(p.html).toContain("/email/mark.png");
+      expect(p.html).not.toContain("hero-");
+      expect(p.html).not.toMatch(/>(Home|How it works|Privacy|Terms)</);
+      expect((p.html.match(/<img /g) ?? []).length).toBeLessThanOrEqual(2);
+      expect((p.html.match(/<a /g) ?? []).length).toBeLessThanOrEqual(2);
+      expect(p.html).toContain(">Your sign-in code is 482913&nbsp;");
+      expect(p.html.replace(/<style[\s\S]*?<\/style>|<[^>]*>/g, " ")).not.toMatch(/\b(offer|new|discover)\b/i);
+      expect(p.text).not.toMatch(/\b(offer|new|discover)\b/i);
+      expect(p.text).toContain("Write to us at https://site.example/contact");
+      expect(p.text).toContain(whyLine(p.subject.includes("invited") ? "invite" : "code"));
     }
   });
   it("every other template keeps the branded layout", () => {

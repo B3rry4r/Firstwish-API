@@ -7,7 +7,7 @@ import type { Env } from "../../common/env/env";
 import { normaliseEmail } from "../../common/normalise/email";
 import { Clock } from "../../common/ports/clock.port";
 import { EmailPort } from "../../common/ports/email.port";
-import { renderEmailHtml, siteMoney } from "./email-layout";
+import { renderEmailHtml, siteMoney, whyLine } from "./email-layout";
 import { codeMessage, isCodeKey } from "./code-email";
 import { IdGenerator } from "../../common/ports/ids.port";
 import { isPortTimeout } from "../../common/ports/time-limit";
@@ -259,7 +259,7 @@ export class NoticesService implements OnModuleInit {
       subject = fillSubject(t.subject, vars.data);
       text = fill(t.body, vars.data);
       // MAIL1: a code email's subject and words are written in code (code-email.ts): they name the address and what the code opens.
-      if (isCodeKey(key)) ({ subject, text } = codeMessage(key, to, vars.data));
+      if (isCodeKey(key)) ({ subject, text } = codeMessage(key, to, vars.data, this.env.PUBLIC_SITE_URL ?? "https://firstwish.moxnafrica.com", whyLine(key)));
     } catch (e) {
       if (e instanceof MissingValueError) return this.settle(row.id, key, "failed", `No value for ${e.names.map((n) => `{${n}}`).join(", ")}.`);
       throw e;

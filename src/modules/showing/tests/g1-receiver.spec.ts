@@ -1,4 +1,5 @@
 import { PrismaService } from "../../../common/db/prisma.service";
+import { LINK_ANSWERS_PER_DAY } from "../../moderation/receiver-notice.service";
 import { makeReceiverToken } from "../receiver-token";
 import { account, B12App, b13App, bearer, liveWish, NOW, staffOf, uniqueAddress } from "./b13-kit";
 
@@ -175,10 +176,10 @@ describe("G1: the receiver of a shown wish", () => {
     expect((await db.publishRequest.findUniqueOrThrow({ where: { id: req.id } })).receiverRefusedAt).toBeNull();
   });
 
-  it("answers are limited per address: the 61st from one address is 429 with Retry-After", async () => {
+  it("answers are limited per address: the 201st from one address is 429 with Retry-After", async () => {
     const s = await shown();
     const address = uniqueAddress();
-    for (let i = 0; i < 60; i += 1) expect((await t.http().get(`/v1/showing/receiver/${s.token}`).set("X-Forwarded-For", address)).status).toBe(200);
+    for (let i = 0; i < LINK_ANSWERS_PER_DAY; i += 1) expect((await t.http().get(`/v1/showing/receiver/${s.token}`).set("X-Forwarded-For", address)).status).toBe(200);
     const last = await t.http().get(`/v1/showing/receiver/${s.token}`).set("X-Forwarded-For", address);
     expect(last.status).toBe(429);
     expect(Number(last.headers["retry-after"])).toBeGreaterThan(0);

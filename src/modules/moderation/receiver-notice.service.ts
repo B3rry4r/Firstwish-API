@@ -9,8 +9,8 @@ import { readReceiverToken } from "../showing/receiver-token";
 import { ShowingService } from "../showing/showing.service";
 import { ReportLimits } from "./report-limits";
 
-/** Link answers per address in 24 hours: a person reads, chooses and perhaps changes their mind; a guesser is stopped (PROVISIONAL). */
-const LINK_ANSWERS_PER_DAY = 60;
+/** Link answers per address in 24 hours (PROVISIONAL). High enough for many phones behind one carrier address; a guesser of signed links is still stopped by the signature. */
+export const LINK_ANSWERS_PER_DAY = 200;
 const NONE = "This link does not work any more.";
 
 interface Ask {

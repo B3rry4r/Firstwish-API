@@ -1,11 +1,13 @@
-import { Body, Controller, Delete, Get, HttpCode, Param, Post, Req, Res } from "@nestjs/common";
+import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Put, Req, Res } from "@nestjs/common";
 import type { Request, Response } from "express";
 import { withRetryAfter } from "../../common/errors/rate-limited";
 import {
   DeleteWishesByIdGatherGiftsByGiftIdParamsDto, DeleteWishesByIdGatherVoicesByVoiceIdParamsDto, PostGBySlugGiftBodyDto, PostGBySlugGiftParamsDto, PostGBySlugPhotoByIdConfirmParamsDto, GetGBySlugParamsDto, GetWishesByIdGatherParamsDto, PostGBySlugVoiceBodyDto, PostGBySlugVoiceByIdConfirmParamsDto,
   PostGBySlugVoiceParamsDto, PostWishesByIdGatherOffParamsDto, PostWishesByIdGatherOnParamsDto,
+  PatchWishesByIdGatherPiecesByPieceIdBodyDto, PatchWishesByIdGatherPiecesByPieceIdParamsDto, PostGBySlugNotifyBodyDto, PostGBySlugNotifyParamsDto, PostWishesByIdGatherNudgeBodyDto, PostWishesByIdGatherNudgeParamsDto,
+  PutWishesByIdGatherOrderBodyDto, PutWishesByIdGatherOrderParamsDto, PutWishesByIdGatherSettingsBodyDto, PutWishesByIdGatherSettingsParamsDto,
 } from "../../contracts";
-import type { GatherFriendView, GatherGiftAdded, GatherOwnerView, GatherVoiceAdded } from "../../contracts";
+import type { GatherFriendView, GatherGiftAdded, GatherNudged, GatherOwnerView, GatherVoiceAdded } from "../../contracts";
 import { CurrentPrincipal, Public, Roles } from "../../common/auth/decorators";
 import type { Principal } from "../../common/auth/principal";
 import { userOf } from "../stored-files/principal";
@@ -51,6 +53,35 @@ export class GatherOwnerController {
   async removeGift(@Param() p: DeleteWishesByIdGatherGiftsByGiftIdParamsDto, @CurrentPrincipal() who: Principal | undefined): Promise<void> {
     await this.gather.removeGift(userOf(who).accountId, p.id, p.giftId);
   }
+
+  /** E-301 (G8): the one question and the deadline. */
+  @Roles("person", "creator", "business")
+  @Put(":id/gather/settings")
+  settings(@Param() p: PutWishesByIdGatherSettingsParamsDto, @Body() body: PutWishesByIdGatherSettingsBodyDto, @CurrentPrincipal() who: Principal | undefined): Promise<GatherOwnerView> {
+    return this.gather.settings(userOf(who).accountId, p.id, body);
+  }
+
+  /** E-300 (G8): hide a piece, or show it again. */
+  @Roles("person", "creator", "business")
+  @Patch(":id/gather/pieces/:pieceId")
+  hide(@Param() p: PatchWishesByIdGatherPiecesByPieceIdParamsDto, @Body() body: PatchWishesByIdGatherPiecesByPieceIdBodyDto, @CurrentPrincipal() who: Principal | undefined): Promise<GatherOwnerView> {
+    return this.gather.hide(userOf(who).accountId, p.id, p.pieceId, body.hidden);
+  }
+
+  /** E-299 (G8): the order the wish plays the pieces in. */
+  @Roles("person", "creator", "business")
+  @Put(":id/gather/order")
+  order(@Param() p: PutWishesByIdGatherOrderParamsDto, @Body() body: PutWishesByIdGatherOrderBodyDto, @CurrentPrincipal() who: Principal | undefined): Promise<GatherOwnerView> {
+    return this.gather.reorder(userOf(who).accountId, p.id, body.ids);
+  }
+
+  /** E-298 (G8): remind the named friends, once a day each. */
+  @Roles("person", "creator", "business")
+  @Post(":id/gather/nudge")
+  @HttpCode(200)
+  nudge(@Param() p: PostWishesByIdGatherNudgeParamsDto, @Body() body: PostWishesByIdGatherNudgeBodyDto, @CurrentPrincipal() who: Principal | undefined): Promise<GatherNudged> {
+    return this.gather.nudge(userOf(who).accountId, p.id, body);
+  }
 }
 
 /** HS1 the friend's side, no account: E-260 who is asking, E-261 add one voice (a signed put), E-262 say it is up. */
@@ -89,6 +120,15 @@ export class GatherFriendController {
   gift(@Param() p: PostGBySlugGiftParamsDto, @Body() body: PostGBySlugGiftBodyDto, @Req() req: Request, @Res({ passthrough: true }) res: Response): Promise<GatherGiftAdded> {
     res.setHeader("Cache-Control", "no-store");
     return this.gather.addGift(p.slug, body, req.ip ?? null).catch((e: unknown) => withRetryAfter(res, e));
+  }
+
+  /** E-297 (G8): a friend leaves an email to be told when the receiver first opens the wish. */
+  @Public()
+  @Post("notify")
+  @HttpCode(200)
+  notify(@Param() p: PostGBySlugNotifyParamsDto, @Body() body: PostGBySlugNotifyBodyDto, @Req() req: Request, @Res({ passthrough: true }) res: Response): Promise<{ saved: true }> {
+    res.setHeader("Cache-Control", "no-store");
+    return this.gather.notify(p.slug, body, req.ip ?? null).catch((e: unknown) => withRetryAfter(res, e));
   }
 
   /** E-291 (OW1): a picture is up. */

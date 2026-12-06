@@ -2081,6 +2081,51 @@
         "public"
       ],
       "decision": "DEC-336"
+    },
+    {
+      "resource": "Wish",
+      "method": "PUT",
+      "path": "/v1/wishes/:id/gather/settings",
+      "auth": [
+        "user:owner"
+      ],
+      "decision": "DEC-338"
+    },
+    {
+      "resource": "Wish",
+      "method": "PATCH",
+      "path": "/v1/wishes/:id/gather/pieces/:pieceId",
+      "auth": [
+        "user:owner"
+      ],
+      "decision": "DEC-338"
+    },
+    {
+      "resource": "Wish",
+      "method": "PUT",
+      "path": "/v1/wishes/:id/gather/order",
+      "auth": [
+        "user:owner"
+      ],
+      "decision": "DEC-338"
+    },
+    {
+      "resource": "Wish",
+      "method": "POST",
+      "path": "/v1/wishes/:id/gather/nudge",
+      "auth": [
+        "user:owner"
+      ],
+      "decision": "DEC-338"
+    },
+    {
+      "resource": "Wish",
+      "method": "POST",
+      "path": "/v1/g/:slug/notify",
+      "auth": [
+        "public"
+      ],
+      "decision": "DEC-338"
     }
   ],
   "fulfilment": {
@@ -3432,6 +3477,62 @@
         "entity": "PublishRequest",
         "cardinality": "single",
         "note": "{state taken-down, forName, from, href}: the wish leaves every public list at once (DEC-336)"
+      }
+    },
+    "PUT /v1/wishes/:id/gather/settings": {
+      "decision": "DEC-338",
+      "set": {
+        "question": "string or null (the one question friends are asked, up to 140 characters, optional)",
+        "deadline": "instant or null (an instant in the future after which the link says it closed, optional)"
+      },
+      "response": {
+        "entity": "Wish",
+        "cardinality": "single",
+        "note": "GatherOwnerView: the gather link as GET /v1/wishes/:id/gather reads it, now with the change (DEC-338)"
+      }
+    },
+    "PATCH /v1/wishes/:id/gather/pieces/:pieceId": {
+      "decision": "DEC-338",
+      "set": {
+        "hidden": "boolean (true keeps the piece but leaves it out of the wish; false shows it again)"
+      },
+      "response": {
+        "entity": "Wish",
+        "cardinality": "single",
+        "note": "GatherOwnerView: the gather link as GET /v1/wishes/:id/gather reads it, now with the change (DEC-338)"
+      }
+    },
+    "PUT /v1/wishes/:id/gather/order": {
+      "decision": "DEC-338",
+      "set": {
+        "ids": "array (the ids of the pieces, voices and gifts, in the order the wish plays them)"
+      },
+      "response": {
+        "entity": "Wish",
+        "cardinality": "single",
+        "note": "GatherOwnerView: the gather link as GET /v1/wishes/:id/gather reads it, now with the change (DEC-338)"
+      }
+    },
+    "POST /v1/wishes/:id/gather/nudge": {
+      "decision": "DEC-338",
+      "set": {
+        "friends": "array ({name, email or phone}: the friends who were sent the link; each gets one reminder email, at most one a day, and a friend who already added is left out)"
+      },
+      "response": {
+        "entity": "Wish",
+        "cardinality": "single",
+        "note": "{sent, results[{name, state sent, added, already-today or no-email}], view}: what the nudge did and the gather link as the owner reads it (DEC-338)"
+      }
+    },
+    "POST /v1/g/:slug/notify": {
+      "decision": "DEC-338",
+      "set": {
+        "email": "string (an email address; the friend is told once when the receiver first opens the wish)"
+      },
+      "response": {
+        "entity": "Wish",
+        "cardinality": "single",
+        "note": "{saved: true} (DEC-338)"
       }
     }
   },

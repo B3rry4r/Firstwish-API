@@ -1,5 +1,6 @@
 import { HttpStatus, Injectable } from "@nestjs/common";
 import { scrypt, timingSafeEqual } from "node:crypto";
+import type { Prisma } from "@prisma/client";
 import { PrismaService } from "../../common/db/prisma.service";
 import { AppError } from "../../common/errors/app-error";
 import { RateLimited } from "../../common/errors/rate-limited";
@@ -120,6 +121,12 @@ export class PublicWishesService {
     private readonly signed: SignedUrlsService,
     private readonly life: WishLifecycleService,
   ) {}
+
+  private openedHook: ((tx: Prisma.TransactionClient, wishId: string, at: Date) => Promise<() => Promise<void>>) | null = null;
+  /** G8: the gather link registers what a first opening does for friends who asked to be told (it runs in the opening's transaction and answers what to do after the commit). */
+  useOpened(hook: (tx: Prisma.TransactionClient, wishId: string, at: Date) => Promise<() => Promise<void>>): void {
+    this.openedHook = hook;
+  }
 
   private offerMaker: OfferMaker | null = null;
   /** The keep service registers how a view's `keepOffer` is made (the keep service needs this service, so this one cannot import it). */
@@ -357,12 +364,17 @@ export class PublicWishesService {
       await this.insertOpen(this.db, row, kind, false, at, c);
       return { times: { openedAt: t(row.openedAt), endsAt: t(row.endsAt) } };
     }
-    return this.db.$transaction(async (tx) => {
+    let after: (() => Promise<void>) | null = null;
+    const done = await this.db.$transaction(async (tx) => {
       const m = await this.life.markOpened(tx, row.id, at);
       if (!m.opened && !m.openedAt) return "refused" as const;
       await this.insertOpen(tx, row, "read", m.opened, at, c);
+      if (m.opened && this.openedHook) after = await this.openedHook(tx, row.id, at);
       return { times: { openedAt: t(m.openedAt), endsAt: t(m.endsAt) } };
     });
+    // the mails to friends who asked go at once; a failure here is caught up by the queue, never by the receiver's open
+    if (after) await (after as () => Promise<void>)().catch(() => undefined);
+    return done;
   }
 
   private async insertOpen(db: Pick<PrismaService, "wishOpen">, row: Row, kind: "read" | "play", first: boolean, at: Date, c: Caller): Promise<void> {

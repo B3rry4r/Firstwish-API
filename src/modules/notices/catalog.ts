@@ -86,7 +86,7 @@ export const TEMPLATES: Readonly<Record<TemplateKey, TemplateSpec>> = {
 
 export const TEMPLATE_KEYS = Object.keys(TEMPLATES) as TemplateKey[];
 /** The messages staff read and edit under /admin/messages (E-75, E-76). A support reply carries the words staff typed in the thread, so it is not one of them. */
-export const LISTED_KEYS = TEMPLATE_KEYS.filter((k) => k !== "support");
+export const LISTED_KEYS = TEMPLATE_KEYS.filter((k) => k !== "support" && k !== "code" && k !== "invite"); // MAIL1B: code and invite wording is fixed in code-email.ts, so staff do not edit it
 export const MUTABLE_KEYS = TEMPLATE_KEYS.filter((k) => TEMPLATES[k].mutable);
 
 export const isTemplateKey = (k: unknown): k is TemplateKey => typeof k === "string" && Object.prototype.hasOwnProperty.call(TEMPLATES, k);

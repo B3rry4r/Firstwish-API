@@ -371,17 +371,17 @@ describe("notices (contract)", () => {
       expect((await t.http().get("/v1/admin/messages/templates").set(bearer("finance"))).status).toBe(403);
       expect((await edit("moderator", "opened", good)).status).toBe(403);
     });
-    it("owner, ops and support read the thirteen messages", async () => {
+    it("owner, ops and support read the eleven messages staff may edit (code and invite are fixed in code)", async () => {
       for (const who of ["owner", "ops", "support"]) {
         const r = await t.http().get("/v1/admin/messages/templates").set(bearer(who));
         expect(r.status).toBe(200);
-        expect((r.body.items as { key: string }[]).map((i) => i.key)).toEqual(["bank-changed", "code", "concierge-delivered", "invite", "login-invite", "logins-over", "opened", "opens", "receipt", "refund", "resting", "reveal", "sealed"]);
+        expect((r.body.items as { key: string }[]).map((i) => i.key)).toEqual(["bank-changed", "concierge-delivered", "login-invite", "logins-over", "opened", "opens", "receipt", "refund", "resting", "reveal", "sealed"]);
         expect(r.body.nextCursor).toBeNull();
       }
       const p = await t.http().get("/v1/admin/messages/templates").query({ limit: 2 }).set(bearer("ops"));
       expect(p.body.items).toHaveLength(2);
       const p2 = await t.http().get("/v1/admin/messages/templates").query({ limit: 2, cursor: p.body.nextCursor }).set(bearer("ops"));
-      expect((p2.body.items as { key: string }[]).map((i) => i.key)).toEqual(["concierge-delivered", "invite"]);
+      expect((p2.body.items as { key: string }[]).map((i) => i.key)).toEqual(["login-invite", "logins-over"]);
     });
     it("422 for a short reason, a dropped placeholder, an unknown one, an emoji, a banned word or an empty body; 404 for an unknown message", async () => {
       expect((await edit("ops", "opened", { ...good, reason: "ab" })).status).toBe(422);
@@ -392,7 +392,8 @@ describe("notices (contract)", () => {
       expect((await edit("ops", "opened", { ...good, body: `${good.body} \u{1F389}` })).status).toBe(422);
       expect((await edit("ops", "opened", { ...good, subject: "Open forever" })).status).toBe(422);
       expect((await edit("ops", "opened", { ...good, body: "  " })).status).toBe(422);
-      expect((await edit("ops", "code", { subject: "Code", body: "Your code", reason: "Wording check" })).status).toBe(422);
+      expect((await edit("ops", "code", { subject: "Code", body: "Your code", reason: "Wording check" })).status).toBe(404);
+      expect((await edit("ops", "invite", good)).status).toBe(404);
       expect((await edit("ops", "nope", good)).status).toBe(404);
     });
     it("a good edit changes the wording used from then on, bumps the version and writes one audit row without an address", async () => {

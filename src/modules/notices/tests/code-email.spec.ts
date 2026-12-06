@@ -1,5 +1,5 @@
 import { ResendEmail } from "../../../common/ports/adapters/resend.adapter";
-import { TEMPLATE_KEYS } from "../catalog";
+import { LISTED_KEYS, TEMPLATE_KEYS } from "../catalog";
 import { codeMessage } from "../code-email";
 import { renderEmailHtml, whyLine } from "../email-layout";
 import { unsubscribable } from "../notices.service";
@@ -20,6 +20,12 @@ describe("MAIL1 code emails", () => {
     expect(staff.text).toContain("opens the team dashboard");
     const invite = page("invite", { code: "482913" });
     expect(invite.subject).toBe("You are invited to the Firstwish team");
+    expect(invite.text.startsWith("Hi,\n\nYou are invited")).toBe(true);
+    const down = page("code", { code: "482913", audience: "takedown" });
+    expect(down.subject).toBe("Firstwish take-down code: 482913");
+    expect(down.text).toContain("for ada@example.com");
+    expect(down.text).toContain("confirms your take-down request");
+    expect(down.text).toContain("opens nothing else");
     expect(invite.text).toContain("for ada@example.com");
     expect(invite.text).toContain("team dashboard");
   });
@@ -46,6 +52,10 @@ describe("MAIL1 code emails", () => {
     for (const k of TEMPLATE_KEYS.filter((x) => x !== "code" && x !== "invite")) {
       expect(renderEmailHtml({ template: k, subject: "s", text: "x", data: {} })).toContain("prefers-color-scheme: dark");
     }
+  });
+  it("the admin message list does not offer the fixed code and invite wording", () => {
+    expect(LISTED_KEYS).not.toContain("code");
+    expect(LISTED_KEYS).not.toContain("invite");
   });
   it("List-Unsubscribe only on mail a person may turn off, never a code, invite or receipt", () => {
     expect(unsubscribable("code")).toBe(false);

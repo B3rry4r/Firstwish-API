@@ -767,3 +767,4 @@ Owner (6 Dec): answered: OW7, OW8 (recorded). New from the owner's QA: (1) Studi
 - 6 Dec: V-QF1 MERGE. HIGH1 settled: it was the old Skip plus typing, cured by QB1's Skip fix (live). Merged qf1 web. LOWs QF1-L1..L5 to the sweep.
 - 6 Dec: V-QF4 FIX: MED 'Start it anyway' on a Premium starter hits 402 plan_needed and the sheet says it can be built on Open. Ruling: server rule stays; drop the button, say it needs Creator. Round 1 started. LOWs QF4-L1..L3 to the sweep.
 - 6 Dec: QF4 round 1 ac546f3 (+5/-7: no Start-anyway button, copy says starting needs Creator) accepted on lead diff read; merged qf4 web. m76 API full run: 4 fails (creators contract x2, follows toggles, ab16 case 4) from qf3 merge; QF3-M fix started.
+- 6 Dec: QF3-M 9c12c7f (tests only, +24/-6: paging reaches the new creator in a full-run DB; ab16 markers from sampleWish rows) accepted on lead diff read; merged dfc3e4c. m77 running; web wm-77 running.

@@ -3478,6 +3478,10 @@
      "rule": "keep",
      "why": "ids of the stored files a client marked, no person; a removed file's heart goes with it"
     },
+    "heartsBy": {
+     "rule": "keep",
+     "why": "G4: for a reveal that names its people, the file ids each named person marked; the names are the ones in the reveal words, which are blanked when the wish's term ends"
+    },
     "passcodeHash": {
      "rule": "keep",
      "why": "a hash of the passcode the business chose; the link is switched off by an erase"

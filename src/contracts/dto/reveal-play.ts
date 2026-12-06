@@ -1,5 +1,5 @@
 // Request validation for reveal-play endpoints. Kept by hand with each registry reopen (the generator is retired; scripts/check-contracts.mjs guards it).
-import { IsBoolean, IsInt, IsString, Max, Min } from "class-validator";
+import { IsBoolean, IsInt, IsOptional, IsString, Max, MaxLength, Min } from "class-validator";
 import type { GetRByCodeFavouritesParams, GetRByCodeParams, PostRByCodeFavouritesBody, PostRByCodeFavouritesParams, PostRByCodeUnlockBody, PostRByCodeUnlockParams } from "../types";
 
 /** E-248 GET /v1/r/:code (query). */
@@ -34,6 +34,11 @@ export class PostRByCodeFavouritesBodyDto implements PostRByCodeFavouritesBody {
   position!: number;
   @IsBoolean()
   marked!: boolean;
+  /** G4: who is choosing, one of the names on a reveal that names its people */
+  @IsOptional()
+  @IsString()
+  @MaxLength(80)
+  person?: string;
 }
 export class PostRByCodeFavouritesParamsDto implements PostRByCodeFavouritesParams {
   @IsString()

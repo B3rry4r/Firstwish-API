@@ -456,10 +456,11 @@
     {
       "id": "DEC-27",
       "topic": "auth-codes: authCode.perDestinationPerHour",
-      "decision": "5 codes",
-      "approvedBy": "Default (lead), owner may override",
+      "decision": "10 codes (raised from 5 on 6 Dec after the owner hit the limit; staff codes use the same 10 per hour)",
+      "approvedBy": "Lead ruling 6 Dec, owner may override",
       "options": [
-        "5"
+        "5",
+        "10"
       ],
       "evidence": [
         "documents say 'rate limited' with no figure"

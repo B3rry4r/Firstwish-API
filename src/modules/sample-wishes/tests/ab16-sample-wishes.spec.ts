@@ -270,8 +270,15 @@ describe("API-BASE-16 case 4: a sample is never a real wish", () => {
     const snap = async (): Promise<string> => JSON.stringify((await db.sampleWish.findMany({ orderBy: { id: "asc" } })).map((r) => ({ ...r })));
     const before = await snap();
     const showing = await t.http().get("/v1/showing");
-    expect(JSON.stringify(showing.body)).not.toMatch(/sample-wish|aisha-\d\.webp/);
-    expect(JSON.stringify((await t.http().get("/v1/wishes").set({ Authorization: "Bearer person" })).body)).not.toMatch(/aisha-\d\.webp/);
+    // QF3-M: house wishes legitimately share /img/aisha-N.webp, so a sample is told by its own markers: its id, its kind-occasion slug and "sample-wish".
+    const markers = (await db.sampleWish.findMany()).flatMap((r) => [r.id, `${r.kind}-${r.occasion}`]);
+    expect(markers.length).toBe(45 * 2);
+    const found = (body: unknown): string[] => {
+      const text = JSON.stringify(body);
+      return /sample-wish/.test(text) ? ["sample-wish"] : markers.filter((m) => text.includes(m));
+    };
+    expect(found(showing.body)).toEqual([]);
+    expect(found((await t.http().get("/v1/wishes").set({ Authorization: "Bearer person" })).body)).toEqual([]);
     for (const path of ["/v1/sample-wishes", "/v1/sample-wishes/love/birthday"]) {
       for (const m of ["post", "put", "patch", "delete"] as const) {
         const s = ((await t.http()[m](path).send({ call: "Typed by a person", content: { letter: "mine" }, kind: "love", occasion: "x" })) as { status: number }).status;

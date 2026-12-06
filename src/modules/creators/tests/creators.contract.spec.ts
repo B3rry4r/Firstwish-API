@@ -24,8 +24,8 @@ describe("creators E-42 GET /v1/creators (contract)", () => {
   async function all(token?: string): Promise<Item[]> {
     const out: Item[] = [];
     let cursor: string | null = null;
-    for (let i = 0; i < 100; i++) {
-      const req = t.http().get(`/v1/creators?limit=2${cursor ? `&cursor=${cursor}` : ""}`);
+    for (let i = 0; i < 1000; i++) {
+      const req = t.http().get(`/v1/creators?limit=50${cursor ? `&cursor=${cursor}` : ""}`);
       const res = await (token ? req.set(bearer(token)) : req);
       expect(res.status).toBe(200);
       out.push(...(res.body.items as Item[]));

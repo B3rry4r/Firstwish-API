@@ -1,3 +1,4 @@
+import { testSlug } from "../../../../test/kit/unique";
 import { IdGenerator } from "../../../common/ports/ids.port";
 import { bearer, signIn, SignInApp, signInApp, staffToken, uniqueEmail } from "../../sessions/tests/sign-in.kit";
 import { newCreator, uniqueHandle } from "../../accounts/tests/sides.kit";
@@ -41,8 +42,18 @@ describe("follow E-57, E-58 (contract)", () => {
     expect(res.every((r) => r.status === 200)).toBe(true);
     const n = await followers(c.handle);
     expect([0, 1]).toContain(n);
-    const list = await t.http().get("/v1/creators?limit=50").set(bearer(f.accessToken));
-    const mine = (list.body.items as { handle: string; counts: { followers: number }; following: boolean }[]).find((x) => x.handle === c.handle);
+    // QF3-M: the list suggests only creators with something live, so this creator gets one live style; the list is paged until it is found.
+    const creator = await t.db.creator.findFirstOrThrow({ where: { accountId: c.accountId } });
+    const slug = testSlug("ft");
+    await t.db.style.create({ data: { id: t.app.get(IdGenerator).id(), slug, name: slug, level: "premium", tier: "premium", house: false, on: true, by: "x", get: "", record: [], creator: { creatorId: creator.id, name: "C" } } as never });
+    type Row = { handle: string; counts: { followers: number }; following: boolean };
+    let mine: Row | undefined;
+    for (let cursor: string | null = null, i = 0; !mine && i < 100; i++) {
+      const list = await t.http().get(`/v1/creators?limit=50${cursor ? `&cursor=${cursor}` : ""}`).set(bearer(f.accessToken));
+      mine = (list.body.items as Row[]).find((x) => x.handle === c.handle);
+      cursor = list.body.nextCursor as string | null;
+      if (!cursor) break;
+    }
     expect(mine?.counts.followers).toBe(n);
     expect(mine?.following).toBe(n === 1);
     // 20 follows by 10 people at once (each twice): counted once each; then 20 unfollows at once: zero, not below.

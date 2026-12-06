@@ -1476,3 +1476,5 @@ OW8 lead defaults (6 Dec, owner said "obvious"): a take-down hides at once; at m
 - Shoot Reveal for creatives is launch scope (product plan); groups A to F are launch work, ordered by what public pages and pricing promise.
 - The lead's "B" line wrongly called built reveal parts new features (copied from triage unverified). DOC-GAP now checks every promise in docs, site and pricing against code; every MISSING/PARTLY launch-critical item is built before launch.
 - OW8a (6 Dec, lead, Vault overage reading): the first 10% over the plan's space is free; only the part above it is billed, rounded up to whole blocks for the month. The pricing footnote says so.
+
+OW8b (6 Dec, lead, from V-G6r 1d): a one-off card payment saves the card but never switches monthly charging back on. If the owner stopped renewal or removed the card, autoRenew stays false until they turn it on in the Plan screen ("Charge this card each month"). Only the first Pro subscription by card starts with monthly charging on, and its checkout says so.

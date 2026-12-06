@@ -211,3 +211,5 @@
 - S1-L3 no spec for a non-reviewer refusing a style (decide route's role guard assumed).
 - G6-L1 the G5 "plan renews soon" wording says "pay in the app"; with a saved card it should say the card is charged automatically (code fallback + seed wording). No failed-charge email (screen only).
 - G6-L2 chargeSaved never run against real Paystack (stand-in only): owner test in Paystack test mode with a saved card.
+- G3-L1 QR never camera-decoded (no decoder available; module compare test only). Owner: scan a printed card once.
+- G3-L2 one 401 console error on first sign-in load (not compared with base).

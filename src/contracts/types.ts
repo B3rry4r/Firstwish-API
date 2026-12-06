@@ -2021,7 +2021,7 @@ export interface Wish {
   /** IM1 (DEC-328): each picture with its sizes: `variants` is w320, w768 and w1600; `sized` false is a size not made yet (the url is then the clean full-size copy). A picture the server cannot open is `refused` with words. */
   pictures: Array<{ fileId: string; role: "photo" | "cover"; status: "ready" | "screening" | "refused"; url: string | null; expiresAt: Instant | null; variants?: PictureSize[] }>;
   price: Kobo;
-  publish?: { status: string; reason: string | null; decidedAt: string | null; listed: boolean; receiverRefused?: boolean } | null;
+  publish?: { status: string; reason: string | null; decidedAt: string | null; listed: boolean; hidden?: boolean; appealed?: boolean; receiverRefused?: boolean } | null;
   reaction?: string | null;
   reason: string;
   removedAt?: Instant | null;

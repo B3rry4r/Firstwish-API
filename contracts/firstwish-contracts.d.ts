@@ -2090,6 +2090,10 @@ export interface Wish {
         listed: boolean;
         /** G1: the receiver took the wish off Now showing from the link in their email */
         receiverRefused?: boolean;
+        /** G1: a "This is me" ask hid the wish from Now showing; staff can put it back */
+        hidden?: boolean;
+        /** G1: the sender said the hide was a mistake and the appeal is open */
+        appealed?: boolean;
     } | null;
     reaction?: string | null;
     reason: string;

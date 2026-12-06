@@ -1,7 +1,7 @@
 // Request validation for business endpoints. Kept by hand with each registry reopen (the generator is retired; scripts/check-contracts.mjs guards it).
-import { IsInt, IsObject, IsOptional, IsString, Max, Min } from "class-validator";
+import { IsIn, IsInt, IsObject, IsOptional, IsString, Max, Min } from "class-validator";
 import { Type } from "class-transformer";
-import type { GetAdminBusinessesByIdParams, GetAdminBusinessesQuery, PatchBusinessBody, PostBusinessPlanPendingByReferenceDropParams } from "../types";
+import type { GetAdminBusinessesByIdParams, GetAdminBusinessesQuery, PatchBusinessBody, PostBusinessPlanBillingBody, PostBusinessPlanBillsByIdPayParams, PostBusinessPlanPendingByReferenceDropParams } from "../types";
 
 /** E-23 GET /v1/admin/businesses (query). */
 export class GetAdminBusinessesQueryDto implements GetAdminBusinessesQuery {
@@ -44,4 +44,17 @@ export class PostBusinessPlanPendingByReferenceDropBodyDto {}
 export class PostBusinessPlanPendingByReferenceDropParamsDto implements PostBusinessPlanPendingByReferenceDropParams {
   @IsString()
   reference!: string;
+}
+
+/** E-299 POST /v1/business/plan/billing (body). */
+export class PostBusinessPlanBillingBodyDto implements PostBusinessPlanBillingBody {
+  @IsIn(["stop-renewal", "start-renewal", "remove-card"])
+  action!: "stop-renewal" | "start-renewal" | "remove-card";
+}
+
+/** E-300 POST /v1/business/plan/bills/:id/pay. */
+export class PostBusinessPlanBillsByIdPayBodyDto {}
+export class PostBusinessPlanBillsByIdPayParamsDto implements PostBusinessPlanBillsByIdPayParams {
+  @IsString()
+  id!: string;
 }

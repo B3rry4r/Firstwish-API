@@ -26,6 +26,7 @@ import { PriceBookModule } from "./modules/price-book/price-book.module";
 // B02: account sides, creators, business profile, follow
 import { BusinessModule } from "./modules/business/business.module";
 import { ProBusinessModule } from "./modules/pro-business/pro-business.module";
+import { PlanBillingModule } from "./modules/plan-billing/plan-billing.module";
 import { VaultModule } from "./modules/vault/vault.module";
 import { CreatorsModule } from "./modules/creators/creators.module";
 import { FollowsModule } from "./modules/follows/follows.module";
@@ -141,6 +142,7 @@ import { LedgerEntriesModule } from "./modules/ledger-entries/ledger-entries.mod
     // end INT-3
     // B17
     ProBusinessModule,
+    PlanBillingModule,
     // end B17
     // B18
     VaultModule,

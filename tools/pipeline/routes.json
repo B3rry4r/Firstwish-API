@@ -2099,6 +2099,24 @@
         "user:owner"
       ],
       "decision": "DEC-338"
+    },
+    {
+      "resource": "Business",
+      "method": "POST",
+      "path": "/v1/business/plan/billing",
+      "auth": [
+        "role:business"
+      ],
+      "decision": "DEC-340"
+    },
+    {
+      "resource": "Business",
+      "method": "POST",
+      "path": "/v1/business/plan/bills/:id/pay",
+      "auth": [
+        "role:business"
+      ],
+      "decision": "DEC-340"
     }
   ],
   "fulfilment": {
@@ -3480,6 +3498,25 @@
         "entity": "ConciergeOrder",
         "cardinality": "single",
         "note": "{name, type, text}: the buyer's invoice page for a paid order, VAT shown (DEC-338)"
+      }
+    },
+    "POST /v1/business/plan/billing": {
+      "decision": "DEC-340",
+      "set": {
+        "action": "'stop-renewal'|'start-renewal'|'remove-card' (DEC-340)"
+      },
+      "response": {
+        "entity": "Business",
+        "cardinality": "single",
+        "note": "the plan read, as GET /v1/business/plan answers (DEC-340)"
+      }
+    },
+    "POST /v1/business/plan/bills/:id/pay": {
+      "decision": "DEC-340",
+      "response": {
+        "entity": "Business",
+        "cardinality": "single",
+        "note": "{payment: {state paid, failed or checkout, reference, authorizationUrl}, plan: the plan read} (DEC-340)"
       }
     }
   },

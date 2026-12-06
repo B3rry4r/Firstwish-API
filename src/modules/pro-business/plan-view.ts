@@ -5,6 +5,7 @@ import { Clock } from "../../common/ports/clock.port";
 import { PAYMENTS_ABANDON_AFTER_MINUTES as PLAN_PENDING_MINUTES } from "../payments/abandon";
 import { EntitlementsService, grantOf } from "../price-book/entitlements.service";
 import { PriceBookService } from "../price-book/price-book.service";
+import { activeLock, planQuote } from "../price-book/plan-lock";
 import type { PlanUsage } from "../purchases/business-handlers";
 import { BusinessHandlers } from "../purchases/business-handlers";
 import { addMonths, monthKey, num } from "../purchases/grants";
@@ -51,6 +52,22 @@ export interface PlanOffer {
   /** the live plan this payment replaces (null unless it replaces one) */
   replaces: string | null;
   words: string;
+  /** G6: three months ahead, paid by transfer: three times the month's price, and where the plan then runs to */
+  threeMonthsKobo: number;
+  threeMonthsRunsUntil: string;
+}
+
+/** G6: the card, the renewal, the kept price and the Vault bills, in words and kobo (the card number is never here: the last four digits only). */
+export interface PlanBilling {
+  card: { last4: string; brand: string; exp: string } | null;
+  /** the plan renews by itself: a saved card, renewal not stopped, and a plan that is live */
+  renewsByCard: boolean;
+  /** a plain line for the renewal: what happens next, or why the plan ended */
+  renewalWords: string;
+  /** "Your price is kept until 12 March 2028", or null */
+  priceKept: string | null;
+  priceKeptUntil: string | null;
+  bills: { id: string; month: string; blocks: number; amountKobo: number; status: "due" | "paid" | "free"; words: string }[];
 }
 
 /** HR1: a plan payment of this business that is still waiting (so the screen can carry on with it). */
@@ -63,6 +80,11 @@ export interface PendingPlan {
 }
 
 const PLANS_ON_OFFER = ["starter", "studio"];
+/** "2027-01" in words: "January 2027". */
+const monthWords = (m: string): string => {
+  const [y, n] = m.split("-").map(Number);
+  return new Date(Date.UTC(y, (n || 1) - 1, 1)).toLocaleDateString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" });
+};
 const day = (d: Date): string => d.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 const obj = (v: unknown): Record<string, unknown> => (v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
 const int = (v: unknown): number => (typeof v === "number" && Number.isFinite(v) ? v : 0);
@@ -179,7 +201,8 @@ export class PlanView {
     if (!u) throw AppError.notFound();
     const now = this.clock.now();
     const ent = await this.entitlements.row(tx);
-    const quote = await this.prices.quote(PLANS_ON_OFFER.map((k) => ({ sku: `pro.${k}` })), now, { db: tx });
+    const lock = await tx.business.findUniqueOrThrow({ where: { id: businessId }, select: { priceLockedAt: true, priceLockUntil: true } });
+    const quote = await planQuote(this.prices, tx, PLANS_ON_OFFER.map((k) => ({ sku: `pro.${k}` })), now, lock);
     const nameOf = (plan: string | null): string => (plan ? (quote.lines.find((l) => l.sku === `pro.${plan}`)?.name ?? plan) : "");
     return quote.lines.map((line): PlanOffer => {
       const plan = line.sku.slice("pro.".length);
@@ -187,6 +210,7 @@ export class PlanView {
       const live = u.live && u.renews;
       const effect = !live ? "starts" : u.plan === plan ? "adds_month" : "replaces_plan";
       const ends = addMonths(live && u.renews ? u.renews : now, 1);
+      const ends3 = addMonths(live && u.renews ? u.renews : now, 3);
       const words =
         effect === "starts"
           ? `Paying starts ${line.name} today. It runs to ${day(ends)}.`
@@ -206,13 +230,61 @@ export class PlanView {
         addsTo: live && u.renews ? u.renews.toISOString() : null,
         replaces: effect === "replaces_plan" ? u.plan : null,
         words,
+        threeMonthsKobo: line.unitKobo * 3,
+        threeMonthsRunsUntil: ends3.toISOString(),
       };
     });
   }
 
-  /** E-27: the plan state with what each plan on offer would do, and the plan payment still waiting. */
-  async planOf(businessId: string): Promise<PlanState & { offers: PlanOffer[]; pending: PendingPlan | null }> {
-    return this.prisma.$transaction(async (tx) => ({ ...(await this.state(tx, businessId)), offers: await this.offers(tx, businessId), pending: await this.pending(tx, businessId) }));
+  /**
+   * G6: the saved card (last four digits only), whether the plan renews by itself, the kept price and the Vault bills. Nothing is written.
+   * A plan that ended after the card could not be charged says so in words.
+   */
+  async billing(tx: Tx, businessId: string): Promise<PlanBilling> {
+    const now = this.clock.now();
+    const b = await tx.business.findUniqueOrThrow({
+      where: { id: businessId },
+      select: { autoRenew: true, cardAuth: true, cardLast4: true, cardBrand: true, cardExp: true, priceLockedAt: true, priceLockUntil: true, renews: true, plan: true },
+    });
+    const live = b.renews !== null && b.renews.getTime() > now.getTime() && b.plan !== null && MONTHLY.has(b.plan);
+    const card = b.cardAuth ? { last4: b.cardLast4 ?? "", brand: b.cardBrand ?? "", exp: b.cardExp ?? "" } : null;
+    const renewsByCard = !!card && b.autoRenew && live;
+    const kept = activeLock(b, now) && b.priceLockUntil ? b.priceLockUntil : null;
+    let renewalWords: string;
+    if (renewsByCard && b.renews) renewalWords = `Your plan renews on ${day(b.renews)} by charging your card ending ${card?.last4}. You can stop this at any time.`;
+    else if (live && card) renewalWords = `Renewal is stopped. Your plan runs to ${day(b.renews as Date)}, then ends unless you pay again. Your card ending ${card.last4} stays saved.`;
+    else if (live) renewalWords = `Your plan runs to ${day(b.renews as Date)}. Pay by card and it renews each month, or pay three months ahead by transfer.`;
+    else {
+      const failed = b.renews ? await tx.payment.count({ where: { businessId, purpose: "pro_plan", idempotencyKey: { startsWith: `renew:${businessId}:` }, status: { in: ["failed", "abandoned"] }, createdAt: { gt: new Date(b.renews.getTime() - 5 * 86_400_000) } } }) : 0;
+      renewalWords = failed > 0 && b.renews ? `We could not charge your card${card ? ` ending ${card.last4}` : ""}, so your plan ended on ${day(b.renews)}. Pay to start it again.` : "";
+    }
+    const bills = await tx.vaultBill.findMany({ where: { businessId }, orderBy: { month: "desc" }, take: 6 });
+    return {
+      card,
+      renewsByCard,
+      renewalWords,
+      priceKept: kept ? `Your price is kept until ${day(kept)}` : null,
+      priceKeptUntil: kept ? kept.toISOString() : null,
+      bills: bills.map((v) => {
+        const when = monthWords(v.month);
+        const status = v.status === "paid" ? "paid" : v.blocks === 0 ? "free" : "due";
+        const words =
+          status === "free" ? `${when}: your Vault stayed within its space, so there is nothing to pay.`
+          : status === "paid" ? `${when}: ${v.blocks} extra ${v.blocks === 1 ? "block" : "blocks"} of Vault space, paid.`
+          : `${when}: ${v.blocks} extra ${v.blocks === 1 ? "block" : "blocks"} of Vault space to pay.`;
+        return { id: v.id, month: v.month, blocks: v.blocks, amountKobo: Number(v.amountKobo), status, words };
+      }),
+    };
+  }
+
+  /** E-27: the plan state with what each plan on offer would do, the plan payment still waiting, and the billing. */
+  async planOf(businessId: string): Promise<PlanState & { offers: PlanOffer[]; pending: PendingPlan | null; billing: PlanBilling }> {
+    return this.prisma.$transaction(async (tx) => ({
+      ...(await this.state(tx, businessId)),
+      offers: await this.offers(tx, businessId),
+      pending: await this.pending(tx, businessId),
+      billing: await this.billing(tx, businessId),
+    }));
   }
 
   /** The same, in a transaction of its own (a read: nothing is written). */

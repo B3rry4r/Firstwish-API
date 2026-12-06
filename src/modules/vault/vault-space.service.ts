@@ -92,7 +92,7 @@ export class VaultSpaceService {
   }
 
   /** What the blocks cost, from the price book (never discounted: the list price): the first blocks up to the bulk line at the block price, the rest at the bulk price. */
-  private async cost(db: Db, s: Standing, blocks: number): Promise<number> {
+  async cost(db: Db, s: Standing, blocks: number): Promise<number> {
     if (blocks <= 0) return 0;
     const price = async (sku: string): Promise<number> => {
       const p = await db.price.findFirst({ where: { sku }, orderBy: { version: "desc" } });

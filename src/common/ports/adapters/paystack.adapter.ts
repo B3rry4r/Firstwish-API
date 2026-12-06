@@ -1,5 +1,5 @@
 import { Money } from "../../money/money";
-import { PaymentsPort, PaymentStatus, StartPayment, StartedPayment, VerifiedPayment } from "../payments.port";
+import { CardAuthorization, ChargeSaved, PaymentsPort, PaymentStatus, StartPayment, StartedPayment, VerifiedPayment } from "../payments.port";
 import { signatureMatches } from "../signature";
 import { getJson, postJson } from "./http";
 import { type PortPing, pingWith } from "../ping";
@@ -37,6 +37,7 @@ export class PaystackPayments extends PaymentsPort {
         currency: "NGN",
         email: input.email,
         callback_url: input.callbackUrl ?? this.defaultCallbackUrl,
+        ...(input.channels?.length ? { channels: input.channels } : {}),
         metadata: input.metadata,
       },
     );
@@ -44,17 +45,20 @@ export class PaystackPayments extends PaymentsPort {
   }
 
   async verify(reference: string): Promise<VerifiedPayment> {
-    const r = await getJson<PaystackEnvelope<{ status: string; amount: number; paid_at: string | null; reference: string }>>(
-      "paystack",
-      `${this.baseUrl}/transaction/verify/${encodeURIComponent(reference)}`,
-      this.auth,
-    );
-    return {
-      reference: r.data.reference,
-      status: toStatus(r.data.status),
-      amount: Money.kobo(r.data.amount),
-      paidAt: r.data.paid_at ? new Date(r.data.paid_at) : null,
-    };
+    const r = await getJson<PaystackEnvelope<PaystackTransaction>>("paystack", `${this.baseUrl}/transaction/verify/${encodeURIComponent(reference)}`, this.auth);
+    return fromTransaction(r.data);
+  }
+
+  /** G6: transaction/charge_authorization. NOT RUN against Paystack: the owner gives the test keys later; the stand-in is what the specs use. */
+  async chargeSaved(input: ChargeSaved): Promise<VerifiedPayment> {
+    const r = await postJson<PaystackEnvelope<PaystackTransaction>>("paystack", `${this.baseUrl}/transaction/charge_authorization`, this.auth, {
+      reference: input.reference,
+      amount: input.amount.kobo,
+      currency: "NGN",
+      email: input.email,
+      authorization_code: input.authorizationCode,
+    });
+    return fromTransaction(r.data);
   }
 
   /** FB4: one authenticated read of the transaction list (a page of one). NOT RUN against Paystack: the owner gives the test keys later. */
@@ -65,6 +69,40 @@ export class PaystackPayments extends PaymentsPort {
   verifySignature(rawBody: Buffer, signature: string | undefined): boolean {
     return signatureMatches(this.secretKey, rawBody, signature);
   }
+}
+
+interface PaystackTransaction {
+  status: string;
+  amount: number;
+  paid_at: string | null;
+  reference: string;
+  channel?: string;
+  authorization?: { authorization_code?: string; reusable?: boolean; last4?: string; card_type?: string; brand?: string; exp_month?: string; exp_year?: string; channel?: string };
+}
+
+/** The card Paystack gives back on a card payment; nothing when it is not reusable or is not a card. */
+export function authorizationOf(a: PaystackTransaction["authorization"]): CardAuthorization | null {
+  if (!a || typeof a.authorization_code !== "string" || !a.authorization_code || a.reusable !== true) return null;
+  if (a.channel !== undefined && a.channel !== "card") return null;
+  return {
+    code: a.authorization_code,
+    reusable: true,
+    last4: String(a.last4 ?? "").slice(0, 4),
+    brand: String(a.brand ?? a.card_type ?? "").trim().slice(0, 30),
+    expMonth: String(a.exp_month ?? "").slice(0, 2),
+    expYear: String(a.exp_year ?? "").slice(0, 4),
+  };
+}
+
+function fromTransaction(d: PaystackTransaction): VerifiedPayment {
+  return {
+    reference: d.reference,
+    status: toStatus(d.status),
+    amount: Money.kobo(d.amount),
+    paidAt: d.paid_at ? new Date(d.paid_at) : null,
+    channel: d.channel ?? d.authorization?.channel ?? null,
+    authorization: authorizationOf(d.authorization),
+  };
 }
 
 function toStatus(s: string): PaymentStatus {

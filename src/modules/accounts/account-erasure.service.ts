@@ -170,7 +170,7 @@ export class AccountErasureService {
     await tx.externalIdentity.updateMany({ where: { accountId }, data: { email: null, subject: "" } });
     await tx.creator.updateMany({ where: { accountId }, data: { name: null, person: null, line: null, href: null, img: null } });
     if (creatorIds.length) await tx.bankAccount.updateMany({ where: { creatorId: { in: creatorIds } }, data: { accountNumber: null } });
-    await tx.business.updateMany({ where: { accountId }, data: { ownerName: null, person: null, business: null, name: null, brand: Prisma.DbNull } });
+    await tx.business.updateMany({ where: { accountId }, data: { ownerName: null, person: null, business: null, name: null, brand: Prisma.DbNull, autoRenew: false, cardAuth: null, cardLast4: null, cardBrand: null, cardExp: null, cardEmail: null } });
     if (businessIds.length) {
       // RR3: the business's record of the client (name, contact) goes at once; a sent client wish still in its term keeps its words until the term ends.
       await tx.clientWish.updateMany({ where: inBusiness, data: { from: null, client: null } });

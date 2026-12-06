@@ -25,6 +25,13 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const NAME = /^[a-z0-9][a-z0-9-]{0,39}$/;
 const NEEDS_BUSINESS = new Set(["pro-plan", "wish-pack", "vault-space"]);
 
+/** G6: a monthly plan is paid one month at a time (by card), or three months ahead (by transfer); `packs` names the months. */
+function months(n: number, way: string | undefined): number {
+  if (n !== 3) throw AppError.validation({ packs: "A plan is paid for one month, or three months ahead." });
+  if (way !== "transfer") throw AppError.validation({ way: "Three months ahead is paid by bank transfer." });
+  return 3;
+}
+
 export interface ParsedRequest {
   purpose: $Enums.PaymentPurpose;
   wirePurpose: string;
@@ -70,7 +77,7 @@ export function parseRequest(body: PostPaymentsBody): ParsedRequest {
       line = { sku: "pass.year" };
       break;
     case "pro-plan":
-      line = { sku: `pro.${name("key", body.key)}`, qty: body.key === "pack" ? packs : 1 };
+      line = { sku: `pro.${name("key", body.key)}`, qty: body.key === "pack" ? packs : packs === 1 ? 1 : months(packs, body.way) };
       break;
     case "wish-pack":
       line = { sku: "pro.pack", qty: packs };

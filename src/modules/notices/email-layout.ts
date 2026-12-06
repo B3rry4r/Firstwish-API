@@ -31,6 +31,10 @@ const TITLES: Record<TemplateKey, string> = {
   reveal: "Your photos are ready",
   receipt: "Your receipt",
   refund: "Your refund",
+  "receiver-notice": "Your wish is being shown",
+  "receiver-refused": "The receiver said no",
+  "hidden-claim": "Your wish was hidden",
+  relisted: "Your wish is back",
 };
 const MONO = "'SFMono-Regular',Menlo,Consolas,'Liberation Mono',monospace";
 
@@ -55,6 +59,10 @@ const WHY: Record<TemplateKey, string> = {
   reveal: "You are getting this because a business sent you your photos on Firstwish.",
   receipt: "You are getting this because you made a payment on Firstwish.",
   refund: "You are getting this because a payment of yours was refunded.",
+  "receiver-notice": "You are getting this because someone made a wish for you and asked to show it on Firstwish.",
+  "receiver-refused": "You are getting this because the receiver of a wish you made chose to take it down.",
+  "hidden-claim": "You are getting this because a wish you made was hidden from Now showing.",
+  relisted: "You are getting this because a wish you made is back on Now showing.",
 };
 
 /** The "why you got this" line as the footer shows it (also the last line of a code email's text part). */
@@ -143,10 +151,14 @@ const HERO_LINES: Partial<Record<TemplateKey, string>> = {
   reveal: "Made with you in mind.",
   receipt: "Keep this for your records.",
   refund: "Nothing more for you to do.",
+  "receiver-notice": "It stays yours to decide.",
+  "receiver-refused": "It was taken off Now showing at once.",
+  "hidden-claim": "Nothing is lost. The team will look.",
+  relisted: "Nothing more for you to do.",
 };
 
 /** E3: the words on the main button. */
-const BUTTONS: Partial<Record<TemplateKey, string>> = { opens: "See the wish", resting: "Keep the wish", reveal: "See your photos" };
+const BUTTONS: Partial<Record<TemplateKey, string>> = { opens: "See the wish", resting: "Keep the wish", reveal: "See your photos", "receiver-notice": "Keep it showing", "hidden-claim": "This is a mistake" };
 
 /** The templates that carry a picture, made from the site's own imagery (web: public/email/hero-<key>.png, 1200 x 440 shown at 600 x 220). */
 const HERO_KEYS: readonly TemplateKey[] = ["sealed", "opens", "opened", "resting", "reveal", "concierge-delivered", "invite", "login-invite", "receipt", "refund"];
@@ -174,6 +186,10 @@ function preheader(t: TemplateKey, d: (k: string) => string | null): string {
     case "concierge-delivered": return `Your Concierge order is ready: ${v("count", "your items")} made for you.`;
     case "reveal": return `${v("business", "A business")} has sent you your photos.`;
     case "receipt": return `We received your payment${d("amount") ? ` of ${siteMoney(d("amount") as string)}` : ""}. Reference ${v("reference", "inside")}.`;
+    case "receiver-notice": return `${v("from", "Someone")} made a wish for you. You choose if it is shown.`;
+    case "hidden-claim": return `The wish for ${v("for", "them")} was hidden from Now showing.`;
+    case "relisted": return `The wish for ${v("for", "them")} is on Now showing again.`;
+    case "receiver-refused": return `The wish for ${v("for", "them")} is no longer shown.`;
     case "refund": return `Your refund${d("amount") ? ` of ${siteMoney(d("amount") as string)}` : ""} is on its way back.`;
   }
 }
@@ -196,6 +212,10 @@ function facts(t: TemplateKey, d: (k: string) => string | null, body: string): [
       case "reveal": return [["From", d("business")]];
       case "receipt": return [["Paid for", d("items")], ["Reference", d("reference")], ["Date", d("when")], ["Paid with", d("method")]];
       case "refund": return [["Reference", d("reference")], ["Date", d("when")]];
+      case "receiver-notice": return [["From", d("from")]];
+      case "receiver-refused": return [["For", d("for")]];
+      case "hidden-claim": return [["For", d("for")]];
+      case "relisted": return [["For", d("for")]];
     }
   })();
   const said = (v: string) => new RegExp(`(^|[^\\p{L}\\p{N}])${v.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}($|[^\\p{L}\\p{N}])`, "iu").test(body);

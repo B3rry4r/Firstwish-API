@@ -104,7 +104,7 @@ export class FeedWishesService {
     if (!isUuidV7(id)) throw none;
     const rows = await db.$queryRaw<Feed[]>`
       SELECT pw.id::text AS id, w.id::text AS "wishId", pw.title, w.kind, pw.style, l.slug,
-             (w.status = 'live' AND w."opensAt" IS NOT NULL AND w."opensAt" <= ${now}
+             (pw."hiddenAt" IS NULL AND w.status = 'live' AND w."opensAt" IS NOT NULL AND w."opensAt" <= ${now}
               AND w."erasedAt" IS NULL AND w."removedAt" IS NULL AND w."passcodeHash" IS NULL
               AND w."endsAt" IS NOT NULL AND w."endsAt" > ${now}
               AND l.active AND a."erasedAt" IS NULL) AS ok

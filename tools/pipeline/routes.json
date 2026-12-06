@@ -2081,6 +2081,24 @@
         "public"
       ],
       "decision": "DEC-336"
+    },
+    {
+      "resource": "Wish",
+      "method": "GET",
+      "path": "/v1/team/:slug",
+      "auth": [
+        "public"
+      ],
+      "decision": "DEC-350"
+    },
+    {
+      "resource": "Wish",
+      "method": "POST",
+      "path": "/v1/team/:slug/message",
+      "auth": [
+        "public"
+      ],
+      "decision": "DEC-350"
     }
   ],
   "fulfilment": {
@@ -3433,7 +3451,35 @@
         "cardinality": "single",
         "note": "{state taken-down, forName, from, href}: the wish leaves every public list at once (DEC-336)"
       }
-    }
+    },
+    "GET /v1/team/:slug": {
+      "decision": "DEC-350",
+      "response": {
+        "entity": "Wish",
+        "cardinality": "single",
+        "note": "{forName, business, day, open, count}: first name only, nothing else of the wish (DEC-350)"
+      }
+    },
+    "POST /v1/team/:slug/message": {
+      "decision": "DEC-350",
+      "set": {
+        "name": "string (the colleague's first name, up to 40 characters)",
+        "words": "string (a few words, up to 280 characters)"
+      },
+      "response": {
+        "entity": "Wish",
+        "cardinality": "single",
+        "note": "{id}: the words' own id (DEC-350)"
+      }
+    },
+    "POST /v1/business/client-wishes": [
+      {
+        "decision": "DEC-350",
+        "set": {
+          "key": "string (optional; G9: the same key twice answers the first wish, so a batch of greetings made again makes no second wish)"
+        }
+      }
+    ]
   },
   "extraFields": [
     {
@@ -4205,6 +4251,13 @@
       "type": "array ({id, from, kind photo or words, words, url, expiresAt, variants}: what friends gave through the gather link, marked with their first names, once the wish is open)",
       "nullable": true,
       "decision": "DEC-332"
+    },
+    {
+      "resource": "PublicWishView",
+      "name": "business",
+      "type": "shape {name: string, logo: {url, expiresAt, variants} or null, colours: [string, string] or null} (G9: the business that made the wish, from its brand; null for a wish that is not a business's)",
+      "nullable": true,
+      "decision": "DEC-350"
     }
   ],
   "dropFields": [

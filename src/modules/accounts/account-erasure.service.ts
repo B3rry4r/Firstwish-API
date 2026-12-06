@@ -196,6 +196,8 @@ export class AccountErasureService {
       for (const c of playing) await this.jobs.schedule("erase-now", c.endsAt, `${CLIENT_WISH_PREFIX}${c.id}`, tx);
       // RR3: closing the business: its logins can no longer act.
       await tx.login.updateMany({ where: inBusiness, data: { contact: null, status: "removed" } });
+      // G9: the team links of its dates, and the words colleagues added through them, go with it
+      await tx.teamDateLink.deleteMany({ where: inBusiness });
       await tx.person.updateMany({ where: inBusiness, data: { name: null, phone: null, birthday: null, rows: Prisma.DbNull } });
       await tx.shoot.updateMany({ where: inBusiness, data: { client: null, title: null } });
     }

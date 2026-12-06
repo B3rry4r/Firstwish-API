@@ -304,6 +304,8 @@ export const ENDPOINTS: readonly EndpointRow[] = [
   { id: "E-294", method: "POST", path: "/v1/showing/receiver/:token/keep", resource: "PublishRequest", operation: "PostShowingReceiverByTokenKeep", request: "PostShowingReceiverByTokenKeepBodyDto", rawBody: false, noContent: false },
   { id: "E-295", method: "POST", path: "/v1/showing/receiver/:token/take-down", resource: "PublishRequest", operation: "PostShowingReceiverByTokenTakeDown", request: "PostShowingReceiverByTokenTakeDownBodyDto", rawBody: false, noContent: false },
   { id: "E-296", method: "POST", path: "/v1/wishes/:id/hidden-appeal", resource: "Wish", operation: "PostWishesByIdHiddenAppeal", request: "PostWishesByIdHiddenAppealBodyDto", rawBody: false, noContent: false },
+  { id: "E-297", method: "GET", path: "/v1/team/:slug", resource: "Wish", operation: "GetTeamBySlug", request: "GetTeamBySlugQueryDto", rawBody: false, noContent: false },
+  { id: "E-298", method: "POST", path: "/v1/team/:slug/message", resource: "Wish", operation: "PostTeamBySlugMessage", request: "PostTeamBySlugMessageBodyDto", rawBody: false, noContent: false },
   { id: "E-288", method: "GET", path: "/v1/sample-wishes/:kind/:occasion", resource: "SampleWish", operation: "GetSampleWishesByKindByOccasion", request: "GetSampleWishesByKindByOccasionQueryDto", rawBody: false, noContent: false },
   { id: "E-289", method: "GET", path: "/v1/render/:token/wish", resource: "RenderJob", operation: "GetRenderByTokenWish", request: "GetRenderByTokenWishQueryDto", rawBody: false, noContent: false },
   { id: "E-287", method: "GET", path: "/v1/sample-wishes", resource: "SampleWish", operation: "GetSampleWishes", request: "GetSampleWishesQueryDto", rawBody: false, noContent: false },

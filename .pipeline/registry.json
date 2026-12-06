@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "frozenAt": "2026-12-06T09:19:39Z",
+  "frozenAt": "2026-12-06T16:49:22Z",
   "framework": "nestjs",
   "generatedBy": "tools/pipeline/reconcile.py",
   "resources": [
@@ -4332,6 +4332,13 @@
               ]
             },
             {
+              "name": "key",
+              "type": "string (optional; G9: the same key twice answers the first wish, so a batch of greetings made again makes no second wish)",
+              "from": [
+                "DEC-350"
+              ]
+            },
+            {
               "name": "kind",
               "type": "string",
               "from": [
@@ -4389,7 +4396,9 @@
               "via": "action:createClientWish"
             }
           ],
-          "notes": []
+          "notes": [
+            "body by DEC-350"
+          ]
         },
         {
           "id": "E-31",
@@ -15150,6 +15159,18 @@
       ],
       "embedded": [],
       "fields": [
+        {
+          "name": "business",
+          "type": "unknown",
+          "classes": [
+            "unknown"
+          ],
+          "nullable": true,
+          "provenance": [
+            "DEC-350"
+          ],
+          "supersedes": []
+        },
         {
           "name": "content",
           "type": "object",
@@ -29880,6 +29901,71 @@
           ],
           "notes": [
             "body by DEC-238"
+          ]
+        },
+        {
+          "id": "E-297",
+          "method": "GET",
+          "path": "/v1/team/:slug",
+          "auth": [
+            {
+              "kind": "public"
+            }
+          ],
+          "body": [],
+          "response": {
+            "entity": "Wish",
+            "cardinality": "single",
+            "note": "{forName, business, day, open, count}: first name only, nothing else of the wish (DEC-350)"
+          },
+          "sources": [
+            {
+              "src": "DEC-350",
+              "via": "ruling:DEC-350"
+            }
+          ],
+          "notes": [
+            "body by DEC-350"
+          ]
+        },
+        {
+          "id": "E-298",
+          "method": "POST",
+          "path": "/v1/team/:slug/message",
+          "auth": [
+            {
+              "kind": "public"
+            }
+          ],
+          "body": [
+            {
+              "name": "name",
+              "type": "string (the colleague's first name, up to 40 characters)",
+              "from": [
+                "DEC-350"
+              ]
+            },
+            {
+              "name": "words",
+              "type": "string (a few words, up to 280 characters)",
+              "from": [
+                "DEC-350"
+              ]
+            }
+          ],
+          "response": {
+            "entity": "Wish",
+            "cardinality": "single",
+            "note": "{id}: the words' own id (DEC-350)"
+          },
+          "sources": [
+            {
+              "src": "DEC-350",
+              "via": "ruling:DEC-350"
+            }
+          ],
+          "notes": [
+            "body by DEC-350"
           ]
         },
         {

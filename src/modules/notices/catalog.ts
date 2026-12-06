@@ -4,7 +4,8 @@ import { maskEmail } from "../../common/normalise/mask-email";
  * (seeded from the web app, edited by staff); this file holds what the wording may name and what the code needs from it.
  */
 export type G5Key = "date-reminder" | "anniversary" | "pass-ends-soon" | "pass-ended" | "plan-renewal" | "plan-ended" | "resting-receiver";
-export type TemplateKey = G5Key | "sealed" | "opens" | "opened" | "resting" | "code" | "invite" | "login-invite" | "logins-over" | "bank-changed" | "support" | "concierge-delivered" | "reveal" | "receipt" | "refund" | "receiver-notice" | "receiver-refused" | "hidden-claim" | "relisted";
+export type G9Key = "team-date" | "team-approve";
+export type TemplateKey = G5Key | G9Key | "sealed" | "opens" | "opened" | "resting" | "code" | "invite" | "login-invite" | "logins-over" | "bank-changed" | "support" | "concierge-delivered" | "reveal" | "receipt" | "refund" | "receiver-notice" | "receiver-refused" | "hidden-claim" | "relisted";
 
 export interface TemplateSpec {
   key: TemplateKey;
@@ -122,6 +123,14 @@ export const TEMPLATES: Readonly<Record<TemplateKey, TemplateSpec>> = {
   "resting-receiver": {
     key: "resting-receiver", label: "A wish for you rests soon", when: "3 days before a wish rests, to the receiver when the sender gave their email with a publish ask (G5).", audience: "The receiver of the wish",
     allowed: ["name", "from", "date", "link"], needs: ["date", "link"], purpose: "term-notice", noticeKind: null, mutable: false,
+  },
+  "team-date": {
+    key: "team-date", label: "Add your words to a colleague's wish", when: "7 days before a person's birthday or work anniversary in a business's People, once for each date, to the people the business listed (G9).", audience: "The colleagues of the business: its owner and its logins",
+    allowed: ["name", "for", "date", "business", "link"], needs: ["for", "link"], purpose: "date-reminder", noticeKind: null, mutable: false,
+  },
+  "team-approve": {
+    key: "team-approve", label: "A date needs approving", when: "The day before a person's birthday or work anniversary in a business's People, once for each date, to the owner who approves (G9).", audience: "The business owner",
+    allowed: ["name", "for", "date", "business", "link"], needs: ["for", "link"], purpose: "date-reminder", noticeKind: null, mutable: false,
   },
   refund: {
     key: "refund", label: "Your refund", when: "When the provider confirms a refund (HW1).", audience: "The account that was refunded, or the link holder who paid",

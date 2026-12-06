@@ -838,3 +838,5 @@ Owner (6 Dec): answered: OW7, OW8 (recorded). New from the owner's QA: (1) Studi
 - Railway api 290445b1 and worker 21ec728d SUCCESS; health ok. Vercel dpl_Fa4Xda6oWyMDE6cbrpXipH6zQSqh queued.
 - Status page: G3/G5/G6/G7/G8/G9/SMALL1/SIGNIN1 moved to "Live now: please retest".
 - Still running: WA1 round 1, STUDIO-FIX1 round 1, qa8 sweep (wf_9a39c6ba-d3c).
+- 21:00 Batch 3b web READY (dpl_Fa4Xda6oWyMDE6cbrpXipH6zQSqh); live pages 200. Merged worktrees removed (batch3, batch3b, g6-g9, s1, signin1).
+- WA1 round 1 back (wa1 7984075): pill removed, "Make one" beside the dots with useFreeCorner, end card proven on 43 styles x 3 sizes, Esc/focus. Open: tone wrong on aso-ebi/quiet; 1-4 stray overlap samples on 8 styles. V-WA1 round 2 spawned (vwa1b, ports 6710/6711).

@@ -67,7 +67,10 @@ export async function blankRevealWords(tx: Pick<Prisma.TransactionClient, "$exec
   const mails = await tx.$executeRaw`
     UPDATE message_delivery SET vars = NULL, "to" = ''
      WHERE "idempotencyKey" LIKE ANY(SELECT 'reveal:' || x || ':%' FROM unnest(${ids}::text[]) AS x) AND (vars IS NOT NULL OR "to" <> '')`;
-  return mails + await tx.$executeRaw`
+  // G4: the names of the people of a Couple or Family reveal, and what each marked, go with the words; the flat marks (file refs) stay
+  const people = await tx.$executeRaw`
+    UPDATE reveal_access SET "heartsBy" = '{}'::jsonb WHERE "wishId" = ANY(${ids}::uuid[]) AND "heartsBy" <> '{}'::jsonb`;
+  return mails + people + await tx.$executeRaw`
     UPDATE client_wish SET reveal = CASE WHEN reveal ? 'link' THEN jsonb_build_object('link', reveal -> 'link') ELSE '{}'::jsonb END
      WHERE id = ANY(${ids}::uuid[]) AND reveal IS NOT NULL AND reveal <> CASE WHEN reveal ? 'link' THEN jsonb_build_object('link', reveal -> 'link') ELSE '{}'::jsonb END`;
 }

@@ -831,3 +831,10 @@ Owner (6 Dec): answered: OW7, OW8 (recorded). New from the owner's QA: (1) Studi
 - Batch 3a rerun: the 44 failed suites pass alone (404/404): all load timeouts. Merged batch3 into ccr (API 1e3298b, web d8c788b), pushed, deployed: api and worker SUCCESS, health ok; web building (dpl_6cus515iRmYFhAWvBagEpbYbg8zn). Live with it: G5 emails/receipts, G3 QR card, G7 Concierge, G6 Pro billing.
 - V-SI1r: merge except /welcome needs a session but is outside needsSession(): one-line lead fix-up at the batch 3b merge (add welcome). LOW heading shift to sweeps (SI1-L1).
 - V-SF1: FIX. HIGH editor and server measure readable differently (API submission-checks ignores scene look/gradient/picture; Fix writes look.ink the server never reads). MED Auto Caption drag reorders instead of following; MED no "add a backing" action; MED Preview/played parity of moved elements unproven. Proved: own words/photo move and save as dx/dy; added picture on top in 5 scene types; Layers order = z. Lead ruling: one measure shared by web and API (parity spec), picture cells stored in the doc, server reads look.ink. Round 1 sf1r spawned (web + API).
+
+## 6 Dec 2026, 21:00: batch 3 fully released
+- Batch 3a web (d8c788b, dpl_6cus515iRmYFhAWvBagEpbYbg8zn) READY on firstwish.moxnafrica.com.
+- Batch 3b (G8 gather, G9 Teams, SMALL1, SIGNIN1 + /welcome fix) merged: API b4499c7, web c9561e9. Both pushed.
+- Railway api 290445b1 and worker 21ec728d SUCCESS; health ok. Vercel dpl_Fa4Xda6oWyMDE6cbrpXipH6zQSqh queued.
+- Status page: G3/G5/G6/G7/G8/G9/SMALL1/SIGNIN1 moved to "Live now: please retest".
+- Still running: WA1 round 1, STUDIO-FIX1 round 1, qa8 sweep (wf_9a39c6ba-d3c).

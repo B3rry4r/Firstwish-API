@@ -218,3 +218,4 @@
 | G7-L3 | LOW | names as a string gives an odd "1000 elements" message; "add at least two" shown for one name | open |
 | G9-L1 | LOW | Season's greetings: a past/same-day opening is refused after the wish is made, leaving a draft without its look; check the day before making any wish | open |
 | S1-L4 | LOW | Golden per-block tone: note, credits, film, favourites, links chapters unmeasured (machine OOM / need a photographer shoot); words under full opacity (e.g. "OLD BLESSING" label) not sampled | open |
+| SI1-L1 | LOW | Sign-in heading: a slow styles fetch adds "to make your Golden wish" late and moves the form down 19 px; reserve the line | open |

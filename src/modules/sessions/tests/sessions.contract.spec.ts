@@ -84,6 +84,7 @@ describe("sessions E-159..E-162 (contract)", () => {
       expect(res.status).toBe(204);
       expect(res.text).toBe("");
       expect((res.headers["set-cookie"] as unknown as string[])[0]).toContain("fw_refresh=; Max-Age=0");
+      expect(String(res.headers["set-cookie"])).toContain("fw_in=; Max-Age=0; Path=/"); // QF3: the hint the public site reads goes with the session
       expect((await me(a.accessToken)).status).toBe(401);
       expect((await refresh(a.cookie)).status).toBe(401);
       expect((await me(b.accessToken)).status).toBe(200);

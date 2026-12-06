@@ -413,7 +413,7 @@ export class ShowingService implements OnModuleInit {
       const at = toWireInstant(r.listedAt ?? new Date(0));
       return {
         id: r.id, at, date: at, listedAt: at, publishedAt: at, counts: { reactions: rc.get(r.id) ?? 0, saves: sc.get(r.id) ?? 0 },
-        creator: this.creatorOf(r.creator, r.from, looks.get(r.wishId ?? "")?.handle), forName: r.forName ?? "", from: r.from ?? "", href: r.href ?? "", img: looks.get(r.wishId ?? "")?.img ?? r.img ?? "", ...(looks.get(r.wishId ?? "")?.imgVariants ? { imgVariants: looks.get(r.wishId ?? "")?.imgVariants } : {}), kind: r.kind ?? "",
+        creator: this.creatorOf(r.creator, r.from, looks.get(r.wishId ?? "")?.handle), forName: r.forName ?? "", from: r.from ?? "", href: r.href ?? "", img: looks.get(r.wishId ?? "")?.img || (r.img ?? ""), ...(looks.get(r.wishId ?? "")?.imgVariants ? { imgVariants: looks.get(r.wishId ?? "")?.imgVariants } : {}), kind: r.kind ?? "",
         name: r.name ?? "", no: r.no, occasion: r.occasion ?? "", occasionName: r.occasionName ?? "", pos: looks.get(r.wishId ?? "")?.img ? (looks.get(r.wishId ?? "")?.pos ?? "") : r.pos ?? "", reason: "", scope: who === "staff" ? "listed" : "public",
         screen: who === "staff" ? ((r.screen as Obj | null) ?? {}) : {}, style: r.style ?? "", styleName: r.styleName ?? "", title: r.title ?? "", wish: r.wish ?? "",
         mine: marks.has(r.id) ? { reaction: marks.get(r.id)?.reaction ?? null, saved: marks.get(r.id)?.saved ?? false } : {}, decided: who === "staff" ? (r.decided as Obj | null) : null, featured: !!r.no && r.no === today, own: false,

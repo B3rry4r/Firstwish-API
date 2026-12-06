@@ -1,5 +1,6 @@
 import { StoredFilesModule } from "../stored-files/stored-files.module";
 import { Module } from "@nestjs/common";
+import { NoticesModule } from "../notices/notices.module";
 import { RoleAccessModule } from "../role-access/role-access.module";
 import { SavedWishesModule } from "../saved-wishes/saved-wishes.module";
 import { WishesModule } from "../wishes/wishes.module";
@@ -13,7 +14,7 @@ import { ShowingService } from "./showing.service";
  * transaction through ShowingLink, so a wish that rests, is taken down, removed or erased leaves no row here.
  */
 @Module({
-  imports: [StoredFilesModule, ShowingLinkModule, RoleAccessModule, SavedWishesModule, WishesModule],
+  imports: [StoredFilesModule, ShowingLinkModule, RoleAccessModule, SavedWishesModule, WishesModule, NoticesModule],
   controllers: [ShowingController],
   providers: [ShowingService],
   exports: [ShowingService],

@@ -3880,6 +3880,8 @@ export interface PostWishesByIdPublishRequestsBody {
   publicChapters?: string[];
   /** string */
   wishId?: string;
+  /** string (G1: the receiver's email, told when the wish is shown) */
+  receiverEmail?: string;
 }
 export type PostWishesByIdPublishRequestsHeaders = Record<string, never>;
 export type PostWishesByIdPublishRequestsResponse = Wish;

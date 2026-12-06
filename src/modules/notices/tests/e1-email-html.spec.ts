@@ -11,6 +11,7 @@ const rows = (JSON.parse(readFileSync(join(ROOT, "prisma/seed-data/MessageTempla
 const SAMPLE: Record<string, string> = {
   name: "Ada", for: "Tunde", date: "14 March 2031", link: "https://firstwish.example/w/abc", code: "482915", business: "Studio", allowed: "3", used: "5",
   last4: "4821", bank: "Bank", count: "4", subject: "Hello", text: "Thanks.", amount: "NGN 100", items: "A wish", reference: "R1",
+  from: "Ada", wish_link: "https://firstwish.example/w/abc", take_down_link: "https://firstwish.example/receiver/t?choice=take-down",
 };
 const dataFor = (k: keyof typeof TEMPLATES) => Object.fromEntries(TEMPLATES[k].allowed.map((n) => [n, SAMPLE[n]]));
 

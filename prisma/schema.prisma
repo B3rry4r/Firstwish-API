@@ -925,6 +925,8 @@ model PublishRequest {
   screening          PublishRequestScreening
   receiverNotifiedAt DateTime?               @db.Timestamptz(3)
   receiverRefusedAt  DateTime?               @db.Timestamptz(3)
+  /// G1: where the receiver is told when the wish is shown; the receiver's own address, kept only with the ask
+  receiverEmail      String?
   status             PublishRequestStatus
   reviewedBy         String?
   createdAt          DateTime                @default(now()) @db.Timestamptz(3)

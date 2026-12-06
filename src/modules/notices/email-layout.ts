@@ -30,6 +30,8 @@ const TITLES: Record<TemplateKey, string> = {
   reveal: "Your photos are ready",
   receipt: "Your receipt",
   refund: "Your refund",
+  "receiver-notice": "Your wish is being shown",
+  "receiver-refused": "The receiver said no",
 };
 const MONO = "'SFMono-Regular',Menlo,Consolas,'Liberation Mono',monospace";
 
@@ -54,6 +56,8 @@ const WHY: Record<TemplateKey, string> = {
   reveal: "You are getting this because a business sent you your photos on Firstwish.",
   receipt: "You are getting this because you made a payment on Firstwish.",
   refund: "You are getting this because a payment of yours was refunded.",
+  "receiver-notice": "You are getting this because someone made a wish for you and asked to show it on Firstwish.",
+  "receiver-refused": "You are getting this because the receiver of a wish you made chose to take it down.",
 };
 
 const URL_RE = /https?:\/\/[^\s<>"']+/g;
@@ -136,10 +140,12 @@ const HERO_LINES: Partial<Record<TemplateKey, string>> = {
   reveal: "Made with you in mind.",
   receipt: "Keep this for your records.",
   refund: "Nothing more for you to do.",
+  "receiver-notice": "It stays yours to decide.",
+  "receiver-refused": "It was taken off Now showing at once.",
 };
 
 /** E3: the words on the main button. */
-const BUTTONS: Partial<Record<TemplateKey, string>> = { opens: "See the wish", resting: "Keep the wish", reveal: "See your photos" };
+const BUTTONS: Partial<Record<TemplateKey, string>> = { opens: "See the wish", resting: "Keep the wish", reveal: "See your photos", "receiver-notice": "Keep it showing" };
 
 /** The templates that carry a picture, made from the site's own imagery (web: public/email/hero-<key>.png, 1200 x 440 shown at 600 x 220). */
 const HERO_KEYS: readonly TemplateKey[] = ["sealed", "opens", "opened", "resting", "reveal", "concierge-delivered", "invite", "login-invite", "receipt", "refund"];
@@ -167,6 +173,8 @@ function preheader(t: TemplateKey, d: (k: string) => string | null): string {
     case "concierge-delivered": return `Your Concierge order is ready: ${v("count", "your items")} made for you.`;
     case "reveal": return `${v("business", "A business")} has sent you your photos.`;
     case "receipt": return `We received your payment${d("amount") ? ` of ${siteMoney(d("amount") as string)}` : ""}. Reference ${v("reference", "inside")}.`;
+    case "receiver-notice": return `${v("from", "Someone")} made a wish for you. You choose if it is shown.`;
+    case "receiver-refused": return `The wish for ${v("for", "them")} is no longer shown.`;
     case "refund": return `Your refund${d("amount") ? ` of ${siteMoney(d("amount") as string)}` : ""} is on its way back.`;
   }
 }
@@ -189,6 +197,8 @@ function facts(t: TemplateKey, d: (k: string) => string | null, body: string): [
       case "reveal": return [["From", d("business")]];
       case "receipt": return [["Paid for", d("items")], ["Reference", d("reference")], ["Date", d("when")], ["Paid with", d("method")]];
       case "refund": return [["Reference", d("reference")], ["Date", d("when")]];
+      case "receiver-notice": return [["From", d("from")]];
+      case "receiver-refused": return [["For", d("for")]];
     }
   })();
   const said = (v: string) => new RegExp(`(^|[^\\p{L}\\p{N}])${v.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}($|[^\\p{L}\\p{N}])`, "iu").test(body);

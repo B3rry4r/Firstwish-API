@@ -1,6 +1,9 @@
-import { Injectable, OnModuleInit } from "@nestjs/common";
+import { Inject, Injectable, OnModuleInit } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
 import { lockAccount } from "../../common/db/account-lock";
+import type { Env } from "../../common/env/env";
+import { ENV } from "../../common/env/env.module";
+import { normaliseEmail } from "../../common/normalise/email";
 import { PrismaService } from "../../common/db/prisma.service";
 import { AppError } from "../../common/errors/app-error";
 import { isUuidV7 } from "../../common/ids/uuidv7";
@@ -11,11 +14,13 @@ import { normaliseDateOnly, toWireInstant } from "../../common/time/time";
 import type { DayPick, PublishedWish, PublishRequest } from "../../contracts";
 import { AuditActor, AuditService, requireReason } from "../audit/audit.service";
 import { assertMayPublish } from "../moderation/ban-rules";
+import { NoticesService } from "../notices/notices.service";
 import { SavedWishesService } from "../saved-wishes/saved-wishes.service";
 import { stateOf } from "../wishes/wish-state";
 import { CHAPTER_KEYS } from "../wishes/wish-content";
 import { WishesService } from "../wishes/wishes.service";
 import { SignedUrlsService, type SizedRead } from "../stored-files/signed-urls.service";
+import { makeReceiverToken } from "./receiver-token";
 import { ShowingLink } from "./showing-link";
 import { DAY_MS, lagosToday, PICK_DAYS, publicJoins, publicNow } from "./showing-sql";
 
@@ -46,6 +51,8 @@ export class ShowingService implements OnModuleInit {
     private readonly saved: SavedWishesService,
     private readonly link: ShowingLink,
     private readonly signed: SignedUrlsService,
+    private readonly notices: NoticesService,
+    @Inject(ENV) private readonly env: Env,
   ) {}
 
   onModuleInit(): void {
@@ -55,7 +62,7 @@ export class ShowingService implements OnModuleInit {
   // ---- the owner's side -------------------------------------------------------------------------------------------
 
   /** E-137: the owner asks to list a live wish. Nothing is public until a person approves. One waiting ask per wish (409). */
-  async request(accountId: string, wishId: string, body: { consent?: boolean; everyoneAgrees?: boolean; level?: string; publicChapters?: string[]; wishId?: string }): Promise<Obj> {
+  async request(accountId: string, wishId: string, body: { consent?: boolean; everyoneAgrees?: boolean; level?: string; publicChapters?: string[]; wishId?: string; receiverEmail?: string }): Promise<Obj> {
     const fields: Record<string, string> = {};
     if (body.consent !== true) fields.consent = "Agree before you ask to show this wish.";
     if (body.everyoneAgrees === false) fields.everyoneAgrees = "Everyone in the wish must agree.";
@@ -64,6 +71,9 @@ export class ShowingService implements OnModuleInit {
     const chapters = [...new Set(body.publicChapters ?? [])];
     if (chapters.some((c) => !(CHAPTER_KEYS as readonly string[]).includes(c))) fields.publicChapters = "Name chapters this wish has.";
     if (body.wishId !== undefined && body.wishId !== wishId) fields.wishId = "That is not this wish.";
+    // G1: where the receiver is told when the wish is shown. Optional in the API (older asks have none); the app asks for it.
+    const receiverEmail = body.receiverEmail === undefined || body.receiverEmail === "" ? null : normaliseEmail(body.receiverEmail);
+    if (body.receiverEmail !== undefined && body.receiverEmail !== "" && !receiverEmail) fields.receiverEmail = "Give the receiver's email address.";
     if (Object.keys(fields).length) throw AppError.validation(fields);
     if (!isUuidV7(wishId)) throw AppError.notFound("No such wish.");
 
@@ -78,12 +88,16 @@ export class ShowingService implements OnModuleInit {
       if (await tx.publishRequest.findFirst({ where: { wishId, status: "waiting" }, select: { id: true } })) {
         throw AppError.conflict("already_waiting", "A request for this wish is already waiting.");
       }
+      // G1: a receiver who said no stays no: the wish is not asked for again
+      if (await tx.publishRequest.findFirst({ where: { wishId, receiverRefusedAt: { not: null } }, select: { id: true } })) {
+        throw AppError.conflict("receiver_refused", "The receiver asked for this wish not to be shown.");
+      }
       const screening = await this.screeningOf(tx, wishId);
       try {
         await tx.publishRequest.create({
           data: {
             id: this.ids.id(), wishId, level: level === "public-link" ? "public_link" : "now_showing", publicChapters: chapters,
-            consentConfirmed: true, consent: true, screening, status: "waiting", createdAt: now,
+            consentConfirmed: true, consent: true, screening, status: "waiting", createdAt: now, receiverEmail,
           },
         });
       } catch (e) {
@@ -108,15 +122,15 @@ export class ShowingService implements OnModuleInit {
   }
 
   /** The state of a wish's asks for its owner's detail: the last request, with the decline reason. */
-  async publishStateOf(wishIds: string[]): Promise<Map<string, { status: string; reason: string | null; decidedAt: string | null; listed: boolean }>> {
-    const out = new Map<string, { status: string; reason: string | null; decidedAt: string | null; listed: boolean }>();
+  async publishStateOf(wishIds: string[]): Promise<Map<string, { status: string; reason: string | null; decidedAt: string | null; listed: boolean; receiverRefused?: boolean }>> {
+    const out = new Map<string, { status: string; reason: string | null; decidedAt: string | null; listed: boolean; receiverRefused?: boolean }>();
     if (!wishIds.length) return out;
-    const rows = await this.db.$queryRaw<{ wishId: string; status: string; reason: string | null; decidedAt: Date | null; listed: boolean }[]>`
+    const rows = await this.db.$queryRaw<{ wishId: string; status: string; reason: string | null; decidedAt: Date | null; listed: boolean; receiverRefused: boolean }[]>`
       SELECT DISTINCT ON (pr."wishId") pr."wishId"::text AS "wishId", pr.status::text AS status, d.reason, d."decidedAt",
-             EXISTS (SELECT 1 FROM published_wish pw WHERE pw."wishId" = pr."wishId") AS listed
+             EXISTS (SELECT 1 FROM published_wish pw WHERE pw."wishId" = pr."wishId") AS listed, (pr."receiverRefusedAt" IS NOT NULL) AS "receiverRefused"
         FROM publish_request pr LEFT JOIN moderation_decision d ON d.subject = 'publish_request' AND d."subjectId" = pr.id
        WHERE pr."wishId" = ANY(${wishIds}::uuid[]) ORDER BY pr."wishId", pr.id DESC`;
-    for (const r of rows) out.set(r.wishId, { status: r.status, reason: r.reason, decidedAt: r.decidedAt ? toWireInstant(r.decidedAt) : null, listed: r.listed });
+    for (const r of rows) out.set(r.wishId, { status: r.status, reason: r.reason, decidedAt: r.decidedAt ? toWireInstant(r.decidedAt) : null, listed: r.listed, ...(r.receiverRefused ? { receiverRefused: true } : {}) });
     return out;
   }
 
@@ -130,13 +144,17 @@ export class ShowingService implements OnModuleInit {
   async decide(id: string, body: { decision: "approve" | "decline"; reason: string }, actor: AuditActor): Promise<PublishRequest> {
     const reason = requireReason(body.reason);
     if (!UUID.test(id)) throw AppError.notFound("No such request.");
-    return this.db.$transaction(async (tx) => {
+    let tell: string | null = null;
+    const out = await this.db.$transaction(async (tx) => {
       const locked = await tx.$queryRaw<{ id: string }[]>`SELECT id::text AS id FROM publish_request WHERE id = ${id}::uuid FOR UPDATE`;
       if (!locked.length) throw AppError.notFound("No such request.");
       const req = await tx.publishRequest.findUniqueOrThrow({ where: { id } });
       if (req.status !== "waiting") throw AppError.conflict("not_allowed", "This request was already decided.");
       const now = this.clock.now();
-      if (body.decision === "approve") await this.list(tx, req.wishId, req, now);
+      if (body.decision === "approve") {
+        await this.list(tx, req.wishId, req, now);
+        tell = await this.tellReceiver(tx, req, now);
+      }
       await tx.publishRequest.update({
         where: { id }, data: { status: body.decision === "approve" ? "approved" : "refused", decision: body.decision, reviewedBy: actor.id },
       });
@@ -146,6 +164,28 @@ export class ShowingService implements OnModuleInit {
       });
       return this.requestWire(await tx.publishRequest.findUniqueOrThrow({ where: { id } }), reason);
     });
+    await this.notices.deliverNow(tell);
+    return out;
+  }
+
+  /**
+   * G1: when a wish goes on Now showing the receiver is told, with two choices: keep it showing, or take it down. Runs in the decision's
+   * transaction, so the notice and receiverNotifiedAt commit with the listing. No address kept with the ask means nobody can be told, and
+   * receiverNotifiedAt stays empty for staff to see. Returns the delivery to send now.
+   */
+  private async tellReceiver(tx: Tx, req: { id: string; wishId: string; receiverEmail: string | null }, now: Date): Promise<string | null> {
+    if (!req.receiverEmail) return null;
+    const w = await tx.wish.findUniqueOrThrow({ where: { id: req.wishId }, select: { name: true, account: { select: { name: true } } } });
+    const slug = (await tx.wishLink.findFirst({ where: { wishId: req.wishId, active: true }, orderBy: { createdAt: "desc" }, select: { slug: true } }))?.slug;
+    const site = this.env.PUBLIC_SITE_URL.replace(/\/+$/, "");
+    const page = `${site}/receiver/${makeReceiverToken(this.env.AUTH_CODE_PEPPER, req.id, now)}`;
+    const sent = await this.notices.send(tx, {
+      template: "receiver-notice", toEmail: req.receiverEmail, wishId: req.wishId, key: `receiver-notice:${req.id}`,
+      data: { name: (w.name ?? "").trim() || "there", from: (w.account.name ?? "").trim() || "Someone", wish_link: `${site}/w/${slug ?? ""}`, link: page, take_down_link: `${page}?choice=take-down` },
+    });
+    if (sent.status === "failed" || sent.status === "skipped") return null;
+    await tx.publishRequest.update({ where: { id: req.id }, data: { receiverNotifiedAt: now } });
+    return sent.deliveryId;
   }
 
   /** Writes the public row for a wish (only what a stranger may see: no address, no account id). */
@@ -184,14 +224,14 @@ export class ShowingService implements OnModuleInit {
    * Takes wishes off Now showing: their saves are forgotten first, then the rows go, with their asks (a wish listed again needs
    * a new ask and a new approval), then their wish-of-the-day picks from today on. Runs in the caller's transaction. A ban, an unlist, an owner's withdrawal and the wish lifecycle (rests, taken down, removed, erased: SS1) call it.
    */
-  async dropForWishes(tx: Tx, wishIds: string[]): Promise<number> {
+  async dropForWishes(tx: Tx, wishIds: string[], opt: { keepAsks?: boolean } = {}): Promise<number> {
     const ids = wishIds.filter((w) => UUID.test(w));
     if (!ids.length) return 0;
     await this.saved.forgetForWishes(tx, ids);
     const nos = (await tx.wish.findMany({ where: { id: { in: ids }, no: { not: null } }, select: { no: true } })).map((w) => w.no as string);
     if (nos.length) await tx.dayPick.deleteMany({ where: { wish: { in: nos }, date: { gte: new Date(`${lagosToday(this.clock.now())}T00:00:00.000Z`) } } });
     const del = await tx.publishedWish.deleteMany({ where: { wishId: { in: ids } } });
-    await tx.publishRequest.deleteMany({ where: { wishId: { in: ids } } });
+    if (!opt.keepAsks) await tx.publishRequest.deleteMany({ where: { wishId: { in: ids } } });
     return del.count;
   }
 

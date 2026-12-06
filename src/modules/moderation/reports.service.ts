@@ -105,11 +105,13 @@ export class ReportsService {
         return { kind: "wrong" as const, left: CODE_TRIES - c.tries - 1 };
       }
       await tx.$executeRaw`DELETE FROM take_down_code WHERE "wishId" = ${w.id}::uuid AND email = ${email}`;
+      // G1 (OW8 default): a take-down hides the wish from Now showing at once; staff then decide in the queue.
+      await this.showing.dropForWishes(tx, [w.id]);
       const open = await tx.report.findFirst({ where: { wishId: w.id, reason: "this_is_me", reporterContact: email, status: "open" }, select: { id: true, createdAt: true } });
       if (open) return { kind: "ok" as const, id: open.id, at: open.createdAt };
       const id = this.ids.id();
       await tx.report.create({
-        data: { id, wishId: w.id, accountId: w.accountId, reason: "this_is_me", reporterContact: email, contact: email, status: "open", slug, createdAt: now },
+        data: { id, wishId: w.id, accountId: w.accountId, reason: "this_is_me", reporterContact: email, contact: email, status: "open", slug, note: "Said \"This is me, take it down\". The wish was hidden from Now showing at once.", createdAt: now },
       });
       return { kind: "ok" as const, id, at: now };
     });

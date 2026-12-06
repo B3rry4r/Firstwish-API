@@ -776,3 +776,4 @@ Owner (6 Dec): answered: OW7, OW8 (recorded). New from the owner's QA: (1) Studi
 - 6 Dec: G3-QRCARD started (web). G6-PROBILLING brief ready; starts after G5 merges (renewal reminder mail).
 - 6 Dec: V-G5 MERGE (T2; receipts once, minor units exact, settlement change safe). Merged g5 API 37326fc. LOWs G5-L1..L3 to the sweep. Start G6-PROBILLING on this head.
 - 6 Dec: G6-PROBILLING started on bab693f. Briefs G8-GATHER and G9-TEAMS ready (start when a slot frees).
+- 6 Dec: SMALL1 back (api s1 8e89e76, web s1 3c761f5): golden darker (Chapter I and name pass 4.5), reactions copy (API never gated), save-the-date note, --field-line borders 3:1+, style refuse with reason (migration), reject_appeal (migration), photo minimums from price book. V-S1 started. G8-GATHER started.

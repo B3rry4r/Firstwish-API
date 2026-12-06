@@ -206,3 +206,4 @@
 - G5-L1 superseded/erased-unfulfilled receipt waits for the next delivery tick (sendReceiptNow only on fulfilled), settlement.service.ts ~190.
 - G5-L2 notices-admin templates() pages; web editor must ask limit=50 or follow the cursor (builder says it asks 50; unchecked).
 - G5-L3 g5 spec receipt HTML test uses a synthetic send, not a real settle.
+- S1-L1 golden: cover eyebrow "Happy birthday" on the photo fade (2.1) and cream words over the rose middle (2.1-2.8) stay under 4.5; lead ruling: keep the gradient (owner's look); large decorative text over a photo; revisit if the owner asks.

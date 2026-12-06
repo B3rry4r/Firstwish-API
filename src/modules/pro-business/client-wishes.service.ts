@@ -18,6 +18,7 @@ import { drawColumnsAt } from "../royalties/draw-source";
 import { RoyaltiesService } from "../royalties/royalties.service";
 import { WishesService } from "../wishes/wishes.service";
 import type { PlanSealCall } from "../wishes/wishes.service";
+import { carryTeamWords } from "../team-dates/team-words";
 import { clientWishWire, WITH_WISH } from "./client-wish-wire";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -120,8 +121,11 @@ export class ClientWishesService implements OnModuleInit {
     const day = typeof body.day === "string" ? body.day.trim() : "";
     if (!DAY.test(day) || Number.isNaN(Date.parse(`${day}T00:00:00Z`)) || new Date(`${day}T00:00:00Z`).toISOString().slice(0, 10) !== day) fields.day = "Must be a date like 2027-03-04.";
     if (Array.isArray(body.reveal) ? body.reveal.length > 0 : body.reveal !== undefined) fields.reveal = "A reveal is sent from a shoot in the Vault, not made here.";
+    // G9: an optional key makes the same call twice one wish (a batch of greetings made again makes no second wish)
+    const key = typeof body.key === "string" ? body.key.trim() : "";
+    if (body.key !== undefined && (!key || key.length > 120 || /[\p{Cc}\p{Cf}]/u.test(key))) fields.key = "Must be a short text, up to 120 characters.";
     if (Object.keys(fields).length) throw AppError.validation(fields);
-    return { client, kind, occasion, day };
+    return { client, kind, occasion, day, ...(key ? { key } : {}) };
   }
 
   /** E-30: make one wish for a client. 402 when the business has nothing left to count it against. */
@@ -242,6 +246,8 @@ export class ClientWishesService implements OnModuleInit {
       const person = await tx.person.findFirst({ where: { id: personId, businessId }, select: { id: true } });
       if (!person) throw AppError.notFound();
       const made = await this.make(tx, accountId, businessId, w);
+      // G9: the words the team added through the date's link go into this wish (the same call again adds none twice)
+      if (made.wishId) await carryTeamWords(tx, businessId, w.key, made.wishId);
       await tx.$executeRaw`INSERT INTO approved_date (id, "businessId", key) VALUES (${this.ids.id()}::uuid, ${businessId}::uuid, ${w.key}) ON CONFLICT ("businessId", key) DO NOTHING`;
       return made;
     });

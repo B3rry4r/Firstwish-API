@@ -4,7 +4,8 @@ import { maskEmail } from "../../common/normalise/mask-email";
  * (seeded from the web app, edited by staff); this file holds what the wording may name and what the code needs from it.
  */
 export type G5Key = "date-reminder" | "anniversary" | "pass-ends-soon" | "pass-ended" | "plan-renewal" | "plan-ended" | "resting-receiver";
-export type TemplateKey = G5Key | "sealed" | "opens" | "opened" | "resting" | "code" | "invite" | "login-invite" | "logins-over" | "bank-changed" | "support" | "concierge-delivered" | "reveal" | "receipt" | "refund" | "receiver-notice" | "receiver-refused" | "hidden-claim" | "relisted";
+export type G9Key = "team-date" | "team-approve";
+export type TemplateKey = G5Key | G9Key | "sealed" | "opens" | "opened" | "resting" | "code" | "invite" | "login-invite" | "logins-over" | "bank-changed" | "support" | "concierge-delivered" | "reveal" | "receipt" | "refund" | "receiver-notice" | "receiver-refused" | "hidden-claim" | "relisted" | "gather-nudge" | "gather-opened";
 
 export interface TemplateSpec {
   key: TemplateKey;
@@ -95,6 +96,14 @@ export const TEMPLATES: Readonly<Record<TemplateKey, TemplateSpec>> = {
     key: "relisted", label: "Your wish is back on Now showing", when: "When staff decide a take-down ask was wrong and put the wish back (G1).", audience: "The sender",
     allowed: ["name", "for"], needs: ["for"], purpose: "support", noticeKind: null, mutable: false,
   },
+  "gather-nudge": {
+    key: "gather-nudge", label: "A friend is asked again to add to a wish", when: "When the sender of a group wish taps Nudge: one reminder to each friend they named who has not added yet, at most one a day (G8).", audience: "A friend of the sender (no account)",
+    allowed: ["name", "from", "for", "link", "ask", "when"], needs: ["name", "from", "link"], purpose: "wish-delivery", noticeKind: null, mutable: false,
+  },
+  "gather-opened": {
+    key: "gather-opened", label: "The wish you added to was opened", when: "When the receiver first opens a group wish, to each friend who asked to be told on the friend page (G8).", audience: "A friend who asked to be told (no account)",
+    allowed: ["from", "for"], needs: ["from", "for"], purpose: "opened", noticeKind: null, mutable: false,
+  },
   "date-reminder": {
     key: "date-reminder", label: "A day is coming", when: "7 days and 1 day before each date in People and dates, for an account that holds a Pass (G5).", audience: "The Pass holder",
     allowed: ["name", "for", "date", "days", "link", "lead"], needs: ["name", "for", "days", "link", "lead"], purpose: "date-reminder", noticeKind: null, mutable: true,
@@ -122,6 +131,14 @@ export const TEMPLATES: Readonly<Record<TemplateKey, TemplateSpec>> = {
   "resting-receiver": {
     key: "resting-receiver", label: "A wish for you rests soon", when: "3 days before a wish rests, to the receiver when the sender gave their email with a publish ask (G5).", audience: "The receiver of the wish",
     allowed: ["name", "from", "date", "link"], needs: ["date", "link"], purpose: "term-notice", noticeKind: null, mutable: false,
+  },
+  "team-date": {
+    key: "team-date", label: "Add your words to a colleague's wish", when: "7 days before a person's birthday or work anniversary in a business's People, once for each date, to the people the business listed (G9).", audience: "The colleagues of the business: its owner and its logins",
+    allowed: ["name", "for", "date", "business", "link"], needs: ["for", "link"], purpose: "date-reminder", noticeKind: null, mutable: false,
+  },
+  "team-approve": {
+    key: "team-approve", label: "A date needs approving", when: "The day before a person's birthday or work anniversary in a business's People, once for each date, to the owner who approves (G9).", audience: "The business owner",
+    allowed: ["name", "for", "date", "business", "link"], needs: ["for", "link"], purpose: "date-reminder", noticeKind: null, mutable: false,
   },
   refund: {
     key: "refund", label: "Your refund", when: "When the provider confirms a refund (HW1).", audience: "The account that was refunded, or the link holder who paid",

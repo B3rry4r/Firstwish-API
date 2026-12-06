@@ -138,6 +138,24 @@
    "version": 1
   },
   {
+   "seedKey": "gather-nudge:en-NG:1",
+   "body": "Hi {name},\n\n{from} is putting together a wish for {for}, and your part is not in yet.\n\n{ask}\n\n{when}\n\nAdd it here. It takes a minute and you need no account:\n{link}\n\nFirstwish",
+   "channel": "email",
+   "key": "gather-nudge",
+   "locale": "en-NG",
+   "subject": "{from} is waiting for your part of a wish",
+   "version": 1
+  },
+  {
+   "seedKey": "gather-opened:en-NG:1",
+   "body": "Hi,\n\n{for} just opened the wish that {from} made, with your part in it. You asked us to tell you.\n\nFirstwish",
+   "channel": "email",
+   "key": "gather-opened",
+   "locale": "en-NG",
+   "subject": "{for} opened the wish",
+   "version": 1
+  },
+  {
    "seedKey": "relisted:en-NG:1",
    "body": "Hi {name},\n\nThe team looked again. Your wish for {for} is back on Now showing.\n\nFirstwish",
    "channel": "email",
@@ -225,6 +243,24 @@
    "key": "resting-receiver",
    "locale": "en-NG",
    "subject": "The wish {from} made for you rests on {date}",
+   "version": 1
+  },
+  {
+   "seedKey": "team-date:en-NG:1",
+   "body": "Hi {name},\n\n{for}'s day is on {date}. {business} is making them a wish. Add a few words of your own, and they will play in it:\n{link}\n\nFirstwish",
+   "channel": "email",
+   "key": "team-date",
+   "locale": "en-NG",
+   "subject": "Add your words to the wish for {for}",
+   "version": 1
+  },
+  {
+   "seedKey": "team-approve:en-NG:1",
+   "body": "Hi {name},\n\n{for}'s day is tomorrow ({date}). Approve it and their wish is made, with any words the team added:\n{link}\n\nFirstwish",
+   "channel": "email",
+   "key": "team-approve",
+   "locale": "en-NG",
+   "subject": "Approve the wish for {for}",
    "version": 1
   }
  ]

@@ -3,6 +3,7 @@ import { join } from "path";
 import { checkChange } from "../studio-ai.service";
 import type { Catalogue } from "../studio-ai-prompt";
 import { HOUSE_DEFAULTS, SET_WORDS } from "../studio-set-words";
+import { contrastRatio } from "../studio-contrast";
 
 const sets = Object.keys(SET_WORDS).map((base) => ({ base, name: base, line: "x", dimension: "flat", orientation: "portrait", pace: "scroll", kinds: ["celebration"], mood: ["warm"] }));
 const cat: Catalogue = { sets, chapters: [], bank: [] };
@@ -46,6 +47,11 @@ describe("ST8 every role that draws words, judged on the scene's ground", () => 
       const c = checkChange(json({ said, base, theme: look }), { sets: [{ ...sets[0], base }], chapters: [], bank: [] }, {});
       expect({ base, codes: codes(c) }).toEqual({ base, codes: [] });
     }
+  });
+
+  it("SMALL1: golden's gold words (accent and soft) reach 4.5:1 on both its grounds and the first sunset stop by themselves, not by the house exemption (lower on the page the player fits each block of words to the sky behind it)", () => {
+    const g = HOUSE_DEFAULTS.golden;
+    for (const role of ["accent", "soft"] as const) for (const ground of [g.ground, "#ffe3c2", "#f3b08a"]) expect(contrastRatio(g[role], ground)).toBeGreaterThanOrEqual(4.5);
   });
 
   it("a house default with one role changed is judged again", () => {

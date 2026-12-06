@@ -1,5 +1,7 @@
+import { brandIncluded } from "../pro-business/plan-view";
 import { HttpStatus, Injectable } from "@nestjs/common";
 import { scrypt, timingSafeEqual } from "node:crypto";
+import type { Prisma } from "@prisma/client";
 import { PrismaService } from "../../common/db/prisma.service";
 import { AppError } from "../../common/errors/app-error";
 import { RateLimited } from "../../common/errors/rate-limited";
@@ -121,6 +123,12 @@ export class PublicWishesService {
     private readonly life: WishLifecycleService,
   ) {}
 
+  private openedHook: ((tx: Prisma.TransactionClient, wishId: string, at: Date) => Promise<() => Promise<void>>) | null = null;
+  /** G8: the gather link registers what a first opening does for friends who asked to be told (it runs in the opening's transaction and answers what to do after the commit). */
+  useOpened(hook: (tx: Prisma.TransactionClient, wishId: string, at: Date) => Promise<() => Promise<void>>): void {
+    this.openedHook = hook;
+  }
+
   private offerMaker: OfferMaker | null = null;
   /** The keep service registers how a view's `keepOffer` is made (the keep service needs this service, so this one cannot import it). */
   useOffers(maker: OfferMaker): void {
@@ -184,7 +192,8 @@ export class PublicWishesService {
     const done = await this.recordRead(row, this.clock.now(), c, kind);
     if (done === "refused") return "refused";
     const friends = await friendGiftsOf(this.db, this.signed, row.id);
-    return { ...base, ...done.times, state: "open", openable: true, content: { ...stored, files }, files, friends, opening: null, keepOffer: await this.offer(row, false) };
+    const business = await this.businessOf(row.businessId);
+    return { ...base, ...done.times, ...(business ? { business } : {}), state: "open", openable: true, content: { ...stored, files }, files, friends, opening: null, keepOffer: await this.offer(row, false) };
   }
 
   /** E-134: a passcode (or the answer of a question). Counted before it is compared; a locked link says when to come back. */
@@ -331,6 +340,32 @@ export class PublicWishesService {
     };
   }
 
+  /**
+   * G9 (DEC-350): the business that made the wish, from its brand: its name, its logo (a signed read of a ready brand logo that is the business's own) and its two
+   * colours. A business with no logo and no colours (or a wish that is no business's) gets nothing, so such a wish is exactly what it was.
+   */
+  private async businessOf(businessId: string | null): Promise<NonNullable<PublicWishView["business"]> | null> {
+    if (!businessId) return null;
+    const b = await this.db.business.findUnique({ where: { id: businessId }, select: { brand: true, business: true, name: true, plan: true, renews: true } });
+    const brand = plain(b?.brand) ? b.brand : null;
+    if (!b || !brand || !brandIncluded(b, this.clock.now())) return null;
+    const colours = Array.isArray(brand.colours) && brand.colours.length === 2 && brand.colours.every((c) => typeof c === "string") ? (brand.colours as [string, string]) : null;
+    let logo: NonNullable<PublicWishView["business"]>["logo"] = null;
+    if (typeof brand.logo === "string") {
+      try {
+        if (await this.db.storedFile.findFirst({ where: { id: brand.logo, purpose: "brand_logo", businessId, status: "ready" }, select: { id: true } })) {
+          const s = await this.signed.signedPhoto({ fileId: brand.logo }, { type: "allowed" });
+          logo = { url: s.read.url, expiresAt: s.read.expiresAt, ...(s.variants ? { variants: s.variants } : {}) };
+        }
+      } catch {
+        logo = null;
+      }
+    }
+    if (!logo && !colours) return null;
+    const name = (typeof brand.business === "string" ? brand.business : "").trim() || (b.business ?? b.name ?? "").trim();
+    return { name, logo, colours };
+  }
+
   /** A signed read for each file the wish-to-file rows name (never ids found in content, EE3). A file that cannot be read now is left out. */
   private async fileLinks(wishId: string): Promise<{ fileId: string; role: string; url: string; expiresAt: string; variants: SizedRead[] }[]> {
     const rows = await this.db.wishFile.findMany({ where: { wishId }, orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: { fileId: true, role: true } });
@@ -357,12 +392,17 @@ export class PublicWishesService {
       await this.insertOpen(this.db, row, kind, false, at, c);
       return { times: { openedAt: t(row.openedAt), endsAt: t(row.endsAt) } };
     }
-    return this.db.$transaction(async (tx) => {
+    let after: (() => Promise<void>) | null = null;
+    const done = await this.db.$transaction(async (tx) => {
       const m = await this.life.markOpened(tx, row.id, at);
       if (!m.opened && !m.openedAt) return "refused" as const;
       await this.insertOpen(tx, row, "read", m.opened, at, c);
+      if (m.opened && this.openedHook) after = await this.openedHook(tx, row.id, at);
       return { times: { openedAt: t(m.openedAt), endsAt: t(m.endsAt) } };
     });
+    // the mails to friends who asked go at once; a failure here is caught up by the queue, never by the receiver's open
+    if (after) await (after as () => Promise<void>)().catch(() => undefined);
+    return done;
   }
 
   private async insertOpen(db: Pick<PrismaService, "wishOpen">, row: Row, kind: "read" | "play", first: boolean, at: Date, c: Caller): Promise<void> {

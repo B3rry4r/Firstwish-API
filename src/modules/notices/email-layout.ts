@@ -35,6 +35,8 @@ const TITLES: Record<TemplateKey, string> = {
   "receiver-refused": "The receiver said no",
   "hidden-claim": "Your wish was hidden",
   relisted: "Your wish is back",
+  "gather-nudge": "Your part of a wish",
+  "gather-opened": "The wish was opened",
   "date-reminder": "A day is coming",
   anniversary: "A wish has an anniversary",
   "pass-ends-soon": "Your Pass ends soon",
@@ -42,6 +44,8 @@ const TITLES: Record<TemplateKey, string> = {
   "plan-renewal": "Your plan runs out soon",
   "plan-ended": "Your plan has ended",
   "resting-receiver": "A wish for you rests soon",
+  "team-date": "Add your words to a wish",
+  "team-approve": "A date needs approving",
 };
 const MONO = "'SFMono-Regular',Menlo,Consolas,'Liberation Mono',monospace";
 
@@ -70,6 +74,8 @@ const WHY: Record<TemplateKey, string> = {
   "receiver-refused": "You are getting this because the receiver of a wish you made chose to take it down.",
   "hidden-claim": "You are getting this because a wish you made was hidden from Now showing.",
   relisted: "You are getting this because a wish you made is back on Now showing.",
+  "gather-nudge": "You are getting this because a friend named you as someone who can add to their wish.",
+  "gather-opened": "You are getting this because you asked to be told when the wish was opened.",
   "date-reminder": "You are getting this because you hold a Pass and keep this date in People and dates.",
   anniversary: "You are getting this because a wish you made is resting.",
   "pass-ends-soon": "You are getting this because you hold a Firstwish Pass.",
@@ -77,6 +83,8 @@ const WHY: Record<TemplateKey, string> = {
   "plan-renewal": "You are getting this because you own a business on Firstwish.",
   "plan-ended": "You are getting this because you own a business on Firstwish.",
   "resting-receiver": "You are getting this because someone made a wish for you and gave this email address.",
+  "team-date": "You are getting this because you are on the team of a business on Firstwish.",
+  "team-approve": "You are getting this because you own a business on Firstwish.",
 };
 
 /** The "why you got this" line as the footer shows it (also the last line of a code email's text part). */
@@ -169,6 +177,8 @@ const HERO_LINES: Partial<Record<TemplateKey, string>> = {
   "receiver-refused": "It was taken off Now showing at once.",
   "hidden-claim": "Nothing is lost. The team will look.",
   relisted: "Nothing more for you to do.",
+  "gather-nudge": "It takes a minute, and you need no account.",
+  "gather-opened": "Nothing more for you to do.",
   "date-reminder": "A little time to make it count.",
   anniversary: "It is still here, and it can wake.",
   "pass-ends-soon": "Your wishes and keeps stay yours.",
@@ -176,10 +186,12 @@ const HERO_LINES: Partial<Record<TemplateKey, string>> = {
   "plan-renewal": "Pay for the next month to keep it going.",
   "plan-ended": "Your wishes stay yours.",
   "resting-receiver": "It can wake, and you can have it as a video file.",
+  "team-date": "A few words from you will play in it.",
+  "team-approve": "Approve it and the wish is made.",
 };
 
 /** E3: the words on the main button. */
-const BUTTONS: Partial<Record<TemplateKey, string>> = { "date-reminder": "Start the wish", anniversary: "Wake the wish", "resting-receiver": "See the wish", opens: "See the wish", resting: "Keep the wish", reveal: "See your photos", "receiver-notice": "Keep it showing", "hidden-claim": "This is a mistake" };
+const BUTTONS: Partial<Record<TemplateKey, string>> = { "date-reminder": "Start the wish", anniversary: "Wake the wish", "resting-receiver": "See the wish", "team-date": "Add your words", "team-approve": "Approve the date", opens: "See the wish", resting: "Keep the wish", reveal: "See your photos", "receiver-notice": "Keep it showing", "hidden-claim": "This is a mistake", "gather-nudge": "Add yours" };
 
 /** The templates that carry a picture, made from the site's own imagery (web: public/email/hero-<key>.png, 1200 x 440 shown at 600 x 220). */
 const HERO_KEYS: readonly TemplateKey[] = ["sealed", "opens", "opened", "resting", "reveal", "concierge-delivered", "invite", "login-invite", "receipt", "refund"];
@@ -209,6 +221,8 @@ function preheader(t: TemplateKey, d: (k: string) => string | null): string {
     case "receipt": return `We received your payment${d("amount") ? ` of ${siteMoney(d("amount") as string)}` : ""}. Reference ${v("reference", "inside")}.`;
     case "receiver-notice": return `${v("from", "Someone")} made a wish for you. You choose if it is shown.`;
     case "hidden-claim": return `The wish for ${v("for", "them")} was hidden from Now showing.`;
+    case "gather-nudge": return `${v("from", "A friend")} is waiting for your part of a wish for ${v("for", "someone")}.`;
+    case "gather-opened": return `${v("for", "Someone")} just opened the wish ${v("from", "a friend")} made.`;
     case "relisted": return `The wish for ${v("for", "them")} is on Now showing again.`;
     case "receiver-refused": return `The wish for ${v("for", "them")} is no longer shown.`;
     case "date-reminder": return `${v("for", "Someone")}'s day is in ${v("days", "a few days")}.`;
@@ -218,6 +232,8 @@ function preheader(t: TemplateKey, d: (k: string) => string | null): string {
     case "plan-renewal": return `Your plan runs out on ${v("date", "soon")}.`;
     case "plan-ended": return `Your plan ended on ${v("date", "recently")}.`;
     case "resting-receiver": return `The wish for you rests on ${v("date", "soon")}.`;
+    case "team-date": return `${v("for", "A colleague")}'s day is on ${v("date", "its way")}. Add a few words to their wish.`;
+    case "team-approve": return `${v("for", "A colleague")}'s day is tomorrow. Approve it to make their wish.`;
     case "refund": return `Your refund${d("amount") ? ` of ${siteMoney(d("amount") as string)}` : ""} is on its way back.`;
   }
 }
@@ -245,10 +261,13 @@ function facts(t: TemplateKey, d: (k: string) => string | null, body: string): [
       case "pass-ends-soon": case "pass-ended": return [["Pass ends", d("date")]];
       case "plan-renewal": case "plan-ended": return [["Business", d("business")], ["Runs to", d("date")]];
       case "resting-receiver": return [["From", d("from")], ["Rests on", d("date")]];
+      case "team-date": case "team-approve": return [["For", d("for")], ["Day", d("date")]];
       case "receiver-notice": return [["From", d("from")]];
       case "receiver-refused": return [["For", d("for")]];
       case "hidden-claim": return [["For", d("for")]];
       case "relisted": return [["For", d("for")]];
+      case "gather-nudge": return [["From", d("from")], ["For", d("for")]];
+      case "gather-opened": return [["From", d("from")], ["For", d("for")]];
     }
   })();
   const said = (v: string) => new RegExp(`(^|[^\\p{L}\\p{N}])${v.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}($|[^\\p{L}\\p{N}])`, "iu").test(body);

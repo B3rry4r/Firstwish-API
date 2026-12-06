@@ -4067,6 +4067,225 @@
      "why": "bill state, no personal text"
     }
    }
+  },
+  "WishGatherFriend": {
+   "reason": "G8: a friend the owner named as sent the gather link (a name and an email or a phone); the day of the last nudge keeps it to one a day",
+   "columns": {
+    "wishId": {
+     "type": "String",
+     "attrs": "@db.Uuid",
+     "opt": false
+    },
+    "name": {
+     "type": "String",
+     "attrs": "",
+     "opt": false
+    },
+    "email": {
+     "type": "String",
+     "attrs": "",
+     "opt": true
+    },
+    "phone": {
+     "type": "String",
+     "attrs": "",
+     "opt": true
+    },
+    "lastNudgeOn": {
+     "type": "String",
+     "attrs": "@db.VarChar(10)",
+     "opt": true
+    },
+    "createdAt": {
+     "type": "DateTime",
+     "attrs": "@default(now()) @db.Timestamptz(3)",
+     "opt": false
+    }
+   },
+   "refs": {
+    "wishId": "Wish"
+   },
+   "refOnDelete": {
+    "wishId": "Cascade"
+   },
+   "erase": {
+    "name": {
+     "rule": "blank",
+     "why": "a friend's name"
+    },
+    "email": {
+     "rule": "blank",
+     "why": "a friend's email"
+    },
+    "phone": {
+     "rule": "blank",
+     "why": "a friend's phone"
+    },
+    "lastNudgeOn": {
+     "rule": "keep",
+     "why": "a day, no person"
+    }
+   }
+  },
+  "WishGatherNotify": {
+   "reason": "G8: an email a friend left on the friend page to be told when the receiver first opens the wish",
+   "columns": {
+    "wishId": {
+     "type": "String",
+     "attrs": "@db.Uuid",
+     "opt": false
+    },
+    "email": {
+     "type": "String",
+     "attrs": "",
+     "opt": false
+    },
+    "notifiedAt": {
+     "type": "DateTime",
+     "attrs": "@db.Timestamptz(3)",
+     "opt": true
+    },
+    "createdAt": {
+     "type": "DateTime",
+     "attrs": "@default(now()) @db.Timestamptz(3)",
+     "opt": false
+    }
+   },
+   "refs": {
+    "wishId": "Wish"
+   },
+   "refOnDelete": {
+    "wishId": "Cascade"
+   },
+   "unique": [
+    [
+     "wishId",
+     "email"
+    ]
+   ],
+   "erase": {
+    "email": {
+     "rule": "blank",
+     "why": "a friend's email"
+    }
+   }
+  },
+  "TeamDateLink": {
+   "reason": "G9 (DEC-350): the one link a business's team gets seven days before a person's date, to add words to that person's wish; one row for each business and date key, written by the daily team sweep",
+   "columns": {
+    "businessId": {
+     "type": "String",
+     "attrs": "@db.Uuid",
+     "opt": false,
+     "why": "G9: the business; a real foreign key, rows go with the business"
+    },
+    "key": {
+     "type": "String",
+     "attrs": "",
+     "opt": false
+    },
+    "slug": {
+     "type": "String",
+     "attrs": "@db.VarChar(32)",
+     "opt": false
+    },
+    "day": {
+     "type": "DateTime",
+     "attrs": "@db.Date",
+     "opt": false
+    },
+    "forName": {
+     "type": "String",
+     "attrs": "",
+     "opt": false
+    },
+    "createdAt": {
+     "type": "DateTime",
+     "attrs": "@default(now()) @db.Timestamptz(3)",
+     "opt": false
+    },
+    "sentAt": {
+     "type": "DateTime",
+     "attrs": "@db.Timestamptz(3)",
+     "opt": true
+    },
+    "approverAt": {
+     "type": "DateTime",
+     "attrs": "@db.Timestamptz(3)",
+     "opt": true
+    }
+   },
+   "refs": {
+    "businessId": "Business"
+   },
+   "refOnDelete": {
+    "businessId": "Cascade"
+   },
+   "unique": [
+    [
+     "businessId",
+     "key"
+    ],
+    [
+     "slug"
+    ]
+   ],
+   "erase": {
+    "key": {
+     "rule": "keep",
+     "why": "an id and a year (person:b|s:year); nothing personal"
+    },
+    "slug": {
+     "rule": "keep",
+     "why": "the link's own token; erase deletes the row, so the link answers 404"
+    },
+    "forName": {
+     "rule": "blank",
+     "why": "the first name of the person the words are for; erase deletes the row"
+    }
+   }
+  },
+  "TeamDateMessage": {
+   "reason": "G9 (DEC-350): words a colleague added through a team link; copied to the wish when the date is approved",
+   "columns": {
+    "linkId": {
+     "type": "String",
+     "attrs": "@db.Uuid",
+     "opt": false,
+     "why": "G9: the link; a real foreign key, rows go with it"
+    },
+    "fromName": {
+     "type": "String",
+     "attrs": "",
+     "opt": false
+    },
+    "words": {
+     "type": "String",
+     "attrs": "",
+     "opt": false
+    },
+    "createdAt": {
+     "type": "DateTime",
+     "attrs": "@default(now()) @db.Timestamptz(3)",
+     "opt": false
+    }
+   },
+   "refs": {
+    "linkId": "TeamDateLink"
+   },
+   "refOnDelete": {
+    "linkId": "Cascade"
+   },
+   "erase": {
+    "fromName": {
+     "rule": "blank",
+     "why": "a colleague's first name"
+    },
+    "words": {
+     "rule": "blank",
+     "why": "what a colleague wrote"
+    }
+   }
   }
  }
 }

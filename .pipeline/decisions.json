@@ -2929,6 +2929,16 @@
       "decidedAt": "2026-11-17T12:00:00Z"
     },
     {
+      "id": "DEC-187",
+      "topic": "registry re-freeze (sixth reopen)",
+      "closes": [],
+      "decision": "The registry is re-frozen after GG3, GG5, GG7, HH8, II2, II4, II5, LL2, LL3, LL4, LL5, MM1 and NN7 (DEC-176..186 and DEC-188) by tools/pipeline/freeze.py; reconcile.py was run twice with --reopen (identical outputs, EXIT 0, 0 open conflicts, both admin gate lines 0). Endpoint ids already issued are unchanged (new: E-241 POST /v1/wishes/:id/pass-upgrade). The other wave 4 shared rulings (GG1, GG2, GG4, II3, JJ1, LL1) change storage, code or the seed only. The enum values II5, MM1 and LL4 add are on the wire (the staff delivery log, the job list), so they went into the same freeze.",
+      "approvedBy": "lead default, owner may override",
+      "confidence": "high",
+      "source": "build/rulings-phase3.md (INT-4)",
+      "decidedAt": "2026-11-17T12:00:00Z"
+    },
+    {
       "id": "DEC-188",
       "topic": "delivery purpose and status, a job kind for old link hits",
       "closes": [],
@@ -2942,16 +2952,6 @@
         "MessageDelivery.status": "enum(queued|sending|sent|delivered|failed|dropped)",
         "Job.type": "enum(open-wish|rest-wish|erase-wish|restore-window-end|erase-now|send-notice|send-message|make-image-sizes|screen-file|render-video|make-qr-card|abandon-payment|reconcile-ledger|pass-period|plan-period|creator-period|vault-billing|royalty-accrual|payout-run|style-level-review|upload-cleanup|clean-link-hits)"
       }
-    },
-    {
-      "id": "DEC-187",
-      "topic": "registry re-freeze (sixth reopen)",
-      "closes": [],
-      "decision": "The registry is re-frozen after GG3, GG5, GG7, HH8, II2, II4, II5, LL2, LL3, LL4, LL5, MM1 and NN7 (DEC-176..186 and DEC-188) by tools/pipeline/freeze.py; reconcile.py was run twice with --reopen (identical outputs, EXIT 0, 0 open conflicts, both admin gate lines 0). Endpoint ids already issued are unchanged (new: E-241 POST /v1/wishes/:id/pass-upgrade). The other wave 4 shared rulings (GG1, GG2, GG4, II3, JJ1, LL1) change storage, code or the seed only. The enum values II5, MM1 and LL4 add are on the wire (the staff delivery log, the job list), so they went into the same freeze.",
-      "approvedBy": "lead default, owner may override",
-      "confidence": "high",
-      "source": "build/rulings-phase3.md (INT-4)",
-      "decidedAt": "2026-11-17T12:00:00Z"
     },
     {
       "id": "DEC-189",
@@ -4586,6 +4586,67 @@
       "confidence": "high",
       "decidedAt": "2026-12-06T17:40:00Z",
       "source": "build/prompts/G6-PROBILLING.md"
+    },
+    {
+      "id": "DEC-343",
+      "topic": "auth-codes: sign-in codes per IP per hour raised to 120, plus a burst guard of 20 per 5 minutes per IP; the true wait is returned",
+      "decision": "SIGNIN1: DEC-28's 20 codes per IP per hour is replaced by 120 per IP per hour, and a burst guard of 20 per IP in 5 minutes is added, so one IP still cannot spray (many phones in Nigeria share one carrier IP, and real people were locked out). Per email address stays 10 per hour (DEC-27). When a limit stops a code the API answers 429 with Retry-After and error.retryAfterSeconds set to the true wait (the longest of the limits that stopped it); the web shows it in plain words with a live countdown. Staff sign-in limits are unchanged. Additive: ErrorEnvelope.error gains optional retryAfterSeconds.",
+      "closes": [],
+      "approvedBy": "lead default, owner may override",
+      "confidence": "medium",
+      "status": "PROVISIONAL",
+      "decidedAt": "2026-12-06T13:00:00Z",
+      "source": "SIGNIN1"
+    },
+    {
+      "id": "DEC-344",
+      "topic": "G8: the group wish's gather link gets one question, a deadline, hide and reorder, a nudge and a tell-me-when-opened email",
+      "decision": "G8 (launch gap, DOC-GAP row 2): PUT /v1/wishes/:id/gather/settings (the one question, up to 140 characters, and a deadline, each optional or null); PATCH /v1/wishes/:id/gather/pieces/:pieceId (hidden true or false: a hidden piece is kept and never in the public read); PUT /v1/wishes/:id/gather/order (the pieces in play order); POST /v1/wishes/:id/gather/nudge (the friends who were sent the link: one reminder email each, at most one a day, none to a friend who already added; Firstwish sends email only, so a friend with only a phone is told to be sent the link by the owner); POST /v1/g/:slug/notify (public; a friend leaves an email and gets one mail when the receiver first opens the wish). After the deadline the friend link says it closed. A friend's voice note plays in the wish with the gifts (kind voice in friends).",
+      "closes": [],
+      "approvedBy": "lead default, owner may override",
+      "confidence": "high",
+      "decidedAt": "2026-12-06T13:00:00Z",
+      "source": "build/prompts/G8-GATHER.md"
+    },
+    {
+      "id": "DEC-345",
+      "topic": "The registry is frozen again after DEC-344",
+      "decision": "The registry is re-frozen after DEC-344 by tools/pipeline/freeze.py.",
+      "closes": [],
+      "approvedBy": "lead default, owner may override",
+      "confidence": "high",
+      "decidedAt": "2026-12-06T13:00:00Z",
+      "source": "build/prompts/G8-GATHER.md"
+    },
+    {
+      "id": "DEC-350",
+      "topic": "G9: the team link seven days before a person's date, the words the team adds, a key on a client wish, and the business's name and logo on the played wish",
+      "decision": "G9 (launch gap, DOC-GAP rows 13, 15, 16): GET /v1/team/:slug (public; the link a business's team gets seven days before a person's birthday or work anniversary; answers {forName, business, day, open, count}) and POST /v1/team/:slug/message (public; one set of words from a colleague, first name and up to 280 characters, at most 12 for a date; it closes when the date is approved or reached). Approving the date (E-32) copies the words into the wish it makes as friends' words. POST /v1/business/client-wishes gains an optional key (the same key twice answers the first wish; a batch of greetings is made one wish for each person, each with its own key). PublicWishView gains business ({name, logo, colours}) for a wish made by a business. Additive; none already issued changes.",
+      "closes": [],
+      "approvedBy": "lead default, owner may override",
+      "confidence": "high",
+      "decidedAt": "2026-12-06T13:00:00Z",
+      "source": "build/prompts/G9-TEAMS.md"
+    },
+    {
+      "id": "DEC-351",
+      "topic": "The registry is frozen again after DEC-350",
+      "decision": "The registry is re-frozen after DEC-350 by tools/pipeline/freeze.py.",
+      "closes": [],
+      "approvedBy": "lead default, owner may override",
+      "confidence": "high",
+      "decidedAt": "2026-12-06T13:00:00Z",
+      "source": "build/prompts/G9-TEAMS.md"
+    },
+    {
+      "id": "DEC-352",
+      "topic": "The registry is frozen again after the batch 3b merge of G8, G9, S1 and SIGNIN1",
+      "decision": "Batch 3b merges G8 (DEC-344, DEC-345), G9 (DEC-350, DEC-351), S1 and SIGNIN1 (DEC-343). G8's ids DEC-338 and DEC-339 were renumbered DEC-344 and DEC-345 because DEC-338 to DEC-342 were taken by G7 and G6. The registry was reopened for DEC-344, DEC-350 and DEC-352, reconciled twice with an identical result, and re-frozen by tools/pipeline/freeze.py.",
+      "closes": [],
+      "approvedBy": "lead default, owner may override",
+      "confidence": "high",
+      "decidedAt": "2026-12-06T21:00:00Z",
+      "source": "build/prompts/G8-GATHER.md"
     }
   ]
 }

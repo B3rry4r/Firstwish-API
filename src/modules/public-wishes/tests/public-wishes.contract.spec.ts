@@ -241,6 +241,14 @@ describe("public wishes E-129 E-130 E-131 E-132 E-134 and the feed's E-122 E-142
     expect(fav[0].hearts).toEqual([1]);
   });
 
+  it.each(["moment", "keepsake", "signature", "premiere"])("OW8: a receiver can react on a %s ticket (no price gate)", async (ticket) => {
+    const w = await wish({ ticket });
+    await open(w.slug);
+    const r = await t.http().post(`/v1/w/${w.slug}/reaction`).set({ "x-wish-session": `session-${ticket}-aaaa` }).send({ reaction: "Yes.", wishId: w.id });
+    expect(r.status).toBe(200);
+    expect(r.body).toEqual({ reaction: "Yes.", counts: { "Yes.": 1 } });
+  });
+
   it("a sealed or locked link takes no reaction", async () => {
     const sealed = await wish({ opensAt: new Date(NOW.getTime() + DAY) });
     expect((await t.http().post(`/v1/w/${sealed.slug}/reaction`).send({ reaction: "Yes.", wishId: sealed.id })).status).toBe(409);

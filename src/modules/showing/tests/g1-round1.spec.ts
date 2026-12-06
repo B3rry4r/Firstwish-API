@@ -142,6 +142,22 @@ describe("G1 round 1: the receiver's no, and reversible hides", () => {
       expect(await inList(s.w.id)).toBe(true);
     });
 
+    it("SMALL1: rejecting the sender's appeal keeps it hidden, leaves the wish alone, tells the sender in neutral words; a plain ask cannot be rejected this way", async () => {
+      const s = await shown();
+      const ask = await thisIsMe(s.w.slug);
+      expect((await decideReport(ask.id, "reject_appeal")).status).toBe(409);
+      await t.http().post(`/v1/wishes/${s.w.id}/hidden-appeal`).set(bearer(s.owner.token));
+      const appeal = await db.report.findFirstOrThrow({ where: { wishId: s.w.id, note: { startsWith: "Appeal:" } } });
+      const r = await decideReport(appeal.id, "reject_appeal");
+      expect(r.status).toBe(200);
+      expect(r.body).toMatchObject({ status: "dismissed", decision: "reject_appeal" });
+      expect(await inList(s.w.id)).toBe(false);
+      expect(told(s.owner.email, /appeal/i)).toHaveLength(1);
+      expect(told(s.owner.email, /is back on Now showing/)).toHaveLength(0);
+      expect((await db.wish.findUniqueOrThrow({ where: { id: s.w.id } })).status).not.toBe("removed");
+      expect((await decideReport(appeal.id, "reject_appeal")).status).toBe(409);
+    });
+
     it("staff take_down on the ask keeps the wish out, and nothing relists it", async () => {
       const s = await shown();
       const r = await thisIsMe(s.w.slug);

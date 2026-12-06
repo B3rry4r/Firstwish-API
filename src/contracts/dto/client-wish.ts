@@ -23,6 +23,10 @@ export class PostBusinessClientWishesBodyDto implements PostBusinessClientWishes
   client!: string;
   @IsDateOnly()
   day!: DateOnly;
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  key?: string;
   @IsString()
   kind!: string;
   @IsString()

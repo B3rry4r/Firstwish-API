@@ -189,3 +189,7 @@
 - SWA-L1 (low): a style by another creator whose templateCreatorId is the erased creator keeps that id (studio-erasure.ts:47); SWA-L2 (low): no spec for restore-keeps-job (A121) nor other-creator/template untouched (A035). r3-render-token case 4 flakes under load (410 vs 404), passes alone.
 - SWG-L1 (low): ffprobe-clip-length.adapter.ts:36-40 returns null on any failure but ENOENT/EACCES/killed, and wish-clips.ts:92-95 then remembers the clip as unreadable until restart (no expiry): a one-off read error leaves a clip with no length until restart.
 - SWL-L1 (low): render-read.service.ts:73: the render-probe bucket also counts right-token reads; a wrong-token flood from the worker's address (or one shared proxy address if TRUST_PROXY_HOPS is wrong) could refuse a real render.
+- QF2-L1 link-lock/link-tries 429s (public-wishes, link-limits.ts) still say seconds server-side (web rewrites to minutes).
+- QF2-L2 web resend countdown reads "1 minute" for the whole 60 s (no tick).
+- G4-L1 RevealPlay.tsx:153 react-hooks/immutability warning (whoRef.current = who), new in G4.
+- G4-L2 at 390 the per-person chip strip opens scrolled so "ALL" is clipped at the left.

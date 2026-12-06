@@ -45,7 +45,7 @@ figcaption{font-size:13px;color:var(--muted)}
     <ul>
       <li><b>Why it failed:</b> 604925 was not your code. It was a test account's code (my agent was signing in to delete the test accounts at the same minute). Your code was 342323, sent 17 seconds later. Both emails look exactly the same, so this was bound to happen.</li>
       <li><b>Fix:</b> code emails will say what they are for and which address they are for: "Firstwish team sign-in code" for the dashboard, "Firstwish sign-in code" for the app.</li>
-      <li><b>Promotions:</b> the sender is set up correctly. Gmail files the code emails as Promotions because they look like marketing (big branded layout). Code emails become plain, short, text-first emails. Tap "Move to Primary" once on one, and Gmail learns it.</li>
+      <li><b>Promotions:</b> the sender is set up correctly. Gmail files the code emails as Promotions because they look like marketing (big branded layout). Code emails keep your design exactly. Only things that make Gmail think "marketing" are taken out of code emails: the big picture and the row of website links at the bottom. Tap "Move to Primary" once on one, and Gmail learns it.</li>
       <li><b>Logo as the picture on every email:</b> yes. Free way, works in Gmail: you make a Google account for hello@moxnafrica.com (it forwards to you, so you can get the code) and set the Firstwish logo as its photo. The full way (every mail app, BIMI) needs a paid logo certificate later; I'm preparing the logo file for it.</li>
       <li>Test-account emails will be filed out of your inbox after use, so they don't mix with yours.</li>
     </ul>
@@ -81,7 +81,8 @@ figcaption{font-size:13px;color:var(--muted)}
   </section>
 
   <section>
-    <h2>Your tester's bugs (6 Dec) <span class="pill wait">fixing</span></h2>
+    <h2>Your tester's bugs (6 Dec) <span class="pill wait">built, being checked</span></h2>
+    <p class="muted">All four are built. A separate checker is testing each one before it goes live. Found causes: Skip turned the question off, and the app then lost its place and went to the first screen. The home page had no feed: the house wishes were never put on Now Showing, and the page drew them as a list. Creator profiles existed on the server, but the app had no screen for them.</p>
     <ul>
       <li>Studio "describe a style": the examples fold away into short chips, and the input box is redesigned.</li>
       <li>Tapping a creator opens their profile and their styles, not only Follow.</li>
@@ -97,7 +98,7 @@ figcaption{font-size:13px;color:var(--muted)}
       <li>Reactions on every ticket.</li>
       <li>Golden's gold words made darker where they are hard to read.</li>
       <li>More real AI tries are allowed before launch.</li>
-      <li>The four test accounts: being deleted now.</li>
+      <li>Test accounts: 3 of 4 deleted. The 4th hit the code limit; it will be deleted within the hour.</li>
       <li>Also decided: a take-down hides at once; at most 3 unpaid Concierge requests per account; Vault overage free up to 10%; a reviewer can refuse a style with a reason; a friend can add a voice note on the gather link; wedding save-the-date gets a note section; darker input borders; light/dark follows each design; photo limits come from the server.</li>
     </ul>
   </section>

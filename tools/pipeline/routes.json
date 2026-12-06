@@ -2045,6 +2045,42 @@
         "user:owner"
       ],
       "decision": "DEC-332"
+    },
+    {
+      "resource": "Wish",
+      "method": "POST",
+      "path": "/v1/wishes/:id/hidden-appeal",
+      "auth": [
+        "user:owner"
+      ],
+      "decision": "DEC-336"
+    },
+    {
+      "resource": "PublishRequest",
+      "method": "GET",
+      "path": "/v1/showing/receiver/:token",
+      "auth": [
+        "public"
+      ],
+      "decision": "DEC-336"
+    },
+    {
+      "resource": "PublishRequest",
+      "method": "POST",
+      "path": "/v1/showing/receiver/:token/keep",
+      "auth": [
+        "public"
+      ],
+      "decision": "DEC-336"
+    },
+    {
+      "resource": "PublishRequest",
+      "method": "POST",
+      "path": "/v1/showing/receiver/:token/take-down",
+      "auth": [
+        "public"
+      ],
+      "decision": "DEC-336"
     }
   ],
   "fulfilment": {
@@ -3365,6 +3401,38 @@
     },
     "DELETE /v1/wishes/:id/gather/gifts/:giftId": {
       "decision": "DEC-332"
+    },
+    "POST /v1/wishes/:id/hidden-appeal": {
+      "decision": "DEC-336",
+      "response": {
+        "entity": "Wish",
+        "cardinality": "single",
+        "note": "the wish with its publish state (hidden, appealed) (DEC-336)"
+      }
+    },
+    "GET /v1/showing/receiver/:token": {
+      "decision": "DEC-336",
+      "response": {
+        "entity": "PublishRequest",
+        "cardinality": "single",
+        "note": "{state showing or taken-down, forName, from, href}: what the receiver's link shows (DEC-336)"
+      }
+    },
+    "POST /v1/showing/receiver/:token/keep": {
+      "decision": "DEC-336",
+      "response": {
+        "entity": "PublishRequest",
+        "cardinality": "single",
+        "note": "{state, forName, from, href}: Keep it showing changes nothing (DEC-336)"
+      }
+    },
+    "POST /v1/showing/receiver/:token/take-down": {
+      "decision": "DEC-336",
+      "response": {
+        "entity": "PublishRequest",
+        "cardinality": "single",
+        "note": "{state taken-down, forName, from, href}: the wish leaves every public list at once (DEC-336)"
+      }
     }
   },
   "extraFields": [

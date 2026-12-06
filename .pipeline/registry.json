@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "frozenAt": "2026-12-01T23:05:57Z",
+  "frozenAt": "2026-12-06T09:19:39Z",
   "framework": "nestjs",
   "generatedBy": "tools/pipeline/reconcile.py",
   "resources": [
@@ -16118,6 +16118,81 @@
           ]
         },
         {
+          "id": "E-293",
+          "method": "GET",
+          "path": "/v1/showing/receiver/:token",
+          "auth": [
+            {
+              "kind": "public"
+            }
+          ],
+          "body": [],
+          "response": {
+            "entity": "PublishRequest",
+            "cardinality": "single",
+            "note": "{state showing or taken-down, forName, from, href}: what the receiver's link shows (DEC-336)"
+          },
+          "sources": [
+            {
+              "src": "DEC-336",
+              "via": "ruling:DEC-336"
+            }
+          ],
+          "notes": [
+            "body by DEC-336"
+          ]
+        },
+        {
+          "id": "E-294",
+          "method": "POST",
+          "path": "/v1/showing/receiver/:token/keep",
+          "auth": [
+            {
+              "kind": "public"
+            }
+          ],
+          "body": [],
+          "response": {
+            "entity": "PublishRequest",
+            "cardinality": "single",
+            "note": "{state, forName, from, href}: Keep it showing changes nothing (DEC-336)"
+          },
+          "sources": [
+            {
+              "src": "DEC-336",
+              "via": "ruling:DEC-336"
+            }
+          ],
+          "notes": [
+            "body by DEC-336"
+          ]
+        },
+        {
+          "id": "E-295",
+          "method": "POST",
+          "path": "/v1/showing/receiver/:token/take-down",
+          "auth": [
+            {
+              "kind": "public"
+            }
+          ],
+          "body": [],
+          "response": {
+            "entity": "PublishRequest",
+            "cardinality": "single",
+            "note": "{state taken-down, forName, from, href}: the wish leaves every public list at once (DEC-336)"
+          },
+          "sources": [
+            {
+              "src": "DEC-336",
+              "via": "ruling:DEC-336"
+            }
+          ],
+          "notes": [
+            "body by DEC-336"
+          ]
+        },
+        {
           "id": "E-136",
           "method": "DELETE",
           "path": "/v1/wishes/:id/publish-requests",
@@ -19138,18 +19213,6 @@
           "nullable": false,
           "provenance": [
             "DEC-309"
-          ],
-          "supersedes": []
-        },
-        {
-          "name": "friends",
-          "type": "array",
-          "classes": [
-            "array"
-          ],
-          "nullable": false,
-          "provenance": [
-            "DEC-334"
           ],
           "supersedes": []
         },
@@ -31048,6 +31111,32 @@
             }
           ],
           "notes": []
+        },
+        {
+          "id": "E-296",
+          "method": "POST",
+          "path": "/v1/wishes/:id/hidden-appeal",
+          "auth": [
+            {
+              "kind": "user",
+              "scope": "own records"
+            }
+          ],
+          "body": [],
+          "response": {
+            "entity": "Wish",
+            "cardinality": "single",
+            "note": "the wish with its publish state (hidden, appealed) (DEC-336)"
+          },
+          "sources": [
+            {
+              "src": "DEC-336",
+              "via": "ruling:DEC-336"
+            }
+          ],
+          "notes": [
+            "body by DEC-336"
+          ]
         },
         {
           "id": "E-228",

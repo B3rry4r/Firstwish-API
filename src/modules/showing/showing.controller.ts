@@ -5,7 +5,7 @@ import {
   DeleteWishesByIdPublishRequestsBodyDto, DeleteWishesByIdPublishRequestsParamsDto, GetAdminShowingQueryDto, GetShowingQueryDto, GetStylesByIdWishesParamsDto, GetStylesByIdWishesQueryDto,
   PostAdminShowingListedByNoUnlistBodyDto, PostAdminShowingListedByNoUnlistParamsDto, PostAdminShowingRequestsByIdDecideBodyDto,
   PostAdminShowingRequestsByIdDecideParamsDto, PostWishesByIdPublishRequestsBodyDto, PostWishesByIdPublishRequestsParamsDto,
-  PutAdminShowingDayByDateBodyDto, PutAdminShowingDayByDateParamsDto,
+  PostWishesByIdHiddenAppealParamsDto, PutAdminShowingDayByDateBodyDto, PutAdminShowingDayByDateParamsDto,
 } from "../../contracts";
 import { HttpStatus } from "@nestjs/common";
 import { AppError } from "../../common/errors/app-error";
@@ -14,7 +14,6 @@ import { AccessTokenVerifier, type Principal } from "../../common/auth/principal
 import type { AuditActor } from "../audit/audit.service";
 import { accountOf } from "../people/business-of";
 import { AdminRoute, StaffActor } from "../role-access/staff-section.guard";
-import { HiddenAppealParamsDto } from "./hidden-appeal.dto";
 import { ShowingService } from "./showing.service";
 
 /** E-136 and E-137 need the creator side (T-25): a person-only or business-only account gets 403 naming it. */
@@ -46,7 +45,7 @@ export class ShowingController {
   @Roles("person", "creator", "business")
   @Post("wishes/:id/hidden-appeal")
   @HttpCode(200)
-  appeal(@Param() p: HiddenAppealParamsDto, @CurrentPrincipal() who: Principal | undefined) {
+  appeal(@Param() p: PostWishesByIdHiddenAppealParamsDto, @CurrentPrincipal() who: Principal | undefined) {
     return this.showing.appealHidden(creatorSideOnly(who), p.id);
   }
 

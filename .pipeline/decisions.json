@@ -4515,6 +4515,26 @@
       "confidence": "high",
       "decidedAt": "2026-12-02T13:00:00Z",
       "source": "build/prompts/P2-GW1.md"
+    },
+    {
+      "id": "DEC-336",
+      "topic": "G1: the receiver of a shown wish is told and can keep it or take it down; the sender can say a hide was a mistake",
+      "decision": "G1 (launch gap, DOC-GAP rows 3 and 4): GET /v1/showing/receiver/:token (public; the signed link in the receiver's email; answers {state showing or taken-down, forName, from, href}), POST /v1/showing/receiver/:token/keep (public; changes nothing) and POST /v1/showing/receiver/:token/take-down (public; hides the wish from every public list at once, records the receiver's no on the wish for good, tells the sender). POST /v1/wishes/:id/hidden-appeal (the sender; 'This is a mistake': puts an appeal in the staff queue when a 'This is me' ask hid the wish). PostWishesByIdPublishRequestsBody gains receiverEmail; the wish's publish state gains receiverRefused, hidden and appealed. Additive; none already issued changes.",
+      "closes": [],
+      "approvedBy": "lead default, owner may override",
+      "confidence": "high",
+      "decidedAt": "2026-12-06T12:00:00Z",
+      "source": "build/prompts/G1-RECEIVER.md"
+    },
+    {
+      "id": "DEC-337",
+      "topic": "The registry is frozen again after DEC-336",
+      "decision": "The registry is re-frozen after DEC-336 by tools/pipeline/freeze.py.",
+      "closes": [],
+      "approvedBy": "lead default, owner may override",
+      "confidence": "high",
+      "decidedAt": "2026-12-06T12:00:00Z",
+      "source": "build/prompts/G1-RECEIVER.md"
     }
   ]
 }

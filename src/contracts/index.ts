@@ -78,6 +78,7 @@ export * from "./dto/template";
 export * from "./dto/ticket-offer";
 export * from "./dto/vault-file";
 export * from "./dto/vault-storage";
+export * from "./dto/receiver-notice";
 export * from "./dto/voice-note";
 export * from "./dto/webhook-event";
 export * from "./dto/wish";

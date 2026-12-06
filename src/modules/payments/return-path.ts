@@ -61,7 +61,7 @@ function servedFor(scope: ReturnScope): string[] {
     case "keep":
       return id ? [...base, "/app/wishes", `/app/wishes/${id}`] : [...base, "/app/wishes"];
     case "concierge":
-      return [...base, "/app/wishes"];
+      return id ? [...base, "/app/wishes", "/app/concierge", `/app/concierge/${id}`] : [...base, "/app/wishes", "/app/concierge"];
     case "pro-plan":
     case "wish-pack":
       return [...base, "/app/pro/plan", "/app/pro"];

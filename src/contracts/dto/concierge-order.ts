@@ -2,7 +2,7 @@
 import { ArrayMaxSize, ArrayMinSize, ArrayUnique, IsArray, IsBoolean, IsInt, IsOptional, IsString, Max, MaxLength, Min } from "class-validator";
 import { Type } from "class-transformer";
 import { MinTrimmed } from "../../common/validation/decorators";
-import type { GetAdminConciergeOrdersByIdFilesParams, GetConciergeOrdersByIdFilesParams, PostAdminConciergeOrdersByIdWishesByWishIdFilesBody, PostAdminConciergeOrdersByIdWishesByWishIdFilesParams, GetAdminConciergeDueQuery, GetAdminConciergeOrdersByIdParams, GetAdminConciergeOrdersByIdWishesParams, GetAdminConciergeOrdersQuery, GetConciergeOrdersByIdParams, GetConciergeOrdersQuery, PostAdminConciergeOrdersByIdCancelBody, PostAdminConciergeOrdersByIdCancelParams, PostAdminConciergeOrdersByIdDeliveryBody, PostAdminConciergeOrdersByIdDeliveryParams, PostAdminConciergeOrdersByIdMakerBody, PostAdminConciergeOrdersByIdMakerParams, PostAdminConciergeOrdersByIdQuoteBody, PostAdminConciergeOrdersByIdQuoteParams, PostConciergeOrdersBody, PostConciergeOrdersByIdCancelParams } from "../types";
+import type { PostConciergeOrdersNamesCheckBody, GetAdminConciergeOrdersByIdFilesParams, GetConciergeOrdersByIdFilesParams, PostAdminConciergeOrdersByIdWishesByWishIdFilesBody, PostAdminConciergeOrdersByIdWishesByWishIdFilesParams, GetAdminConciergeDueQuery, GetAdminConciergeOrdersByIdParams, GetAdminConciergeOrdersByIdWishesParams, GetAdminConciergeOrdersQuery, GetConciergeOrdersByIdParams, GetConciergeOrdersQuery, PostAdminConciergeOrdersByIdCancelBody, PostAdminConciergeOrdersByIdCancelParams, PostAdminConciergeOrdersByIdDeliveryBody, PostAdminConciergeOrdersByIdDeliveryParams, PostAdminConciergeOrdersByIdMakerBody, PostAdminConciergeOrdersByIdMakerParams, PostAdminConciergeOrdersByIdQuoteBody, PostAdminConciergeOrdersByIdQuoteParams, PostConciergeOrdersBody, PostConciergeOrdersByIdCancelParams } from "../types";
 
 /** E-34 POST /v1/admin/concierge-orders/:id/delivery (body). */
 export class PostAdminConciergeOrdersByIdDeliveryBodyDto implements PostAdminConciergeOrdersByIdDeliveryBody {
@@ -129,6 +129,29 @@ export class PostConciergeOrdersBodyDto implements PostConciergeOrdersBody {
   kind!: string;
   @IsBoolean()
   rush!: boolean;
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  names?: string[];
+}
+
+/** E-297 GET /v1/concierge-orders/:id/invoice (query). */
+export class GetConciergeOrdersByIdInvoiceQueryDto {}
+export class GetConciergeOrdersByIdInvoiceParamsDto {
+  @IsString()
+  id!: string;
+}
+
+/** E-298 POST /v1/concierge-orders/names-check (body). */
+export class PostConciergeOrdersNamesCheckBodyDto implements PostConciergeOrdersNamesCheckBody {
+  @IsString()
+  format!: string;
+  @IsOptional()
+  @IsString()
+  text?: string;
+  @IsOptional()
+  @IsString()
+  data?: string;
 }
 
 /** E-245 GET /v1/concierge-orders/:id (query). */

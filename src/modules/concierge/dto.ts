@@ -19,6 +19,28 @@ export class PlaceOrderBodyDto {
   @IsOptional()
   @IsBoolean()
   rush?: boolean;
+  /** G7: the names of a sheet, one wish per name (a list needs two or more; a single wish may name its one). Judged again on the server. */
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(1000)
+  @IsString({ each: true })
+  @MaxLength(400, { each: true })
+  names?: string[];
+}
+
+/** G7: a names sheet to look at before the order is placed. A file comes as base64 in `data`, pasted or csv words as `text`. */
+export class NamesCheckBodyDto {
+  @IsString()
+  @IsIn(["csv", "xlsx", "paste"])
+  format!: string;
+  @IsOptional()
+  @IsString()
+  @MaxLength(200_000)
+  text?: string;
+  @IsOptional()
+  @IsString()
+  @MaxLength(400_000)
+  data?: string;
 }
 
 /** E-34. The registry body names `reason` only; the wishes made are named here (a delivery with none is refused). */

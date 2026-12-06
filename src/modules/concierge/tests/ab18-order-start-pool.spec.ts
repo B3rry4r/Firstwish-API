@@ -31,12 +31,13 @@ describe("order start: twenty at once for one account on a pool of three", () =>
           k.t.http().post("/v1/concierge-orders").set("Authorization", buyer.auth).send({ brief: `pool ${round}-${i}`, count: 1, kind: "single", rush: false }),
         ),
       );
-      const bad = res.filter((r) => r.status !== 201).map((r) => `${r.status}:${r.body?.error?.code}`);
+      // G7 (OW8): an account has at most 3 orders waiting for payment, so past the 3rd the refusal is 409 too_many_unpaid, never a 503
+      const bad = res.filter((r) => r.status !== 201 && !(r.status === 409 && r.body?.error?.code === "too_many_unpaid")).map((r) => `${r.status}:${r.body?.error?.code}`);
       expect(bad).toEqual([]);
       created += res.filter((r) => r.status === 201).length;
       expect(await k.db.conciergeOrder.count({ where: { accountId: buyer.id } })).toBe(created);
     }
-    expect(created).toBe(400);
+    expect(created).toBe(3);
     expect(await k.db.payment.count({ where: { accountId: buyer.id } })).toBe(0);
   });
 });

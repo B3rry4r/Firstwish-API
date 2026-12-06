@@ -4536,6 +4536,26 @@
       "confidence": "high",
       "decidedAt": "2026-12-06T12:00:00Z",
       "source": "build/prompts/G1-RECEIVER.md"
+    },
+    {
+      "id": "DEC-338",
+      "topic": "G7: a customer orders Concierge end to end (names sheet, files, pay, invoice, report)",
+      "decision": "G7 (launch gap, DOC-GAP row 14): POST /v1/concierge-orders/names-check (signed in; looks at a pasted, csv or xlsx sheet row by row and stores nothing), GET /v1/concierge-orders/:id/invoice (the buyer's own paid order, as an HTML page with the VAT shown). POST /v1/concierge-orders gains names (a list is 2 to 500 names and its count is the number of names; a single wish may name its one); at most 3 open unpaid orders per account (OW8 lead default; the 4th is 409 too_many_unpaid). A read of one order carries names: each name with its wish's state (waiting, ready, sent, opened, reacted). Additive; none already issued changes.",
+      "closes": [],
+      "approvedBy": "lead default, owner may override",
+      "confidence": "high",
+      "decidedAt": "2026-12-06T16:00:00Z",
+      "source": "build/prompts/G7-CONCIERGE.md"
+    },
+    {
+      "id": "DEC-339",
+      "topic": "The registry is frozen again after DEC-338",
+      "decision": "The registry is re-frozen after DEC-338 by tools/pipeline/freeze.py.",
+      "closes": [],
+      "approvedBy": "lead default, owner may override",
+      "confidence": "high",
+      "decidedAt": "2026-12-06T16:00:00Z",
+      "source": "build/prompts/G7-CONCIERGE.md"
     }
   ]
 }

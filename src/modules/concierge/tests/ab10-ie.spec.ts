@@ -46,7 +46,7 @@ describe("IE: Concierge wishes, order files and the erase", () => {
   let n = 0;
 
   async function placed(buyer: Who, over: Record<string, unknown> = {}): Promise<string> {
-    const r = await http().post("/v1/concierge-orders").set("Authorization", buyer.auth).send({ brief: `brief ${run}-${++n}`, count: 1, kind: "single", rush: false, ...over });
+    const r = await http().post("/v1/concierge-orders").set("Authorization", buyer.auth).send({ brief: `brief ${run}-${++n}`, count: 1, kind: "single", rush: false, ...over, ...(over.kind === "list" && over.names === undefined && typeof over.count === "number" ? { names: Array.from({ length: over.count }, (_x, i) => `Guest ${String.fromCharCode(97 + (i % 26))}${String.fromCharCode(97 + Math.floor(i / 26))}`) } : {}) });
     expect(r.status).toBe(201);
     return r.body.id as string;
   }

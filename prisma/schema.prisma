@@ -315,6 +315,7 @@ model ConciergeOrder {
   conciergeOrderExtByOrder  ConciergeOrderExt?   @relation("ConciergeOrderExt_orderId")
   conciergeOrderWishByOrder ConciergeOrderWish[] @relation("ConciergeOrderWish_orderId")
   conciergeOrderFileByOrder ConciergeOrderFile[]
+  conciergeOrderNameByOrder ConciergeOrderName[]
   wishByConciergeOrder      Wish[]               @relation("Wish_conciergeOrderId")
 
   @@index([accountId, id])
@@ -2684,4 +2685,15 @@ enum WishFileRole {
 enum PassDrawKind {
   wish
   upgrade
+}
+
+/// table: G7: a name on a Concierge order's sheet (one wish per name), in the sheet's order
+model ConciergeOrderName {
+  orderId String         @db.Uuid
+  pos     Int
+  name    String
+  order   ConciergeOrder @relation(fields: [orderId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  @@id([orderId, pos])
+  @@map("concierge_order_name")
 }

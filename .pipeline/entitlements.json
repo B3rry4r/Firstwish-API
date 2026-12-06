@@ -994,6 +994,11 @@
           "matchedBy": "words: concierge"
         },
         {
+          "endpoint": "E-298",
+          "route": "POST /v1/concierge-orders/names-check",
+          "matchedBy": "words: concierge"
+        },
+        {
           "endpoint": "E-34",
           "route": "POST /v1/admin/concierge-orders/:id/delivery",
           "matchedBy": "words: concierge"
@@ -1006,11 +1011,6 @@
         {
           "endpoint": "E-39",
           "route": "POST /v1/admin/concierge/orders/:id/maker",
-          "matchedBy": "words: concierge"
-        },
-        {
-          "endpoint": "E-40",
-          "route": "POST /v1/concierge-orders",
           "matchedBy": "words: concierge"
         }
       ],

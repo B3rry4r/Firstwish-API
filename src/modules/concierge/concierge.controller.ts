@@ -5,11 +5,11 @@ import { AppError } from "../../common/errors/app-error";
 import { CursorQueryDto } from "../../common/pagination/cursor";
 import { GetAdminConciergeOrdersByIdFilesParamsDto, GetConciergeOrdersByIdFilesParamsDto, PostAdminConciergeOrdersByIdMakerBodyDto, PostAdminConciergeOrdersByIdQuoteBodyDto, PostAdminConciergeOrdersByIdWishesByWishIdFilesBodyDto, PostAdminConciergeOrdersByIdWishesByWishIdFilesParamsDto } from "../../contracts";
 import type { ConciergeOrderFiles, ConciergeOrderWish } from "../../contracts";
-import type { ConciergeOrder, Maker } from "../../contracts";
+import type { ConciergeOrder, InvoiceFile, Maker } from "../../contracts";
 import type { AuditActor } from "../audit/audit.service";
 import { accountOf } from "../people/business-of";
 import { AdminRoute, StaffActor } from "../role-access/staff-section.guard";
-import { CancelBodyDto, DeliverBodyDto, DueQueryDto, IdParamDto, MakeWishBodyDto, PlaceOrderBodyDto, StaffOrdersQueryDto } from "./dto";
+import { CancelBodyDto, NamesCheckBodyDto, DeliverBodyDto, DueQueryDto, IdParamDto, MakeWishBodyDto, PlaceOrderBodyDto, StaffOrdersQueryDto } from "./dto";
 import { ConciergeService, type StaffCaller } from "./concierge.service";
 
 const SECTION = "/admin/concierge";
@@ -30,6 +30,14 @@ export class ConciergeOrdersController {
     return this.orders.place(accountOf(p), body);
   }
 
+  /** G7: a names sheet looked at before the order is placed (rows, and the reason for each refused row). Nothing is stored. */
+  @Roles("person", "creator", "business")
+  @Post("names-check")
+  @HttpCode(200)
+  checkNames(@Body() body: NamesCheckBodyDto) {
+    return this.orders.checkNames(body);
+  }
+
   @Roles("person", "creator", "business")
   @Get()
   list(@Query() q: CursorQueryDto, @CurrentPrincipal() p: Principal | undefined) {
@@ -41,6 +49,13 @@ export class ConciergeOrdersController {
   @Get(":id/files")
   files(@Param() params: GetConciergeOrdersByIdFilesParamsDto, @CurrentPrincipal() p: Principal | undefined): Promise<ConciergeOrderFiles> {
     return this.orders.filesOwn(accountOf(p), params.id);
+  }
+
+  /** G7: the buyer's invoice (VAT shown) for an order that is paid. */
+  @Roles("person", "creator", "business")
+  @Get(":id/invoice")
+  invoice(@Param() params: IdParamDto, @CurrentPrincipal() p: Principal | undefined): Promise<InvoiceFile> {
+    return this.orders.invoiceOwn(accountOf(p), params.id);
   }
 
   @Roles("person", "creator", "business")

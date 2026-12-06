@@ -118,7 +118,7 @@ describe("API-BASE-21: the clip rules", () => {
     const u = await person();
     const w = await wishOf(u, "premiere");
     const read = async (): Promise<unknown> => ((await t.http().get(`/v1/wishes/${w}`).set(auth(u.token))).body as { limits: unknown }).limits;
-    expect(await read()).toEqual({ photos: 20, voices: 12, clips: { count: 3, seconds: [15, 15, 15] } });
+    expect(await read()).toEqual({ photos: 20, voices: 12, minPhotos: 6, clips: { count: 3, seconds: [15, 15, 15] } });
     for (let i = 0; i < 3; i++) await okClip(u, w, 10);
     const four = await ticketFor(u, w);
     expect(four.status).toBe(409);
@@ -127,14 +127,14 @@ describe("API-BASE-21: the clip rules", () => {
     expect(await db.uploadTicket.count({ where: { subjectId: w, purpose: "video-clip" } })).toBe(3);
     // the 15-second clip extra: one more
     await payExtra(u, w, "extra.clip-15s");
-    expect(await read()).toEqual({ photos: 20, voices: 12, clips: { count: 4, seconds: [15, 15, 15, 15] } });
+    expect(await read()).toEqual({ photos: 20, voices: 12, minPhotos: 6, clips: { count: 4, seconds: [15, 15, 15, 15] } });
     await okClip(u, w, 12);
     const five = await ticketFor(u, w);
     expect([five.status, five.body.error.code]).toEqual([409, "clips_full"]);
     expect(five.body.error.message).toBe("A wish on the premiere ticket holds at most 4 clips. Remove one to add another.");
     // the long clip extra: one place of up to 60 seconds more
     await payExtra(u, w, "extra.clip-60s");
-    expect(await read()).toEqual({ photos: 20, voices: 12, clips: { count: 5, seconds: [60, 15, 15, 15, 15] } });
+    expect(await read()).toEqual({ photos: 20, voices: 12, minPhotos: 6, clips: { count: 5, seconds: [60, 15, 15, 15, 15] } });
     await okClip(u, w, 50);
     expect((await ticketFor(u, w)).status).toBe(409);
     // a removed clip gives its place back

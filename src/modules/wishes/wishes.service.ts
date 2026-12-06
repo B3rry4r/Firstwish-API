@@ -24,6 +24,7 @@ import { localToUtc, parseOpening, utcToLocal } from "./local-time";
 import { cutSecret, normalAnswer, SECRET_LENGTH_WORDS, SECRET_WORDS, secretOpening, withoutSecrets } from "./opening-secret";
 import { CHAPTER_KEYS, DEFAULT_CONTENT_MAX_BYTES, FileRef, hasBody, readContent } from "./wish-content";
 import { readLimits } from "../price-book/book-limits";
+import { photoLeastOf } from "../price-book/photo-least";
 import type { Principal } from "../../common/auth/principal";
 import { WishLifecycleService } from "./wish-lifecycle.service";
 import { stateOf } from "./wish-state";
@@ -476,7 +477,7 @@ export class WishesService {
   private limitsRead(book: EntitlementsRow, w: Wish, holds: readonly { sku: string; held: boolean }[]): Obj {
     const lim = this.limitsOf(book, w.ticket, w.adds, w.conciergeOrderId !== null);
     const slots = clipSlots(book, lim.ticket, holds.filter((h) => h.held).map((h) => h.sku));
-    return { photos: lim.photos, voices: lim.voices, clips: clipLimitsOf(slots) };
+    return { photos: lim.photos, minPhotos: photoLeastOf(w.kind, w.occasion), voices: lim.voices, clips: clipLimitsOf(slots) };
   }
 
   /** IL1a: a wish holding more clips, or a longer clip, than the ticket it ends with (and the extras it holds) gives is not sealed: the words say what to remove. */

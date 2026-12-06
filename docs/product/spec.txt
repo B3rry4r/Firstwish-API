@@ -31,7 +31,7 @@ The rules behind the table:
 - One style per wish. The sender picks it from the ticket's level or a level below. No ticket gives every style.
 - Video is Premiere only. No other ticket includes a clip, and no extra adds one to them.
 - A wish holds 20 of the sender's photos at most.
-- Keepsake adds a voice note or song link, a notice when the wish is opened, and a reaction from the receiver.
+- Keepsake adds a voice note or song link and a notice when the wish is opened. On every ticket the receiver can send a reaction.
 - Signature adds the portrait video for WhatsApp status, a print-ready QR card, and up to ten friends who each add a message, a voice note and one photo.
 - Premiere adds three video clips inside the wish, in premium styles made for video.
 - Firstwish Concierge is a service, not a ticket. Our team makes the wishes. It is built for many at once, a team, a guest list or a client list, and priced by how many are sent. One wish made for a customer is a Signature wish, delivered within three hours: ₦25,000 at list, ₦15,000 until 31 January.

@@ -58,7 +58,7 @@ type Look = { ground: string; ink: string; muted: string; accent: string; soft: 
 export const HOUSE_DEFAULTS: Record<string, Look> = {
   noir: { ground: "#0d0a09", ink: "#f1e7dc", muted: "#a8968a", accent: "#c8693a", soft: "#e3a37c" },
   letter: { ground: "#efe5d3", ink: "#2b2119", muted: "#7a6a5c", accent: "#8b1e2d", soft: "#8b1e2d" },
-  golden: { ground: "#f6c9a2", ink: "#3a1733", muted: "#7d4f55", accent: "#c4532f", soft: "#b0432b" },
+  golden: { ground: "#f6c9a2", ink: "#3a1733", muted: "#7d4f55", accent: "#7c351e", soft: "#813120" },
   grace: { ground: "#f6f3ea", ink: "#2c2a25", muted: "#77736a", accent: "#a17f2a", soft: "#8a6d1f" },
   "pidgin-gist": { ground: "#ffd400", ink: "#111111", muted: "#4a4320", accent: "#111111", soft: "#111111" },
   owambe: { ground: "#0a2c23", ink: "#f8ecc8", muted: "#a9b59c", accent: "#f1c75b", soft: "#f1c75b" },

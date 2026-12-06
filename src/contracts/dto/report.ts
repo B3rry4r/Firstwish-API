@@ -19,8 +19,8 @@ export class GetAdminModerationQueryDto implements GetAdminModerationQuery {
 
 /** E-150 POST /v1/admin/moderation/:id/decide (body). */
 export class PostAdminModerationByIdDecideBodyDto implements PostAdminModerationByIdDecideBody {
-  @IsIn(["take_down", "keep", "ban"])
-  decision!: "take_down" | "keep" | "ban";
+  @IsIn(["take_down", "keep", "ban", "reject_appeal"])
+  decision!: "take_down" | "keep" | "ban" | "reject_appeal";
   @IsOptional()
   @IsString()
   @MinTrimmed(4)

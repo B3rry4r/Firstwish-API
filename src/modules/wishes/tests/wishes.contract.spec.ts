@@ -202,6 +202,15 @@ describe("wishes E-221 E-222 E-224 E-225 E-229 E-231 (contract)", () => {
     await expect(db.storedFile.delete({ where: { id: mine } })).rejects.toBeDefined();
   });
 
+  it("SMALL1 (W148): the owner's read says the fewest photos the wish's kind asks for", async () => {
+    const u = await user();
+    const w = await draft(u);
+    const r = await t.http().get(`/v1/wishes/${w.id}`).set(bearer(u.token));
+    expect(r.status).toBe(200);
+    expect(r.body.limits.minPhotos).toBe(6);
+    expect(r.body.limits.minPhotos).toBeGreaterThanOrEqual(1);
+  });
+
   it("limits come from the ticket: over the photo limit is 422 naming it; a paid ticket raises it; a draft is free within Starter", async () => {
     const u = await user();
     const w = await draft(u);

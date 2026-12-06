@@ -10,8 +10,8 @@ export const arr = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
 export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** The statuses of a Studio style as the app shows them (T-59). */
-export type StudioStatus = "draft" | "review" | "returned" | "live";
-export const STATUSES: readonly StudioStatus[] = ["draft", "review", "returned", "live"];
+export type StudioStatus = "draft" | "review" | "returned" | "live" | "refused";
+export const STATUSES: readonly StudioStatus[] = ["draft", "review", "returned", "live", "refused"];
 /** A creator may change, delete or submit a style only in these. */
 export const EDITABLE: readonly string[] = ["draft", "returned"];
 

@@ -1,3 +1,4 @@
+import { photoLeastWire } from "./photo-least";
 import { Injectable } from "@nestjs/common";
 import type { Entitlements as EntitlementsRow, Prisma } from "@prisma/client";
 import { PrismaService } from "../../common/db/prisma.service";
@@ -37,6 +38,7 @@ export class EntitlementsService {
       vatRate: r.vatRate,
       creator: obj(r.creator),
       pro: obj(r.pro),
+      photoLeast: photoLeastWire(),
     };
   }
 

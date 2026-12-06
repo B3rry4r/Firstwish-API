@@ -761,6 +761,8 @@ export interface Entitlements {
     keepsakeExtrasCeilingKobo: Kobo;
     passUpgrades: number;
     passWishes: number;
+    /** W148: the fewest photos a wish asks for before the maker goes on, by kind and by `kind/occasion` where an occasion differs (the server holds the numbers; the web types none) */
+    photoLeast: Record<string, number>;
     pro: Record<string, unknown>;
     tickets: Record<string, unknown>;
     vatRate: unknown;
@@ -1482,7 +1484,7 @@ export interface Report {
     decided?: Record<string, unknown> | null;
     decidedAt?: Instant | null;
     decidedBy?: string | null;
-    decision: "take_down" | "keep" | "ban";
+    decision: "take_down" | "keep" | "ban" | "reject_appeal";
     dueAt: Instant;
     forName: string;
     from: string;
@@ -1826,14 +1828,14 @@ export interface StyleSubmission {
     checks: unknown[];
     createdAt: Instant;
     creatorId: string;
-    decision: "approve" | "return";
+    decision: "approve" | "return" | "refuse";
     id: string;
     level?: "standard" | "premium" | null;
     note?: string | null;
     open: number;
     reason: string;
     reviewedBy?: string | null;
-    status: "review" | "returned" | "live";
+    status: "review" | "returned" | "live" | "refused";
     styleId: string;
     version: number;
 }
@@ -2018,6 +2020,8 @@ export interface WishAdd {
 /** IL1a: what the wish may hold, from the price book (so no screen holds a number of its own): photos, voices, and clips (`count` places; `seconds` is the length each place takes, longest first, for example [15, 15, 15, 60]). */
 export interface WishLimits {
     photos: number;
+    /** W148: the fewest photos this wish's kind and occasion ask for before the maker goes on */
+    minPhotos: number;
     voices: number;
     clips: {
         count: number;
@@ -3996,8 +4000,8 @@ export interface PostAdminModerationByIdDecideParams {
     id: string;
 }
 export interface PostAdminModerationByIdDecideBody {
-    /** 'take_down'|'keep'|'ban' */
-    decision: "take_down" | "keep" | "ban";
+    /** 'take_down'|'keep'|'ban'|'reject_appeal' (reject_appeal: only for an appeal against a hide; the wish stays hidden and the sender is told in neutral words) */
+    decision: "take_down" | "keep" | "ban" | "reject_appeal";
     /** string (min 4 chars after trim; written to the audit log) */
     reason?: string;
 }
@@ -4636,8 +4640,8 @@ export interface PostAdminStylesReviewByIdDecideParams {
     id: string;
 }
 export interface PostAdminStylesReviewByIdDecideBody {
-    /** 'approve'|'return' */
-    decision: "approve" | "return";
+    /** 'approve'|'return'|'refuse' (refuse: outright, no second try; the reason is shown to the creator on the style) */
+    decision: "approve" | "return" | "refuse";
     /** 'standard'|'premium' (approve only; default standard) */
     level?: "standard" | "premium";
     /** string */

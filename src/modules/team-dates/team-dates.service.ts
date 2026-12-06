@@ -214,7 +214,7 @@ export class TeamDatesService implements OnModuleInit, OnApplicationBootstrap {
     return { link, open: !wish && today < day };
   }
 
-  /** E-297: who the words are for, whose business asks, the day, and whether the link still takes words (it closes when the date is approved or reached). */
+  /** E-302: who the words are for, whose business asks, the day, and whether the link still takes words (it closes when the date is approved or reached). */
   async view(slug: string, address: string | null): Promise<TeamDateLinkView> {
     const { link, open } = await this.open(slug, address);
     const [n] = await this.prisma.$queryRaw<{ n: number }[]>`SELECT count(*)::int AS n FROM team_date_message WHERE "linkId" = ${link.id}::uuid`;
@@ -222,7 +222,7 @@ export class TeamDatesService implements OnModuleInit, OnApplicationBootstrap {
     return { forName: first || link.forName, business: (link.business.business ?? link.business.name ?? "").trim(), day: link.day.toISOString().slice(0, 10), open, count: n?.n ?? 0 };
   }
 
-  /** E-298: one set of words from a colleague (first name and up to 280 characters). The link holds at most 12; nothing else of the wish is shown. */
+  /** E-303: one set of words from a colleague (first name and up to 280 characters). The link holds at most 12; nothing else of the wish is shown. */
   async add(slug: string, body: { name: unknown; words: unknown }, address: string | null): Promise<TeamDateMessageAdded> {
     const name = typeof body.name === "string" ? body.name.trim().replace(/\s+/g, " ") : "";
     if (!name || name.length > NAME_MAX || /[\p{Cc}\p{Cf}<>]/u.test(name)) throw AppError.validation({ name: `Your first name, up to ${NAME_MAX} letters.` });

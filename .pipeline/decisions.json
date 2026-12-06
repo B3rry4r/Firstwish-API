@@ -4586,6 +4586,26 @@
       "confidence": "high",
       "decidedAt": "2026-12-06T17:40:00Z",
       "source": "build/prompts/G6-PROBILLING.md"
+    },
+    {
+      "id": "DEC-344",
+      "topic": "G8: the group wish's gather link gets one question, a deadline, hide and reorder, a nudge and a tell-me-when-opened email",
+      "decision": "G8 (launch gap, DOC-GAP row 2): PUT /v1/wishes/:id/gather/settings (the one question, up to 140 characters, and a deadline, each optional or null); PATCH /v1/wishes/:id/gather/pieces/:pieceId (hidden true or false: a hidden piece is kept and never in the public read); PUT /v1/wishes/:id/gather/order (the pieces in play order); POST /v1/wishes/:id/gather/nudge (the friends who were sent the link: one reminder email each, at most one a day, none to a friend who already added; Firstwish sends email only, so a friend with only a phone is told to be sent the link by the owner); POST /v1/g/:slug/notify (public; a friend leaves an email and gets one mail when the receiver first opens the wish). After the deadline the friend link says it closed. A friend's voice note plays in the wish with the gifts (kind voice in friends).",
+      "closes": [],
+      "approvedBy": "lead default, owner may override",
+      "confidence": "high",
+      "decidedAt": "2026-12-06T13:00:00Z",
+      "source": "build/prompts/G8-GATHER.md"
+    },
+    {
+      "id": "DEC-345",
+      "topic": "The registry is frozen again after DEC-344",
+      "decision": "The registry is re-frozen after DEC-344 by tools/pipeline/freeze.py.",
+      "closes": [],
+      "approvedBy": "lead default, owner may override",
+      "confidence": "high",
+      "decidedAt": "2026-12-06T13:00:00Z",
+      "source": "build/prompts/G8-GATHER.md"
     }
   ]
 }

@@ -1273,7 +1273,7 @@ export interface PublicWishView {
   /** IM1 (DEC-328): each file of a real wish with its sizes (variants: w320, w768, w1600); a sample wish's files carry the role and url only */
   files: Array<{ role: string; url: string; fileId?: string; expiresAt?: Instant; variants?: PictureSize[] }>;
   /** OW1 (DEC-332): the pictures and words friends gave through the gather link, each marked with the friend's first name; once the wish is open */
-  friends?: Array<{ id: string; from: string; kind: "photo" | "words"; words: string | null; url: string | null; expiresAt: Instant | null; variants?: PictureSize[] }> | null;
+  friends?: Array<{ id: string; from: string; kind: "photo" | "words" | "voice"; words: string | null; url: string | null; expiresAt: Instant | null; variants?: PictureSize[] }> | null;
   house: boolean;
   /** HU2 (DEC-287): what a held link offers: the wish's id, the signed proof, and the keeps on offer with their price book prices; null for a house wish, a wish whose ticket cannot be kept, a head read or no price book */
   keepOffer?: { wishId: string; proof: string; proofExpiresAt: Instant; resting: boolean; wake: boolean; keeps: Array<{ key: "month" | "half" | "year"; name: string; days: number | null; priceKobo: Kobo }> } | null;
@@ -5161,11 +5161,26 @@ export interface GatherOwnerView {
   open: boolean;
   count: number;
   limit: number;
-  voices: Array<{ id: string; from: string; seconds: number; state: "ready" | "checking"; at: Instant; url: string | null; expiresAt: Instant | null }>;
+  voices: Array<{ id: string; from: string; seconds: number; state: "ready" | "checking"; at: Instant; url: string | null; expiresAt: Instant | null; hidden: boolean }>;
   /** OW1 (DEC-332): the pictures and words friends gave, each with the friend's first name; a picture is `checking` until it has been screened (no url yet) */
   gifts: GatherGift[];
   /** OW1: how many more pictures the wish holds (its photo limit less its own photos and the friends' pictures that have arrived) */
   photoRoom: number;
+  /** G8: the one question friends are asked, or null */
+  question: string | null;
+  /** G8: after this instant the link says it closed, or null for no deadline */
+  deadline: Instant | null;
+  /** G8: every piece (voice or gift) in the order the wish plays them: hidden ones are kept in the list and left out of the wish */
+  order: string[];
+  /** G8: the friends the owner named as sent the link, with what a nudge would do now */
+  friends: GatherNamedFriend[];
+}
+/** G8: a friend the owner named as sent the link. `state`: added (already gave something, not nudged), nudged-today (once a day), waiting. */
+export interface GatherNamedFriend {
+  id: string;
+  name: string;
+  how: "email" | "phone";
+  state: "added" | "nudged-today" | "waiting";
 }
 /** OW1 (DEC-332): one picture or one set of words a friend gave through the gather link. */
 export interface GatherGift {
@@ -5180,6 +5195,8 @@ export interface GatherGift {
   expiresAt: Instant | null;
   /** the picture's sizes (w320, w768, w1600) once it is ready */
   variants?: PictureSize[];
+  /** G8: kept but not shown in the wish */
+  hidden: boolean;
 }
 /** HS1: what a friend sees at a gather link: who is asking, for whom (first names), the room, what a voice may be. Nothing else of the wish. */
 export interface GatherFriendView {
@@ -5202,6 +5219,10 @@ export interface GatherFriendView {
   photoMaxBytes: number;
   /** OW1: the most characters of words (280) */
   wordsMax: number;
+  /** G8: the one question the owner asks friends, or null */
+  question: string | null;
+  /** G8: the time the link closes, or null */
+  deadline: Instant | null;
 }
 /** OW1 (DEC-332): the pictures of one gift: one signed put for each, and the gift's id (the words' own id). */
 export interface GatherGiftAdded {
@@ -5387,6 +5408,77 @@ export interface PostConciergeOrdersNamesCheckBody {
 }
 export type PostConciergeOrdersNamesCheckHeaders = Record<string, never>;
 export type PostConciergeOrdersNamesCheckResponse = NamesCheck;
+/** E-307 PUT /v1/wishes/:id/gather/settings. Auth: own records. What the owner sets for the gather link: one question and a deadline (each may be cleared with null). */
+export interface PutWishesByIdGatherSettingsParams {
+  id: string;
+}
+export interface PutWishesByIdGatherSettingsBody {
+  /** string or null (at most 140 characters) */
+  question?: string | null;
+  /** an instant in the future, or null for no deadline */
+  deadline?: Instant | null;
+}
+export type PutWishesByIdGatherSettingsQuery = Record<string, never>;
+export type PutWishesByIdGatherSettingsHeaders = Record<string, never>;
+export type PutWishesByIdGatherSettingsResponse = GatherOwnerView;
+
+/** E-306 PATCH /v1/wishes/:id/gather/pieces/:pieceId. Auth: own records. Hide a piece (kept, not shown in the wish) or show it again. */
+export interface PatchWishesByIdGatherPiecesByPieceIdParams {
+  id: string;
+  pieceId: string;
+}
+export interface PatchWishesByIdGatherPiecesByPieceIdBody {
+  hidden: boolean;
+}
+export type PatchWishesByIdGatherPiecesByPieceIdHeaders = Record<string, never>;
+export type PatchWishesByIdGatherPiecesByPieceIdResponse = GatherOwnerView;
+
+/** E-305 PUT /v1/wishes/:id/gather/order. Auth: own records. The pieces in the order the wish plays them. */
+export interface PutWishesByIdGatherOrderParams {
+  id: string;
+}
+export interface PutWishesByIdGatherOrderBody {
+  ids: string[];
+}
+export type PutWishesByIdGatherOrderHeaders = Record<string, never>;
+export type PutWishesByIdGatherOrderResponse = GatherOwnerView;
+
+/** G8: one friend the owner names as sent the link: a name and an email or a phone. */
+export interface GatherFriendInput {
+  name: string;
+  email?: string;
+  phone?: string;
+}
+/** G8: what one nudge did for one friend. */
+export interface GatherNudgeResult {
+  name: string;
+  state: "sent" | "added" | "already-today" | "no-email";
+}
+/** G8: what a nudge did. */
+export interface GatherNudged {
+  sent: number;
+  results: GatherNudgeResult[];
+  view: GatherOwnerView;
+}
+/** E-304 POST /v1/wishes/:id/gather/nudge. Auth: own records. One reminder email to each named friend, at most once a day; friends who already added are not nudged. */
+export interface PostWishesByIdGatherNudgeParams {
+  id: string;
+}
+export interface PostWishesByIdGatherNudgeBody {
+  friends: GatherFriendInput[];
+}
+export type PostWishesByIdGatherNudgeHeaders = Record<string, never>;
+export type PostWishesByIdGatherNudgeResponse = GatherNudged;
+
+/** E-301 POST /v1/g/:slug/notify. Auth: public. A friend leaves an email to be told when the receiver first opens the wish. */
+export interface PostGBySlugNotifyParams {
+  slug: string;
+}
+export interface PostGBySlugNotifyBody {
+  email: string;
+}
+export type PostGBySlugNotifyHeaders = Record<string, never>;
+export type PostGBySlugNotifyResponse = { saved: true };
 
 /** E-262 POST /v1/g/:slug/voice/:id/confirm. Auth: public. */
 export interface PostGBySlugVoiceByIdConfirmParams {
@@ -5914,6 +6006,11 @@ export interface EndpointContracts {
   "E-296": { params: PostWishesByIdHiddenAppealParams; body: PostWishesByIdHiddenAppealBody; headers: PostWishesByIdHiddenAppealHeaders; response: PostWishesByIdHiddenAppealResponse };
   "E-297": { params: GetConciergeOrdersByIdInvoiceParams; query: GetConciergeOrdersByIdInvoiceQuery; headers: GetConciergeOrdersByIdInvoiceHeaders; response: GetConciergeOrdersByIdInvoiceResponse };
   "E-298": { params: PostConciergeOrdersNamesCheckParams; body: PostConciergeOrdersNamesCheckBody; headers: PostConciergeOrdersNamesCheckHeaders; response: PostConciergeOrdersNamesCheckResponse };
+  "E-307": { params: PutWishesByIdGatherSettingsParams; body: PutWishesByIdGatherSettingsBody; headers: PutWishesByIdGatherSettingsHeaders; response: PutWishesByIdGatherSettingsResponse };
+  "E-306": { params: PatchWishesByIdGatherPiecesByPieceIdParams; body: PatchWishesByIdGatherPiecesByPieceIdBody; headers: PatchWishesByIdGatherPiecesByPieceIdHeaders; response: PatchWishesByIdGatherPiecesByPieceIdResponse };
+  "E-305": { params: PutWishesByIdGatherOrderParams; body: PutWishesByIdGatherOrderBody; headers: PutWishesByIdGatherOrderHeaders; response: PutWishesByIdGatherOrderResponse };
+  "E-304": { params: PostWishesByIdGatherNudgeParams; body: PostWishesByIdGatherNudgeBody; headers: PostWishesByIdGatherNudgeHeaders; response: PostWishesByIdGatherNudgeResponse };
+  "E-301": { params: PostGBySlugNotifyParams; body: PostGBySlugNotifyBody; headers: PostGBySlugNotifyHeaders; response: PostGBySlugNotifyResponse };
   "E-286": { params: PostWishesByIdGatherOnParams; body: PostWishesByIdGatherOnBody; headers: PostWishesByIdGatherOnHeaders; response: PostWishesByIdGatherOnResponse };
   "E-288": { params: GetSampleWishesByKindByOccasionParams; query: GetSampleWishesByKindByOccasionQuery; headers: GetSampleWishesByKindByOccasionHeaders; response: GetSampleWishesByKindByOccasionResponse };
   "E-287": { params: GetSampleWishesParams; query: GetSampleWishesQuery; headers: GetSampleWishesHeaders; response: GetSampleWishesResponse };

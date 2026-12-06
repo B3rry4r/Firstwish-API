@@ -1662,6 +1662,8 @@ model Wish {
   wishGatherByWish         WishGather?         @relation("WishGather_wishId")
   wishGatherVoiceByWish    WishGatherVoice[]   @relation("WishGatherVoice_wishId")
   wishGatherGiftByWish     WishGatherGift[]    @relation("WishGatherGift_wishId")
+  wishGatherFriendByWish   WishGatherFriend[]  @relation("WishGatherFriend_wishId")
+  wishGatherNotifyByWish   WishGatherNotify[]  @relation("WishGatherNotify_wishId")
   passDrawByWish           PassDraw[]          @relation("PassDraw_wishId")
   takeDownCodeByWish       TakeDownCode[]      @relation("TakeDownCode_wishId")
   conciergeOrderWishByWish ConciergeOrderWish? @relation("ConciergeOrderWish_wishId")
@@ -1819,12 +1821,14 @@ model WishFavourite {
 
 /// table: HS1: the gather link a wish's owner gives friends to add a voice (one per wish; slug is the link's own, never the wish's link); written by server:gather
 model WishGather {
-  id        String   @id @db.Uuid
-  slug      String   @db.VarChar(32)
-  wishId    String   @db.Uuid
-  active    Boolean  @default(true)
-  createdAt DateTime @default(now()) @db.Timestamptz(3)
-  wish      Wish     @relation("WishGather_wishId", fields: [wishId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  id        String    @id @db.Uuid
+  slug      String    @db.VarChar(32)
+  wishId    String    @db.Uuid
+  active    Boolean   @default(true)
+  question  String?
+  deadline  DateTime? @db.Timestamptz(3)
+  createdAt DateTime  @default(now()) @db.Timestamptz(3)
+  wish      Wish      @relation("WishGather_wishId", fields: [wishId], references: [id], onDelete: Cascade, onUpdate: Cascade)
 
   @@unique([slug])
   @@unique([wishId])
@@ -1836,6 +1840,8 @@ model WishGatherVoice {
   id        String   @id @db.Uuid
   wishId    String   @db.Uuid
   fromName  String
+  hidden    Boolean  @default(false)
+  position  Int?
   createdAt DateTime @default(now()) @db.Timestamptz(3)
   wish      Wish     @relation("WishGatherVoice_wishId", fields: [wishId], references: [id], onDelete: Cascade, onUpdate: Cascade)
 
@@ -1850,11 +1856,43 @@ model WishGatherGift {
   kind      String   @db.VarChar(8)
   fromName  String
   words     String?
+  hidden    Boolean  @default(false)
+  position  Int?
   createdAt DateTime @default(now()) @db.Timestamptz(3)
   wish      Wish     @relation("WishGatherGift_wishId", fields: [wishId], references: [id], onDelete: Cascade, onUpdate: Cascade)
 
   @@index([wishId, id])
   @@map("wish_gather_gift")
+}
+
+/// table: G8: a friend the owner named as sent the gather link (a name and an email or a phone); the day of the last nudge keeps it to one a day
+model WishGatherFriend {
+  id          String   @id @db.Uuid
+  wishId      String   @db.Uuid
+  name        String
+  email       String?
+  phone       String?
+  lastNudgeOn String?  @db.VarChar(10)
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+  wish        Wish     @relation("WishGatherFriend_wishId", fields: [wishId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  @@unique([wishId, email])
+  @@unique([wishId, phone])
+  @@index([wishId, id])
+  @@map("wish_gather_friend")
+}
+
+/// table: G8: an email a friend left on the friend page to be told when the receiver first opens the wish; one mail, then the time it went
+model WishGatherNotify {
+  id         String    @id @db.Uuid
+  wishId     String    @db.Uuid
+  email      String
+  notifiedAt DateTime? @db.Timestamptz(3)
+  createdAt  DateTime  @default(now()) @db.Timestamptz(3)
+  wish       Wish      @relation("WishGatherNotify_wishId", fields: [wishId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  @@unique([wishId, email])
+  @@map("wish_gather_notify")
 }
 
 /// table: LL1, LL4: the public link's limits counted in the database: a bucket, a key (a hash of the address, never the address) and the time; old rows are removed by a timed job

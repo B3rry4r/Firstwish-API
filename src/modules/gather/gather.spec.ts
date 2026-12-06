@@ -67,7 +67,7 @@ describe("HS1 the gather link", () => {
     expect(r.status).toBe(200);
     expect(r.headers["cache-control"]).toBe("no-store");
     expect(r.body).toMatchObject({ from: "Ada", forName: "Chidi", kind: "birthday", occasion: "birthday", open: true, reason: null, count: 0, limit: 12, full: false, maxSeconds: 180 });
-    expect(Object.keys(r.body).sort()).toEqual(["count", "forName", "from", "full", "kind", "limit", "maxBytes", "maxSeconds", "occasion", "open", "photoMaxBytes", "photoRoom", "photosMax", "reason", "wordsMax"]);
+    expect(Object.keys(r.body).sort()).toEqual(["count", "deadline", "forName", "from", "full", "kind", "limit", "maxBytes", "maxSeconds", "occasion", "open", "photoMaxBytes", "photoRoom", "photosMax", "question", "reason", "wordsMax"]);
     expect(JSON.stringify(r.body)).not.toMatch(/private words|Obi|Eze|FW-/);
     expect((await friend("gnotalink12345")).status).toBe(404);
     expect((await friend("not-a-gather-link")).status).toBe(404);

@@ -138,6 +138,24 @@
    "version": 1
   },
   {
+   "seedKey": "gather-nudge:en-NG:1",
+   "body": "Hi {name},\n\n{from} is putting together a wish for {for}, and your part is not in yet.\n\n{ask}\n\n{when}\n\nAdd it here. It takes a minute and you need no account:\n{link}\n\nFirstwish",
+   "channel": "email",
+   "key": "gather-nudge",
+   "locale": "en-NG",
+   "subject": "{from} is waiting for your part of a wish",
+   "version": 1
+  },
+  {
+   "seedKey": "gather-opened:en-NG:1",
+   "body": "Hi,\n\n{for} just opened the wish that {from} made, with your part in it. You asked us to tell you.\n\nFirstwish",
+   "channel": "email",
+   "key": "gather-opened",
+   "locale": "en-NG",
+   "subject": "{for} opened the wish",
+   "version": 1
+  },
+  {
    "seedKey": "relisted:en-NG:1",
    "body": "Hi {name},\n\nThe team looked again. Your wish for {for} is back on Now showing.\n\nFirstwish",
    "channel": "email",

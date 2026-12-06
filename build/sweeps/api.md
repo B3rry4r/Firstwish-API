@@ -193,3 +193,5 @@
 - QF2-L2 web resend countdown reads "1 minute" for the whole 60 s (no tick).
 - G4-L1 RevealPlay.tsx:153 react-hooks/immutability warning (whoRef.current = who), new in G4.
 - G4-L2 at 390 the per-person chip strip opens scrolled so "ALL" is clipped at the left.
+- G1-L1 staff need a neutral "reject appeal" (keep hidden, wish not removed); today keep=relist, take_down=remove. Lead ruling: add it.
+- G1-L2 hide -> sender withdraws -> re-asks is allowed (staff approval still needed). Accepted.

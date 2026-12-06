@@ -758,3 +758,4 @@ Owner (6 Dec): answered: OW7, OW8 (recorded). New from the owner's QA: (1) Studi
 - 6 Dec: V-G4 browser MERGE; V-QF2 MERGE (T2). Merged mail1 + g4 into both repos (API 56b7524, web be8bd22); checks m73/wm-73 running. QF2 waits for the checks to finish. G1 verifier running.
 - 6 Dec: V-QB2 round 1 MERGE (web 2be64b4, api a1b4e81); LOW: content.listed visible on public read (harmless flag). G1 round 1 fix running (refusal marker, sender told + appeal, staff restore).
 - 6 Dec: m73/wm-73 green after merge fix (int4 II2 invite expectation). V-QB1 MERGE. Merged qb1 (web), qb2, qf2 (both): API 93e3d07, web 14857bc; checks m74/wm-74 running. Start QF1, QF3, QF4 on those heads. G1 round-2 verify running.
+- 6 Dec: V-G1 round 2 MERGE (api ac351a2, web 27aa091); merge after m74. Test accounts 4 and 5 deletion running.

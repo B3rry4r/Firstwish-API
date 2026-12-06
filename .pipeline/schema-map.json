@@ -352,6 +352,54 @@
      "attrs": "@default(0)",
      "opt": false,
      "why": "Q5: a counter lives on this row; a write checks and bumps version so two writers cannot both spend it"
+    },
+    "autoRenew": {
+     "type": "Boolean",
+     "attrs": "@default(false)",
+     "opt": false,
+     "why": "G6: Pro billing (the saved card, renewal by it, the kept price)"
+    },
+    "cardAuth": {
+     "type": "String",
+     "attrs": "",
+     "opt": true,
+     "why": "G6: Pro billing (the saved card, renewal by it, the kept price)"
+    },
+    "cardLast4": {
+     "type": "String",
+     "attrs": "",
+     "opt": true,
+     "why": "G6: Pro billing (the saved card, renewal by it, the kept price)"
+    },
+    "cardBrand": {
+     "type": "String",
+     "attrs": "",
+     "opt": true,
+     "why": "G6: Pro billing (the saved card, renewal by it, the kept price)"
+    },
+    "cardExp": {
+     "type": "String",
+     "attrs": "",
+     "opt": true,
+     "why": "G6: Pro billing (the saved card, renewal by it, the kept price)"
+    },
+    "cardEmail": {
+     "type": "String",
+     "attrs": "",
+     "opt": true,
+     "why": "G6: Pro billing (the saved card, renewal by it, the kept price)"
+    },
+    "priceLockedAt": {
+     "type": "DateTime",
+     "attrs": "@db.Timestamptz(3)",
+     "opt": true,
+     "why": "G6: Pro billing (the saved card, renewal by it, the kept price)"
+    },
+    "priceLockUntil": {
+     "type": "DateTime",
+     "attrs": "@db.Timestamptz(3)",
+     "opt": true,
+     "why": "G6: Pro billing (the saved card, renewal by it, the kept price)"
     }
    },
    "erase": {
@@ -394,6 +442,26 @@
     "wishes": {
      "rule": "keep",
      "why": "counts only"
+    },
+    "cardAuth": {
+     "rule": "blank",
+     "why": "G6: a saved card is personal; erasing the account removes it"
+    },
+    "cardLast4": {
+     "rule": "blank",
+     "why": "G6: a saved card is personal; erasing the account removes it"
+    },
+    "cardBrand": {
+     "rule": "blank",
+     "why": "G6: a saved card is personal; erasing the account removes it"
+    },
+    "cardExp": {
+     "rule": "blank",
+     "why": "G6: a saved card is personal; erasing the account removes it"
+    },
+    "cardEmail": {
+     "rule": "blank",
+     "why": "G6: a saved card is personal; erasing the account removes it"
     }
    }
   },
@@ -3838,6 +3906,39 @@
     ]
    ]
   },
+  "ConciergeOrderName": {
+   "reason": "G7: a name on a Concierge order's sheet (one wish per name), in the sheet's order",
+   "columns": {
+    "orderId": {
+     "type": "String",
+     "attrs": "@db.Uuid",
+     "opt": false
+    },
+    "pos": {
+     "type": "Int",
+     "attrs": "",
+     "opt": false
+    },
+    "name": {
+     "type": "String",
+     "attrs": "",
+     "opt": false
+    }
+   },
+   "pk": [
+    "orderId",
+    "pos"
+   ],
+   "refs": {
+    "orderId": "ConciergeOrder"
+   },
+   "refOnDelete": {
+    "orderId": "Cascade"
+   },
+   "refOnUpdate": {
+    "orderId": "Cascade"
+   }
+  },
   "WishGatherGift": {
    "reason": "OW1: what a friend gave through a gather link besides a voice: a photo (its id is the stored file's) or a few words, with the friend's first name",
    "columns": {
@@ -3881,6 +3982,89 @@
     "words": {
      "rule": "blank",
      "why": "what a friend wrote"
+    }
+   }
+  },
+  "VaultBill": {
+   "reason": "G6: Vault space used past a plan's space, billed once a month from the month's peak (one row per business and month)",
+   "columns": {
+    "id": {
+     "type": "String",
+     "attrs": "@db.Uuid",
+     "opt": false
+    },
+    "businessId": {
+     "type": "String",
+     "attrs": "@db.Uuid",
+     "opt": false
+    },
+    "month": {
+     "type": "String",
+     "attrs": "",
+     "opt": false
+    },
+    "peakBytes": {
+     "type": "BigInt",
+     "attrs": "",
+     "opt": false
+    },
+    "allowedBytes": {
+     "type": "BigInt",
+     "attrs": "",
+     "opt": false
+    },
+    "blocks": {
+     "type": "Int",
+     "attrs": "",
+     "opt": false
+    },
+    "amountKobo": {
+     "type": "BigInt",
+     "attrs": "",
+     "opt": false
+    },
+    "status": {
+     "type": "String",
+     "attrs": "@default(\"due\")",
+     "opt": false
+    },
+    "paymentId": {
+     "type": "String",
+     "attrs": "@db.Uuid",
+     "opt": true
+    },
+    "createdAt": {
+     "type": "DateTime",
+     "attrs": "@db.Timestamptz(3)",
+     "opt": false
+    },
+    "paidAt": {
+     "type": "DateTime",
+     "attrs": "@db.Timestamptz(3)",
+     "opt": true
+    }
+   },
+   "pk": [
+    "id"
+   ],
+   "refs": {
+    "businessId": "Business"
+   },
+   "refOnDelete": {
+    "businessId": "Cascade"
+   },
+   "refOnUpdate": {
+    "businessId": "Cascade"
+   },
+   "explicitIndexes": true,
+   "erase": {
+    "month": {
+     "rule": "keep",
+     "why": "a month key"
+    },
+    "status": {
+     "rule": "keep",
+     "why": "bill state, no personal text"
     }
    }
   }

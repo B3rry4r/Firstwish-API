@@ -22,7 +22,7 @@ describe("HZ2 (Concierge): the maker makes a wish in the buyer's name through th
 
   async function paidOrder(buyer: { id: string; auth: string }, makerId: string | null, over: Record<string, unknown> = {}) {
     const ops = await k.staff(["ops"]);
-    const id = (await http().post("/v1/concierge-orders").set("Authorization", buyer.auth).send({ brief: `brief ${run}-${++n}`, count: 1, kind: "single", rush: false, ...over })).body.id as string;
+    const id = (await http().post("/v1/concierge-orders").set("Authorization", buyer.auth).send({ brief: `brief ${run}-${++n}`, count: 1, kind: "single", rush: false, ...over, ...(over.kind === "list" && over.names === undefined && typeof over.count === "number" ? { names: Array.from({ length: over.count }, (_x, i) => `Guest ${String.fromCharCode(97 + (i % 26))}${String.fromCharCode(97 + Math.floor(i / 26))}`) } : {}) })).body.id as string;
     const amt = (await db.$queryRaw<{ a: bigint }[]>`SELECT "amountKobo" AS a FROM concierge_order_ext WHERE "orderId" = ${id}::uuid`)[0].a;
     const payId = ids.next();
     await db.payment.create({

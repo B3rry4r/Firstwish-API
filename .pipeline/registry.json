@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "frozenAt": "2026-12-06T09:19:39Z",
+  "frozenAt": "2026-12-06T17:38:33Z",
   "framework": "nestjs",
   "generatedBy": "tools/pipeline/reconcile.py",
   "resources": [
@@ -3669,6 +3669,66 @@
           ]
         },
         {
+          "id": "E-299",
+          "method": "POST",
+          "path": "/v1/business/plan/billing",
+          "auth": [
+            {
+              "kind": "role",
+              "role": "business"
+            }
+          ],
+          "body": [
+            {
+              "name": "action",
+              "type": "'stop-renewal'|'start-renewal'|'remove-card' (DEC-340)",
+              "from": [
+                "DEC-340"
+              ]
+            }
+          ],
+          "response": {
+            "entity": "Business",
+            "cardinality": "single",
+            "note": "the plan read, as GET /v1/business/plan answers (DEC-340)"
+          },
+          "sources": [
+            {
+              "src": "DEC-340",
+              "via": "ruling:DEC-340"
+            }
+          ],
+          "notes": [
+            "body by DEC-340"
+          ]
+        },
+        {
+          "id": "E-300",
+          "method": "POST",
+          "path": "/v1/business/plan/bills/:id/pay",
+          "auth": [
+            {
+              "kind": "role",
+              "role": "business"
+            }
+          ],
+          "body": [],
+          "response": {
+            "entity": "Business",
+            "cardinality": "single",
+            "note": "{payment: {state paid, failed or checkout, reference, authorizationUrl}, plan: the plan read} (DEC-340)"
+          },
+          "sources": [
+            {
+              "src": "DEC-340",
+              "via": "ruling:DEC-340"
+            }
+          ],
+          "notes": [
+            "body by DEC-340"
+          ]
+        },
+        {
           "id": "E-269",
           "method": "POST",
           "path": "/v1/business/plan/pending/:reference/drop",
@@ -5633,6 +5693,13 @@
               ]
             },
             {
+              "name": "names",
+              "type": "array<string> (optional; the names of a sheet, 2 to 500 for a list, at most 1 for a single wish; each up to 120 characters; judged again on the server)",
+              "from": [
+                "DEC-338"
+              ]
+            },
+            {
               "name": "rush",
               "type": "boolean",
               "from": [
@@ -5650,7 +5717,9 @@
               "via": "action:placeOrder"
             }
           ],
-          "notes": []
+          "notes": [
+            "body by DEC-338"
+          ]
         },
         {
           "id": "E-245",
@@ -5728,6 +5797,80 @@
           ],
           "notes": [
             "body by DEC-271"
+          ]
+        },
+        {
+          "id": "E-297",
+          "method": "GET",
+          "path": "/v1/concierge-orders/:id/invoice",
+          "auth": [
+            {
+              "kind": "user",
+              "scope": "own records"
+            }
+          ],
+          "body": [],
+          "response": {
+            "entity": "ConciergeOrder",
+            "cardinality": "single",
+            "note": "{name, type, text}: the buyer's invoice page for a paid order, VAT shown (DEC-338)"
+          },
+          "sources": [
+            {
+              "src": "DEC-338",
+              "via": "ruling:DEC-338"
+            }
+          ],
+          "notes": [
+            "body by DEC-338"
+          ]
+        },
+        {
+          "id": "E-298",
+          "method": "POST",
+          "path": "/v1/concierge-orders/names-check",
+          "auth": [
+            {
+              "kind": "user",
+              "scope": "own records"
+            }
+          ],
+          "body": [
+            {
+              "name": "data",
+              "type": "string (optional; an xlsx file as base64)",
+              "from": [
+                "DEC-338"
+              ]
+            },
+            {
+              "name": "format",
+              "type": "string (csv, xlsx or paste)",
+              "from": [
+                "DEC-338"
+              ]
+            },
+            {
+              "name": "text",
+              "type": "string (optional; pasted or csv words)",
+              "from": [
+                "DEC-338"
+              ]
+            }
+          ],
+          "response": {
+            "entity": "ConciergeOrder",
+            "cardinality": "single",
+            "note": "{rows: [{row, name, ok, reason}], good, bad, max, tooMany}: the sheet looked at row by row; nothing is stored (DEC-338)"
+          },
+          "sources": [
+            {
+              "src": "DEC-338",
+              "via": "ruling:DEC-338"
+            }
+          ],
+          "notes": [
+            "body by DEC-338"
           ]
         }
       ]

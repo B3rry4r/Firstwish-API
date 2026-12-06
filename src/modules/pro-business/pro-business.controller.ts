@@ -24,7 +24,7 @@ import { ClientWishesService } from "./client-wishes.service";
 import { InvoicesService } from "./invoices.service";
 import { LoginsService } from "./logins.service";
 import { PlanPaymentDrop } from "./plan-drop";
-import { PendingPlan, PlanOffer, PlanState } from "./plan-view";
+import { PendingPlan, PlanBilling, PlanOffer, PlanState } from "./plan-view";
 import { BusinessHeader, ProAccess } from "./pro-access";
 import { AdminBusiness, ProBusinessService, UsageAnswer } from "./pro-business.service";
 
@@ -49,7 +49,7 @@ export class ProBusinessController {
 
   @Roles("person", "business")
   @Get("plan")
-  async plan(@CurrentPrincipal() p: Principal | undefined, @BusinessHeader() h: string | undefined): Promise<UsageAnswer & { offers: PlanOffer[]; pending: PendingPlan | null }> {
+  async plan(@CurrentPrincipal() p: Principal | undefined, @BusinessHeader() h: string | undefined): Promise<UsageAnswer & { offers: PlanOffer[]; pending: PendingPlan | null; billing: PlanBilling }> {
     return this.business.planOf((await this.access.require(p, h)).businessId);
   }
 
@@ -62,7 +62,7 @@ export class ProBusinessController {
     @CurrentPrincipal() p: Principal | undefined,
     @BusinessHeader() h: string | undefined,
     @Req() req: Request,
-  ): Promise<UsageAnswer & { offers: PlanOffer[]; pending: PendingPlan | null }> {
+  ): Promise<UsageAnswer & { offers: PlanOffer[]; pending: PendingPlan | null; billing: PlanBilling }> {
     const c = await this.access.requireOwner(p, h);
     await this.drops.drop(c.businessId, params.reference, { type: "account", id: c.accountId, ip: req.ip ?? null, requestId: requestIdOf(req) });
     return this.business.planOf(c.businessId);

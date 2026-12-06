@@ -4536,6 +4536,56 @@
       "confidence": "high",
       "decidedAt": "2026-12-06T12:00:00Z",
       "source": "build/prompts/G1-RECEIVER.md"
+    },
+    {
+      "id": "DEC-338",
+      "topic": "G7: a customer orders Concierge end to end (names sheet, files, pay, invoice, report)",
+      "decision": "G7 (launch gap, DOC-GAP row 14): POST /v1/concierge-orders/names-check (signed in; looks at a pasted, csv or xlsx sheet row by row and stores nothing), GET /v1/concierge-orders/:id/invoice (the buyer's own paid order, as an HTML page with the VAT shown). POST /v1/concierge-orders gains names (a list is 2 to 500 names and its count is the number of names; a single wish may name its one); at most 3 open unpaid orders per account (OW8 lead default; the 4th is 409 too_many_unpaid). A read of one order carries names: each name with its wish's state (waiting, ready, sent, opened, reacted). Additive; none already issued changes.",
+      "closes": [],
+      "approvedBy": "lead default, owner may override",
+      "confidence": "high",
+      "decidedAt": "2026-12-06T16:00:00Z",
+      "source": "build/prompts/G7-CONCIERGE.md"
+    },
+    {
+      "id": "DEC-339",
+      "topic": "The registry is frozen again after DEC-338",
+      "decision": "The registry is re-frozen after DEC-338 by tools/pipeline/freeze.py.",
+      "closes": [],
+      "approvedBy": "lead default, owner may override",
+      "confidence": "high",
+      "decidedAt": "2026-12-06T16:00:00Z",
+      "source": "build/prompts/G7-CONCIERGE.md"
+    },
+    {
+      "id": "DEC-340",
+      "topic": "G6: Pro billing: renewal by the saved card, three months ahead by transfer, the kept price, Vault bills",
+      "decision": "G6 (launch gap, DOC-GAP rows 9, 10, 11): POST /v1/business/plan/billing (owner; body {action: stop-renewal, start-renewal or remove-card}; answers the plan read) and POST /v1/business/plan/bills/:id/pay (owner; pays one Vault bill with the saved card; answers {payment, plan}). GET /v1/business/plan also answers `billing` (the saved card's last four digits, the renewal in words, the kept price, the Vault bills) and each offer's three-month price. Money: the card paid by is kept as the Paystack authorization on the business (never shown, blanked on erase); a plan renews by charging it 3 days before it ends, up to 3 tries a day apart, then it ends in words; three months ahead is packs 3 with way transfer (3 times the month's price, the book's); a business whose first plan is paid while the promotion price is on keeps that day's price for 12 months; Vault space used past the plan's space is billed once a month from the month's peak (free up to 10%, then whole blocks at the book's block prices), by the saved card or as a bill on the plan screen. Defaults (lead), owner may override.",
+      "closes": [],
+      "approvedBy": "lead default, owner may override",
+      "confidence": "high",
+      "decidedAt": "2026-12-06T15:00:00Z",
+      "source": "build/prompts/G6-PROBILLING.md"
+    },
+    {
+      "id": "DEC-341",
+      "topic": "The registry is frozen again after DEC-340",
+      "decision": "The registry is re-frozen after DEC-340 by tools/pipeline/freeze.py.",
+      "closes": [],
+      "approvedBy": "lead default, owner may override",
+      "confidence": "high",
+      "decidedAt": "2026-12-06T15:00:00Z",
+      "source": "build/prompts/G6-PROBILLING.md"
+    },
+    {
+      "id": "DEC-342",
+      "topic": "The registry is frozen again after the batch 3 merge of G7 and G6",
+      "decision": "Batch 3 merges G7 (DEC-338, DEC-339) and G6 (DEC-340, DEC-341). The registry was reopened for DEC-338 and DEC-340, reconciled twice with an identical result, and re-frozen by tools/pipeline/freeze.py.",
+      "closes": [],
+      "approvedBy": "lead default, owner may override",
+      "confidence": "high",
+      "decidedAt": "2026-12-06T17:40:00Z",
+      "source": "build/prompts/G6-PROBILLING.md"
     }
   ]
 }

@@ -3,6 +3,7 @@ import { Injectable } from "@nestjs/common";
 import type { Payment, Prisma } from "@prisma/client";
 import { PrismaService } from "../../common/db/prisma.service";
 import { lockAccount } from "../../common/db/account-lock";
+import type { CardAuthorization } from "../../common/ports/payments.port";
 import { Clock } from "../../common/ports/clock.port";
 import { IdGenerator } from "../../common/ports/ids.port";
 import { EntitlementsService, grantOf } from "../price-book/entitlements.service";
@@ -23,6 +24,8 @@ export interface ProviderAnswer {
   paidAt: Date | null;
   feeKobo?: bigint | null;
   channel?: string | null;
+  /** G6: the reusable card of a card payment (Paystack's authorization); kept on the business by the plan handler, never shown. */
+  authorization?: CardAuthorization | null;
 }
 
 export type SettleOutcome =
@@ -174,6 +177,8 @@ export class SettlementService {
         fulfilledAt: erased || superseded ? null : now,
         flags,
         updatedAt: now,
+        // G6: a plan paid by card carries the card to the plan handler, which keeps it on the business and takes it off the payment
+        ...(a.authorization && p.purpose === "pro_plan" && !erased && !superseded ? { options: writeOptions({ ...opts, server: { ...opts.server, authorization: { ...a.authorization } } }) } : {}),
       },
     });
     const paid = await tx.payment.findUniqueOrThrow({ where: { id: p.id } });

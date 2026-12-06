@@ -10,7 +10,7 @@ import { containerLengthMs } from "./clip-container";
 import { Money } from "../../money/money";
 import { AiWritingPort, WriteRequest, WriteResult } from "../ai.port";
 import { EmailPort, OutgoingEmail, ReceivedEmail, SentEmail } from "../email.port";
-import { PaymentsPort, PaymentStatus, StartPayment, StartedPayment, VerifiedPayment } from "../payments.port";
+import { CardAuthorization, ChargeSaved, PaymentsPort, PaymentStatus, StartPayment, StartedPayment, VerifiedPayment } from "../payments.port";
 import type { ScreeningRule } from "../../env/env";
 import { ScreenInput, ScreenResult, UploadScreeningPort } from "../screening.port";
 import { hmacSha512Hex, signatureMatches } from "../signature";
@@ -38,7 +38,10 @@ export class StandinPayments extends PaymentsPort {
   }
 
   readonly started: StartPayment[] = [];
-  private readonly payments = new Map<string, { amount: Money; status: PaymentStatus; paidAt: Date | null }>();
+  private readonly payments = new Map<string, { amount: Money; status: PaymentStatus; paidAt: Date | null; authorization?: CardAuthorization | null; channel?: string | null }>();
+  /** G6: the saved-card charges asked of the stand-in, and how the next one ends (a spec sets `chargeAnswer`; "throw" is a provider that cannot be reached). */
+  readonly charged: ChargeSaved[] = [];
+  chargeAnswer: PaymentStatus | "throw" = "success";
 
   constructor(
     private readonly clock: Clock,
@@ -57,17 +60,29 @@ export class StandinPayments extends PaymentsPort {
     });
   }
 
-  /** Sets how a started payment ends, as the payer would at checkout. */
-  settle(reference: string, status: PaymentStatus, amount?: Money): void {
+  /** Sets how a started payment ends, as the payer would at checkout. `card` is the reusable card Paystack gives back on a card payment. */
+  settle(reference: string, status: PaymentStatus, amount?: Money, card?: CardAuthorization | null): void {
     const p = this.payments.get(reference);
     if (!p) throw new Error(`No stand-in payment ${reference}`);
-    this.payments.set(reference, { amount: amount ?? p.amount, status, paidAt: status === "success" ? this.clock.now() : null });
+    this.payments.set(reference, { amount: amount ?? p.amount, status, paidAt: status === "success" ? this.clock.now() : null, authorization: card ?? null, channel: card ? "card" : (p.channel ?? null) });
+  }
+
+  /** G6: a saved-card charge. The same reference again is the same charge (never a second one), as at Paystack. */
+  chargeSaved(input: ChargeSaved): Promise<VerifiedPayment> {
+    const had = this.payments.get(input.reference);
+    if (!had) {
+      this.charged.push(input);
+      if (this.chargeAnswer === "throw") return Promise.reject(new Error("stand-in provider cannot be reached"));
+      const status = this.chargeAnswer;
+      this.payments.set(input.reference, { amount: input.amount, status, paidAt: status === "success" ? this.clock.now() : null, authorization: null, channel: "card" });
+    }
+    return this.verify(input.reference);
   }
 
   verify(reference: string): Promise<VerifiedPayment> {
     const p = this.payments.get(reference);
     if (!p) return Promise.reject(new Error(`No stand-in payment ${reference}`));
-    return Promise.resolve({ reference, status: p.status, amount: p.amount, paidAt: p.paidAt });
+    return Promise.resolve({ reference, status: p.status, amount: p.amount, paidAt: p.paidAt, authorization: p.authorization ?? null, channel: p.channel ?? null });
   }
 
   verifySignature(rawBody: Buffer, signature: string | undefined): boolean {

@@ -27,7 +27,7 @@ describe("P-B19: the concierge start, delivery, card and email", () => {
     return p.promoKobo ?? p.listKobo;
   };
   const place = (auth: string, over: Record<string, unknown> = {}) =>
-    http().post("/v1/concierge-orders").set("Authorization", auth).send({ brief: "A wish for my mother", count: 1, kind: "single", rush: false, ...over });
+    http().post("/v1/concierge-orders").set("Authorization", auth).send({ brief: "A wish for my mother", count: 1, kind: "single", rush: false, ...over, ...(over.kind === "list" && over.names === undefined && typeof over.count === "number" ? { names: Array.from({ length: over.count }, (_x, i) => `Guest ${String.fromCharCode(97 + (i % 26))}${String.fromCharCode(97 + Math.floor(i / 26))}`) } : {}) });
   const start = (auth: string, subjectId: string, key = `pb19-${ids.next()}`) =>
     http().post("/v1/payments").set("Authorization", auth).set("Idempotency-Key", key).send({ purpose: "concierge", subjectId });
   const withPass = async (accountId: string) => {

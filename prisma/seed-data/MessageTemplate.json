@@ -244,6 +244,24 @@
    "locale": "en-NG",
    "subject": "The wish {from} made for you rests on {date}",
    "version": 1
+  },
+  {
+   "seedKey": "team-date:en-NG:1",
+   "body": "Hi {name},\n\n{for}'s day is on {date}. {business} is making them a wish. Add a few words of your own, and they will play in it:\n{link}\n\nFirstwish",
+   "channel": "email",
+   "key": "team-date",
+   "locale": "en-NG",
+   "subject": "Add your words to the wish for {for}",
+   "version": 1
+  },
+  {
+   "seedKey": "team-approve:en-NG:1",
+   "body": "Hi {name},\n\n{for}'s day is tomorrow ({date}). Approve it and their wish is made, with any words the team added:\n{link}\n\nFirstwish",
+   "channel": "email",
+   "key": "team-approve",
+   "locale": "en-NG",
+   "subject": "Approve the wish for {for}",
+   "version": 1
   }
  ]
 }

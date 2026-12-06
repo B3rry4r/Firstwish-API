@@ -36,6 +36,7 @@ import { StoredFilesModule } from "./modules/stored-files/stored-files.module";
 import { ScreeningResultsModule } from "./modules/screening-results/screening-results.module";
 import { VoiceNotesModule } from "./modules/voice-notes/voice-notes.module";
 import { GatherModule } from "./modules/gather/gather.module";
+import { TeamDatesModule } from "./modules/team-dates/team-dates.module";
 import { VaultFilesModule } from "./modules/vault-files/vault-files.module";
 // end B09
 // B12: dates and saved things
@@ -117,6 +118,7 @@ import { LedgerEntriesModule } from "./modules/ledger-entries/ledger-entries.mod
     ScreeningResultsModule,
     VoiceNotesModule,
     GatherModule,
+    TeamDatesModule,
     VaultFilesModule,
     // end B09
     // B12

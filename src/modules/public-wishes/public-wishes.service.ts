@@ -1,3 +1,4 @@
+import { brandIncluded } from "../pro-business/plan-view";
 import { HttpStatus, Injectable } from "@nestjs/common";
 import { scrypt, timingSafeEqual } from "node:crypto";
 import type { Prisma } from "@prisma/client";
@@ -191,7 +192,8 @@ export class PublicWishesService {
     const done = await this.recordRead(row, this.clock.now(), c, kind);
     if (done === "refused") return "refused";
     const friends = await friendGiftsOf(this.db, this.signed, row.id);
-    return { ...base, ...done.times, state: "open", openable: true, content: { ...stored, files }, files, friends, opening: null, keepOffer: await this.offer(row, false) };
+    const business = await this.businessOf(row.businessId);
+    return { ...base, ...done.times, ...(business ? { business } : {}), state: "open", openable: true, content: { ...stored, files }, files, friends, opening: null, keepOffer: await this.offer(row, false) };
   }
 
   /** E-134: a passcode (or the answer of a question). Counted before it is compared; a locked link says when to come back. */
@@ -336,6 +338,32 @@ export class PublicWishesService {
       serverTime: toWireInstant(this.clock.now()), opensAt: row.opensAt ? toWireInstant(row.opensAt) : null, timeZone: row.timeZone,
       receiverName: row.name, wishNo: row.no, files: [], house: row.house,
     };
+  }
+
+  /**
+   * G9 (DEC-350): the business that made the wish, from its brand: its name, its logo (a signed read of a ready brand logo that is the business's own) and its two
+   * colours. A business with no logo and no colours (or a wish that is no business's) gets nothing, so such a wish is exactly what it was.
+   */
+  private async businessOf(businessId: string | null): Promise<NonNullable<PublicWishView["business"]> | null> {
+    if (!businessId) return null;
+    const b = await this.db.business.findUnique({ where: { id: businessId }, select: { brand: true, business: true, name: true, plan: true, renews: true } });
+    const brand = plain(b?.brand) ? b.brand : null;
+    if (!b || !brand || !brandIncluded(b, this.clock.now())) return null;
+    const colours = Array.isArray(brand.colours) && brand.colours.length === 2 && brand.colours.every((c) => typeof c === "string") ? (brand.colours as [string, string]) : null;
+    let logo: NonNullable<PublicWishView["business"]>["logo"] = null;
+    if (typeof brand.logo === "string") {
+      try {
+        if (await this.db.storedFile.findFirst({ where: { id: brand.logo, purpose: "brand_logo", businessId, status: "ready" }, select: { id: true } })) {
+          const s = await this.signed.signedPhoto({ fileId: brand.logo }, { type: "allowed" });
+          logo = { url: s.read.url, expiresAt: s.read.expiresAt, ...(s.variants ? { variants: s.variants } : {}) };
+        }
+      } catch {
+        logo = null;
+      }
+    }
+    if (!logo && !colours) return null;
+    const name = (typeof brand.business === "string" ? brand.business : "").trim() || (b.business ?? b.name ?? "").trim();
+    return { name, logo, colours };
   }
 
   /** A signed read for each file the wish-to-file rows name (never ids found in content, EE3). A file that cannot be read now is left out. */

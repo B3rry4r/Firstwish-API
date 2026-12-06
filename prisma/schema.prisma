@@ -238,6 +238,7 @@ model Business {
   priceLockedAt            DateTime?        @db.Timestamptz(3)
   priceLockUntil           DateTime?        @db.Timestamptz(3)
   vaultBillByBusiness      VaultBill[]      @relation("VaultBill_businessId")
+  teamDateLinkByBusiness   TeamDateLink[]   @relation("TeamDateLink_businessId")
 
   @@index([accountId, id])
   @@map("business")
@@ -2762,4 +2763,36 @@ model ConciergeOrderName {
 
   @@id([orderId, pos])
   @@map("concierge_order_name")
+}
+
+/// table: G9: the one link a business's team gets seven days before a person's date (a birthday or work anniversary), to add words to that person's wish; one row for each business and date key (`<person>:b|s:<year>`), written by the daily team sweep
+model TeamDateLink {
+  id         String            @id @db.Uuid
+  businessId String            @db.Uuid
+  key        String
+  slug       String            @db.VarChar(32)
+  day        DateTime          @db.Date
+  forName    String
+  createdAt  DateTime          @default(now()) @db.Timestamptz(3)
+  sentAt     DateTime?         @db.Timestamptz(3)
+  approverAt DateTime?         @db.Timestamptz(3)
+  business   Business          @relation("TeamDateLink_businessId", fields: [businessId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  messages   TeamDateMessage[] @relation("TeamDateMessage_linkId")
+
+  @@unique([businessId, key])
+  @@unique([slug])
+  @@map("team_date_link")
+}
+
+/// table: G9: words a colleague added through a team link; copied to the wish as friends' words when the date is approved and the wish is made
+model TeamDateMessage {
+  id        String       @id @db.Uuid
+  linkId    String       @db.Uuid
+  fromName  String
+  words     String
+  createdAt DateTime     @default(now()) @db.Timestamptz(3)
+  link      TeamDateLink @relation("TeamDateMessage_linkId", fields: [linkId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  @@index([linkId, id])
+  @@map("team_date_message")
 }

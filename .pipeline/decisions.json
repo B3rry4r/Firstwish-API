@@ -4606,6 +4606,26 @@
       "confidence": "high",
       "decidedAt": "2026-12-06T13:00:00Z",
       "source": "build/prompts/G8-GATHER.md"
+    },
+    {
+      "id": "DEC-350",
+      "topic": "G9: the team link seven days before a person's date, the words the team adds, a key on a client wish, and the business's name and logo on the played wish",
+      "decision": "G9 (launch gap, DOC-GAP rows 13, 15, 16): GET /v1/team/:slug (public; the link a business's team gets seven days before a person's birthday or work anniversary; answers {forName, business, day, open, count}) and POST /v1/team/:slug/message (public; one set of words from a colleague, first name and up to 280 characters, at most 12 for a date; it closes when the date is approved or reached). Approving the date (E-32) copies the words into the wish it makes as friends' words. POST /v1/business/client-wishes gains an optional key (the same key twice answers the first wish; a batch of greetings is made one wish for each person, each with its own key). PublicWishView gains business ({name, logo, colours}) for a wish made by a business. Additive; none already issued changes.",
+      "closes": [],
+      "approvedBy": "lead default, owner may override",
+      "confidence": "high",
+      "decidedAt": "2026-12-06T13:00:00Z",
+      "source": "build/prompts/G9-TEAMS.md"
+    },
+    {
+      "id": "DEC-351",
+      "topic": "The registry is frozen again after DEC-350",
+      "decision": "The registry is re-frozen after DEC-350 by tools/pipeline/freeze.py.",
+      "closes": [],
+      "approvedBy": "lead default, owner may override",
+      "confidence": "high",
+      "decidedAt": "2026-12-06T13:00:00Z",
+      "source": "build/prompts/G9-TEAMS.md"
     }
   ]
 }

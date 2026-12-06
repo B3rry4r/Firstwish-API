@@ -1268,6 +1268,8 @@ export interface Provider {
 
 /** PublicWishView: view. what the public link returns (DEC-64), worked out from the wish, its link and its opens; the POST routes on /v1/w/:slug write WishOpen, Report and Wish, never this shape */
 export interface PublicWishView {
+  /** G9 (DEC-350): the business that made the wish, from its brand: its name, its logo (a signed read) and its two colours; null for a wish that is not a business's */
+  business?: { name: string; logo: { url: string; expiresAt: Instant; variants?: PictureSize[] } | null; colours: [string, string] | null } | null;
   content?: Record<string, unknown> | null;
   endsAt?: Instant | null;
   /** IM1 (DEC-328): each file of a real wish with its sizes (variants: w320, w768, w1600); a sample wish's files carry the role and url only */
@@ -2581,6 +2583,8 @@ export interface PostBusinessClientWishesBody {
   client: string;
   /** yyyy-mm-dd (ymd of opens moment) */
   day: DateOnly;
+  /** string */
+  key?: string;
   /** string */
   kind: string;
   /** string */
@@ -5294,6 +5298,41 @@ export interface PostGBySlugVoiceBody {
 export type PostGBySlugVoiceHeaders = Record<string, never>;
 export type PostGBySlugVoiceResponse = GatherVoiceAdded;
 
+/** E-297 GET /v1/team/:slug. Auth: public. */
+export interface GetTeamBySlugParams {
+  slug: string;
+}
+export type GetTeamBySlugQuery = Record<string, never>;
+export type GetTeamBySlugHeaders = Record<string, never>;
+export type GetTeamBySlugResponse = TeamDateLinkView;
+
+/** G9: what a team link shows a colleague: whose day it is (first name), the business, the day, whether it still takes words, and how many sets it holds */
+export interface TeamDateLinkView {
+  business: string;
+  count: number;
+  day: DateOnly;
+  forName: string;
+  open: boolean;
+}
+
+/** E-298 POST /v1/team/:slug/message. Auth: public. */
+export interface PostTeamBySlugMessageParams {
+  slug: string;
+}
+export interface PostTeamBySlugMessageBody {
+  /** string (the colleague's first name, up to 40 characters) */
+  name: string;
+  /** string (a few words, up to 280 characters) */
+  words: string;
+}
+export type PostTeamBySlugMessageHeaders = Record<string, never>;
+export type PostTeamBySlugMessageResponse = TeamDateMessageAdded;
+
+/** G9: the words' own id */
+export interface TeamDateMessageAdded {
+  id: string;
+}
+
 /** E-290 POST /v1/g/:slug/gift. Auth: public. */
 export interface PostGBySlugGiftParams {
   slug: string;
@@ -6011,6 +6050,8 @@ export interface EndpointContracts {
   "E-305": { params: PutWishesByIdGatherOrderParams; body: PutWishesByIdGatherOrderBody; headers: PutWishesByIdGatherOrderHeaders; response: PutWishesByIdGatherOrderResponse };
   "E-304": { params: PostWishesByIdGatherNudgeParams; body: PostWishesByIdGatherNudgeBody; headers: PostWishesByIdGatherNudgeHeaders; response: PostWishesByIdGatherNudgeResponse };
   "E-301": { params: PostGBySlugNotifyParams; body: PostGBySlugNotifyBody; headers: PostGBySlugNotifyHeaders; response: PostGBySlugNotifyResponse };
+  "E-302": { params: GetTeamBySlugParams; query: GetTeamBySlugQuery; headers: GetTeamBySlugHeaders; response: GetTeamBySlugResponse };
+  "E-303": { params: PostTeamBySlugMessageParams; body: PostTeamBySlugMessageBody; headers: PostTeamBySlugMessageHeaders; response: PostTeamBySlugMessageResponse };
   "E-286": { params: PostWishesByIdGatherOnParams; body: PostWishesByIdGatherOnBody; headers: PostWishesByIdGatherOnHeaders; response: PostWishesByIdGatherOnResponse };
   "E-288": { params: GetSampleWishesByKindByOccasionParams; query: GetSampleWishesByKindByOccasionQuery; headers: GetSampleWishesByKindByOccasionHeaders; response: GetSampleWishesByKindByOccasionResponse };
   "E-287": { params: GetSampleWishesParams; query: GetSampleWishesQuery; headers: GetSampleWishesHeaders; response: GetSampleWishesResponse };

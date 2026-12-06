@@ -31,4 +31,12 @@ export const LIFECYCLE_WORDING: Readonly<Record<string, { subject: string; body:
     subject: "The wish {from} made for you rests on {date}",
     body: "Hi {name},\n\n{from} made you a wish, and it rests on {date}. You can keep it, and it wakes. {from} can also make it into a video file for you to keep.\n{link}\n\nFirstwish",
   },
+  "team-date": {
+    subject: "Add your words to the wish for {for}",
+    body: "Hi {name},\n\n{for}'s day is on {date}. {business} is making them a wish. Add a few words of your own, and they will play in it:\n{link}\n\nFirstwish",
+  },
+  "team-approve": {
+    subject: "Approve the wish for {for}",
+    body: "Hi {name},\n\n{for}'s day is tomorrow ({date}). Approve it and their wish is made, with any words the team added:\n{link}\n\nFirstwish",
+  },
 };

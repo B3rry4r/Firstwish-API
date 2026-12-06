@@ -6,7 +6,7 @@ import type { TeamDateLinkView, TeamDateMessageAdded } from "../../contracts";
 import { Public } from "../../common/auth/decorators";
 import { TeamDatesService } from "./team-dates.service";
 
-/** G9 the colleague's side of a team link, no account: E-299 who the words are for, E-300 add one set of words. */
+/** G9 the colleague's side of a team link, no account: E-297 who the words are for, E-298 add one set of words. */
 @Controller("team/:slug")
 export class TeamDatesController {
   constructor(private readonly team: TeamDatesService) {}

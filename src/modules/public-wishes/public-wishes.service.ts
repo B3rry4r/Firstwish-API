@@ -1,3 +1,4 @@
+import { brandIncluded } from "../pro-business/plan-view";
 import { HttpStatus, Injectable } from "@nestjs/common";
 import { scrypt, timingSafeEqual } from "node:crypto";
 import { PrismaService } from "../../common/db/prisma.service";
@@ -338,9 +339,9 @@ export class PublicWishesService {
    */
   private async businessOf(businessId: string | null): Promise<NonNullable<PublicWishView["business"]> | null> {
     if (!businessId) return null;
-    const b = await this.db.business.findUnique({ where: { id: businessId }, select: { brand: true, business: true, name: true } });
+    const b = await this.db.business.findUnique({ where: { id: businessId }, select: { brand: true, business: true, name: true, plan: true, renews: true } });
     const brand = plain(b?.brand) ? b.brand : null;
-    if (!b || !brand) return null;
+    if (!b || !brand || !brandIncluded(b, this.clock.now())) return null;
     const colours = Array.isArray(brand.colours) && brand.colours.length === 2 && brand.colours.every((c) => typeof c === "string") ? (brand.colours as [string, string]) : null;
     let logo: NonNullable<PublicWishView["business"]>["logo"] = null;
     if (typeof brand.logo === "string") {

@@ -14,7 +14,7 @@ import { GIFT_WORDS_MAX, GIFT_WORDS_PER_WISH } from "../gather/gift-rules";
 import { JobContext, JobResult, JobsService } from "../jobs/jobs.service";
 import { NoticesService } from "../notices/notices.service";
 import { dayText } from "../notices/zoned";
-import { GATHER_ASKS_PER_ADDRESS_PER_HOUR, GATHER_ASKS_PER_LINK_PER_DAY, LinkLimits } from "../public-wishes/link-limits";
+import { GATHER_ASKS_PER_LINK_PER_DAY, LinkLimits } from "../public-wishes/link-limits";
 
 const ZONE = "Africa/Lagos";
 const DAY = 86_400_000;
@@ -26,6 +26,9 @@ export const TEAM_SWEEP_KEY = "g9-team:daily";
 export const TEAM_DAYS_AHEAD = 7;
 const SLUG = /^t[A-Za-z0-9_-]{8,30}$/;
 const NAME_MAX = 40;
+/** A link holds 12 colleagues, so an office on one address adds up to 30 an hour to one link (and 120 an hour over all links). */
+export const TEAM_ADDS_PER_LINK_PER_ADDRESS_PER_HOUR = 30;
+export const TEAM_ADDS_PER_ADDRESS_PER_HOUR = 120;
 
 const addDays = (day: string, n: number): string => new Date(Date.parse(`${day}T00:00:00Z`) + n * DAY).toISOString().slice(0, 10);
 
@@ -124,14 +127,16 @@ export class TeamDatesService implements OnModuleInit, OnApplicationBootstrap {
 
   /** 7 days ahead: makes the date's link (once) and sends it to the team (each address once). Answers how many emails were queued. */
   async openLinks(now: Date): Promise<number> {
-    const target = addDays(todayIn(now, ZONE), TEAM_DAYS_AHEAD);
+    const today = todayIn(now, ZONE);
     let queued = 0;
-    for (const d of await this.dates(target)) {
-      const link = await this.linkFor(d);
-      if (link.sentAt) continue;
-      const sent = await this.sendLink(link, d);
-      queued += sent;
-      await this.prisma.teamDateLink.updateMany({ where: { id: link.id, sentAt: null }, data: { sentAt: this.clock.now() } });
+    // a missed day is caught up: every date 1 to 7 days ahead that has no link yet gets one (a date with a link is left alone)
+    for (let ahead = TEAM_DAYS_AHEAD; ahead >= 1; ahead--) {
+      for (const d of await this.dates(addDays(today, ahead))) {
+        const link = await this.linkFor(d);
+        if (link.sentAt) continue;
+        queued += await this.sendLink(link, d);
+        await this.prisma.teamDateLink.updateMany({ where: { id: link.id, sentAt: null }, data: { sentAt: this.clock.now() } });
+      }
     }
     return queued;
   }
@@ -150,7 +155,14 @@ export class TeamDatesService implements OnModuleInit, OnApplicationBootstrap {
   private async team(businessId: string, accountId: string): Promise<{ who: string; to: { toAccountId: string } | { toEmail: string } }[]> {
     const logins = await this.prisma.login.findMany({ where: { businessId, status: "active" }, select: { id: true, contact: true }, orderBy: { id: "asc" } });
     const out: { who: string; to: { toAccountId: string } | { toEmail: string } }[] = [{ who: "owner", to: { toAccountId: accountId } }];
-    for (const l of logins) if (l.contact && l.contact.includes("@")) out.push({ who: l.id, to: { toEmail: l.contact } });
+    const owner = await this.prisma.account.findUnique({ where: { id: accountId }, select: { contact: true } });
+    const seen = new Set<string>([(owner?.contact ?? "").trim().toLowerCase()]);
+    for (const l of logins) {
+      const a = (l.contact ?? "").trim().toLowerCase();
+      if (!a.includes("@") || seen.has(a)) continue;
+      seen.add(a);
+      out.push({ who: l.id, to: { toEmail: l.contact as string } });
+    }
     return out;
   }
 
@@ -202,7 +214,7 @@ export class TeamDatesService implements OnModuleInit, OnApplicationBootstrap {
     return { link, open: !wish && today < day };
   }
 
-  /** E-299: who the words are for, whose business asks, the day, and whether the link still takes words (it closes when the date is approved or reached). */
+  /** E-297: who the words are for, whose business asks, the day, and whether the link still takes words (it closes when the date is approved or reached). */
   async view(slug: string, address: string | null): Promise<TeamDateLinkView> {
     const { link, open } = await this.open(slug, address);
     const [n] = await this.prisma.$queryRaw<{ n: number }[]>`SELECT count(*)::int AS n FROM team_date_message WHERE "linkId" = ${link.id}::uuid`;
@@ -210,7 +222,7 @@ export class TeamDatesService implements OnModuleInit, OnApplicationBootstrap {
     return { forName: first || link.forName, business: (link.business.business ?? link.business.name ?? "").trim(), day: link.day.toISOString().slice(0, 10), open, count: n?.n ?? 0 };
   }
 
-  /** E-300: one set of words from a colleague (first name and up to 280 characters). The link holds at most 12; nothing else of the wish is shown. */
+  /** E-298: one set of words from a colleague (first name and up to 280 characters). The link holds at most 12; nothing else of the wish is shown. */
   async add(slug: string, body: { name: unknown; words: unknown }, address: string | null): Promise<TeamDateMessageAdded> {
     const name = typeof body.name === "string" ? body.name.trim().replace(/\s+/g, " ") : "";
     if (!name || name.length > NAME_MAX || /[\p{Cc}\p{Cf}<>]/u.test(name)) throw AppError.validation({ name: `Your first name, up to ${NAME_MAX} letters.` });
@@ -220,7 +232,11 @@ export class TeamDatesService implements OnModuleInit, OnApplicationBootstrap {
     if (/[\p{Cc}\p{Cf}]/u.test(words.replace(/\n/g, " "))) throw AppError.validation({ words: "Words only, please: no hidden or control characters." });
     const { link, open } = await this.open(slug, address);
     if (!open) throw AppError.conflict("link_closed", "This link has closed. The wish is made or its day has come.");
-    await this.limits.take("team-add", this.limits.keyOf(address), GATHER_ASKS_PER_ADDRESS_PER_HOUR, 3600);
+    // a full link answers 409 before any limit is counted
+    const [held] = await this.prisma.$queryRaw<{ n: number }[]>`SELECT count(*)::int AS n FROM team_date_message WHERE "linkId" = ${link.id}::uuid`;
+    if ((held?.n ?? 0) >= GIFT_WORDS_PER_WISH) throw AppError.conflict("words_full", `This wish holds at most ${GIFT_WORDS_PER_WISH} sets of words from the team.`);
+    await this.limits.take("team-add", this.limits.keyOf(address), TEAM_ADDS_PER_ADDRESS_PER_HOUR, 3600);
+    await this.limits.take("team-add-addr-link", this.limits.keyOf(address, slug), TEAM_ADDS_PER_LINK_PER_ADDRESS_PER_HOUR, 3600);
     await this.limits.take("team-add-link", this.limits.keyOf(slug), GATHER_ASKS_PER_LINK_PER_DAY, 86_400);
     const id = this.ids.id();
     await this.prisma.$transaction(async (tx) => {

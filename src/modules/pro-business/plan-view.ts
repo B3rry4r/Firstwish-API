@@ -70,6 +70,11 @@ const int = (v: unknown): number => (typeof v === "number" && Number.isFinite(v)
 /**
  * Reads one business's plan state in one transaction: the month is rolled in memory (peek, OO6: a read writes nothing), then everything else is counted from the rows. Logins and Vault limits come from the entitlements row.
  */
+/** Logo and colours on the business's wishes come with the Studio plan while it is live (the brand page asks the same). */
+export function brandIncluded(b: { plan: string | null; renews: Date | null }, now: Date): boolean {
+  return b.plan === "studio" && b.renews !== null && b.renews.getTime() > now.getTime();
+}
+
 @Injectable()
 export class PlanView {
   constructor(

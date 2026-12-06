@@ -192,4 +192,51 @@ describe("G9 teams", () => {
     await db.business.update({ where: { id: thief.businessId }, data: { brand: { business: "Thief", logo } } });
     expect(await svc.businessOf(thief.businessId)).toBeNull();
   });
+
+  it("R1 M1: an office on one address adds 12 colleagues (30 an hour a link); a full link says 409 before any limit", async () => {
+    const o = await owner();
+    await person(o.businessId, "Rate Person", "1992-06-17");
+    await team.openLinks(NOW);
+    const [link] = await linkOf(o.businessId);
+    for (let i = 0; i < 12; i++) {
+      const r = await t.http().post(`/v1/team/${link.slug}/message`).send({ name: `Col${i}`, words: `hello ${i}` });
+      expect(r.status).toBe(201);
+    }
+    const full = await t.http().post(`/v1/team/${link.slug}/message`).send({ name: "Extra", words: "one more" });
+    expect(full.status).toBe(409);
+    expect(JSON.stringify(full.body)).toContain("at most 12");
+  });
+
+  it("R1 M2: the logo and colours show on a played wish only while the plan includes branding", async () => {
+    const svc = t.app.get<PublicWishesService>(PublicWishesService) as unknown as { businessOf(id: string | null): Promise<unknown> };
+    const o = await owner();
+    await db.business.update({ where: { id: o.businessId }, data: { brand: { business: "Acme", colours: ["#112233", "#445566"] } } });
+    expect(await svc.businessOf(o.businessId)).not.toBeNull();
+    await db.business.update({ where: { id: o.businessId }, data: { plan: "starter" } });
+    expect(await svc.businessOf(o.businessId)).toBeNull();
+    await db.business.update({ where: { id: o.businessId }, data: { plan: "studio", renews: new Date(NOW.getTime() - D) } });
+    expect(await svc.businessOf(o.businessId)).toBeNull();
+  });
+
+  it("R1 L2: an owner who is also an active login gets the team email once", async () => {
+    const o = await owner();
+    await db.login.create({ data: { id: ids.next(), businessId: o.businessId, contact: o.email.toUpperCase(), status: "active" } });
+    await person(o.businessId, "Twice Person", "1992-06-17");
+    await team.openLinks(NOW);
+    const [link] = await linkOf(o.businessId);
+    expect(await mailsOf(link.id)).toBe(1);
+  });
+
+  it("R1 L3: a missed sweep is caught up for dates 1 to 7 days ahead, one link a date", async () => {
+    const o = await owner();
+    await person(o.businessId, "Missed One", "1992-06-13"); // 3 days ahead
+    await person(o.businessId, "Far One", "1992-06-20"); // 10 days ahead: not yet
+    await team.openLinks(NOW);
+    const links = await linkOf(o.businessId);
+    expect(links.map((l) => l.forName)).toEqual(["Missed One"]);
+    await team.openLinks(NOW);
+    await team.openLinks(new Date(NOW.getTime() + 3_600_000));
+    expect(await linkOf(o.businessId)).toHaveLength(1);
+    expect(await mailsOf(links[0].id)).toBe(1);
+  });
 });

@@ -163,6 +163,69 @@
    "locale": "en-NG",
    "subject": "Your Firstwish refund",
    "version": 1
+  },
+  {
+   "seedKey": "date-reminder:en-NG:1",
+   "body": "Hi {name},\n\n{for}'s day is in {days}. {lead}\n{link}\n\nFirstwish",
+   "channel": "email",
+   "key": "date-reminder",
+   "locale": "en-NG",
+   "subject": "{for}'s day is in {days}",
+   "version": 1
+  },
+  {
+   "seedKey": "anniversary:en-NG:1",
+   "body": "Hi {name},\n\nThe wish for {for} first opened {years} ago today. It is resting now, and you can wake it with this link:\n{link}\n\nFirstwish",
+   "channel": "email",
+   "key": "anniversary",
+   "locale": "en-NG",
+   "subject": "The wish for {for} has an anniversary",
+   "version": 1
+  },
+  {
+   "seedKey": "pass-ends-soon:en-NG:1",
+   "body": "Hi {name},\n\nYour Pass ends on {date}. Your wishes stay yours. To keep the Pass, buy another one in the app before then.\n\nFirstwish",
+   "channel": "email",
+   "key": "pass-ends-soon",
+   "locale": "en-NG",
+   "subject": "Your Pass ends on {date}",
+   "version": 1
+  },
+  {
+   "seedKey": "pass-ended:en-NG:1",
+   "body": "Hi {name},\n\nYour Pass ended on {date}. Everything you made stays yours. You can buy another Pass in the app whenever you like.\n\nFirstwish",
+   "channel": "email",
+   "key": "pass-ended",
+   "locale": "en-NG",
+   "subject": "Your Pass has ended",
+   "version": 1
+  },
+  {
+   "seedKey": "plan-renewal:en-NG:1",
+   "body": "Hi {name},\n\nYour plan for {business} runs out on {date}. Pay for the next month in the app to keep it going.\n\nFirstwish",
+   "channel": "email",
+   "key": "plan-renewal",
+   "locale": "en-NG",
+   "subject": "Your plan runs out on {date}",
+   "version": 1
+  },
+  {
+   "seedKey": "plan-ended:en-NG:1",
+   "body": "Hi {name},\n\nYour plan for {business} ended on {date}. Your wishes stay yours. Pay in the app to start a new month.\n\nFirstwish",
+   "channel": "email",
+   "key": "plan-ended",
+   "locale": "en-NG",
+   "subject": "Your plan has ended",
+   "version": 1
+  },
+  {
+   "seedKey": "resting-receiver:en-NG:1",
+   "body": "Hi {name},\n\n{from} made you a wish, and it rests on {date}. You can keep it, and it wakes. {from} can also make it into a video file for you to keep.\n{link}\n\nFirstwish",
+   "channel": "email",
+   "key": "resting-receiver",
+   "locale": "en-NG",
+   "subject": "The wish {from} made for you rests on {date}",
+   "version": 1
   }
  ]
 }

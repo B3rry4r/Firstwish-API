@@ -35,6 +35,13 @@ const TITLES: Record<TemplateKey, string> = {
   "receiver-refused": "The receiver said no",
   "hidden-claim": "Your wish was hidden",
   relisted: "Your wish is back",
+  "date-reminder": "A day is coming",
+  anniversary: "A wish has an anniversary",
+  "pass-ends-soon": "Your Pass ends soon",
+  "pass-ended": "Your Pass has ended",
+  "plan-renewal": "Your plan runs out soon",
+  "plan-ended": "Your plan has ended",
+  "resting-receiver": "A wish for you rests soon",
 };
 const MONO = "'SFMono-Regular',Menlo,Consolas,'Liberation Mono',monospace";
 
@@ -63,6 +70,13 @@ const WHY: Record<TemplateKey, string> = {
   "receiver-refused": "You are getting this because the receiver of a wish you made chose to take it down.",
   "hidden-claim": "You are getting this because a wish you made was hidden from Now showing.",
   relisted: "You are getting this because a wish you made is back on Now showing.",
+  "date-reminder": "You are getting this because you hold a Pass and keep this date in People and dates.",
+  anniversary: "You are getting this because a wish you made is resting.",
+  "pass-ends-soon": "You are getting this because you hold a Firstwish Pass.",
+  "pass-ended": "You are getting this because you held a Firstwish Pass.",
+  "plan-renewal": "You are getting this because you own a business on Firstwish.",
+  "plan-ended": "You are getting this because you own a business on Firstwish.",
+  "resting-receiver": "You are getting this because someone made a wish for you and gave this email address.",
 };
 
 /** The "why you got this" line as the footer shows it (also the last line of a code email's text part). */
@@ -155,10 +169,17 @@ const HERO_LINES: Partial<Record<TemplateKey, string>> = {
   "receiver-refused": "It was taken off Now showing at once.",
   "hidden-claim": "Nothing is lost. The team will look.",
   relisted: "Nothing more for you to do.",
+  "date-reminder": "A little time to make it count.",
+  anniversary: "It is still here, and it can wake.",
+  "pass-ends-soon": "Your wishes and keeps stay yours.",
+  "pass-ended": "Everything you made stays yours.",
+  "plan-renewal": "Pay for the next month to keep it going.",
+  "plan-ended": "Your wishes stay yours.",
+  "resting-receiver": "It can wake, and you can have it as a video file.",
 };
 
 /** E3: the words on the main button. */
-const BUTTONS: Partial<Record<TemplateKey, string>> = { opens: "See the wish", resting: "Keep the wish", reveal: "See your photos", "receiver-notice": "Keep it showing", "hidden-claim": "This is a mistake" };
+const BUTTONS: Partial<Record<TemplateKey, string>> = { "date-reminder": "Start the wish", anniversary: "Wake the wish", "resting-receiver": "See the wish", opens: "See the wish", resting: "Keep the wish", reveal: "See your photos", "receiver-notice": "Keep it showing", "hidden-claim": "This is a mistake" };
 
 /** The templates that carry a picture, made from the site's own imagery (web: public/email/hero-<key>.png, 1200 x 440 shown at 600 x 220). */
 const HERO_KEYS: readonly TemplateKey[] = ["sealed", "opens", "opened", "resting", "reveal", "concierge-delivered", "invite", "login-invite", "receipt", "refund"];
@@ -190,6 +211,13 @@ function preheader(t: TemplateKey, d: (k: string) => string | null): string {
     case "hidden-claim": return `The wish for ${v("for", "them")} was hidden from Now showing.`;
     case "relisted": return `The wish for ${v("for", "them")} is on Now showing again.`;
     case "receiver-refused": return `The wish for ${v("for", "them")} is no longer shown.`;
+    case "date-reminder": return `${v("for", "Someone")}'s day is in ${v("days", "a few days")}.`;
+    case "anniversary": return `The wish for ${v("for", "them")} has an anniversary. It can wake.`;
+    case "pass-ends-soon": return `Your Pass ends on ${v("date", "soon")}.`;
+    case "pass-ended": return `Your Pass ended on ${v("date", "recently")}.`;
+    case "plan-renewal": return `Your plan runs out on ${v("date", "soon")}.`;
+    case "plan-ended": return `Your plan ended on ${v("date", "recently")}.`;
+    case "resting-receiver": return `The wish for you rests on ${v("date", "soon")}.`;
     case "refund": return `Your refund${d("amount") ? ` of ${siteMoney(d("amount") as string)}` : ""} is on its way back.`;
   }
 }
@@ -212,6 +240,11 @@ function facts(t: TemplateKey, d: (k: string) => string | null, body: string): [
       case "reveal": return [["From", d("business")]];
       case "receipt": return [["Paid for", d("items")], ["Reference", d("reference")], ["Date", d("when")], ["Paid with", d("method")]];
       case "refund": return [["Reference", d("reference")], ["Date", d("when")]];
+      case "date-reminder": return [["For", d("for")], ["Day", d("date")]];
+      case "anniversary": return [["For", d("for")]];
+      case "pass-ends-soon": case "pass-ended": return [["Pass ends", d("date")]];
+      case "plan-renewal": case "plan-ended": return [["Business", d("business")], ["Runs to", d("date")]];
+      case "resting-receiver": return [["From", d("from")], ["Rests on", d("date")]];
       case "receiver-notice": return [["From", d("from")]];
       case "receiver-refused": return [["For", d("for")]];
       case "hidden-claim": return [["For", d("for")]];
@@ -246,6 +279,8 @@ export function renderEmailHtml(input: EmailLayoutInput): string {
   // MAIL1B: a code or invite email keeps this branded look, in a quieter form (see code-email.ts): no hero picture, no row of site links,
   // a preheader that states the code. Everything else (lockup swap, tagline, mark) is as before.
   const lean = isCodeKey(input.template);
+  // G5: a receipt is a record of a payment: no promo hero picture and no row of site links (the lockup, headline, details and footer stay).
+  const quiet = lean || input.template === "receipt";
   const spec = TEMPLATES[input.template];
   const str = (v: unknown): string | null => (typeof v === "string" || typeof v === "number" ? String(v).trim() || null : null);
   const d = (k: string) => str(input.data[k]);
@@ -259,7 +294,7 @@ export function renderEmailHtml(input: EmailLayoutInput): string {
   const title = spec ? TITLES[input.template] : input.subject;
   const heroLine = spec ? (HERO_LINES[input.template] ?? "") : "";
   const label = BUTTONS[input.template] ?? "Open it";
-  const hero = spec && !lean && HERO_KEYS.includes(input.template)
+  const hero = spec && !quiet && HERO_KEYS.includes(input.template)
     ? `<tr><td class="fw-card" bgcolor="${C.card}" style="background-color:${C.card};border-left:1px solid ${C.line};border-right:1px solid ${C.line};padding:0;line-height:0;font-size:0;"><img src="${escapeHtml(`${site}/email/hero-${input.template}.png`)}" width="${HERO.width}" height="${HERO.height}" alt="A portrait from a Firstwish wish" style="display:block;border:0;width:100%;max-width:${HERO.width}px;height:auto;"></td></tr>`
     : "";
   const dark = `@media (prefers-color-scheme: dark){body,.fw-page{background-color:${DARK.page} !important}.fw-card{background-color:${DARK.card} !important;border-color:${DARK.line} !important}.fw-h,.fw-p{color:${DARK.ink} !important}.fw-muted{color:${DARK.muted} !important}.fw-code,.fw-det{background-color:${DARK.code} !important;border-color:${DARK.line} !important;color:${DARK.ink} !important}.fw-a{color:${DARK.link} !important}.fw-lt{display:none !important}.fw-dk{display:block !important;max-height:none !important;overflow:visible !important}}@media only screen and (max-width:420px){.fw-h{font-size:34px !important;line-height:34px !important}.fw-pad{padding-left:18px !important;padding-right:18px !important}}`;
@@ -282,7 +317,7 @@ ${heroLine ? `<p class="fw-muted" style="margin:0 0 24px 0;font-family:${SANS};f
 </td></tr>
 <tr><td align="center" class="fw-muted" style="padding:26px 8px 0 8px;font-family:${SANS};font-size:12.5px;line-height:20px;color:${C.muted};">
 <a href="${escapeHtml(site)}" style="text-decoration:none;"><img src="${escapeHtml(site + "/email/mark.png")}" width="32" height="32" alt="firstwish" style="display:inline-block;border:0;width:32px;height:32px;"></a><br>
-${lean ? `<span style="display:block;height:10px;line-height:10px;font-size:1px;">&nbsp;</span>` : `<span style="display:block;padding:10px 0 12px 0;font-size:13px;line-height:22px;">${nav}</span>`}
+${quiet ? `<span style="display:block;height:10px;line-height:10px;font-size:1px;">&nbsp;</span>` : `<span style="display:block;padding:10px 0 12px 0;font-size:13px;line-height:22px;">${nav}</span>`}
 ${escapeHtml(why)}
 </td></tr>
 </table>

@@ -3,7 +3,8 @@ import { maskEmail } from "../../common/normalise/mask-email";
  * The messages Firstwish sends (B11; B18 adds the reveal message; INT-4 adds the staff invite, B17 the business login invite, WW5 the bank-changed message). Every one goes by email (R11). The wording lives in the MessageTemplate table
  * (seeded from the web app, edited by staff); this file holds what the wording may name and what the code needs from it.
  */
-export type TemplateKey = "sealed" | "opens" | "opened" | "resting" | "code" | "invite" | "login-invite" | "logins-over" | "bank-changed" | "support" | "concierge-delivered" | "reveal" | "receipt" | "refund" | "receiver-notice" | "receiver-refused" | "hidden-claim" | "relisted";
+export type G5Key = "date-reminder" | "anniversary" | "pass-ends-soon" | "pass-ended" | "plan-renewal" | "plan-ended" | "resting-receiver";
+export type TemplateKey = G5Key | "sealed" | "opens" | "opened" | "resting" | "code" | "invite" | "login-invite" | "logins-over" | "bank-changed" | "support" | "concierge-delivered" | "reveal" | "receipt" | "refund" | "receiver-notice" | "receiver-refused" | "hidden-claim" | "relisted";
 
 export interface TemplateSpec {
   key: TemplateKey;
@@ -18,7 +19,7 @@ export interface TemplateSpec {
   /** The placeholders the message needs: wording that drops one is refused (422). */
   needs: readonly string[];
   /** The delivery log's purpose for this message (II5: sealed and opens have their own). */
-  purpose: "auth-code" | "wish-delivery" | "opened" | "term-notice" | "sealed" | "opens" | "invite" | "support" | "receipt";
+  purpose: "auth-code" | "wish-delivery" | "opened" | "term-notice" | "sealed" | "opens" | "invite" | "support" | "receipt" | "date-reminder" | "anniversary" | "pass" | "plan";
   /** The in-app notice kind written for it (E-77), when it has one. */
   noticeKind: "opened" | "term-ends-soon" | null;
   /** A person may turn it off. The sign-in code never can. */
@@ -40,7 +41,7 @@ export const TEMPLATES: Readonly<Record<TemplateKey, TemplateSpec>> = {
   },
   resting: {
     key: "resting", label: "Your wish is resting soon", when: "3 days before the term ends, at 09:00 in the sender's time zone (the wish's until the sender sets one).", audience: "The sender",
-    allowed: ["name", "for", "date", "link"], needs: ["name", "for", "date", "link"], purpose: "term-notice", noticeKind: "term-ends-soon", mutable: true,
+    allowed: ["name", "for", "date", "link", "video"], needs: ["name", "for", "date", "link"], purpose: "term-notice", noticeKind: "term-ends-soon", mutable: true,
   },
   code: {
     key: "code", label: "Your sign-in code", when: "When someone asks for a sign-in code.", audience: "The person signing in",
@@ -93,6 +94,34 @@ export const TEMPLATES: Readonly<Record<TemplateKey, TemplateSpec>> = {
   relisted: {
     key: "relisted", label: "Your wish is back on Now showing", when: "When staff decide a take-down ask was wrong and put the wish back (G1).", audience: "The sender",
     allowed: ["name", "for"], needs: ["for"], purpose: "support", noticeKind: null, mutable: false,
+  },
+  "date-reminder": {
+    key: "date-reminder", label: "A day is coming", when: "7 days and 1 day before each date in People and dates, for an account that holds a Pass (G5).", audience: "The Pass holder",
+    allowed: ["name", "for", "date", "days", "link", "lead"], needs: ["name", "for", "days", "link", "lead"], purpose: "date-reminder", noticeKind: null, mutable: true,
+  },
+  anniversary: {
+    key: "anniversary", label: "A resting wish has an anniversary", when: "On the yearly day a wish first opened, while it rests (G5).", audience: "The sender",
+    allowed: ["name", "for", "years", "link"], needs: ["for", "years", "link"], purpose: "anniversary", noticeKind: null, mutable: true,
+  },
+  "pass-ends-soon": {
+    key: "pass-ends-soon", label: "Your Pass ends soon", when: "7 days before the last Pass of an account ends, once (G5).", audience: "The Pass holder",
+    allowed: ["name", "date"], needs: ["date"], purpose: "pass", noticeKind: null, mutable: false,
+  },
+  "pass-ended": {
+    key: "pass-ended", label: "Your Pass has ended", when: "Once, after the last Pass of an account ended (G5).", audience: "The Pass holder",
+    allowed: ["name", "date"], needs: ["date"], purpose: "pass", noticeKind: null, mutable: false,
+  },
+  "plan-renewal": {
+    key: "plan-renewal", label: "Your plan renews soon", when: "7 days before a business's monthly plan runs out, once for each month (G5).", audience: "The business owner",
+    allowed: ["name", "business", "plan", "date"], needs: ["date"], purpose: "plan", noticeKind: null, mutable: false,
+  },
+  "plan-ended": {
+    key: "plan-ended", label: "Your plan has ended", when: "Once, after a business's monthly plan ran out without a new payment (G5).", audience: "The business owner",
+    allowed: ["name", "business", "plan", "date"], needs: ["date"], purpose: "plan", noticeKind: null, mutable: false,
+  },
+  "resting-receiver": {
+    key: "resting-receiver", label: "A wish for you rests soon", when: "3 days before a wish rests, to the receiver when the sender gave their email with a publish ask (G5).", audience: "The receiver of the wish",
+    allowed: ["name", "from", "date", "link"], needs: ["date", "link"], purpose: "term-notice", noticeKind: null, mutable: false,
   },
   refund: {
     key: "refund", label: "Your refund", when: "When the provider confirms a refund (HW1).", audience: "The account that was refunded, or the link holder who paid",

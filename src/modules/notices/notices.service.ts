@@ -15,9 +15,10 @@ import { isTimeZone } from "../../common/time/time";
 import { ProviderError } from "../../common/ports/adapters/http";
 import { JobContext, JobResult, JobsService } from "../jobs/jobs.service";
 import {
-  CODE_WORDING_FALLBACK, INVITE_WORDING_FALLBACK, SUPPORT_WORDING_FALLBACK, DELIVERY_TRIES, fill, fillSubject, scrubReason, isTemplateKey, MissingValueError, missingValues, NOTICE_HOUR_LOCAL, RETRY_WAIT_MS, scrubEmails, TEMPLATES, TemplateKey, type TemplateSpec,
+  CODE_WORDING_FALLBACK, INVITE_WORDING_FALLBACK, SUPPORT_WORDING_FALLBACK, DELIVERY_TRIES, fill, fillSubject, placeholdersOf, scrubReason, isTemplateKey, MissingValueError, missingValues, NOTICE_HOUR_LOCAL, RETRY_WAIT_MS, scrubEmails, TEMPLATES, TemplateKey, type TemplateSpec,
 } from "./catalog";
 import { EmailSuppression } from "./suppression";
+import { LIFECYCLE_WORDING } from "./lifecycle-wording";
 import { atLocalHour, dayText } from "./zoned";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -46,7 +47,11 @@ export interface SendNotice {
   wishId?: string;
   /** B20: Reply-To for the email (a support reply's token address). */
   replyTo?: string;
+  /** G5: the in-app notice written beside the email when the template has no fixed kind (a date reminder names its date row). */
+  notice?: { kind: NoticeKindDb; dateRowId?: string };
 }
+
+export type NoticeKindDb = "anniversary" | "date_reminder_7d" | "date_reminder_1d" | "pass_ends_soon" | "pass_ended" | "plan_renewal" | "plan_ended";
 
 export type SendOutcome =
   | { status: "queued"; deliveryId: string }
@@ -143,7 +148,14 @@ export class NoticesService implements OnModuleInit {
       const first = await tx.messageDelivery.findFirstOrThrow({ where: { idempotencyKey: key }, select: { id: true } });
       return { status: "existing", deliveryId: first.id };
     }
-    if (accountId && spec.noticeKind) {
+    if (accountId && input.notice) {
+      await tx.notice.create({
+        data: {
+          id: this.ids.id(), kind: input.notice.kind, accountId, wishId: input.wishId ?? null, dateRowId: input.notice.dateRowId ?? null, dueAt: now,
+          status: problem ? "cancelled" : "scheduled", deliveryId: id, key: spec.key,
+        },
+      });
+    } else if (accountId && spec.noticeKind) {
       await tx.notice.create({
         data: {
           id: this.ids.id(), kind: spec.noticeKind === "opened" ? "opened" : "term_ends_soon", accountId, wishId: input.wishId ?? null, dueAt: now,
@@ -165,7 +177,9 @@ export class NoticesService implements OnModuleInit {
     if (row) return { id: row.id, subject: row.subject ?? "", body: row.body, version: row.version };
     if (key === "code") return { id: "", ...CODE_WORDING_FALLBACK, version: 0 };
     if (key === "support") return { id: "", ...SUPPORT_WORDING_FALLBACK, version: 0 };
-    return key === "invite" ? { id: "", ...INVITE_WORDING_FALLBACK, version: 0 } : null;
+    if (key === "invite") return { id: "", ...INVITE_WORDING_FALLBACK, version: 0 };
+    const g5 = LIFECYCLE_WORDING[key];
+    return g5 ? { id: "", ...g5, version: 0 } : null;
   }
 
   /** Why this message cannot be written with these values (a missing wording or a placeholder with no value), or null. */
@@ -258,6 +272,8 @@ export class NoticesService implements OnModuleInit {
     try {
       subject = fillSubject(t.subject, vars.data);
       text = fill(t.body, vars.data);
+      // G5: the resting message always carries the video offer, whatever wording is in force (staff may place {video} themselves).
+      if (key === "resting" && typeof vars.data.video === "string" && !placeholdersOf(t.body).includes("video")) text = `${text.replace(/\s+Firstwish\s*$/, "")}\n\n${vars.data.video}\n\nFirstwish`;
       // MAIL1: a code email's subject and words are written in code (code-email.ts): they name the address and what the code opens.
       if (isCodeKey(key)) ({ subject, text } = codeMessage(key, to, vars.data, this.env.PUBLIC_SITE_URL ?? "https://firstwish.moxnafrica.com", whyLine(key)));
     } catch (e) {
@@ -320,8 +336,25 @@ export class NoticesService implements OnModuleInit {
       const data: Record<string, string> = { name: acct?.name?.trim() || "there", date: dayText(w.endsAt, zone) };
       if (w.name?.trim()) data.for = w.name.trim();
       if (link) data.link = `${this.env.PUBLIC_SITE_URL.replace(/\/+$/, "")}/w/${link.slug}`;
+      // G5: both people are offered the wish as a video file before it is erased. The owner's message links to the video in the app (made
+      // already: download it; else: make it). The receiver (when the sender gave their address with a publish ask) gets the wish link.
+      const site = this.env.PUBLIC_SITE_URL.replace(/\/+$/, "");
+      const made = await tx.renderJob.findFirst({ where: { wishId: w.id, status: "done", outputFileId: { not: null } }, select: { id: true } });
+      const appLink = `${site}/app/wishes/${w.id}`;
+      data.video = made
+        ? `The wish is ready as a video file. Download it before the wish is erased:\n${appLink}`
+        : `You can also make the wish into a video file and keep it, before the wish is erased:\n${appLink}`;
       const r = await this.send(tx, { template: "resting", toAccountId: w.accountId, data, key: `resting:${w.id}:${w.endsAt.toISOString()}`, wishId: w.id });
-      return { changed: { notice: r.status } };
+      const ask = await tx.publishRequest.findFirst({ where: { wishId: w.id, receiverEmail: { not: null }, receiverRefusedAt: null }, orderBy: { id: "desc" }, select: { receiverEmail: true } });
+      let receiver: string = "none";
+      if (ask?.receiverEmail && link) {
+        const out = await this.send(tx, {
+          template: "resting-receiver", toEmail: ask.receiverEmail, wishId: w.id, key: `resting-receiver:${w.id}:${w.endsAt.toISOString()}`,
+          data: { name: "there", from: acct?.name?.trim() || "Someone", date: data.date, link: data.link },
+        });
+        receiver = out.status;
+      }
+      return { changed: { notice: r.status, receiver } };
     });
     return sent;
   }

@@ -178,7 +178,11 @@ export class SettlementService {
     });
     const paid = await tx.payment.findUniqueOrThrow({ where: { id: p.id } });
     await this.record(tx, paid, lines);
-    if (erased || superseded) return { outcome: "recorded_unfulfilled", flagged };
+    // G5: money was taken, so the payer is told even when nothing was granted (the refund follows with its own message); an erased account gets nothing.
+    if (erased || superseded) {
+      if (!erased) await this.receipt(tx, paid, lines, vatKobo);
+      return { outcome: "recorded_unfulfilled", flagged };
+    }
     for (const line of lines) {
       const handler = this.registry.get(line.sku);
       if (!handler) throw new Error(`fulfilment: no handler registered for ${line.sku}`);

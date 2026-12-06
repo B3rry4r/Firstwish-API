@@ -1,5 +1,6 @@
 import { Module } from "@nestjs/common";
 import { RoleAccessModule } from "../role-access/role-access.module";
+import { LifecycleMailsService } from "./lifecycle-mails.service";
 import { NoticesAdminService } from "./notices-admin.service";
 import { NoticesController } from "./notices.controller";
 import { NoticesMeService } from "./notices-me.service";
@@ -13,7 +14,7 @@ import { EmailSuppression } from "./suppression";
 @Module({
   imports: [RoleAccessModule],
   controllers: [NoticesController],
-  providers: [NoticesService, NoticesAdminService, NoticesMeService, EmailSuppression],
-  exports: [NoticesService, EmailSuppression],
+  providers: [NoticesService, LifecycleMailsService, NoticesAdminService, NoticesMeService, EmailSuppression],
+  exports: [NoticesService, LifecycleMailsService, EmailSuppression],
 })
 export class NoticesModule {}

@@ -11,6 +11,7 @@ const rows = (JSON.parse(readFileSync(join(ROOT, "prisma/seed-data/MessageTempla
 const SAMPLE: Record<string, string> = {
   name: "Ada", for: "Tunde", date: "14 March 2031", link: "https://firstwish.example/w/abc", code: "482915", business: "Studio", allowed: "3", used: "5",
   last4: "4821", bank: "Bank", count: "4", subject: "Hello", text: "Thanks.", amount: "NGN 100", items: "A wish", reference: "R1",
+  days: "7 days", lead: "Start the wish here:", years: "2 years", plan: "starter", video: "A video file is ready.",
   from: "Ada", wish_link: "https://firstwish.example/w/abc", take_down_link: "https://firstwish.example/receiver/t?choice=take-down",
 };
 const dataFor = (k: keyof typeof TEMPLATES) => Object.fromEntries(TEMPLATES[k].allowed.map((n) => [n, SAMPLE[n]]));
@@ -23,7 +24,7 @@ describe("ME1 email html", () => {
       const html = renderEmailHtml({ template: r.key, subject: fillSubject(r.subject, data), text: fill(r.body, data), data, siteUrl: "https://site.example" });
       expect(html).toMatch(/^<!doctype html>/);
       expect(html).toContain("max-width:600px");
-      const lean = r.key === "code" || r.key === "invite"; // MAIL1B: the quieter form, checked in code-email.spec.ts
+      const lean = r.key === "code" || r.key === "invite" || r.key === "receipt"; // MAIL1B: the quieter form, checked in code-email.spec.ts; G5: a receipt is quiet too (no hero, no link row)
       expect(html).toMatch(/<img class="fw-lt" src="https:\/\/[^"]+\/email\/lockup\.png" width="168" height="45" alt="firstwish"/);
       expect(html).toMatch(/<img class="fw-dk" src="https:\/\/[^"]+\/email\/lockup-dark\.png"/);
       expect(html).toContain("prefers-color-scheme: dark");

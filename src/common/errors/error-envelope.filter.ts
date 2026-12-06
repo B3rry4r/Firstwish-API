@@ -1,10 +1,11 @@
 import { ArgumentsHost, Catch, ExceptionFilter, HttpException, HttpStatus, Logger } from "@nestjs/common";
 import type { Request, Response } from "express";
 import { AppError, ErrorFields } from "./app-error";
+import { RateLimited } from "./rate-limited";
 import { requestIdOf } from "../http/request-id";
 
 export interface ErrorEnvelope {
-  error: { code: string; message: string; fields?: ErrorFields; requestId: string };
+  error: { code: string; message: string; fields?: ErrorFields; requestId: string; retryAfterSeconds?: number };
 }
 
 const CODES: Record<number, string> = {
@@ -63,7 +64,10 @@ export class ErrorEnvelopeFilter implements ExceptionFilter {
   toEnvelope(exception: unknown, req: Request, requestId: string): { status: number; body: ErrorEnvelope } {
     if (exception instanceof AppError) {
       const status = exception.getStatus();
-      return { status, body: envelope(exception.code, exception.message, requestId, exception.fields) };
+      const body = envelope(exception.code, exception.message, requestId, exception.fields);
+      // the true wait, in seconds, next to the Retry-After header
+      if (exception instanceof RateLimited) body.error.retryAfterSeconds = exception.retryAfter;
+      return { status, body };
     }
     if (exception instanceof HttpException) {
       const status = exception.getStatus();

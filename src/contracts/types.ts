@@ -29,7 +29,7 @@ export interface ListQuery {
 }
 /** Every error. */
 export interface ErrorEnvelope {
-  error: { code: string; message: string; fields?: Record<string, string>; requestId: string };
+  error: { code: string; message: string; fields?: Record<string, string>; requestId: string; /** 429 only: the true wait in seconds (same as Retry-After). */ retryAfterSeconds?: number };
 }
 /** A response with no body fields. */
 export type Empty = Record<string, never>;

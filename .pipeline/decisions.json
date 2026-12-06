@@ -4536,6 +4536,17 @@
       "confidence": "high",
       "decidedAt": "2026-12-06T12:00:00Z",
       "source": "build/prompts/G1-RECEIVER.md"
+    },
+    {
+      "id": "DEC-338",
+      "topic": "auth-codes: sign-in codes per IP per hour raised to 120, plus a burst guard of 20 per 5 minutes per IP; the true wait is returned",
+      "decision": "SIGNIN1: DEC-28's 20 codes per IP per hour is replaced by 120 per IP per hour, and a burst guard of 20 per IP in 5 minutes is added, so one IP still cannot spray (many phones in Nigeria share one carrier IP, and real people were locked out). Per email address stays 10 per hour (DEC-27). When a limit stops a code the API answers 429 with Retry-After and error.retryAfterSeconds set to the true wait (the longest of the limits that stopped it); the web shows it in plain words with a live countdown. Staff sign-in limits are unchanged. Additive: ErrorEnvelope.error gains optional retryAfterSeconds.",
+      "closes": [],
+      "approvedBy": "lead default, owner may override",
+      "confidence": "medium",
+      "status": "PROVISIONAL",
+      "decidedAt": "2026-12-06T13:00:00Z",
+      "source": "SIGNIN1"
     }
   ]
 }

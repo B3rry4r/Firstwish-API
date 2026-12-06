@@ -1,3 +1,4 @@
+import { CODES_PER_EMAIL_PER_HOUR, CODES_PER_IP_PER_HOUR } from "../limits";
 import { ProviderError } from "../../../common/ports/adapters/http";
 import { codeFor, refreshCookieOf, signIn, SignInApp, signInApp, subOf, uniqueEmail, uniqueIp } from "../../sessions/tests/sign-in.kit";
 
@@ -128,13 +129,51 @@ describe("auth codes E-19, E-20 (contract)", () => {
       expect((await ask(base, uniqueIp())).status).toBe(429);
     });
 
-    it("20 codes per IP per hour, then 429", async () => {
+    it("burst guard: 20 codes per IP in 5 minutes, the 21st is 429 with the true wait in Retry-After and retryAfterSeconds", async () => {
       const ip = uniqueIp();
       for (let i = 0; i < 20; i++) expect((await ask(uniqueEmail("ip"), ip)).status).toBe(200);
+      t.clock.advance(30_000);
       const res = await ask(uniqueEmail("ip"), ip);
       expect(res.status).toBe(429);
       expect(res.body.error.code).toBe("too_many_requests");
-      expect(Number(res.headers["retry-after"])).toBe(3600);
+      expect(Number(res.headers["retry-after"])).toBe(270);
+      expect(res.body.error.retryAfterSeconds).toBe(270);
+      expect(res.body.error.message).toBe("Too many codes asked for. Try again in 5 minutes.");
+      t.clock.advance(271_000);
+      expect((await ask(uniqueEmail("ip"), ip)).status).toBe(200);
+    });
+
+    it("120 codes per IP per hour: the 121st is 429 and the wait is the real wait (not one minute); another IP is free", async () => {
+      expect(CODES_PER_IP_PER_HOUR).toBe(120);
+      const ip = uniqueIp();
+      let first = 0;
+      for (let burst = 0; burst < 6; burst++) {
+        if (burst === 0) first = t.clock.now().getTime();
+        for (let i = 0; i < 20; i++) expect((await ask(uniqueEmail("iph"), ip)).status).toBe(200);
+        t.clock.advance(301_000);
+      }
+      const waited = Math.ceil((first + 3600_000 - t.clock.now().getTime()) / 1000);
+      const res = await ask(uniqueEmail("iph"), ip);
+      expect(res.status).toBe(429);
+      expect(waited).toBeGreaterThan(600);
+      expect(Number(res.headers["retry-after"])).toBe(waited);
+      expect(res.body.error.retryAfterSeconds).toBe(waited);
+      expect(res.body.error.message).toBe(`Too many codes asked for. Try again in ${Math.ceil(waited / 60)} minutes.`);
+      expect((await ask(uniqueEmail("iph"), uniqueIp())).status).toBe(200);
+      t.clock.advance(waited * 1000);
+      expect((await ask(uniqueEmail("iph"), ip)).status).toBe(200);
+    });
+
+    it("the per-email limit answers with retryAfterSeconds too (10 per hour stays)", async () => {
+      expect(CODES_PER_EMAIL_PER_HOUR).toBe(10);
+      const email = uniqueEmail("rs");
+      for (let i = 0; i < 10; i++) {
+        expect((await ask(email, uniqueIp())).status).toBe(200);
+        t.clock.advance(61_000);
+      }
+      const res = await ask(email, uniqueIp());
+      expect(res.status).toBe(429);
+      expect(res.body.error.retryAfterSeconds).toBe(Number(res.headers["retry-after"]));
     });
   });
 

@@ -34,6 +34,8 @@ export interface AskLimits {
   perEmail: Window;
   /** Codes per address in a window. */
   perAddress: Window;
+  /** Codes per address in a short window, so one address cannot spray (optional). */
+  perAddressBurst?: Window;
 }
 
 export interface CodeAsk {
@@ -81,7 +83,21 @@ export class SignInCodes {
       }
     }
     await this.within(tx, { canonical, purpose: ask.purpose }, limits.perEmail, now);
-    if (ask.address) await this.within(tx, { ip: ask.address, purpose: ask.purpose }, limits.perAddress, now);
+    if (ask.address) {
+      const where = { ip: ask.address, purpose: ask.purpose };
+      // the longest wait of the two limits is the true wait
+      const waits: number[] = [];
+      for (const w of [limits.perAddress, limits.perAddressBurst]) {
+        if (!w) continue;
+        try {
+          await this.within(tx, where, w, now);
+        } catch (e) {
+          if (!(e instanceof RateLimited)) throw e;
+          waits.push(e.retryAfter);
+        }
+      }
+      if (waits.length) throw new RateLimited(Math.max(...waits));
+    }
 
     await tx.authCode.updateMany({
       where: { destination: ask.destination, purpose: ask.purpose, consumedAt: null, expiresAt: { gt: now } },

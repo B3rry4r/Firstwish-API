@@ -2531,6 +2531,7 @@ enum ReportDecision {
   take_down
   keep
   ban
+  reject_appeal
 }
 
 enum RevealLinkSet {
@@ -2616,6 +2617,7 @@ enum StyleSubmissionStatus {
   review
   returned
   live
+  refused
 }
 
 enum StyleSubmissionLevel {
@@ -2626,6 +2628,7 @@ enum StyleSubmissionLevel {
 enum StyleSubmissionDecision {
   approve
   return
+  refuse
 }
 
 enum SupportMessageFrom {

@@ -201,10 +201,11 @@ export class ReportsService {
    * answers gone. Ban also ends the account's sessions and removes its listings for good. Three upheld reports against one
    * account remove its right to publish.
    */
-  async decide(id: string, body: { decision: "take_down" | "keep" | "ban"; reason?: string }, actor: AuditActor): Promise<Report> {
+  async decide(id: string, body: { decision: "take_down" | "keep" | "ban" | "reject_appeal"; reason?: string }, actor: AuditActor): Promise<Report> {
     const reason = requireReason(body.reason);
     if (!UUID.test(id)) throw AppError.notFound("No such report.");
     let tellRelist: string | null = null;
+    let tellRejected: string | null = null;
     await this.db.$transaction(async (tx) => {
       const locked = await tx.$queryRaw<{ id: string }[]>`SELECT id::text AS id FROM report WHERE id = ${id}::uuid FOR UPDATE`;
       if (!locked.length) throw AppError.notFound("No such report.");
@@ -213,7 +214,8 @@ export class ReportsService {
       const now = this.clock.now();
       let erased = false;
       if (r.accountId) erased = !!(await lockAccount(tx, r.accountId, { allowErased: true })).erasedAt;
-      if (body.decision !== "keep") {
+      if (body.decision === "reject_appeal" && !(r.note ?? "").startsWith("Appeal:")) throw AppError.conflict("not_allowed", "Only an appeal against a hide can be rejected this way.");
+      if (body.decision !== "keep" && body.decision !== "reject_appeal") {
         if (body.decision === "take_down" && !r.wishId) throw AppError.conflict("not_allowed", "This report names no wish to take down.");
         if (body.decision === "ban" && !r.accountId) throw AppError.conflict("not_allowed", "This report names no account to ban.");
         if (r.wishId) {
@@ -235,7 +237,7 @@ export class ReportsService {
         }
       }
       await tx.report.update({
-        where: { id }, data: { status: body.decision === "keep" ? "dismissed" : "upheld", decision: body.decision, decidedBy: actor.id, decidedAt: now },
+        where: { id }, data: { status: body.decision === "keep" || body.decision === "reject_appeal" ? "dismissed" : "upheld", decision: body.decision, decidedBy: actor.id, decidedAt: now },
       });
       // IF4a: a dismissed report on a removed wish whose day has passed: the wish is erased now
       if (body.decision === "keep" && r.wishId) await this.lifecycle.eraseRemovedIfDue(tx, r.wishId, "report.dismissed");
@@ -250,13 +252,23 @@ export class ReportsService {
           tellRelist = sent.deliveryId;
         }
       }
+      // SMALL1 (G1-L1): rejecting an appeal keeps the listing hidden and the wish where it is; the sender is told in neutral words
+      if (body.decision === "reject_appeal" && r.wishId && r.accountId && !erased) {
+        const info = await tx.wish.findUniqueOrThrow({ where: { id: r.wishId }, select: { name: true } });
+        const sent = await this.notices.send(tx, {
+          template: "support", toAccountId: r.accountId, wishId: r.wishId, key: `appeal-rejected:${r.id}`,
+          data: { subject: "Your appeal", text: `We looked again at the wish for ${(info.name ?? "").trim() || "them"} and it stays off Now showing. The wish itself is not changed.` },
+        });
+        tellRejected = sent.deliveryId;
+      }
       await tx.$executeRaw`INSERT INTO moderation_decision (subject, "subjectId", reason, "decidedAt") VALUES ('report', ${id}::uuid, ${reason}, ${now})`;
       await this.audit.write(tx, {
         actor, section: "/admin/moderation", action: `report.${body.decision}`, target: { type: "Report", id }, reason, changedFields: ["status", "decision", "decidedBy", "decidedAt"],
       });
-      if (body.decision !== "keep" && r.accountId && !erased) await this.removeRightToPublish(tx, r.accountId, now, actor);
+      if (body.decision !== "keep" && body.decision !== "reject_appeal" && r.accountId && !erased) await this.removeRightToPublish(tx, r.accountId, now, actor);
     });
     await this.notices.deliverNow(tellRelist);
+    await this.notices.deliverNow(tellRejected);
     return (await this.wire([id], "report"))[0] as unknown as Report;
   }
 

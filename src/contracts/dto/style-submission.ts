@@ -19,8 +19,8 @@ export class GetAdminStylesReviewQueryDto implements GetAdminStylesReviewQuery {
 
 /** E-201 POST /v1/admin/styles/review/:id/decide (body). */
 export class PostAdminStylesReviewByIdDecideBodyDto implements PostAdminStylesReviewByIdDecideBody {
-  @IsIn(["approve", "return"])
-  decision!: "approve" | "return";
+  @IsIn(["approve", "return", "refuse"])
+  decision!: "approve" | "return" | "refuse";
   @IsOptional()
   @IsIn(["standard", "premium"])
   level?: "standard" | "premium";

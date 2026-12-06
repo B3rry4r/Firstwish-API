@@ -208,7 +208,7 @@ export class SubmissionsService implements OnModuleInit {
     const reason = requireReason(body.reason);
     if (!UUID.test(id)) throw AppError.notFound("No submission has this id.");
     const note = typeof body.note === "string" && body.note.trim() ? body.note.trim().slice(0, 1000) : null;
-    if (body.decision === "return" && !note && reason.length < 4) throw AppError.validation({ reason: "Say what to fix." });
+    if ((body.decision === "return" || body.decision === "refuse") && !note && reason.length < 4) throw AppError.validation({ reason: "Say what to fix." });
     const out = await this.db.$transaction(async (tx) => {
       // SA1: one lock order everywhere: the studio style first, then the submission (a creator's withdraw takes them the same way).
       const known = await tx.styleSubmission.findUnique({ where: { id }, select: { styleId: true } });
@@ -234,9 +234,9 @@ export class SubmissionsService implements OnModuleInit {
       const updated = await tx.styleSubmission.update({
         where: { id },
         data: {
-          status: body.decision === "approve" ? "live" : "returned", decision: body.decision, level, reviewedBy: actor.id,
+          status: body.decision === "approve" ? "live" : body.decision === "refuse" ? "refused" : "returned", decision: body.decision, level, reviewedBy: actor.id,
           ...(body.decision === "approve" ? { approvedAt: now } : {}),
-          note: body.decision === "return" ? (note ?? reason) : note,
+          note: body.decision === "approve" ? note : (note ?? reason),
         },
       });
       if (studio) {
@@ -244,13 +244,13 @@ export class SubmissionsService implements OnModuleInit {
         await tx.studioStyle.update({
           where: { id: studio.id },
           data: {
-            status: body.decision === "approve" ? "live" : "returned", liveAt: body.decision === "approve" ? now : null,
+            status: body.decision === "approve" ? "live" : body.decision === "refuse" ? "refused" : "returned", liveAt: body.decision === "approve" ? now : null,
             document: json({ ...sdoc, version: metaOf(sdoc).version + 1, at: toWireInstant(now) }),
           },
         });
       }
       await this.audit.write(tx, {
-        actor, section: "/admin/styles", action: body.decision === "approve" ? "style-review.approve" : "style-review.return",
+        actor, section: "/admin/styles", action: `style-review.${body.decision}`,
         target: { type: "StyleSubmission", id }, reason, changedFields: body.decision === "approve" ? ["status", "level"] : ["status", "note"],
       });
       return updated;

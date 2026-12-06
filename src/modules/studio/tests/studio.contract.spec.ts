@@ -509,6 +509,19 @@ describe("case 5: staff review", () => {
     expect(await db.style.count({ where: { id: d.id, on: true } })).toBe(0);
   });
 
+  it("SMALL1: a reviewer refuses a style outright with a reason; the creator reads it on the style and cannot send it again", async () => {
+    const { cr, d, sid } = await waiting();
+    expect((await decide("reviewer", sid, { decision: "refuse" })).status).toBe(422);
+    const r = await decide("reviewer", sid, { decision: "refuse", reason: "Copies another maker", note: "This looks like another maker's style." });
+    expect(r.status).toBe(200);
+    expect(r.body).toMatchObject({ status: "refused", decision: "refuse" });
+    const mine = await get(cr, `/studio/styles/${d.id}`);
+    expect(mine.body.status).toBe("refused");
+    expect(mine.body.review).toMatchObject({ status: "refused", note: "This looks like another maker's style." });
+    expect(await db.style.count({ where: { id: d.id, on: true } })).toBe(0);
+    expect((await post(cr, `/studio/styles/${d.id}/submissions`, { styleId: d.id })).status).toBe(409);
+  });
+
   it("two staff at once: one 200, one 409, one audit row", async () => {
     const { sid } = await waiting();
     const rs = await Promise.all([decide("reviewer", sid, { decision: "approve", reason: "Approve now" }), decide("ops", sid, { decision: "return", reason: "Return now" })]);

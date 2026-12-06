@@ -83,6 +83,8 @@ describe("price book (contract)", () => {
       expect(r.body.promotion.appliesTo).not.toContain("keep.month");
       expect(r.body.lifecycle).toMatchObject({ HOLD_DAYS: 365, RESTORE_DAYS: 30, TERM_DAYS: { moment: 7, premiere: 60 } });
       expect(r.body.entitlements).toMatchObject({ passWishes: 20, keepsakeExtrasCeilingKobo: 750000 });
+      // SMALL1 (W148): the fewest photos each kind asks for come from the server, by kind and by kind/occasion where it differs
+      expect(r.body.entitlements.photoLeast).toMatchObject({ love: 6, group: 3, teams: 1, "wedding/save-the-date": 1 });
       expect(r.headers.etag).toBeDefined();
       expect(r.headers["cache-control"]).toMatch(/public, max-age=60/);
     });

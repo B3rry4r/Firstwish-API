@@ -784,3 +784,4 @@ Owner (6 Dec): answered: OW7, OW8 (recorded). New from the owner's QA: (1) Studi
 - 6 Dec: V-G3 FIX: HIGH 'Get the card' returnPath /app/wishes/<id>/card refused 422 by return-path allow-list; ruling: web uses /app/wishes/<id>. Round 1 started. Rest TRUE (svg owner-only 404s, A6/10x15 sizes, print one page, table sheets). G9-TEAMS started.
 - 6 Dec: G3 round 1 3b132f1 (1 line returnPath) accepted on lead diff read. Merged g3: API b6973a6, web c7b1191.
 - 6 Dec: briefs G10-PLANNER, G11-PREMIERE, G12-AI ready; start as slots free.
+- 6 Dec: V-G6 FIX: HIGH a late renewal settle restores a removed card / stopped renewal; MED gate 'todo' name; MED bad bill id 500; LOWs (3-month by card possible, card code left in options, raw month words, late bill second charge). Ruling OW8a: bill only above the free 10%, whole blocks. G6 round 1 started.

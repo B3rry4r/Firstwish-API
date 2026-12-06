@@ -238,13 +238,68 @@ describe("G6 Pro billing", () => {
     expect((await t.http().get("/v1/business/plan").set(bearer(a.o.token))).body.billing.priceKept).toBeNull();
   });
 
+  it("9. a renewal that settles after the card was removed or renewal stopped never restores the card or the switch", async () => {
+    at("2027-03-01T09:00:00.000Z");
+    const a = await owner();
+    const b = await owner();
+    for (const x of [a, b]) await pay(x.token);
+    const end = (await biz(a.businessId)).renews as Date;
+    at(new Date(end.getTime() - 2 * DAY).toISOString());
+    t.payments.chargeAnswer = "throw";
+    for (const x of [a, b]) expect(await billing.renewOne(x.businessId)).toBe("pending");
+    await t.http().post("/v1/business/plan/billing").set(bearer(a.token)).send({ action: "remove-card" }).expect(200);
+    await t.http().post("/v1/business/plan/billing").set(bearer(b.token)).send({ action: "stop-renewal" }).expect(200);
+    for (const x of [a, b]) {
+      const p = await db.payment.findFirstOrThrow({ where: { businessId: x.businessId, idempotencyKey: { startsWith: "renew:" } } });
+      const r = await settle.settle({ reference: p.providerReference, status: "success", amountKobo: p.amountKobo, currency: "NGN", paidAt: t.clock.now(), channel: "card", authorization: CARD });
+      expect(r.outcome).toBe("fulfilled");
+      expect(JSON.stringify((await db.payment.findUniqueOrThrow({ where: { id: p.id } })).options)).not.toContain(CARD.code);
+    }
+    expect(await biz(a.businessId)).toMatchObject({ cardAuth: null, cardLast4: null, autoRenew: false });
+    expect(await biz(b.businessId)).toMatchObject({ autoRenew: false }); // stopped stays stopped
+  });
+
+  it("10. a plan payment with a new card turns renewal on; one by a card already kept changes nothing", async () => {
+    at("2027-03-01T09:00:00.000Z");
+    const o = await owner();
+    await pay(o.token);
+    await t.http().post("/v1/business/plan/billing").set(bearer(o.token)).send({ action: "stop-renewal" }).expect(200);
+    await pay(o.token); // the same card again
+    expect((await biz(o.businessId)).autoRenew).toBe(false);
+    await pay(o.token, {}, { ...CARD, code: "AUTH_standin_2", last4: "1111" });
+    expect(await biz(o.businessId)).toMatchObject({ cardAuth: "AUTH_standin_2", autoRenew: true });
+  });
+
+  it("11. a bill id that is not an id is 404, not 500; the three-month checkout offers bank transfer only", async () => {
+    at("2027-03-01T09:00:00.000Z");
+    const o = await owner();
+    await t.http().post("/v1/business/plan/bills/not-a-uuid/pay").set(bearer(o.token)).expect(404);
+    await start(o.token, { packs: 3, way: "transfer" }).then((r) => expect(r.status).toBe(201));
+    expect(t.payments.started.at(-1)?.channels).toEqual(["bank_transfer"]);
+    const o2 = await owner();
+    await start(o2.token, { packs: 1 }).then((r) => expect(r.status).toBe(201));
+    expect(t.payments.started.at(-1)?.channels).toBeUndefined();
+  });
+
+  it("12. a card code is not left on a plan payment the plan handler refuses early", async () => {
+    at("2027-03-01T09:00:00.000Z");
+    const o = await owner();
+    const s = await start(o.token, {});
+    const ref = s.body.payment.reference as string;
+    const p = await db.payment.findUniqueOrThrow({ where: { providerReference: ref } });
+    // the grant for this payment is claimed already, as a second settle of it would find
+    await db.purchaseGrant.create({ data: { id: ids.next(), paymentId: p.id, sku: "pro.starter", kind: "pro-plan", accountId: o.accountId, businessId: o.businessId, detail: {}, startsAt: t.clock.now(), createdAt: t.clock.now() } });
+    await settle.settle({ reference: ref, status: "success", amountKobo: p.amountKobo, currency: "NGN", paidAt: t.clock.now(), channel: "card", authorization: CARD });
+    expect(JSON.stringify((await db.payment.findUniqueOrThrow({ where: { id: p.id } })).options)).not.toContain(CARD.code);
+  });
+
   describe("Vault overage", () => {
     const GB = 1_000_000_000;
-    it("exactly 10% over is free; one byte more bills whole blocks of the whole extra", () => {
-      expect(overageBlocks(110 * GB, 100 * GB, 100 * GB)).toBe(0);
-      expect(overageBlocks(110 * GB + 1, 100 * GB, 100 * GB)).toBe(1);
-      expect(overageBlocks(200 * GB, 100 * GB, 100 * GB)).toBe(1);
-      expect(overageBlocks(200 * GB + 1, 100 * GB, 100 * GB)).toBe(2);
+    it("the first 10% over is free; only what is past it is billed, in whole blocks rounded up", () => {
+      expect(overageBlocks(110 * GB, 100 * GB, 100 * GB)).toBe(0); // exactly 10% over
+      expect(overageBlocks(110 * GB + 1, 100 * GB, 100 * GB)).toBe(1); // 10% and one byte
+      expect(overageBlocks(210 * GB, 100 * GB, 100 * GB)).toBe(1); // 10% and one whole block
+      expect(overageBlocks(210 * GB + 1, 100 * GB, 100 * GB)).toBe(2); // 10% and one block and one byte
       expect(overageBlocks(90 * GB, 100 * GB, 100 * GB)).toBe(0);
       expect(overageBlocks(500 * GB, 0, 100 * GB)).toBe(0); // no space held that month: nothing to bill
     });
@@ -268,7 +323,7 @@ describe("G6 Pro billing", () => {
       const r = await billing.billVaultMonths();
       expect(r.billed).toBeGreaterThanOrEqual(1);
       const bill = await db.vaultBill.findFirstOrThrow({ where: { businessId: o.businessId, month: "2027-02" } });
-      expect(bill.blocks).toBe(3); // 250 GB over, 100 GB blocks
+      expect(bill.blocks).toBe(Math.ceil((250 - gb / 10) / 100)); // 250 GB over, less the free 10%, in 100 GB blocks
       expect(Number.isInteger(Number(bill.amountKobo))).toBe(true);
       expect(bill.status).toBe("paid");
       const pays = await db.payment.findMany({ where: { businessId: o.businessId, idempotencyKey: { startsWith: "vault-bill:" } } });
@@ -281,7 +336,8 @@ describe("G6 Pro billing", () => {
       expect(t.payments.charged.filter((c) => c.amount.kobo === Number(bill.amountKobo))).toHaveLength(1);
       // the paid bill granted no space
       const read = await t.http().get("/v1/business/plan").set(bearer(o.token));
-      expect(read.body.billing.bills[0]).toMatchObject({ month: "2027-02", blocks: 3, status: "paid" });
+      expect(read.body.billing.bills[0].words).toContain("February 2027");
+      expect(read.body.billing.bills[0]).toMatchObject({ month: "2027-02", blocks: Math.ceil((250 - gb / 10) / 100), status: "paid" });
     });
 
     it("a failed card charge leaves a bill that is payable on the plan screen; a small overage is free", async () => {
@@ -295,7 +351,7 @@ describe("G6 Pro billing", () => {
       await billing.billVaultMonths();
       expect(await db.vaultBill.findFirstOrThrow({ where: { businessId: small.o.businessId } })).toMatchObject({ blocks: 0, status: "free" });
       const bill = await db.vaultBill.findFirstOrThrow({ where: { businessId: big.o.businessId } });
-      expect(bill).toMatchObject({ blocks: 2, status: "due" });
+      expect(bill).toMatchObject({ blocks: Math.ceil((120 - gb / 10) / 100), status: "due" });
       const read = await t.http().get("/v1/business/plan").set(bearer(big.o.token));
       expect(read.body.billing.bills[0]).toMatchObject({ status: "due", amountKobo: Number(bill.amountKobo) });
       // the owner pays it with the card now (it works this time); a second tap on a paid bill is 409
@@ -307,6 +363,37 @@ describe("G6 Pro billing", () => {
       // someone else's bill is not found
       const stranger = await owner();
       await t.http().post(`/v1/business/plan/bills/${bill.id}/pay`).set(bearer(stranger.token)).expect(404);
+    });
+
+    it("a late second checkout of a bill that is paid already is flagged for a refund", async () => {
+      at("2027-02-05T09:00:00.000Z");
+      const row = (await db.entitlements.findFirst({ orderBy: { id: "desc" } }))?.pro as Record<string, Record<string, number>>;
+      const gb = row.starter.vaultGb;
+      const w = await withPeak(gb, (gb + 120) * GB);
+      t.payments.chargeAnswer = "failed";
+      at("2027-03-02T09:00:00.000Z");
+      await billing.billVaultMonths();
+      const bill = await db.vaultBill.findFirstOrThrow({ where: { businessId: w.o.businessId } });
+      const first = await t.http().post(`/v1/business/plan/bills/${bill.id}/pay`).set(bearer(w.o.token)).expect(200);
+      expect(first.body.payment.state).toBe("failed");
+      // a checkout opened and left; after it lapses a second is opened; then both are paid
+      const opened = async () => {
+        t.payments.chargeAnswer = "success";
+        return db.payment.findMany({ where: { businessId: w.o.businessId, idempotencyKey: { startsWith: `vault-bill:${bill.id}:` } }, orderBy: { createdAt: "asc" } });
+      };
+      const tries = await opened();
+      expect(tries.length).toBeGreaterThanOrEqual(1);
+      const mk = async (n: number) => {
+        const id = ids.next();
+        return db.payment.create({ data: { id, accountId: w.o.accountId, businessId: w.o.businessId, payerContact: "x@example.com", purpose: "vault_space", subjectId: bill.id, lines: [{ sku: "vault.block", name: "Vault block", qty: bill.blocks, unitKobo: Number(bill.amountKobo) / bill.blocks, totalKobo: Number(bill.amountKobo) }], amountKobo: bill.amountKobo, currency: "NGN", priceBookVersion: tries[0].priceBookVersion, status: "pending", provider: "paystack", providerReference: `fw-late-${id}`, idempotencyKey: `vault-bill:${bill.id}:${90 + n}`, channel: "card", options: tries[0].options as object, createdAt: t.clock.now(), updatedAt: t.clock.now() } });
+      };
+      const p1 = await mk(1);
+      const p2 = await mk(2);
+      for (const p of [p1, p2]) await settle.settle({ reference: p.providerReference, status: "success", amountKobo: p.amountKobo, currency: "NGN", paidAt: t.clock.now(), channel: "card" });
+      const flags = async (id: string) => (await db.payment.findUniqueOrThrow({ where: { id } })).flags;
+      expect(await flags(p1.id)).not.toContain("refund_due");
+      expect(await flags(p2.id)).toContain("refund_due");
+      expect((await db.vaultBill.findUniqueOrThrow({ where: { id: bill.id } })).paymentId).toBe(p1.id);
     });
   });
 });

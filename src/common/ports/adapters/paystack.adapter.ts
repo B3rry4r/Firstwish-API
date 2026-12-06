@@ -37,6 +37,7 @@ export class PaystackPayments extends PaymentsPort {
         currency: "NGN",
         email: input.email,
         callback_url: input.callbackUrl ?? this.defaultCallbackUrl,
+        ...(input.channels?.length ? { channels: input.channels } : {}),
         metadata: input.metadata,
       },
     );

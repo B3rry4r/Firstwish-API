@@ -6,6 +6,8 @@ export interface StartPayment {
   amount: Money;
   email: string;
   callbackUrl?: string;
+  /** Paystack checkout channels the payer may use (e.g. ["bank_transfer"]); all of them when left out. */
+  channels?: string[];
   metadata?: Record<string, unknown>;
 }
 export interface StartedPayment {

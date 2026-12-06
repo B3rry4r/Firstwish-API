@@ -231,6 +231,8 @@ export class PaymentsService {
         amount: Money.kobo(created.row.amountKobo),
         email,
         callbackUrl: returnTo ? returnAddress(this.env.PUBLIC_SITE_URL, returnTo, created.row.providerReference) : undefined,
+        // G6: three months ahead is paid by bank transfer only, so the checkout offers no card to save
+        ...(req.purpose === "pro_plan" && req.lines[0]?.sku !== "pro.pack" && (req.lines[0]?.qty ?? 1) === 3 ? { channels: ["bank_transfer"] } : {}),
         metadata: { paymentId: created.row.id, purpose: req.wirePurpose },
       });
       authorizationUrl = started.authorizationUrl;

@@ -48,6 +48,8 @@ export type RenewOutcome = "charged" | "failed" | "pending" | "skipped" | "not_d
  * after that commit with the payment's own reference, which Paystack never charges twice; the answer goes down the same settle path as every
  * payment (the plan handler adds the month). A charge whose answer was lost is read again with verify, never charged again.
  */
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 @Injectable()
 export class PlanBillingService {
   private readonly log = new Logger("plan-billing");
@@ -218,14 +220,14 @@ export class PlanBillingService {
   async billVaultMonths(): Promise<{ billed: number; charged: number }> {
     const now = this.clock.now();
     const thisMonth = monthOf(now);
-    const todo = await this.db.$queryRaw<{ id: string; month: string; bytes: string }[]>`
+    const due = await this.db.$queryRaw<{ id: string; month: string; bytes: string }[]>`
       SELECT p."businessId"::text AS id, p.month, p.bytes::text AS bytes FROM vault_peak p
        WHERE p.month < ${thisMonth} AND p.month >= ${VAULT_BILLING_FROM}
          AND NOT EXISTS (SELECT 1 FROM vault_bill v WHERE v."businessId" = p."businessId" AND v.month = p.month)
        ORDER BY p.month, p."businessId" LIMIT 500`;
     let billed = 0;
     let charged = 0;
-    for (const t of todo) {
+    for (const t of due) {
       try {
         const r = await this.billOne(t.id, t.month, Number(t.bytes));
         if (r.billed) billed++;
@@ -278,6 +280,7 @@ export class PlanBillingService {
    * paid is 409, and a try that is waiting is handed back instead of a second one.
    */
   async payBill(businessId: string, billId: string, how: "card" | "checkout"): Promise<{ state: "paid" | "failed" | "checkout"; reference: string | null; authorizationUrl: string | null }> {
+    if (!UUID.test(billId)) throw AppError.notFound("No such bill.");
     const now = this.clock.now();
     const step = await this.db.$transaction(async (tx) => {
       const rows = await tx.$queryRaw<(BizRow & { n: number })[]>`

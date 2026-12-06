@@ -70,9 +70,13 @@ export class BusinessHandlers {
     const p = ctx.payment;
     const opts = readOptions(p.options);
     const card = opts.server.authorization;
-    const row = await tx.business.findUniqueOrThrow({ where: { id: b.id }, select: { priceLockedAt: true } });
+    const row = await tx.business.findUniqueOrThrow({ where: { id: b.id }, select: { priceLockedAt: true, cardAuth: true } });
     const data: Record<string, unknown> = {};
-    if (card && typeof card.code === "string" && card.code && p.accountId && p.accountId === b.accountId) {
+    // A renewal never writes the card or the renewal switch: the owner may have removed the card or stopped renewal while it was settling.
+    // Any other card payment of the owner's own saves the card it left and turns renewal on only when that card is new (a month paid by
+    // the card already kept changes nothing). Three months ahead is paid by transfer and saves no card.
+    const renewal = p.idempotencyKey.startsWith("renew:");
+    if (!renewal && ctx.line.qty <= 1 && card && typeof card.code === "string" && card.code && p.accountId && p.accountId === b.accountId && card.code !== row.cardAuth) {
       Object.assign(data, {
         cardAuth: card.code,
         cardLast4: String(card.last4 ?? ""),
@@ -87,10 +91,15 @@ export class BusinessHandlers {
       if (q.lines[0]?.discounted) Object.assign(data, { priceLockedAt: p.createdAt, priceLockUntil: addMonths(p.createdAt, PRICE_LOCK_MONTHS) });
     }
     if (Object.keys(data).length) await tx.business.update({ where: { id: b.id }, data });
-    if (card) {
-      delete opts.server.authorization;
-      await tx.payment.update({ where: { id: p.id }, data: { options: writeOptions(opts) } });
-    }
+    await this.dropCard(tx, ctx);
+  }
+
+  /** The card code is taken off the payment row, whatever became of the payment (it is never left there). */
+  private async dropCard(tx: Tx, ctx: FulfilmentContext): Promise<void> {
+    const opts = readOptions(ctx.payment.options);
+    if (!opts.server.authorization) return;
+    delete opts.server.authorization;
+    await tx.payment.update({ where: { id: ctx.payment.id }, data: { options: writeOptions(opts) } });
   }
 
   /**
@@ -174,9 +183,9 @@ export class BusinessHandlers {
   async plan(ctx: FulfilmentContext): Promise<void> {
     const { tx, line } = ctx;
     const grantId = await this.store.claim(tx, ctx, "pro-plan");
-    if (!grantId) return;
+    if (!grantId) return await this.dropCard(tx, ctx);
     const b = await this.own(ctx, grantId);
-    if (!b) return;
+    if (!b) return await this.dropCard(tx, ctx);
     const plan = line.sku.slice("pro.".length);
     const g = await ctx.grant();
     const now = this.clock.now();
@@ -233,8 +242,13 @@ export class BusinessHandlers {
     const g = await ctx.grant();
     // G6: a Vault bill for the month's extra blocks is paid here and grants no space (the blocks were already used)
     if (ctx.request?.purpose === "vault-overage") {
-      await tx.$executeRaw`UPDATE vault_bill SET status = 'paid', "paidAt" = ${this.clock.now()}, "paymentId" = ${ctx.payment.id}::uuid
+      const marked = await tx.$executeRaw`UPDATE vault_bill SET status = 'paid', "paidAt" = ${this.clock.now()}, "paymentId" = ${ctx.payment.id}::uuid
                             WHERE id = ${ctx.request.subjectId ?? ""}::uuid AND "businessId" = ${b.id}::uuid AND status <> 'paid'`;
+      // a late second checkout of a bill that was paid already: nothing more is owed, so the payment is flagged for a refund
+      if (marked === 0) {
+        await this.store.refuse(tx, ctx, grantId, "bill_already_paid");
+        return;
+      }
       await this.store.record(tx, grantId, { gb: 0, blocks: line.qty, overage: true, bill: ctx.request.subjectId ?? null }, this.clock.now());
       await this.invoices.issue(tx, ctx.payment);
       return;

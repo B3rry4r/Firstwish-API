@@ -80,6 +80,11 @@ export interface PendingPlan {
 }
 
 const PLANS_ON_OFFER = ["starter", "studio"];
+/** "2027-01" in words: "January 2027". */
+const monthWords = (m: string): string => {
+  const [y, n] = m.split("-").map(Number);
+  return new Date(Date.UTC(y, (n || 1) - 1, 1)).toLocaleDateString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" });
+};
 const day = (d: Date): string => d.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 const obj = (v: unknown): Record<string, unknown> => (v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
 const int = (v: unknown): number => (typeof v === "number" && Number.isFinite(v) ? v : 0);
@@ -261,11 +266,12 @@ export class PlanView {
       priceKept: kept ? `Your price is kept until ${day(kept)}` : null,
       priceKeptUntil: kept ? kept.toISOString() : null,
       bills: bills.map((v) => {
+        const when = monthWords(v.month);
         const status = v.status === "paid" ? "paid" : v.blocks === 0 ? "free" : "due";
         const words =
-          status === "free" ? `${v.month}: your Vault stayed within its space, so there is nothing to pay.`
-          : status === "paid" ? `${v.month}: ${v.blocks} extra ${v.blocks === 1 ? "block" : "blocks"} of Vault space, paid.`
-          : `${v.month}: ${v.blocks} extra ${v.blocks === 1 ? "block" : "blocks"} of Vault space to pay.`;
+          status === "free" ? `${when}: your Vault stayed within its space, so there is nothing to pay.`
+          : status === "paid" ? `${when}: ${v.blocks} extra ${v.blocks === 1 ? "block" : "blocks"} of Vault space, paid.`
+          : `${when}: ${v.blocks} extra ${v.blocks === 1 ? "block" : "blocks"} of Vault space to pay.`;
         return { id: v.id, month: v.month, blocks: v.blocks, amountKobo: Number(v.amountKobo), status, words };
       }),
     };

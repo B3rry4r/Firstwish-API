@@ -3,7 +3,7 @@ import { Prisma } from "@prisma/client";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { ENV } from "../env/env.module";
 import type { Env } from "../env/env";
-import { RateLimited } from "../errors/rate-limited";
+import { RateLimited, waitInWords } from "../errors/rate-limited";
 import { canonicalEmail } from "../normalise/email";
 import { Clock } from "../ports/clock.port";
 import { CodeGenerator, IdGenerator } from "../ports/ids.port";
@@ -126,14 +126,16 @@ export class SignInCodes {
         FROM auth_code c, unnest(c."triedFrom") AS t(addr)
         WHERE t.addr = ${p.address} AND c.purpose = ${purpose}::"AuthCodePurpose" AND c."createdAt" > ${hourAgo}`;
       if (Number(rows[0]?.n ?? 0) >= TRIES_PER_ADDRESS_PER_HOUR) {
-        throw new RateLimited(secondsUntil(now, new Date((rows[0].first ?? now).getTime() + HOUR_MS)), "Too many tries from here. Try again later.");
+        const wait = secondsUntil(now, new Date((rows[0].first ?? now).getTime() + HOUR_MS));
+        throw new RateLimited(wait, `Too many tries from here. Try again in ${waitInWords(wait)}.`);
       }
     }
     const used = await tx.$queryRaw<{ n: bigint; first: Date | null }[]>`
       SELECT COALESCE(sum(attempts), 0)::bigint AS n, min("createdAt") AS first
       FROM auth_code WHERE canonical = ${canonical} AND purpose = ${purpose}::"AuthCodePurpose" AND "createdAt" > ${hourAgo}`;
     if (Number(used[0]?.n ?? 0) >= TRIES_PER_EMAIL_PER_HOUR) {
-      throw new RateLimited(secondsUntil(now, new Date((used[0].first ?? now).getTime() + HOUR_MS)), "Too many tries for this email. Try again later.");
+      const wait = secondsUntil(now, new Date((used[0].first ?? now).getTime() + HOUR_MS));
+      throw new RateLimited(wait, `Too many tries for this email. Try again in ${waitInWords(wait)}.`);
     }
 
     const took = await tx.$queryRaw<{ id: string; codeHash: string; attempts: number }[]>`

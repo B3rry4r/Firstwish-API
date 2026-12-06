@@ -2,11 +2,17 @@ import { HttpStatus } from "@nestjs/common";
 import type { Response } from "express";
 import { AppError } from "./app-error";
 
+/** The wait in minutes in words, rounded up ("1 minute", "38 minutes"); never seconds. */
+export function waitInWords(seconds: number): string {
+  const m = Math.max(1, Math.ceil(seconds / 60));
+  return `${m} ${m === 1 ? "minute" : "minutes"}`;
+}
+
 /** 429 in the error envelope; withRetryAfter copies retryAfter into the Retry-After header. */
 export class RateLimited extends AppError {
   constructor(
     readonly retryAfter: number,
-    message = `Too many codes asked for. Try again in ${retryAfter} seconds.`,
+    message = `Too many codes asked for. Try again in ${waitInWords(retryAfter)}.`,
   ) {
     super(HttpStatus.TOO_MANY_REQUESTS, "too_many_requests", message);
   }

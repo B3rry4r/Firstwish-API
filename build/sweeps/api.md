@@ -216,3 +216,4 @@
 | G7-L1 | LOW | api-base-9-pool.spec load-flaky in combined runs (pool timeout); passes alone | open |
 | G7-L2 | LOW | 5000x50 real cells over 4 MB unpacked gives validation_failed, not sheet_too_big | open |
 | G7-L3 | LOW | names as a string gives an odd "1000 elements" message; "add at least two" shown for one name | open |
+| G9-L1 | LOW | Season's greetings: a past/same-day opening is refused after the wish is made, leaving a draft without its look; check the day before making any wish | open |

@@ -3,7 +3,7 @@ import { maskEmail } from "../../common/normalise/mask-email";
  * The messages Firstwish sends (B11; B18 adds the reveal message; INT-4 adds the staff invite, B17 the business login invite, WW5 the bank-changed message). Every one goes by email (R11). The wording lives in the MessageTemplate table
  * (seeded from the web app, edited by staff); this file holds what the wording may name and what the code needs from it.
  */
-export type TemplateKey = "sealed" | "opens" | "opened" | "resting" | "code" | "invite" | "login-invite" | "logins-over" | "bank-changed" | "support" | "concierge-delivered" | "reveal" | "receipt" | "refund";
+export type TemplateKey = "sealed" | "opens" | "opened" | "resting" | "code" | "invite" | "login-invite" | "logins-over" | "bank-changed" | "support" | "concierge-delivered" | "reveal" | "receipt" | "refund" | "receiver-notice" | "receiver-refused" | "hidden-claim" | "relisted";
 
 export interface TemplateSpec {
   key: TemplateKey;
@@ -77,6 +77,22 @@ export const TEMPLATES: Readonly<Record<TemplateKey, TemplateSpec>> = {
   receipt: {
     key: "receipt", label: "Your receipt", when: "When a payment settles (HW1): one email for each payment, whatever it paid for.", audience: "The account that paid, or the link holder who paid",
     allowed: ["name", "amount", "items", "reference"], needs: ["amount", "items", "reference"], purpose: "receipt", noticeKind: null, mutable: false,
+  },
+  "receiver-notice": {
+    key: "receiver-notice", label: "A wish for you is being shown", when: "When a wish is approved for Now showing and the sender gave the receiver's email (G1).", audience: "The receiver of the wish",
+    allowed: ["name", "from", "wish_link", "link", "take_down_link"], needs: ["wish_link", "link", "take_down_link"], purpose: "wish-delivery", noticeKind: null, mutable: false,
+  },
+  "receiver-refused": {
+    key: "receiver-refused", label: "The receiver said no", when: "When the receiver takes a shown wish down from the link in their email (G1).", audience: "The sender",
+    allowed: ["name", "for"], needs: ["for"], purpose: "support", noticeKind: null, mutable: false,
+  },
+  "hidden-claim": {
+    key: "hidden-claim", label: "Your wish was hidden from Now showing", when: "When someone says a shown wish shows them and asks to take it down (G1). Once for each ask.", audience: "The sender",
+    allowed: ["name", "for", "link"], needs: ["for", "link"], purpose: "support", noticeKind: null, mutable: false,
+  },
+  relisted: {
+    key: "relisted", label: "Your wish is back on Now showing", when: "When staff decide a take-down ask was wrong and put the wish back (G1).", audience: "The sender",
+    allowed: ["name", "for"], needs: ["for"], purpose: "support", noticeKind: null, mutable: false,
   },
   refund: {
     key: "refund", label: "Your refund", when: "When the provider confirms a refund (HW1).", audience: "The account that was refunded, or the link holder who paid",

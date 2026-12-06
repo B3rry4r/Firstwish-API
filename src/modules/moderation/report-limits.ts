@@ -29,7 +29,7 @@ export class ReportLimits {
     return createHmac("sha256", key).update(address ?? "").digest("hex").slice(0, 32);
   }
 
-  async take(bucket: "report" | "take-down" | "take-down-email", address: string | null | undefined, perDay = REPORTS_PER_DAY): Promise<void> {
+  async take(bucket: "report" | "take-down" | "take-down-email" | "receiver-link", address: string | null | undefined, perDay = REPORTS_PER_DAY): Promise<void> {
     const key = this.keyOf(address);
     const now = this.clock.now();
     const since = new Date(now.getTime() - DAY_SECONDS * 1000);
@@ -47,7 +47,7 @@ export class ReportLimits {
     if (!rows[0]?.took) {
       const first = rows[0]?.first ?? now;
       const wait = Math.max(1, Math.ceil((first.getTime() + DAY_SECONDS * 1000 - now.getTime()) / 1000));
-      throw new RateLimited(wait, bucket === "take-down-email" ? "That address has been sent enough codes for today. Try again later." : "You have sent enough reports for today. Try again later.");
+      throw new RateLimited(wait, bucket === "take-down-email" ? "That address has been sent enough codes for today. Try again later." : bucket === "receiver-link" ? "Too many tries from this address. Try again later." : "You have sent enough reports for today. Try again later.");
     }
     await this.db.$executeRaw`DELETE FROM report_hit WHERE at < ${new Date(now.getTime() - 2 * DAY_SECONDS * 1000)}`;
   }

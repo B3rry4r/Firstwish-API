@@ -92,6 +92,7 @@ export class ReportsService {
     if (body.code === undefined) return this.sendCode(slug, email, address);
     const code = body.code.trim();
     const now = this.clock.now();
+    let tell: string | null = null;
     const out = await this.db.$transaction(async (tx) => {
       const w = await this.wishAt(tx, slug);
       const rows = await tx.$queryRaw<{ id: string; codeHash: string; tries: number }[]>`
@@ -105,19 +106,36 @@ export class ReportsService {
         return { kind: "wrong" as const, left: CODE_TRIES - c.tries - 1 };
       }
       await tx.$executeRaw`DELETE FROM take_down_code WHERE "wishId" = ${w.id}::uuid AND email = ${email}`;
+      // G1 (OW8 default): a take-down hides the wish from Now showing at once, and keeps the listing so staff can put it back.
       const open = await tx.report.findFirst({ where: { wishId: w.id, reason: "this_is_me", reporterContact: email, status: "open" }, select: { id: true, createdAt: true } });
-      if (open) return { kind: "ok" as const, id: open.id, at: open.createdAt };
-      const id = this.ids.id();
-      await tx.report.create({
-        data: { id, wishId: w.id, accountId: w.accountId, reason: "this_is_me", reporterContact: email, contact: email, status: "open", slug, createdAt: now },
-      });
-      return { kind: "ok" as const, id, at: now };
+      let id = open?.id;
+      if (!id) {
+        id = this.ids.id();
+        await tx.report.create({
+          data: {
+            id, wishId: w.id, accountId: w.accountId, reason: "this_is_me", reporterContact: email, contact: email, status: "open", slug, createdAt: now,
+            note: "Said \"This is me, take it down\". The wish was hidden from Now showing at once.", addressKey: this.limits.keyOf(address),
+          },
+        });
+      }
+      if ((await this.showing.hideForWishes(tx, [w.id], id)) > 0) {
+        // the sender is told once for each ask, with the way to say it is a mistake
+        const site = this.env.PUBLIC_SITE_URL.replace(/\/+$/, "");
+        const info = await tx.wish.findUniqueOrThrow({ where: { id: w.id }, select: { name: true, account: { select: { name: true } } } });
+        const sent = await this.notices.send(tx, {
+          template: "hidden-claim", toAccountId: w.accountId, wishId: w.id, key: `hidden-claim:${id}`,
+          data: { name: (info.account.name ?? "").trim() || "there", for: (info.name ?? "").trim() || "them", link: `${site}/app/wishes/${w.id}` },
+        });
+        tell = sent.deliveryId;
+      }
+      return { kind: "ok" as const, id, at: open?.createdAt ?? now };
     });
     if (out.kind === "wrong") {
       if (out.left <= 0) throw new AppError(HttpStatus.BAD_REQUEST, "code_wrong", "That code is not right. No tries are left. Ask for a new one.");
       throw new AppError(HttpStatus.BAD_REQUEST, "code_wrong", `That code is not right. ${out.left} ${out.left === 1 ? "try" : "tries"} left.`);
     }
     if (out.kind !== "ok") throw this.codeDead();
+    await this.notices.deliverNow(tell);
     return this.publicWire(out.id, slug, "this-is-me", out.at);
   }
 
@@ -186,6 +204,7 @@ export class ReportsService {
   async decide(id: string, body: { decision: "take_down" | "keep" | "ban"; reason?: string }, actor: AuditActor): Promise<Report> {
     const reason = requireReason(body.reason);
     if (!UUID.test(id)) throw AppError.notFound("No such report.");
+    let tellRelist: string | null = null;
     await this.db.$transaction(async (tx) => {
       const locked = await tx.$queryRaw<{ id: string }[]>`SELECT id::text AS id FROM report WHERE id = ${id}::uuid FOR UPDATE`;
       if (!locked.length) throw AppError.notFound("No such report.");
@@ -220,12 +239,24 @@ export class ReportsService {
       });
       // IF4a: a dismissed report on a removed wish whose day has passed: the wish is erased now
       if (body.decision === "keep" && r.wishId) await this.lifecycle.eraseRemovedIfDue(tx, r.wishId, "report.dismissed");
+      // G1: dismissing a take-down ask (or an appeal against one) puts a hidden listing back at once and tells the sender. A receiver's own no is never put back.
+      if (body.decision === "keep" && r.wishId && r.accountId && !erased && (r.reason === "this_is_me" || (r.note ?? "").startsWith("Appeal:"))) {
+        if ((await this.showing.relistForWish(tx, r.wishId)) > 0) {
+          const info = await tx.wish.findUniqueOrThrow({ where: { id: r.wishId }, select: { name: true, account: { select: { name: true } } } });
+          const sent = await this.notices.send(tx, {
+            template: "relisted", toAccountId: r.accountId, wishId: r.wishId, key: `relisted:${r.id}`,
+            data: { name: (info.account.name ?? "").trim() || "there", for: (info.name ?? "").trim() || "them" },
+          });
+          tellRelist = sent.deliveryId;
+        }
+      }
       await tx.$executeRaw`INSERT INTO moderation_decision (subject, "subjectId", reason, "decidedAt") VALUES ('report', ${id}::uuid, ${reason}, ${now})`;
       await this.audit.write(tx, {
         actor, section: "/admin/moderation", action: `report.${body.decision}`, target: { type: "Report", id }, reason, changedFields: ["status", "decision", "decidedBy", "decidedAt"],
       });
       if (body.decision !== "keep" && r.accountId && !erased) await this.removeRightToPublish(tx, r.accountId, now, actor);
     });
+    await this.notices.deliverNow(tellRelist);
     return (await this.wire([id], "report"))[0] as unknown as Report;
   }
 
@@ -320,21 +351,36 @@ export class ReportsService {
         who: r.name ?? "", wishId: null, wishState: "", slug: "", note: "", contact: "", forName: "", from: "", decided: null, decision: null, decidedAt: null, decidedBy: null,
       }, now));
     }
-    const rows = await this.db.$queryRaw<{ id: string; wishId: string | null; accountId: string | null; reason: string; status: string; createdAt: Date; slug: string | null; note: string | null; reporterContact: string | null; decision: string | null; decidedAt: Date | null; decidedBy: string | null; wishNo: string | null; wishName: string | null; wishKind: string | null; wishStatus: string | null; wishErased: Date | null; accountName: string | null; dReason: string | null }[]>`
+    const rows = await this.db.$queryRaw<{ id: string; wishId: string | null; accountId: string | null; reason: string; status: string; createdAt: Date; slug: string | null; note: string | null; reporterContact: string | null; addressKey: string | null; decision: string | null; decidedAt: Date | null; decidedBy: string | null; wishNo: string | null; wishName: string | null; wishKind: string | null; wishStatus: string | null; wishErased: Date | null; accountName: string | null; dReason: string | null }[]>`
       SELECT r.id::text AS id, r."wishId"::text AS "wishId", r."accountId"::text AS "accountId", r.reason::text AS reason, r.status::text AS status, r."createdAt", r.slug, r.note,
-             r."reporterContact", r.decision::text AS decision, r."decidedAt", r."decidedBy"::text AS "decidedBy", w.no AS "wishNo", w.name AS "wishName", w.kind AS "wishKind",
+             r."reporterContact", r."addressKey", r.decision::text AS decision, r."decidedAt", r."decidedBy"::text AS "decidedBy", w.no AS "wishNo", w.name AS "wishName", w.kind AS "wishKind",
              w.status::text AS "wishStatus", w."erasedAt" AS "wishErased", a.name AS "accountName", d.reason AS "dReason"
         FROM report r LEFT JOIN wish w ON w.id = r."wishId" LEFT JOIN account a ON a.id = r."accountId"
         LEFT JOIN moderation_decision d ON d.subject = 'report' AND d."subjectId" = r.id
        WHERE r.id = ANY(${ids}::uuid[])`;
     const by = new Map(rows.map((r) => [r.id, r]));
+    const weeks = await this.weekOf(rows.filter((r) => r.reason === "this-is-me"), now);
     return ids.map((id) => by.get(id)).filter((r): r is NonNullable<typeof r> => !!r).map((r) => this.shape({
       id: r.id, queue: r.reason === "this-is-me" ? "takedown" : "report", reason: r.reason, status: r.status, createdAt: r.createdAt, accountId: r.accountId, photo: null,
-      what: r.note || (r.reason === "this-is-me" ? "Asked for this wish to come down" : `Reported as ${r.reason}`), who: r.accountName ?? "",
+      what: `${r.note || (r.reason === "this-is-me" ? "Asked for this wish to come down" : `Reported as ${r.reason}`)}${weeks.get(r.id) ?? ""}`, who: r.accountName ?? "",
       wishId: r.wishId, wishState: r.wishStatus ? stateOf({ status: r.wishStatus, erasedAt: r.wishErased }) : "", slug: r.slug ?? "", note: r.note ?? "",
       contact: r.reporterContact ?? "", reporterContact: r.reporterContact, forName: r.wishName ?? "", from: r.accountName ?? "", whoLine: r.wishKind ? `${r.wishKind} wish${r.wishNo ? ` ${r.wishNo}` : ""}` : "",
       decision: r.decision, decidedAt: r.decidedAt, decidedBy: r.decidedBy, decided: r.decision && r.decidedAt ? { decision: r.decision, at: toWireInstant(r.decidedAt), by: r.decidedBy, reason: r.dReason ?? "" } : null,
     }, now));
+  }
+
+  /** G1: for staff, how many take-down asks the same address and the same email made in the last 7 days (counts only; the address is a keyed hash). */
+  private async weekOf(rows: { id: string; addressKey: string | null; reporterContact: string | null }[], now: Date): Promise<Map<string, string>> {
+    const out = new Map<string, string>();
+    const since = new Date(now.getTime() - 7 * 24 * HOUR_MS);
+    for (const r of rows) {
+      const [byAddress, byEmail] = await Promise.all([
+        r.addressKey ? this.db.report.count({ where: { reason: "this_is_me", addressKey: r.addressKey, createdAt: { gt: since } } }) : Promise.resolve(0),
+        r.reporterContact ? this.db.report.count({ where: { reason: "this_is_me", reporterContact: r.reporterContact, createdAt: { gt: since } } }) : Promise.resolve(0),
+      ]);
+      out.set(r.id, ` This week: ${byAddress} take-down ${byAddress === 1 ? "ask" : "asks"} from this address, ${byEmail} from this email.`);
+    }
+    return out;
   }
 
   private shape(r: { id: string; queue: string; reason: string; status: string; createdAt: Date; accountId: string | null; photo: string | null; what: string; who: string; wishId: string | null; wishState: string; slug: string; note: string; contact: string; reporterContact?: string | null; forName: string; from: string; whoLine?: string; decision: string | null; decidedAt: Date | null; decidedBy: string | null; decided: Obj | null }, now: Date): Obj {

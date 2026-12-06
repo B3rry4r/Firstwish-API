@@ -1,5 +1,5 @@
 // Request validation for publish-request endpoints. Kept by hand with each registry reopen (the generator is retired; scripts/check-contracts.mjs guards it).
-import { Allow, Equals, IsArray, IsBoolean, IsIn, IsOptional, IsString } from "class-validator";
+import { Allow, Equals, IsArray, IsBoolean, IsIn, IsOptional, IsString, MaxLength } from "class-validator";
 import { MinTrimmed } from "../../common/validation/decorators";
 import type { DeleteWishesByIdPublishRequestsBody, DeleteWishesByIdPublishRequestsParams, PostAdminShowingRequestsByIdDecideBody, PostAdminShowingRequestsByIdDecideParams, PostWishesByIdPublishRequestsBody, PostWishesByIdPublishRequestsParams } from "../types";
 
@@ -51,6 +51,10 @@ export class PostWishesByIdPublishRequestsBodyDto implements PostWishesByIdPubli
   @IsOptional()
   @IsString()
   wishId?: string;
+  @IsOptional()
+  @IsString()
+  @MaxLength(320)
+  receiverEmail?: string;
 }
 export class PostWishesByIdPublishRequestsParamsDto implements PostWishesByIdPublishRequestsParams {
   @IsString()

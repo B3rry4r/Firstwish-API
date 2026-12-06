@@ -2435,6 +2435,7 @@
     {
       "field": "ClientWish.key",
       "writers": [
+        "E-30",
         "E-32"
       ],
       "store": "ClientWish",
@@ -9650,6 +9651,16 @@
       "readerActors": [],
       "crossActor": false,
       "noWriter": false
+    },
+    {
+      "field": "PublicWishView.business",
+      "writers": [],
+      "store": "PublicWishView",
+      "readers": [],
+      "writerActors": [],
+      "readerActors": [],
+      "crossActor": false,
+      "noWriter": true
     },
     {
       "field": "PublicWishView.content",
@@ -19390,6 +19401,7 @@
       "writers": [
         "E-290",
         "E-261",
+        "E-303",
         "E-222",
         "E-225"
       ],
@@ -21084,5 +21096,5 @@
     }
   ],
   "crossActor": 36,
-  "noWriter": 692
+  "noWriter": 693
 }

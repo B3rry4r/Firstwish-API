@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "frozenAt": "2026-12-06T17:38:33Z",
+  "frozenAt": "2026-12-06T19:48:59Z",
   "framework": "nestjs",
   "generatedBy": "tools/pipeline/reconcile.py",
   "resources": [
@@ -4392,6 +4392,13 @@
               ]
             },
             {
+              "name": "key",
+              "type": "string (optional; G9: the same key twice answers the first wish, so a batch of greetings made again makes no second wish)",
+              "from": [
+                "DEC-350"
+              ]
+            },
+            {
               "name": "kind",
               "type": "string",
               "from": [
@@ -4449,7 +4456,9 @@
               "via": "action:createClientWish"
             }
           ],
-          "notes": []
+          "notes": [
+            "body by DEC-350"
+          ]
         },
         {
           "id": "E-31",
@@ -15293,6 +15302,18 @@
       ],
       "embedded": [],
       "fields": [
+        {
+          "name": "business",
+          "type": "unknown",
+          "classes": [
+            "unknown"
+          ],
+          "nullable": true,
+          "provenance": [
+            "DEC-350"
+          ],
+          "supersedes": []
+        },
         {
           "name": "content",
           "type": "object",
@@ -29922,6 +29943,39 @@
           ]
         },
         {
+          "id": "E-301",
+          "method": "POST",
+          "path": "/v1/g/:slug/notify",
+          "auth": [
+            {
+              "kind": "public"
+            }
+          ],
+          "body": [
+            {
+              "name": "email",
+              "type": "string (an email address; the friend is told once when the receiver first opens the wish)",
+              "from": [
+                "DEC-344"
+              ]
+            }
+          ],
+          "response": {
+            "entity": "Wish",
+            "cardinality": "single",
+            "note": "{saved: true} (DEC-344)"
+          },
+          "sources": [
+            {
+              "src": "DEC-344",
+              "via": "ruling:DEC-344"
+            }
+          ],
+          "notes": [
+            "body by DEC-344"
+          ]
+        },
+        {
           "id": "E-291",
           "method": "POST",
           "path": "/v1/g/:slug/photo/:id/confirm",
@@ -30023,6 +30077,71 @@
           ],
           "notes": [
             "body by DEC-238"
+          ]
+        },
+        {
+          "id": "E-302",
+          "method": "GET",
+          "path": "/v1/team/:slug",
+          "auth": [
+            {
+              "kind": "public"
+            }
+          ],
+          "body": [],
+          "response": {
+            "entity": "Wish",
+            "cardinality": "single",
+            "note": "{forName, business, day, open, count}: first name only, nothing else of the wish (DEC-350)"
+          },
+          "sources": [
+            {
+              "src": "DEC-350",
+              "via": "ruling:DEC-350"
+            }
+          ],
+          "notes": [
+            "body by DEC-350"
+          ]
+        },
+        {
+          "id": "E-303",
+          "method": "POST",
+          "path": "/v1/team/:slug/message",
+          "auth": [
+            {
+              "kind": "public"
+            }
+          ],
+          "body": [
+            {
+              "name": "name",
+              "type": "string (the colleague's first name, up to 40 characters)",
+              "from": [
+                "DEC-350"
+              ]
+            },
+            {
+              "name": "words",
+              "type": "string (a few words, up to 280 characters)",
+              "from": [
+                "DEC-350"
+              ]
+            }
+          ],
+          "response": {
+            "entity": "Wish",
+            "cardinality": "single",
+            "note": "{id}: the words' own id (DEC-350)"
+          },
+          "sources": [
+            {
+              "src": "DEC-350",
+              "via": "ruling:DEC-350"
+            }
+          ],
+          "notes": [
+            "body by DEC-350"
           ]
         },
         {
@@ -31184,6 +31303,40 @@
           ]
         },
         {
+          "id": "E-304",
+          "method": "POST",
+          "path": "/v1/wishes/:id/gather/nudge",
+          "auth": [
+            {
+              "kind": "user",
+              "scope": "own records"
+            }
+          ],
+          "body": [
+            {
+              "name": "friends",
+              "type": "array ({name, email or phone}: the friends who were sent the link; each gets one reminder email, at most one a day, and a friend who already added is left out)",
+              "from": [
+                "DEC-344"
+              ]
+            }
+          ],
+          "response": {
+            "entity": "Wish",
+            "cardinality": "single",
+            "note": "{sent, results[{name, state sent, added, already-today or no-email}], view}: what the nudge did and the gather link as the owner reads it (DEC-344)"
+          },
+          "sources": [
+            {
+              "src": "DEC-344",
+              "via": "ruling:DEC-344"
+            }
+          ],
+          "notes": [
+            "body by DEC-344"
+          ]
+        },
+        {
           "id": "E-264",
           "method": "POST",
           "path": "/v1/wishes/:id/gather/off",
@@ -31233,6 +31386,115 @@
           ],
           "notes": [
             "body by DEC-286"
+          ]
+        },
+        {
+          "id": "E-305",
+          "method": "PUT",
+          "path": "/v1/wishes/:id/gather/order",
+          "auth": [
+            {
+              "kind": "user",
+              "scope": "own records"
+            }
+          ],
+          "body": [
+            {
+              "name": "ids",
+              "type": "array (the ids of the pieces, voices and gifts, in the order the wish plays them)",
+              "from": [
+                "DEC-344"
+              ]
+            }
+          ],
+          "response": {
+            "entity": "Wish",
+            "cardinality": "single",
+            "note": "GatherOwnerView: the gather link as GET /v1/wishes/:id/gather reads it, now with the change (DEC-344)"
+          },
+          "sources": [
+            {
+              "src": "DEC-344",
+              "via": "ruling:DEC-344"
+            }
+          ],
+          "notes": [
+            "body by DEC-344"
+          ]
+        },
+        {
+          "id": "E-306",
+          "method": "PATCH",
+          "path": "/v1/wishes/:id/gather/pieces/:pieceId",
+          "auth": [
+            {
+              "kind": "user",
+              "scope": "own records"
+            }
+          ],
+          "body": [
+            {
+              "name": "hidden",
+              "type": "boolean (true keeps the piece but leaves it out of the wish; false shows it again)",
+              "from": [
+                "DEC-344"
+              ]
+            }
+          ],
+          "response": {
+            "entity": "Wish",
+            "cardinality": "single",
+            "note": "GatherOwnerView: the gather link as GET /v1/wishes/:id/gather reads it, now with the change (DEC-344)"
+          },
+          "sources": [
+            {
+              "src": "DEC-344",
+              "via": "ruling:DEC-344"
+            }
+          ],
+          "notes": [
+            "body by DEC-344"
+          ]
+        },
+        {
+          "id": "E-307",
+          "method": "PUT",
+          "path": "/v1/wishes/:id/gather/settings",
+          "auth": [
+            {
+              "kind": "user",
+              "scope": "own records"
+            }
+          ],
+          "body": [
+            {
+              "name": "deadline",
+              "type": "instant or null (an instant in the future after which the link says it closed, optional)",
+              "from": [
+                "DEC-344"
+              ]
+            },
+            {
+              "name": "question",
+              "type": "string or null (the one question friends are asked, up to 140 characters, optional)",
+              "from": [
+                "DEC-344"
+              ]
+            }
+          ],
+          "response": {
+            "entity": "Wish",
+            "cardinality": "single",
+            "note": "GatherOwnerView: the gather link as GET /v1/wishes/:id/gather reads it, now with the change (DEC-344)"
+          },
+          "sources": [
+            {
+              "src": "DEC-344",
+              "via": "ruling:DEC-344"
+            }
+          ],
+          "notes": [
+            "body by DEC-344"
           ]
         },
         {

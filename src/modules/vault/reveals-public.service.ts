@@ -10,7 +10,7 @@ import { UnlockTokens } from "../public-wishes/unlock-token";
 import { verify } from "../public-wishes/public-wishes.service";
 import { SignedUrlsService, type SizedRead } from "../stored-files/signed-urls.service";
 import { fileName } from "./vault-shared";
-import { heartPositions, idsOf, MAX_HEARTS, SetName, syncHearts } from "./vault-shared";
+import { heartPositions, heartsByOf, heartsByPositions, idsOf, MAX_HEARTS, peopleOf, SetName, syncHearts, unionOf } from "./vault-shared";
 
 /** Who is asking: the address (from the trusted proxy setting; only a keyed hash of it is ever kept) and the unlock token. Nothing the page sends names a visitor (IC5). */
 export interface Viewer {
@@ -19,7 +19,7 @@ export interface Viewer {
 }
 
 /** An open reveal: the photos (signed addresses), their positions in the link's file list, the positions the client marked, and for finals with downloads on one named download address for each photo. */
-export type RevealView = ({ state: "open" } & RevealPlay & { business: string; hearts: number[]; downloads?: { name: string; url: string }[] }) | { state: "passcode" };
+export type RevealView = ({ state: "open" } & RevealPlay & { business: string; hearts: number[]; people?: string[]; heartsBy?: { person: string; hearts: number[] }[]; downloads?: { name: string; url: string }[] }) | { state: "passcode" };
 
 interface Row {
   linkId: string;
@@ -27,6 +27,7 @@ interface Row {
   shootId: string | null;
   wishId: string | null;
   hearts: string[];
+  heartsBy: unknown;
   downloads: boolean;
   set: SetName;
   fileIds: unknown;
@@ -66,7 +67,7 @@ export class RevealsPublicService {
   private async resolve(code: string): Promise<Row> {
     if (!CODE.test(code)) throw AppError.notFound();
     const rows = await this.db.$queryRaw<Row[]>`
-      SELECT a."linkId"::text AS "linkId", a."businessId"::text AS "businessId", a."shootId"::text AS "shootId", a."wishId"::text AS "wishId", a.hearts, a.downloads, a."set", a."fileIds", a."passcodeHash", a."endsAt", a."offAt",
+      SELECT a."linkId"::text AS "linkId", a."businessId"::text AS "businessId", a."shootId"::text AS "shootId", a."wishId"::text AS "wishId", a.hearts, a."heartsBy", a.downloads, a."set", a."fileIds", a."passcodeHash", a."endsAt", a."offAt",
              w.no AS "wishNo", COALESCE(w."endsAt", ww."endsAt", a."endsAt") AS "wishEndsAt", w."sentAt", w.reveal,
              (o."erasedAt" IS NOT NULL) AS "ownerErased", b.business
         FROM reveal_access a
@@ -126,6 +127,7 @@ export class RevealsPublicService {
       content: words,
       business: r.business ?? "",
       hearts: heartPositions(r.fileIds, r.hearts),
+      ...this.byPerson(r),
       ...(giveDownloads ? { downloads } : {}),
     };
   }
@@ -156,10 +158,16 @@ export class RevealsPublicService {
     return r;
   }
 
+  /** G4: the reveal's named people and what each marked, as positions; nothing when the reveal names no one. */
+  private byPerson(r: { reveal: unknown; fileIds: unknown; heartsBy: unknown }): { people?: string[]; heartsBy?: { person: string; hearts: number[] }[] } {
+    const people = peopleOf(r.reveal);
+    return people.length ? { people, heartsBy: heartsByPositions(r.fileIds, r.heartsBy, people) } : {};
+  }
+
   /** IB1: the positions the client marked at this link (positions in the link's file list). */
-  async favourites(code: string, v: Viewer): Promise<{ hearts: number[] }> {
+  async favourites(code: string, v: Viewer): Promise<{ hearts: number[]; people?: string[]; heartsBy?: { person: string; hearts: number[] }[] }> {
     const r = await this.opened(code, v);
-    return { hearts: heartPositions(r.fileIds, r.hearts) };
+    return { hearts: heartPositions(r.fileIds, r.hearts), ...this.byPerson(r) };
   }
 
   /**
@@ -167,40 +175,55 @@ export class RevealsPublicService {
    * visit shows in the next. The client wish and the shoot the business reads are written in the same transaction. A mark is counted per
    * link and address (60 an hour); the same mark twice changes nothing; at most 200 positions are marked.
    */
-  async mark(code: string, position: unknown, marked: unknown, v: Viewer): Promise<{ hearts: number[] }> {
+  async mark(code: string, position: unknown, marked: unknown, v: Viewer, person?: unknown): Promise<{ hearts: number[]; people?: string[]; heartsBy?: { person: string; hearts: number[] }[] }> {
     const fields: Record<string, string> = {};
     if (typeof position !== "number" || !Number.isInteger(position) || position < 0 || position > 9999) fields.position = "Must be a photo position, a whole number from 0.";
     if (typeof marked !== "boolean") fields.marked = "Must be true or false.";
+    if (person !== undefined && person !== null && (typeof person !== "string" || person.length > 80)) fields.person = "Must be one of the names on this reveal.";
     if (Object.keys(fields).length) throw AppError.validation(fields);
     // IC5: the hourly limit is counted first, so its refusal names the real wait (the minute's read limit would say 60 seconds for an hour's wait)
     if (!CODE.test(code)) throw AppError.notFound();
     await this.limits.take("favourite", this.limits.keyOf(code, v.address), FAVOURITES_PER_HOUR, 3600);
     const r = await this.opened(code, v);
+    // G4: a reveal that names its people takes each mark under one of them; one that names no one takes no name
+    const people = peopleOf(r.reveal);
+    let who: string | null = null;
+    if (people.length) {
+      who = typeof person === "string" ? (people.find((n) => n.toLowerCase() === person.trim().replace(/\s+/g, " ").toLowerCase()) ?? null) : null;
+      if (!who) throw AppError.validation({ person: `Say who is choosing: ${people.join(", ")}.` });
+    } else if (typeof person === "string" && person.trim()) throw AppError.validation({ person: "This reveal has no named people." });
     const ids = idsOf(r.fileIds);
     if ((position as number) >= ids.length) throw AppError.validation({ position: `This reveal has ${ids.length} photos, from 0 to ${Math.max(ids.length - 1, 0)}.` });
     const file = ids[position as number].toLowerCase();
     return this.db.$transaction(async (tx) => {
       // II2: a mark and the removal of the same file cannot both win. The file's row is share-locked first (the removal locks it for update, then clears hearts), so either the removal has finished and the check below refuses the mark, or it waits until the mark is stored and then clears it. Same lock order as the removal, so no deadlock.
       if (marked === true) await tx.$queryRaw`SELECT 1 FROM stored_file WHERE id = ${file}::uuid FOR SHARE`;
-      const rows = await tx.$queryRaw<{ hearts: string[]; fileIds: unknown }[]>`SELECT hearts, "fileIds" FROM reveal_access WHERE "linkId" = ${r.linkId}::uuid AND "offAt" IS NULL FOR UPDATE`;
+      const rows = await tx.$queryRaw<{ hearts: string[]; heartsBy: unknown; fileIds: unknown }[]>`SELECT hearts, "heartsBy", "fileIds" FROM reveal_access WHERE "linkId" = ${r.linkId}::uuid AND "offAt" IS NULL FOR UPDATE`;
       const now = rows[0];
       if (!now) throw gone();
       // IC2: the mark is on the FILE at that place in the list as it stands now
       const at = idsOf(now.fileIds).map((x) => x.toLowerCase()).indexOf(file);
       if (at < 0) throw AppError.validation({ position: "This photo is not in the reveal any more." });
-      const has = now.hearts.map((h) => h.toLowerCase()).includes(file);
+      const by = heartsByOf(now.heartsBy);
+      const mine = who ? (by[who] ?? []) : now.hearts.map((h) => h.toLowerCase());
+      const has = mine.includes(file);
       // II2: only a photo that is still one of this shoot's ready files can be marked: a file removed from the shoot, or one that is another shoot's, is refused and nothing is stored (unmarking is always allowed, so an old heart can be cleared)
       if (marked === true && !has) {
-        if (now.hearts.length >= MAX_HEARTS) throw AppError.validation({ position: `At most ${MAX_HEARTS} photos can be marked. Unmark one first.` });
+        if (mine.length >= MAX_HEARTS) throw AppError.validation({ position: `At most ${MAX_HEARTS} photos can be marked. Unmark one first.` });
         if (!(await this.inShoot(tx, r, file))) throw AppError.validation({ position: "This photo is not in this shoot any more, so it cannot be marked." });
       }
       if ((marked === true && !has) || (marked === false && has)) {
-        const next = marked === true ? [...now.hearts, file] : now.hearts.filter((h) => h.toLowerCase() !== file);
-        await tx.$executeRaw`UPDATE reveal_access SET hearts = ${next}::text[]::uuid[] WHERE "linkId" = ${r.linkId}::uuid`;
+        const next = marked === true ? [...mine, file] : mine.filter((h) => h !== file);
+        if (who) {
+          // G4: this person's marks, and the flat list as everyone's together
+          by[who] = next;
+          await tx.$executeRaw`UPDATE reveal_access SET "heartsBy" = ${JSON.stringify(by)}::jsonb, hearts = ${unionOf(by)}::text[]::uuid[] WHERE "linkId" = ${r.linkId}::uuid`;
+        } else await tx.$executeRaw`UPDATE reveal_access SET hearts = ${next}::text[]::uuid[] WHERE "linkId" = ${r.linkId}::uuid`;
         await syncHearts(tx, r.linkId);
-        return { hearts: heartPositions(now.fileIds, next) };
+        const flat = who ? unionOf(by) : next;
+        return { hearts: heartPositions(now.fileIds, flat), ...(who ? { people, heartsBy: heartsByPositions(now.fileIds, by, people) } : {}) };
       }
-      return { hearts: heartPositions(now.fileIds, now.hearts) };
+      return { hearts: heartPositions(now.fileIds, now.hearts), ...(who ? { people, heartsBy: heartsByPositions(now.fileIds, by, people) } : {}) };
     });
   }
 

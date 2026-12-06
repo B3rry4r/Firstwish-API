@@ -1467,7 +1467,11 @@ export interface RevealLink {
   downloads?: boolean | null;
   /** IB1 (DEC-263): the photo positions the client marked at this link */
   hearts?: number[] | null;
+  /** G4: what each named person marked at this link, as positions, in the order of `people` */
+  heartsBy?: Array<{ person: string; hearts: number[] }> | null;
   link: string;
+  /** G4: the names on a reveal that names its people */
+  people?: string[] | null;
   set: "proofs" | "finals";
 }
 
@@ -1480,6 +1484,10 @@ export interface RevealPlay {
   downloads?: { name: string; url: string }[] | null;
   /** IB1 (DEC-263): the photo positions the client marked (positions in the reveal's file list, as `index` has them) */
   hearts?: number[] | null;
+  /** G4: what each named person marked, as positions, in the order of `people`; left out when the reveal names no one */
+  heartsBy?: Array<{ person: string; hearts: number[] }> | null;
+  /** G4: the names on a Couple or Family reveal, each hearting on their own */
+  people?: string[] | null;
   index?: unknown[] | null;
   no?: string | null;
   photos?: unknown[] | null;
@@ -1576,6 +1584,8 @@ export interface Shoot {
   finals: Array<{ id: string; name: string; size: number; url?: string; variants?: PictureSize[] }>;
   finalsReveal?: Record<string, unknown> | null;
   hearts: unknown[];
+  /** G4: what each named person marked, as file ids, over every reveal of the shoot; left out when none names its people */
+  heartsBy?: Array<{ person: string; files: string[] }> | null;
   id: string;
   proofs: Array<{ id: string; name: string; size: number; url?: string; variants?: PictureSize[] }>;
   proofsReveal?: Record<string, unknown> | null;
@@ -5401,9 +5411,11 @@ export interface PostRByCodeFavouritesBody {
   position: number;
   /** true marks it, false unmarks it */
   marked: boolean;
+  /** G4: who is choosing, one of RevealPlay.people (required when the reveal names people) */
+  person?: string;
 }
 export type PostRByCodeFavouritesHeaders = Record<string, never>;
-export type PostRByCodeFavouritesResponse = { hearts: number[] };
+export type PostRByCodeFavouritesResponse = { hearts: number[]; people?: string[]; heartsBy?: Array<{ person: string; hearts: number[] }> };
 
 /** E-274 POST /v1/business/reveal-links/:id/downloads. Auth: business (IB2, DEC-264). Switches the link's download addresses on or off; answers the link. */
 export interface PostBusinessRevealLinksByIdDownloadsParams {

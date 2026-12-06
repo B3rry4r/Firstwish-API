@@ -37,6 +37,8 @@ export class ResendEmail extends EmailPort {
       text: email.text,
       html: email.html,
       ...(email.replyTo ? { reply_to: [email.replyTo] } : {}),
+      // MAIL1: no tracking fields are sent (open and click tracking are off); List-Unsubscribe only where the message carries one.
+      ...(email.listUnsubscribe ? { headers: { "List-Unsubscribe": email.listUnsubscribe } } : {}),
     });
     return { id: r.id };
   }

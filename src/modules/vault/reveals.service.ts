@@ -17,7 +17,7 @@ import { ClientWishesService } from "../pro-business/client-wishes.service";
 import { NoticesService } from "../notices/notices.service";
 import { hashPasscode } from "../wishes/wishes.service";
 import { ShootsService } from "./shoots.service";
-import { heartPositions, idsOf, SETS, SetName, syncHearts, Tx, UUID } from "./vault-shared";
+import { heartPositions, heartsByPositions, idsOf, MAX_PEOPLE, PERSON_MAX, peopleOf, plainName, pruneByPerson, SETS, SetName, syncHearts, Tx, UUID } from "./vault-shared";
 
 const NOTE_MAX = 600;
 const SHORT_MAX = 80;
@@ -38,6 +38,8 @@ interface Words {
   credits: { role: string; name: string; handle: string }[];
   booking: string;
   style: string;
+  /** G4: the people of a Couple or Family shoot, each hearting on their own; left out when there are none */
+  people?: string[];
 }
 interface Settings {
   /** null when the body did not say: a re-send keeps the link's switch, a new link takes the default (on). */
@@ -159,6 +161,19 @@ export class RevealsService {
         if (credits.length > CREDITS_MAX) fields["reveal.credits"] = `Up to ${CREDITS_MAX} credits.`;
       }
     }
+    const people: string[] = [];
+    if (raw.people !== undefined && raw.people !== null) {
+      if (!Array.isArray(raw.people) || raw.people.length > MAX_PEOPLE || !raw.people.every((x) => typeof x === "string")) fields["reveal.people"] = `Must be a list of up to ${MAX_PEOPLE} names.`;
+      else {
+        for (const x of raw.people) {
+          const n = plainName(x);
+          if (!n) continue;
+          if (n.length > PERSON_MAX) fields["reveal.people"] = `Each name is up to ${PERSON_MAX} characters.`;
+          else if (people.some((q) => q.toLowerCase() === n.toLowerCase())) fields["reveal.people"] = "Each person is named once.";
+          else people.push(n);
+        }
+      }
+    }
     let email: string | null = null;
     if (typeof raw.email === "string" && raw.email.trim()) {
       email = normaliseEmail(raw.email);
@@ -182,7 +197,7 @@ export class RevealsService {
     if (typeof raw.downloads === "boolean") downloads = raw.downloads;
     else if (raw.downloads !== undefined && raw.downloads !== null) fields["reveal.downloads"] = "Must be true or false.";
     if (Object.keys(fields).length) throw AppError.validation(fields);
-    return { words: { client, occasion, city, date, note, credits, booking, style }, email, passcode, endsAt, downloads };
+    return { words: { client, occasion, city, date, note, credits, booking, style, ...(people.length ? { people } : {}) }, email, passcode, endsAt, downloads };
   }
 
   /**
@@ -345,6 +360,7 @@ export class RevealsService {
         VALUES (${linkId}::uuid, ${businessId}::uuid, ${shootId}::uuid, ${wishId}::uuid, ${set}, ${code}, ${JSON.stringify(fileIds)}::jsonb, ${passHash}, ${s.endsAt}, ${s.downloads ?? true}, ${now})`;
     }
     await this.carryToCopies(tx, shootId, set);
+    await pruneByPerson(tx, linkId, s.words.people ?? []);
     await syncHearts(tx, linkId);
     const stored: Prisma.InputJsonObject = { ...s.words, link: linkId };
     await tx.clientWish.update({ where: { id: wishId }, data: { reveal: stored, shoot: shootId, set, sentAt: now } });
@@ -421,19 +437,20 @@ export class RevealsService {
   /** What the business reads of a link: where it points, its settings, and its plays (count, first and last time; nothing of the viewers). */
   private async view(businessId: string, where: { linkId?: string }): Promise<RevealLink & Record<string, unknown>> {
     const rows = await this.db.$queryRaw<
-      { linkId: string; link: string | null; set: SetName; shootId: string | null; wishId: string | null; passcode: boolean; endsAt: Date | null; offAt: Date | null; lockedUntil: Date | null; hearts: string[]; "fileIds": unknown; downloads: boolean; plays: string; first: Date | null; last: Date | null }[]
+      { linkId: string; link: string | null; set: SetName; shootId: string | null; wishId: string | null; passcode: boolean; endsAt: Date | null; offAt: Date | null; lockedUntil: Date | null; hearts: string[]; "heartsBy": unknown; reveal: unknown; "fileIds": unknown; downloads: boolean; plays: string; first: Date | null; last: Date | null }[]
     >`
       SELECT a."linkId"::text AS "linkId", l.link, a."set", a."shootId"::text AS "shootId", a."wishId"::text AS "wishId", (a."passcodeHash" IS NOT NULL) AS passcode,
-             a."endsAt", a."offAt", a."lockedUntil", a.hearts, a."fileIds", a.downloads,
+             a."endsAt", a."offAt", a."lockedUntil", a.hearts, a."heartsBy", w.reveal, a."fileIds", a.downloads,
              (SELECT count(*) FROM reveal_play p WHERE p."linkId" = a."linkId")::text AS plays,
              (SELECT min(at) FROM reveal_play p WHERE p."linkId" = a."linkId") AS first,
              (SELECT max(at) FROM reveal_play p WHERE p."linkId" = a."linkId") AS last
-        FROM reveal_access a JOIN reveal_link l ON l.id = a."linkId"
+        FROM reveal_access a JOIN reveal_link l ON l.id = a."linkId" LEFT JOIN client_wish w ON w.id = a."wishId"
        WHERE a."linkId" = ${where.linkId}::uuid AND a."businessId" = ${businessId}::uuid`;
     const r = rows[0];
     if (!r) throw AppError.notFound();
     const t = (d: Date | null): string | null => (d ? toWireInstant(d) : null);
     const now = this.clock.now();
+    const people = peopleOf(r.reveal);
     return {
       link: r.link ?? "",
       set: r.set,
@@ -445,6 +462,7 @@ export class RevealsService {
       off: r.offAt !== null,
       locked: r.lockedUntil !== null && r.lockedUntil.getTime() > now.getTime(),
       hearts: heartPositions(r.fileIds, r.hearts),
+      ...(people.length ? { people, heartsBy: heartsByPositions(r.fileIds, r.heartsBy, people) } : {}),
       downloads: r.downloads,
       plays: { count: Number(r.plays), first: t(r.first), last: t(r.last) },
     };

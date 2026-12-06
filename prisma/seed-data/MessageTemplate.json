@@ -44,7 +44,7 @@
    "channel": "email",
    "key": "code",
    "locale": "en-NG",
-   "subject": "Your Firstwish code: {code}",
+   "subject": "Firstwish sign-in code: {code}",
    "version": 1
   },
   {

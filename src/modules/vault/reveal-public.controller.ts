@@ -31,7 +31,7 @@ export class RevealPublicController {
   /** IB1: the positions the client marked. */
   @Public()
   @Get("favourites")
-  async favourites(@Param("code") code: string, @Req() req: Request, @Res({ passthrough: true }) res: Response, @Headers("x-unlock-token") token?: string): Promise<{ hearts: number[] }> {
+  async favourites(@Param("code") code: string, @Req() req: Request, @Res({ passthrough: true }) res: Response, @Headers("x-unlock-token") token?: string): Promise<{ hearts: number[]; people?: string[]; heartsBy?: { person: string; hearts: number[] }[] }> {
     res.setHeader("Cache-Control", "no-store");
     return this.reveals.favourites(code, { address: req.ip ?? null, token }).catch((e: unknown) => withRetryAfter(res, e));
   }
@@ -40,8 +40,8 @@ export class RevealPublicController {
   @Public()
   @Post("favourites")
   @HttpCode(200)
-  async mark(@Param("code") code: string, @Body() body: PostRByCodeFavouritesBodyDto, @Req() req: Request, @Res({ passthrough: true }) res: Response, @Headers("x-unlock-token") token?: string): Promise<{ hearts: number[] }> {
+  async mark(@Param("code") code: string, @Body() body: PostRByCodeFavouritesBodyDto, @Req() req: Request, @Res({ passthrough: true }) res: Response, @Headers("x-unlock-token") token?: string): Promise<{ hearts: number[]; people?: string[]; heartsBy?: { person: string; hearts: number[] }[] }> {
     res.setHeader("Cache-Control", "no-store");
-    return this.reveals.mark(code, body.position, body.marked, { address: req.ip ?? null, token }).catch((e: unknown) => withRetryAfter(res, e));
+    return this.reveals.mark(code, body.position, body.marked, { address: req.ip ?? null, token }, body.person).catch((e: unknown) => withRetryAfter(res, e));
   }
 }

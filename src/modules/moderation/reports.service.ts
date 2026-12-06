@@ -141,7 +141,7 @@ export class ReportsService {
       await tx.$executeRaw`
         INSERT INTO take_down_code (id, "wishId", email, "codeHash", tries, "expiresAt", "createdAt")
         VALUES (${id}::uuid, ${w.id}::uuid, ${email}, ${this.hash(w.id, email, code)}, 0, ${expiresAt}, ${now})`;
-      return this.notices.send(tx, { template: "code", toEmail: email, data: { code }, key: `take-down-code:${id}` });
+      return this.notices.send(tx, { template: "code", toEmail: email, data: { code, audience: "takedown" }, key: `take-down-code:${id}` });
     });
     if (delivery.deliveryId) await this.notices.deliverNow(delivery.deliveryId);
     return { sent: true, expiresAt: toWireInstant(expiresAt) };

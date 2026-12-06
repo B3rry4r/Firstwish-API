@@ -61,9 +61,68 @@ export async function syncShootHearts(tx: Tx, linkId: string): Promise<void> {
      WHERE id = (SELECT "shootId" FROM reveal_access WHERE "linkId" = ${linkId}::uuid)`;
 }
 
-/** IC2: a file that is removed takes its heart with it, at every link that holds it; what the business reads follows in the same transaction. */
+/** G4: most named people on one reveal, and the longest name. */
+export const MAX_PEOPLE = 6;
+export const PERSON_MAX = 40;
+
+/** G4: the people a reveal names, read out of its stored words (a list of names; anything else is none). */
+export const peopleOf = (words: unknown): string[] => {
+  const p = words && typeof words === "object" && !Array.isArray(words) ? (words as Record<string, unknown>).people : null;
+  return Array.isArray(p) ? p.filter((x): x is string => typeof x === "string" && x.length > 0) : [];
+};
+
+/** G4: each person's marked file ids (a json object of name to file ids), anything else in it dropped. */
+export const heartsByOf = (v: unknown): Record<string, string[]> => {
+  const out: Record<string, string[]> = {};
+  if (v && typeof v === "object" && !Array.isArray(v)) for (const [k, l] of Object.entries(v as Record<string, unknown>)) out[k] = idsOf(l).map((x) => x.toLowerCase());
+  return out;
+};
+
+/** G4: the same names as the people, in the people's order, as positions in the link's file list. Empty when the reveal names no one. */
+export const heartsByPositions = (fileIds: unknown, by: unknown, people: readonly string[]): { person: string; hearts: number[] }[] => {
+  const m = heartsByOf(by);
+  return people.map((person) => ({ person, hearts: heartPositions(fileIds, m[person] ?? []) }));
+};
+
+/** G4: every person's marks as one flat list of file ids (what the link's `hearts` holds when people are named). */
+export const unionOf = (by: Record<string, string[]>): string[] => [...new Set(Object.values(by).flat())];
+
+/**
+ * G4: after a re-send, keep each named person's marks for the files that stay; a name no longer on the reveal takes its marks away. A reveal
+ * that names no one keeps no per-person marks (its flat marks stay as they were). The flat list follows as the union.
+ */
+export async function pruneByPerson(tx: Tx, linkId: string, people: readonly string[]): Promise<void> {
+  const rows = await tx.$queryRaw<{ fileIds: unknown; hearts: string[]; heartsBy: unknown }[]>`SELECT "fileIds", hearts, "heartsBy" FROM reveal_access WHERE "linkId" = ${linkId}::uuid FOR UPDATE`;
+  const r = rows[0];
+  if (!r) return;
+  const old = heartsByOf(r.heartsBy);
+  if (!people.length) {
+    if (Object.keys(old).length) await tx.$executeRaw`UPDATE reveal_access SET "heartsBy" = '{}'::jsonb WHERE "linkId" = ${linkId}::uuid`;
+    return;
+  }
+  const stay = new Set(idsOf(r.fileIds).map((x) => x.toLowerCase()));
+  const next: Record<string, string[]> = {};
+  for (const name of people) {
+    const was = Object.keys(old).find((k) => k.toLowerCase() === name.toLowerCase());
+    next[name] = was ? old[was].filter((f) => stay.has(f)) : [];
+  }
+  if (!Object.keys(old).length) {
+    await tx.$executeRaw`UPDATE reveal_access SET "heartsBy" = ${JSON.stringify(next)}::jsonb WHERE "linkId" = ${linkId}::uuid`;
+    return;
+  }
+  await tx.$executeRaw`UPDATE reveal_access SET "heartsBy" = ${JSON.stringify(next)}::jsonb, hearts = ${unionOf(next)}::text[]::uuid[] WHERE "linkId" = ${linkId}::uuid`;
+}
+
+/** IC2: a file that is removed takes its heart with it, at every link that holds it (every person's too); what the business reads follows in the same transaction. */
 export async function dropFileHearts(tx: Tx, fileId: string): Promise<void> {
-  const links = await tx.$queryRaw<{ linkId: string }[]>`
-    UPDATE reveal_access SET hearts = array_remove(hearts, ${fileId}::uuid) WHERE ${fileId}::uuid = ANY(hearts) RETURNING "linkId"::text AS "linkId"`;
-  for (const l of links) await syncHearts(tx, l.linkId);
+  const links = await tx.$queryRaw<{ linkId: string; heartsBy: unknown }[]>`
+    UPDATE reveal_access SET hearts = array_remove(hearts, ${fileId}::uuid) WHERE ${fileId}::uuid = ANY(hearts) RETURNING "linkId"::text AS "linkId", "heartsBy"`;
+  for (const l of links) {
+    const by = heartsByOf(l.heartsBy);
+    if (Object.values(by).some((f) => f.includes(fileId.toLowerCase()))) {
+      for (const k of Object.keys(by)) by[k] = by[k].filter((f) => f !== fileId.toLowerCase());
+      await tx.$executeRaw`UPDATE reveal_access SET "heartsBy" = ${JSON.stringify(by)}::jsonb WHERE "linkId" = ${l.linkId}::uuid`;
+    }
+    await syncHearts(tx, l.linkId);
+  }
 }

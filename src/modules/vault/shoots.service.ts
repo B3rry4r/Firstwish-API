@@ -12,7 +12,7 @@ import { toWireInstant } from "../../common/time/time";
 import { StoredFilesService } from "../stored-files/stored-files.service";
 import { playingRevealNames } from "../stored-files/file-jobs";
 import { SignedUrlsService, type SizedRead } from "../stored-files/signed-urls.service";
-import { dotsOnly, fileName, idsOf, MAX_FILES_PER_ADD, plainName, SetName, UUID } from "./vault-shared";
+import { dotsOnly, fileName, heartsByOf, idsOf, MAX_FILES_PER_ADD, plainName, SetName, UUID } from "./vault-shared";
 import { VaultSpaceService } from "./vault-space.service";
 
 const CLIENT_MAX = 60;
@@ -84,6 +84,17 @@ export class ShootsService {
       shoot: row.shoot ?? "",
       wishState,
     };
+    if (sign) {
+      // G4: what each named person marked, over every link of this shoot (a person named on two reveals is one person)
+      const links = await this.db.$queryRaw<{ heartsBy: unknown }[]>`SELECT "heartsBy" FROM reveal_access WHERE "shootId" = ${row.id}::uuid AND "heartsBy" <> '{}'::jsonb`;
+      const by = new Map<string, { person: string; files: Set<string> }>();
+      for (const l of links) for (const [name, files] of Object.entries(heartsByOf(l.heartsBy))) {
+        const one = by.get(name.toLowerCase()) ?? { person: name, files: new Set<string>() };
+        files.forEach((f) => one.files.add(f));
+        by.set(name.toLowerCase(), one);
+      }
+      if (by.size) out.heartsBy = [...by.values()].map((o) => ({ person: o.person, files: [...o.files].sort() }));
+    }
     if (proofsReveal) out.proofsReveal = proofsReveal;
     if (finalsReveal) out.finalsReveal = finalsReveal;
     return out as unknown as Shoot;

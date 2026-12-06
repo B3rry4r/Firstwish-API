@@ -200,3 +200,6 @@
 - QF1-L3 (web, base too) a one-box memory is stored whole in memory.title with text "".
 - QF1-L4 (web) scripts/test-maker-answers.mjs covers lib/maker.ts only, not Maker.tsx (where the Skip jump lived).
 - QF1-L5 (web) Maker.tsx +2 lint warnings "Cannot access refs during render" (view.ready).
+- QF4-L1 (web) candle "Blow out" controls inert in editor canvas and CHECKS previews (by design: canvas selects only); not tried in Play.
+- QF4-L2 (web) Studio ADD sampled only; "Add to every scene" switch untested; MADE FOR occasion chips and CHECKS Fix buttons not clicked.
+- QF4-L3 (web) Studio colorScheme dark looked the same as light in the verifier's pictures; check real dark in Studio.

@@ -774,3 +774,4 @@ Owner (6 Dec): answered: OW7, OW8 (recorded). New from the owner's QA: (1) Studi
 - 6 Dec: owner: proceed. Started G7-CONCIERGE (T2), G5-EMAILS (T2), SMALL1 (T1) on api b2b6c98, web 6c650ec. Next after these: G3 QR card, G6 Pro billing, G8 gather link, G9 teams.
 - 6 Dec: G5 back (api g5 4c5ca3f; web unchanged): receipts existed, now quiet and also for superseded settles; date reminders, anniversary, Pass/plan lifecycle, video offer before erase, resting-receiver; hourly sweep after 09:00 Lagos on existing job types. 90-day closure not built (no public promise). V-G5 (T2) started.
 - 6 Dec: G3-QRCARD started (web). G6-PROBILLING brief ready; starts after G5 merges (renewal reminder mail).
+- 6 Dec: V-G5 MERGE (T2; receipts once, minor units exact, settlement change safe). Merged g5 API 37326fc. LOWs G5-L1..L3 to the sweep. Start G6-PROBILLING on this head.

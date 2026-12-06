@@ -203,3 +203,6 @@
 - QF4-L1 (web) candle "Blow out" controls inert in editor canvas and CHECKS previews (by design: canvas selects only); not tried in Play.
 - QF4-L2 (web) Studio ADD sampled only; "Add to every scene" switch untested; MADE FOR occasion chips and CHECKS Fix buttons not clicked.
 - QF4-L3 (web) Studio colorScheme dark looked the same as light in the verifier's pictures; check real dark in Studio.
+- G5-L1 superseded/erased-unfulfilled receipt waits for the next delivery tick (sendReceiptNow only on fulfilled), settlement.service.ts ~190.
+- G5-L2 notices-admin templates() pages; web editor must ask limit=50 or follow the cursor (builder says it asks 50; unchecked).
+- G5-L3 g5 spec receipt HTML test uses a synthetic send, not a real settle.

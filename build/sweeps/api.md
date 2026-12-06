@@ -213,3 +213,6 @@
 - G6-L2 chargeSaved never run against real Paystack (stand-in only): owner test in Paystack test mode with a saved card.
 - G3-L1 QR never camera-decoded (no decoder available; module compare test only). Owner: scan a printed card once.
 - G3-L2 one 401 console error on first sign-in load (not compared with base).
+| G7-L1 | LOW | api-base-9-pool.spec load-flaky in combined runs (pool timeout); passes alone | open |
+| G7-L2 | LOW | 5000x50 real cells over 4 MB unpacked gives validation_failed, not sheet_too_big | open |
+| G7-L3 | LOW | names as a string gives an odd "1000 elements" message; "add at least two" shown for one name | open |

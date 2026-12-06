@@ -804,3 +804,4 @@ Owner (6 Dec): answered: OW7, OW8 (recorded). New from the owner's QA: (1) Studi
 - G9 built: API g9 f3a79eb, web g9 b142dba (team link E-297/E-298 to renumber at merge; migration 20261220090000_team_dates_g9). V-G9 (T2) spawned.
 - Audit maker-a (live) BLOCKED at sign-in: real lockout ~35 min, screen says 1 minute. Section covered by qa8 maker-personal on a local stack instead; studio-home live rerun cancelled for the same reason (qa8 studio-home covers it).
 - SIGNIN1 (T2) spawned: per-IP 120/h + burst guard (new DEC, lead default), true wait with countdown, help link, "Sign in or create your account" heading, no refresh call signed out.
+- V-G7r: MERGE (reader linear on every attack, worst 170 ms; claims hold; edited specs not weakened). G7 20357b0 ready for the batch. LOWs to sweeps (G7-L1..L3).

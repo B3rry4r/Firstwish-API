@@ -335,18 +335,25 @@ export class GatherService {
       seen.add(dup);
       const where = { wishId: w.id, OR: [...(f.email ? [{ email: f.email }] : []), ...(f.phone ? [{ phone: f.phone }] : [])] };
       const keep = { name: f.name, ...(f.email ? { email: f.email } : {}), ...(f.phone ? { phone: f.phone } : {}) };
-      let found = await this.db.wishGatherFriend.findFirst({ where });
-      if (!found) {
-        try {
-          found = await this.db.wishGatherFriend.create({ data: { id: this.ids.id(), wishId: w.id, name: f.name, email: f.email, phone: f.phone, createdAt: this.clock.now() } });
-        } catch (e) {
-          // a tap at the same moment made the row first (unique on wish + email, wish + phone): use that one
-          if (!(e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002")) throw e;
-          found = await this.db.wishGatherFriend.findFirst({ where });
-          if (!found) throw e;
-        }
+      const make = async () => {
+        const hits = await this.db.wishGatherFriend.findMany({ where, orderBy: [{ createdAt: "asc" }, { id: "asc" }] });
+        if (hits.length === 0) return this.db.wishGatherFriend.create({ data: { id: this.ids.id(), wishId: w.id, name: f.name, email: f.email, phone: f.phone, createdAt: this.clock.now() } });
+        if (hits.length === 1) return this.db.wishGatherFriend.update({ where: { id: hits[0].id }, data: keep });
+        // two earlier rows split this friend's email and phone: the older stays, takes what the other held, and the other goes (one transaction)
+        const [first, second] = hits;
+        return this.db.$transaction(async (tx) => {
+          await tx.wishGatherFriend.delete({ where: { id: second.id } });
+          return tx.wishGatherFriend.update({ where: { id: first.id }, data: { ...keep, lastNudgeOn: first.lastNudgeOn ?? second.lastNudgeOn } });
+        });
+      };
+      let row;
+      try {
+        row = await make();
+      } catch (e) {
+        // a tap at the same moment made or merged the row first (unique on wish + email, wish + phone): look again
+        if (!(e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002")) throw e;
+        row = await make();
       }
-      const row = await this.db.wishGatherFriend.update({ where: { id: found.id }, data: keep });
       if (added.has(plain(firstName(f.name)))) { results.push({ name: f.name, state: "added" }); continue; }
       if (!row.email) { results.push({ name: f.name, state: "no-email" }); continue; }
       let delivery: string | null = null;

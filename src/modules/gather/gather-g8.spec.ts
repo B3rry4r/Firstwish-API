@@ -1,4 +1,5 @@
 import { spawnSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { PrismaService } from "../../common/db/prisma.service";
 import type { TestApp } from "../../../test/kit/app";
@@ -236,6 +237,40 @@ describe("G8 the gather link, Acts I to III", () => {
       await send("gather-nudge:");
       expect(t.email.sent.filter((e) => e.to === who)).toHaveLength(1);
       expect(await db.wishGatherFriend.count({ where: { wishId: w.id, email: who } })).toBe(1);
+    }
+  });
+
+  it("5c. a nudge for a friend whose email and phone sit on two earlier rows merges them into one and sends exactly one mail (no 500)", async () => {
+    const w = await setup("draft");
+    const a = mail();
+    const old = new Date("2025-12-01T00:00:00.000Z");
+    const rowA = ids.next();
+    await db.wishGatherFriend.create({ data: { id: rowA, wishId: w.id, name: "Cee", email: a, createdAt: old } });
+    await db.wishGatherFriend.create({ data: { id: ids.next(), wishId: w.id, name: "Cee", phone: "+2348031472093", createdAt: new Date(old.getTime() + 1000) } });
+    const r = await t.http().post(`/v1/wishes/${w.id}/gather/nudge`).set(w.auth).send({ friends: [{ name: "Cee", email: a.toUpperCase(), phone: "08031472093" }] });
+    expect(r.status).toBe(200);
+    expect(r.body.sent).toBe(1);
+    await send("gather-nudge:");
+    expect(t.email.sent.filter((e) => e.to === a)).toHaveLength(1);
+    const rows = await db.wishGatherFriend.findMany({ where: { wishId: w.id } });
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ id: rowA, email: a, phone: "+2348031472093" });
+  });
+
+  it("5d. the unique-friend migration treats emails without regard to case and phones without spaces, and the indexes then hold", async () => {
+    const w = await setup("draft");
+    const a = mail();
+    await db.$executeRawUnsafe(`DROP INDEX "wish_gather_friend_wishId_email_key"`);
+    await db.$executeRawUnsafe(`DROP INDEX "wish_gather_friend_wishId_phone_key"`);
+    try {
+      await db.wishGatherFriend.create({ data: { id: ids.next(), wishId: w.id, name: "Old", email: a, phone: "+234 803 147 2093", createdAt: new Date("2025-12-01T00:00:00.000Z") } });
+      await db.wishGatherFriend.create({ data: { id: ids.next(), wishId: w.id, name: "New", email: a.toUpperCase(), phone: "+2348031472093", createdAt: new Date("2025-12-02T00:00:00.000Z") } });
+      const sql = readFileSync(join(__dirname, "../../../prisma/migrations/20261221090000_gather_friend_unique_g8r1/migration.sql"), "utf8").split("\n").filter((l) => !l.startsWith("--")).join("\n");
+      for (const stmt of sql.split(";").map((x) => x.trim()).filter(Boolean)) await db.$executeRawUnsafe(stmt);
+      const rows = await db.wishGatherFriend.findMany({ where: { wishId: w.id } });
+      expect(rows.map((x) => [x.name, x.email, x.phone])).toEqual([["Old", a, "+2348031472093"]]);
+    } finally {
+      for (const i of ["email", "phone"]) await db.$executeRawUnsafe(`CREATE UNIQUE INDEX IF NOT EXISTS "wish_gather_friend_wishId_${i}_key" ON "wish_gather_friend"("wishId", "${i}")`);
     }
   });
 

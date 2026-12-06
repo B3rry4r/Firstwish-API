@@ -785,3 +785,4 @@ Owner (6 Dec): answered: OW7, OW8 (recorded). New from the owner's QA: (1) Studi
 - 6 Dec: G3 round 1 3b132f1 (1 line returnPath) accepted on lead diff read. Merged g3: API b6973a6, web c7b1191.
 - 6 Dec: briefs G10-PLANNER, G11-PREMIERE, G12-AI ready; start as slots free.
 - 6 Dec: V-G6 FIX: HIGH a late renewal settle restores a removed card / stopped renewal; MED gate 'todo' name; MED bad bill id 500; LOWs (3-month by card possible, card code left in options, raw month words, late bill second charge). Ruling OW8a: bill only above the free 10%, whole blocks. G6 round 1 started.
+- 6 Dec: V-S1 part 2 FIX: MED golden 'Chapter I' eyebrow 3.39-3.47 on the gradient (#e38a78); name 3.18-3.31 (large, passes 3:1); save-the-date note and borders not proven (date picker driver, budget). SMALL1 round 1 started (darken until every gold word passes on every gradient stop, full wish; prove note + borders with numbers).

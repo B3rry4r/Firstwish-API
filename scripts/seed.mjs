@@ -137,8 +137,9 @@ export async function seedHouseWishes(db) {
     await db.wish.upsert({ where: { id }, create: { id, ...row, createdAt: at }, update: {} });
     const lid = seedId(`HouseWishLink:${st.slug}`);
     await db.wishLink.upsert({ where: { slug: `house-${st.slug}`.slice(0, 32) }, create: { id: lid, slug: `house-${st.slug}`.slice(0, 32), wishId: id, active: true, createdAt: at }, update: {} });
-    /* QB2: the house wish is also on Now Showing, so the app's feed always has cards that play (a house creator's page lists them too).
-       The row is what staff approval would write, listed once and never rewritten (a wish staff unlisted stays unlisted). */
+    /* QB2: the house wish is also on Now Showing, so the app's feed always has cards that play (the house creator's page lists them too).
+       The row is what staff approval would write. It is made once: the wish's content is marked `listed` when it is, and a house wish
+       that carries the mark is never listed again by a re-run, so a wish staff later unlisted stays unlisted. */
     const pid = seedId(`HouseShowing:${st.slug}`);
     const showing = {
       wishId: id, wish: id, no: row.no, at, date: at, listedAt: at, publishedAt: at, counts: { reactions: 0, saves: 0 },
@@ -146,7 +147,12 @@ export async function seedHouseWishes(db) {
       occasionName: row.occasion, pos: "", scope: "public", screen: { result: "house" }, mine: {}, style: st.slug, styleName: st.name || st.slug,
       title: `${st.name || st.slug}, played by Firstwish`, featured: false, own: false, name: "Firstwish", decided: { at: at.toISOString() },
     };
-    if (!(await db.publishedWish.findFirst({ where: { wishId: id }, select: { id: true } }))) await db.publishedWish.create({ data: { id: pid, ...showing } });
+    const held = await db.wish.findUniqueOrThrow({ where: { id }, select: { content: true } });
+    const mark = held.content && typeof held.content === "object" && !Array.isArray(held.content) ? held.content : {};
+    if (!mark.listed) {
+      await db.publishedWish.upsert({ where: { id: pid }, create: { id: pid, ...showing }, update: {} });
+      await db.wish.update({ where: { id }, data: { content: { ...mark, listed: true } } });
+    }
   }
 }
 

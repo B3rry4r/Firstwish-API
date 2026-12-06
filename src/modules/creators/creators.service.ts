@@ -56,7 +56,9 @@ export class CreatorsService {
       const mine = await this.prisma.follow.findFirst({ where: { accountId: viewerId, handle: row.handle }, select: { id: true } });
       if (mine) follows.add(row.handle);
     }
-    return { ...toPublicCreator(row, { accountId: viewerId, follows }), ...(await this.pictureOf(row.img)) };
+    const base = toPublicCreator(row, { accountId: viewerId, follows });
+    const [wishes, styles] = await Promise.all([this.showing.publicCountOf(row.accountId), this.styleBook.publicCountByCreator(row.creatorId, row.house === true)]);   // QB2: true counts on the one read
+    return { ...base, counts: { ...base.counts, wishes, styles }, ...(await this.pictureOf(row.img)) };
   }
 
   /** The row of a creator whose page is public (a handle that is missing, or whose side is off, or that is banned or erased, is one 404: DEC-157). */

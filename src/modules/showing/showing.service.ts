@@ -247,6 +247,12 @@ export class ShowingService implements OnModuleInit {
     return { items, nextCursor: rows.length > limit && last ? encodeCursor({ key: last.at.getTime(), id: last.id }) : null };
   }
 
+  /** QB2: how many wishes of one account are on Now showing now (the same test as the public list). */
+  async publicCountOf(accountId: string): Promise<number> {
+    const rows = await this.db.$queryRaw<{ n: bigint }[]>`SELECT count(*) AS n FROM published_wish pw ${publicJoins()} WHERE ${publicNow(this.clock.now())} AND a.id = ${accountId}::uuid`;
+    return Number(rows[0]?.n ?? 0);
+  }
+
   /** E-284 (IF6): the wishes shown now in one style; a style that is off or unknown is 404 (as GET /v1/styles/:id answers). The style is named by its slug or id. */
   async publicInStyle(idOrSlug: string, q: { cursor?: string; limit?: number }): Promise<Page<PublishedWish>> {
     const key = idOrSlug.trim().toLowerCase();

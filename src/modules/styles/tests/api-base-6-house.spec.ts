@@ -101,6 +101,14 @@ describe("HS3 house wishes", () => {
     const before = await db.publishedWish.count();
     seed();
     expect(await db.publishedWish.count()).toBe(before);
+    const noirRow = await db.publishedWish.findFirstOrThrow({ where: { style: "noir", wishRef: { account: { handle: "firstwish" } } } });
+    await db.publishedWish.delete({ where: { id: noirRow.id } });   // staff unlist it
+    seed();
+    expect(await db.publishedWish.count({ where: { id: noirRow.id } })).toBe(0);   // a re-run does not list it again
+    await db.publishedWish.create({ data: noirRow as never });
+    const one = await t.http().get("/v1/creators/firstwish");
+    expect(one.body.counts.wishes).toBeGreaterThan(0);
+    expect(one.body.counts.styles).toBeGreaterThan(0);
     const theirs = await t.http().get("/v1/creators/firstwish/wishes").query({ limit: 50 });
     expect(theirs.status).toBe(200);
     expect(theirs.body.items.length).toBeGreaterThan(0);

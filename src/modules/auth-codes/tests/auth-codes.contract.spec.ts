@@ -164,6 +164,30 @@ describe("auth codes E-19, E-20 (contract)", () => {
       expect((await ask(uniqueEmail("iph"), ip)).status).toBe(200);
     });
 
+    it("SIGNIN1 fix: the 429 wait is the longest of every limit that refuses now (hour limit beats the 60 s resend wait)", async () => {
+      const email = uniqueEmail("max");
+      for (let i = 0; i < 10; i++) {
+        expect((await ask(email, uniqueIp())).status).toBe(200);
+        if (i < 9) t.clock.advance(61_000);
+      }
+      t.clock.advance(31_000); // 31 s after the last code: the resend wait alone would be 29 s
+      const res = await ask(email, uniqueIp());
+      expect(res.status).toBe(429);
+      expect(res.body.error.retryAfterSeconds).toBe(3600 - (9 * 61 + 31));
+      expect(Number(res.headers["retry-after"])).toBe(3600 - (9 * 61 + 31));
+    });
+
+    it("SIGNIN1 fix: a shorter email wait never hides a longer address wait", async () => {
+      const ip = uniqueIp();
+      const first = uniqueEmail("mx");
+      expect((await ask(first, ip)).status).toBe(200);
+      for (let i = 0; i < 19; i++) expect((await ask(uniqueEmail("mx"), ip)).status).toBe(200);
+      t.clock.advance(30_000); // the first email's resend wait is 30 s, the address burst wait is 270 s
+      const res = await ask(first, ip);
+      expect(res.status).toBe(429);
+      expect(res.body.error.retryAfterSeconds).toBe(270);
+    });
+
     it("the per-email limit answers with retryAfterSeconds too (10 per hour stays)", async () => {
       expect(CODES_PER_EMAIL_PER_HOUR).toBe(10);
       const email = uniqueEmail("rs");

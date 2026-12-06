@@ -209,7 +209,12 @@ describe("G8 the gather link, Acts I to III", () => {
     // bad input, strangers
     expect((await t.http().post(`/v1/wishes/${w.id}/gather/nudge`).set(w.auth).send({ friends: [{ name: "Bad", email: "not-an-email" }] })).status).toBe(422);
     expect((await t.http().post(`/v1/wishes/${w.id}/gather/nudge`).set(w.auth).send({ friends: [{ name: "Nothing" }] })).status).toBe(422);
-    expect((await t.http().post(`/v1/wishes/${w.id}/gather/nudge`).set(w.auth).send({ friends: [] })).status).toBe(422);
+    // no one named: the friends named before are nudged again (the next day, with nothing sent from the page)
+    t.clock.set(new Date(NOW.getTime() + 2 * 86_400_000));
+    const redo = await t.http().post(`/v1/wishes/${w.id}/gather/nudge`).set(w.auth).send({ friends: [] });
+    expect((redo.body.results as Array<{ state: string }>).map((x) => x.state)).toEqual(["sent", "added", "no-email"]);
+    const empty = await setup("draft");
+    expect((await t.http().post(`/v1/wishes/${empty.id}/gather/nudge`).set(empty.auth).send({ friends: [] })).status).toBe(422);
     const other = await makeAccount(db, t);
     expect((await t.http().post(`/v1/wishes/${w.id}/gather/nudge`).set({ authorization: `Bearer ${other.token}` }).send({ friends })).status).toBe(404);
     expect((await t.http().post(`/v1/wishes/${w.id}/gather/nudge`).send({ friends })).status).toBe(401);

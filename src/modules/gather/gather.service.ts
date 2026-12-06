@@ -305,7 +305,9 @@ export class GatherService {
     const link = (await this.linkOf(w.id, true)) as { id: string; slug: string; active: boolean; question: string | null; deadline: Date | null };
     const closed = this.closedWords(link, w);
     if (closed) throw AppError.conflict("gather_closed", closed);
-    const list = Array.isArray(body.friends) ? body.friends : [];
+    // no one named this time: the friends named before are nudged again (the contact is never read back to the page)
+    let list: { name: string; email?: string; phone?: string }[] = Array.isArray(body.friends) ? body.friends : [];
+    if (list.length === 0) list = (await this.db.wishGatherFriend.findMany({ where: { wishId: w.id }, orderBy: [{ createdAt: "asc" }, { id: "asc" }] })).map((r) => ({ name: r.name, ...(r.email ? { email: r.email } : {}), ...(r.phone ? { phone: r.phone } : {}) }));
     if (list.length === 0) throw AppError.validation({ friends: "Name at least one friend." });
     if (list.length > NUDGE_FRIENDS_MAX) throw AppError.validation({ friends: `Up to ${NUDGE_FRIENDS_MAX} friends at a time.` });
     const clean: { name: string; email: string | null; phone: string | null }[] = [];

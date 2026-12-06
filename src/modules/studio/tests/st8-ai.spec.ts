@@ -49,9 +49,9 @@ describe("ST8 every role that draws words, judged on the scene's ground", () => 
     }
   });
 
-  it("SMALL1: golden's gold words (accent and soft) reach 4.5:1 on both its grounds by themselves, not by the house exemption", () => {
+  it("SMALL1: golden's gold words (accent and soft) reach 4.5:1 on every stop of its sunset page gradient, the darkest (#c9627a) included, not by the house exemption", () => {
     const g = HOUSE_DEFAULTS.golden;
-    for (const role of ["accent", "soft"] as const) for (const ground of [g.ground, "#ffe3c2"]) expect(contrastRatio(g[role], ground)).toBeGreaterThanOrEqual(4.5);
+    for (const role of ["accent", "soft"] as const) for (const ground of [g.ground, "#ffe3c2", "#f3b08a", "#e88f78", "#c9627a"]) expect(contrastRatio(g[role], ground)).toBeGreaterThanOrEqual(4.5);
   });
 
   it("a house default with one role changed is judged again", () => {

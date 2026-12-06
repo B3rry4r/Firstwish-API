@@ -195,6 +195,7 @@ describe("patch B02 on the account modules", () => {
       const res = await t.http().post("/v1/me/erase").set(bearer(s.accessToken)).send({ confirm: "erase" });
       expect(res.status).toBe(204);
       expect(res.text).toBe("");
+      expect(String(res.headers["set-cookie"])).toMatch(/fw_refresh=; Max-Age=0.*fw_in=; Max-Age=0/); // QF3: the cookie and the public site flag are cleared
       expect((await t.db.account.findUniqueOrThrow({ where: { id: s.accountId } })).erasedAt).not.toBeNull();
       expect((await t.http().get("/v1/me").set(bearer(s.accessToken))).status).toBe(401);
       expect((await t.http().get("/v1/me").set(bearer(second.accessToken))).status).toBe(401);

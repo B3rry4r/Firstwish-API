@@ -28,8 +28,9 @@ describe("QF3 creators to follow", () => {
     let cursor: string | undefined;
     do {
       const r = await t.http().get(`/v1/creators?limit=2${cursor ? `&cursor=${cursor}` : ""}`);
-      out.push(...r.body.items.map((c: { handle: string }) => c.handle));
-      cursor = r.body.nextCursor ?? undefined;
+      const body = r.body as { items: { handle: string }[]; nextCursor: string | null };
+      out.push(...body.items.map((c) => c.handle));
+      cursor = body.nextCursor ?? undefined;
     } while (cursor);
     return out;
   }

@@ -16,7 +16,8 @@ import { StandinGoogle } from "../../src/common/ports/adapters/standins";
 import { GOOGLE_ISSUERS, GoogleIdentityPort } from "../../src/common/ports/google.port";
 import { IdGenerator } from "../../src/common/ports/ids.port";
 import { STANDIN_GOOGLE_CLIENT_ID } from "../../src/modules/google-identity/google-identity.service";
-import { StaffAuthService } from "../../src/modules/staff-accounts/staff-auth.service";
+import { STAFF_CODE_LIMITS, StaffAuthService } from "../../src/modules/staff-accounts/staff-auth.service";
+import { CODES_PER_EMAIL_PER_HOUR } from "../../src/modules/auth-codes/limits";
 import { bearer, codeFor, refreshCookieOf, signIn, SignInApp, signInApp, subOf, uniqueEmail, uniqueIp } from "../../src/modules/sessions/tests/sign-in.kit";
 import { makeStaff, seedRoleTable, staffIp } from "../../src/modules/staff-accounts/tests/staff-kit";
 import { createTestApp } from "../kit/app";
@@ -318,16 +319,18 @@ describe("U rulings (Verify B03; they bind both sign-ins)", () => {
     try {
       const email = uniqueEmail("u2");
       const answers: number[] = [];
-      for (let i = 0; i < 6; i++) {
+      // QF2: the limits are read from their constants (DEC-27 is 10 per email per hour)
+      for (let i = 0; i <= CODES_PER_EMAIL_PER_HOUR; i++) {
         dead.clock.advance(61_000);
         answers.push((await dead.http().post("/v1/auth/codes").set("X-Forwarded-For", uniqueIp()).send({ contact: email })).status);
       }
-      expect(answers).toEqual([200, 200, 200, 200, 200, 429]);
+      expect(answers).toEqual([...Array(CODES_PER_EMAIL_PER_HOUR).fill(200), 429]);
       const s = await makeStaff(dead.db, ["support"]);
-      for (let i = 0; i < 7; i++) await dead.http().post("/v1/admin/auth/code").set("X-Forwarded-For", staffIp()).send({ email: s.email });
+      const staffMax = STAFF_CODE_LIMITS.perEmail.count;
+      for (let i = 0; i < staffMax + 2; i++) await dead.http().post("/v1/admin/auth/code").set("X-Forwarded-For", staffIp()).send({ email: s.email });
       await dead.app.get(StaffAuthService).settle();
-      expect(dead.email.sent.filter((m) => m.to === s.email)).toHaveLength(5);
-      expect(await dead.db.authCode.count({ where: { destination: s.email } })).toBe(5);
+      expect(dead.email.sent.filter((m) => m.to === s.email)).toHaveLength(staffMax);
+      expect(await dead.db.authCode.count({ where: { destination: s.email } })).toBe(staffMax);
     } finally {
       await dead.close();
     }
@@ -535,12 +538,12 @@ describe("V rulings (Verify B01; V1 and V2 bind staff sessions too)", () => {
     const base = uniqueEmail("v5");
     const [local, domain] = base.split("@");
     const answers: number[] = [];
-    for (let i = 1; i <= 6; i++) {
+    for (let i = 1; i <= CODES_PER_EMAIL_PER_HOUR + 1; i++) {
       t.clock.advance(61_000);
       answers.push((await t.http().post("/v1/auth/codes").set("X-Forwarded-For", uniqueIp()).send({ contact: `${local}+${i}@${domain}` })).status);
     }
-    expect(answers).toEqual([200, 200, 200, 200, 200, 429]);
-    const tagged = `${local}+5@${domain}`;
+    expect(answers).toEqual([...Array(CODES_PER_EMAIL_PER_HOUR).fill(200), 429]);
+    const tagged = `${local}+${CODES_PER_EMAIL_PER_HOUR}@${domain}`;
     const v = await t.http().post("/v1/auth/codes/verify").send({ contact: tagged, code: codeFor(t, tagged) });
     expect(v.status).toBe(200);
     expect(await t.db.account.count({ where: { contact: tagged } })).toBe(1);

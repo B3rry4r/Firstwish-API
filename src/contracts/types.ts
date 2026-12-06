@@ -1364,6 +1364,8 @@ export interface QrCard {
   kind: "wish-card" | "table-card";
   names: unknown[];
   status: "queued" | "done" | "failed";
+  /** The print-ready card itself (the SVG the server drew, the codes in it made by the server), given when status is done. */
+  svg?: string | null;
   wishIds?: string[] | null;
 }
 

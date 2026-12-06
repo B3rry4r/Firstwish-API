@@ -34,6 +34,8 @@ export interface AskLimits {
   perEmail: Window;
   /** Codes per address in a window. */
   perAddress: Window;
+  /** Codes per address in a short window, so one address cannot spray (optional). */
+  perAddressBurst?: Window;
 }
 
 export interface CodeAsk {
@@ -74,14 +76,26 @@ export class SignInCodes {
     const now = this.clock.now();
     const { limits } = ask;
 
+    // every limit is looked at without consuming; the refusal carries the longest wait among those that would refuse now
+    const waits: number[] = [];
     if (limits.resendAfterSeconds > 0) {
       const last = await tx.authCode.findFirst({ where: { canonical, purpose: ask.purpose }, orderBy: { createdAt: "desc" }, select: { createdAt: true } });
       if (last && now.getTime() - last.createdAt.getTime() < limits.resendAfterSeconds * 1000) {
-        throw new RateLimited(secondsUntil(now, new Date(last.createdAt.getTime() + limits.resendAfterSeconds * 1000)));
+        waits.push(secondsUntil(now, new Date(last.createdAt.getTime() + limits.resendAfterSeconds * 1000)));
       }
     }
-    await this.within(tx, { canonical, purpose: ask.purpose }, limits.perEmail, now);
-    if (ask.address) await this.within(tx, { ip: ask.address, purpose: ask.purpose }, limits.perAddress, now);
+    const windows: [Prisma.AuthCodeWhereInput, Window | undefined][] = [[{ canonical, purpose: ask.purpose }, limits.perEmail]];
+    if (ask.address) for (const w of [limits.perAddress, limits.perAddressBurst]) windows.push([{ ip: ask.address, purpose: ask.purpose }, w]);
+    for (const [where, w] of windows) {
+      if (!w) continue;
+      try {
+        await this.within(tx, where, w, now);
+      } catch (e) {
+        if (!(e instanceof RateLimited)) throw e;
+        waits.push(e.retryAfter);
+      }
+    }
+    if (waits.length) throw new RateLimited(Math.max(...waits));
 
     await tx.authCode.updateMany({
       where: { destination: ask.destination, purpose: ask.purpose, consumedAt: null, expiresAt: { gt: now } },

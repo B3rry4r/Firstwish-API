@@ -209,3 +209,5 @@
 - S1-L1 golden: cover eyebrow "Happy birthday" on the photo fade (2.1) and cream words over the rose middle (2.1-2.8) stay under 4.5; lead ruling: keep the gradient (owner's look); large decorative text over a photo; revisit if the owner asks.
 - S1-L2 submissions.service.ts ~211: `reason.length < 4` after requireReason is dead code.
 - S1-L3 no spec for a non-reviewer refusing a style (decide route's role guard assumed).
+- G6-L1 the G5 "plan renews soon" wording says "pay in the app"; with a saved card it should say the card is charged automatically (code fallback + seed wording). No failed-charge email (screen only).
+- G6-L2 chargeSaved never run against real Paystack (stand-in only): owner test in Paystack test mode with a saved card.

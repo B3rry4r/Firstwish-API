@@ -1,5 +1,6 @@
 import { arr, obj, type Obj } from "./studio-doc";
 import { RECIPES } from "./studio-recipes";
+import { lookOf, unmeasured, unmeasuredSay, unreadable, type ReadStyle } from "./studio-read";
 
 /** The eight checks run before review (T-63), in the order the creator sees them. */
 export const CHECK_KEYS = ["chapters", "readable", "smooth", "still", "holds", "fallback", "touch", "safe"] as const;
@@ -8,6 +9,8 @@ export interface CheckResult {
   key: CheckKey;
   pass: boolean;
   detail: string;
+  /** a plain warning that does not fail the check (a picture whose colours were not recorded, so it could not be measured) */
+  warn?: string;
 }
 
 /** T-63 numbers: words 4.5:1 and quiet words 3:1; files under 2.5 MB; at most 3 moving effects and 10 added things per scene; image 400 KB, sound 900 KB, model 900 KB each. */
@@ -167,23 +170,8 @@ export const contrast = (a: string, b: string): number => {
   const y = lum(b);
   return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
 };
-const isHex = (v: string): boolean => /^#[0-9a-f]{6}$/i.test(v);
 
-/** The looks of the house scene sets (web lib/studio.ts HOUSE_LOOK, the colours only), and the blank start. */
-type Look = Record<string, string>;
-const HOUSE_LOOK: Record<string, Look> = {
-  noir: { ground: "#0d0a09", ground2: "#22160f", ink: "#f1e7dc", muted: "#a8968a", accent: "#c8693a", soft: "#e3a37c" },
-  letter: { ground: "#efe5d3", ground2: "#f8f1e3", ink: "#2b2119", muted: "#7a6a5c", accent: "#8b1e2d", soft: "#8b1e2d" },
-  golden: { ground: "#f6c9a2", ground2: "#ffe3c2", ink: "#3a1733", muted: "#7d4f55", accent: "#c4532f", soft: "#b0432b" },
-  grace: { ground: "#f6f3ea", ground2: "#fffdf6", ink: "#2c2a25", muted: "#77736a", accent: "#a17f2a", soft: "#8a6d1f" },
-  pidgin: { ground: "#ffd400", ground2: "#ffe24d", ink: "#111111", muted: "#4a4320", accent: "#111111", soft: "#111111" },
-  owambe: { ground: "#0a2c23", ground2: "#124236", ink: "#f8ecc8", muted: "#a9b59c", accent: "#f1c75b", soft: "#f1c75b" },
-  cinema: { ground: "#000000", ground2: "#141414", ink: "#f5f5f5", muted: "#9a9a9a", accent: "#ff4b63", soft: "#ff4b63" },
-  reel: { ground: "#050404", ground2: "#15110e", ink: "#f5eee6", muted: "#a59a8f", accent: "#c8693a", soft: "#e8b48f" },
-  status: { ground: "#0d0a09", ground2: "#12241b", ink: "#f4ece2", muted: "#a89f95", accent: "#c8693a", soft: "#f0b58c" },
-  gallery: { ground: "#f7f2ea", ground2: "#171310", ink: "#231b15", muted: "#74685d", accent: "#9a5a33", soft: "#e7b48c" },
-  blank: { ground: "#f4eee4", ground2: "#ebe2d4", ink: "#221c17", muted: "#6b5f55", accent: "#a5462a", soft: "#c98a6c" },
-};
+/** The looks of the house scene sets live in studio-read.ts (the one measure of readable words). */
 export const BLANK = "blank";
 /** The effects that do not count against the budget (web FX with `calm`). */
 const CALM = new Set(["glow", "spotlight", "vignette"]);
@@ -247,13 +235,6 @@ export interface Bases {
   fallback?: Manifest;
 }
 
-/** The colours a theme document holds, as text values only. */
-function colours(v: unknown): Look {
-  const out: Look = {};
-  for (const [k, c] of Object.entries(obj(v))) if (typeof c === "string") out[k] = c;
-  return out;
-}
-
 /**
  * The eight checks over a frozen draft: the web app's own `checks` function (Firstwish-web lib/studio.ts), rule for rule (XX1, SA2).
  * Pure: the files the style uses and the scene sets are passed in. The server's keys stay "holds" and "touch" (the web calls them
@@ -299,34 +280,27 @@ export function runChecks(doc: Obj, files: Map<string, UsedFile>, bases: Bases =
     else out.push(ok("chapters", `Every required chapter is shown for ${shown.length} occasion${shown.length === 1 ? "" : "s"}.`));
   }
 
-  // 2 readable: words at 4.5 : 1, quiet words at 3 : 1, on the background they sit on
-  const look: Look = { ...(HOUSE_LOOK[base] ?? HOUSE_LOOK.noir), ...(blank ? {} : colours(doc.seen)), ...colours(doc.theme) };
-  const colourOf = (c: unknown): string | undefined => (typeof c !== "string" || !c ? undefined : isHex(c) ? c : look[c]);
-  const low: { n: string; r: number; need: number }[] = [];
-  const test = (n: string, a: string | undefined, b: string | undefined, need: number): void => {
-    if (a && b) {
-      const r = contrast(a, b);
-      if (r < need) low.push({ n, r, need });
-    }
-  };
-  test("Words on the background", look.ink, look.ground, READABLE);
-  test("Quiet words on the background", look.muted, look.ground, QUIET);
+  // 2 readable: words at 4.5 : 1, quiet words at 3 : 1, on what they really sit on. ONE measure with the editor: studio-read.ts is
+  // the web's lib/studio-read.ts, byte for byte (a spec runs both over the same documents). A picture is measured from the cells the
+  // editor recorded on its art item; one without cells is said so in plain words, never passed in silence.
+  const style = doc as unknown as ReadStyle;
+  const low = unreadable(style);
+  const blind = unmeasured(style);
   let small = false;
   for (const [, s] of scenes) {
-    const own = typeof s.ground === "string" && s.ground ? s.ground : undefined;
-    const ground = own ?? look.ground;
-    if (own) test("Words on this scene's background", look.ink, own, READABLE);
     for (const [lk, l] of Object.entries(obj(s.layers))) {
       const word = markWord(lk);
       if (!word || !WORD_LAYERS.has(word)) continue;
-      const lo = obj(l);
-      if (lo.colour) test(`The ${word === "eyebrow" ? "label" : word}'s colour`, colourOf(lo.colour), ground, word === "eyebrow" ? QUIET : READABLE);
-      if ((typeof lo.size === "number" ? lo.size : 100) < 80) small = true;
+      if ((typeof obj(l).size === "number" ? (obj(l).size as number) : 100) < 80) small = true;
     }
   }
-  if (low.length) out.push(no("readable", `${low[0].n} is ${one(low[0].r)} : 1. It needs ${low[0].need} : 1.`));
+  if (low.length) out.push(no("readable", `${low[0].name} is ${one(low[0].ratio)} : 1. It needs ${low[0].need} : 1.`));
   else if (small) out.push(no("readable", "Some words are set below 80%. Keep them at 14px or more."));
-  else out.push(ok("readable", `Words have ${one(contrast(look.ink, look.ground))}:1 contrast.`));
+  else {
+    const look = lookOf(style);
+    const said = `Words have ${one(contrast(look.ink ?? "#000000", look.ground ?? "#ffffff"))}:1 contrast.`;
+    out.push(blind.length ? { ...ok("readable", `${said} ${unmeasuredSay(blind)}`), warn: unmeasuredSay(blind) } : ok("readable", said));
+  }
 
   // 3 smooth on a budget phone: only effects that are not calm count
   const used = [...files.values()];

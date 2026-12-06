@@ -1,0 +1,1919 @@
+{
+ "sha256": "1658b5eb15cab71f0981af21eede67686f8938cb0df7009ed5152e0328cedd14",
+ "cases": [
+  {
+   "name": "A_sceneGroundDarkOwnInkDark",
+   "doc": {
+    "base": "blank",
+    "theme": {
+     "ground": "#ffffff",
+     "ink": "#111111",
+     "muted": "#444444",
+     "accent": "#c8693a"
+    },
+    "scenes": {
+     "chapter1": {
+      "ground": "#2a2a2a",
+      "look": {
+       "ink": "#3a3a3a"
+      }
+     }
+    },
+    "art": []
+   },
+   "expect": {
+    "unreadable": [
+     [
+      "ink:chapter1:",
+      1.26,
+      4.5
+     ],
+     [
+      "muted:chapter1:",
+      1.47,
+      3
+     ]
+    ],
+    "unmeasured": [],
+    "readings": [
+     [
+      "ink:style:",
+      "colour",
+      1
+     ],
+     [
+      "muted:style:",
+      "colour",
+      1
+     ],
+     [
+      "ink:chapter1:",
+      "colour",
+      1
+     ],
+     [
+      "muted:chapter1:",
+      "colour",
+      1
+     ]
+    ],
+    "afterFix": {
+     "unreadable": [],
+     "unmeasured": [],
+     "stuck": [],
+     "doc": {
+      "base": "blank",
+      "theme": {
+       "ground": "#ffffff",
+       "ink": "#111111",
+       "muted": "#444444",
+       "accent": "#c8693a"
+      },
+      "scenes": {
+       "chapter1": {
+        "ground": "#2a2a2a",
+        "look": {
+         "ink": "#939393",
+         "muted": "#737373"
+        }
+       }
+      },
+      "art": []
+     }
+    },
+    "afterBacking": {
+     "unreadable": [],
+     "unmeasured": [],
+     "stuck": [],
+     "doc": {
+      "base": "blank",
+      "theme": {
+       "ground": "#ffffff",
+       "ink": "#111111",
+       "muted": "#444444",
+       "accent": "#c8693a"
+      },
+      "scenes": {
+       "chapter1": {
+        "ground": "#2a2a2a",
+        "look": {
+         "ink": "#939393",
+         "muted": "#737373"
+        }
+       }
+      },
+      "art": []
+     }
+    }
+   }
+  },
+  {
+   "name": "B_sceneGroundDark_styleInkDark",
+   "doc": {
+    "base": "blank",
+    "theme": {
+     "ground": "#ffffff",
+     "ink": "#111111",
+     "muted": "#444444",
+     "accent": "#c8693a"
+    },
+    "scenes": {
+     "chapter1": {
+      "ground": "#222222"
+     }
+    },
+    "art": []
+   },
+   "expect": {
+    "unreadable": [
+     [
+      "ink:chapter1:",
+      1.19,
+      4.5
+     ],
+     [
+      "muted:chapter1:",
+      1.63,
+      3
+     ]
+    ],
+    "unmeasured": [],
+    "readings": [
+     [
+      "ink:style:",
+      "colour",
+      1
+     ],
+     [
+      "muted:style:",
+      "colour",
+      1
+     ],
+     [
+      "ink:chapter1:",
+      "colour",
+      1
+     ],
+     [
+      "muted:chapter1:",
+      "colour",
+      1
+     ]
+    ],
+    "afterFix": {
+     "unreadable": [],
+     "unmeasured": [],
+     "stuck": [],
+     "doc": {
+      "base": "blank",
+      "theme": {
+       "ground": "#ffffff",
+       "ink": "#111111",
+       "muted": "#444444",
+       "accent": "#c8693a"
+      },
+      "scenes": {
+       "chapter1": {
+        "ground": "#222222",
+        "look": {
+         "ink": "#949494",
+         "muted": "#737373"
+        }
+       }
+      },
+      "art": []
+     }
+    },
+    "afterBacking": {
+     "unreadable": [],
+     "unmeasured": [],
+     "stuck": [],
+     "doc": {
+      "base": "blank",
+      "theme": {
+       "ground": "#ffffff",
+       "ink": "#111111",
+       "muted": "#444444",
+       "accent": "#c8693a"
+      },
+      "scenes": {
+       "chapter1": {
+        "ground": "#222222",
+        "look": {
+         "ink": "#949494",
+         "muted": "#737373"
+        }
+       }
+      },
+      "art": []
+     }
+    }
+   }
+  },
+  {
+   "name": "C_gradientDarkStopsStyleInkDark",
+   "doc": {
+    "base": "blank",
+    "theme": {
+     "ground": "#ffffff",
+     "ink": "#111111",
+     "muted": "#444444",
+     "accent": "#c8693a"
+    },
+    "scenes": {
+     "chapter1": {
+      "grad": {
+       "stops": [
+        "#101010",
+        "#202020"
+       ],
+       "angle": 180
+      }
+     }
+    },
+    "art": []
+   },
+   "expect": {
+    "unreadable": [
+     [
+      "ink:chapter1:",
+      1.01,
+      4.5
+     ],
+     [
+      "muted:chapter1:",
+      1.67,
+      3
+     ]
+    ],
+    "unmeasured": [],
+    "readings": [
+     [
+      "ink:style:",
+      "colour",
+      1
+     ],
+     [
+      "muted:style:",
+      "colour",
+      1
+     ],
+     [
+      "ink:chapter1:",
+      "gradient",
+      2
+     ],
+     [
+      "muted:chapter1:",
+      "gradient",
+      2
+     ]
+    ],
+    "afterFix": {
+     "unreadable": [],
+     "unmeasured": [],
+     "stuck": [],
+     "doc": {
+      "base": "blank",
+      "theme": {
+       "ground": "#ffffff",
+       "ink": "#111111",
+       "muted": "#444444",
+       "accent": "#c8693a"
+      },
+      "scenes": {
+       "chapter1": {
+        "grad": {
+         "stops": [
+          "#101010",
+          "#202020"
+         ],
+         "angle": 180
+        },
+        "look": {
+         "ink": "#888888",
+         "muted": "#737373"
+        }
+       }
+      },
+      "art": []
+     }
+    },
+    "afterBacking": {
+     "unreadable": [],
+     "unmeasured": [],
+     "stuck": [],
+     "doc": {
+      "base": "blank",
+      "theme": {
+       "ground": "#ffffff",
+       "ink": "#111111",
+       "muted": "#444444",
+       "accent": "#c8693a"
+      },
+      "scenes": {
+       "chapter1": {
+        "grad": {
+         "stops": [
+          "#101010",
+          "#202020"
+         ],
+         "angle": 180
+        },
+        "look": {
+         "ink": "#888888",
+         "muted": "#737373"
+        }
+       }
+      },
+      "art": []
+     }
+    }
+   }
+  },
+  {
+   "name": "D_sceneLookInkLightOnLightGround",
+   "doc": {
+    "base": "blank",
+    "theme": {
+     "ground": "#ffffff",
+     "ink": "#111111",
+     "muted": "#444444",
+     "accent": "#c8693a"
+    },
+    "scenes": {
+     "chapter1": {
+      "ground": "#f4efe6",
+      "look": {
+       "ink": "#e8e0d0"
+      }
+     }
+    },
+    "art": []
+   },
+   "expect": {
+    "unreadable": [
+     [
+      "ink:chapter1:",
+      1.15,
+      4.5
+     ]
+    ],
+    "unmeasured": [],
+    "readings": [
+     [
+      "ink:style:",
+      "colour",
+      1
+     ],
+     [
+      "muted:style:",
+      "colour",
+      1
+     ],
+     [
+      "ink:chapter1:",
+      "colour",
+      1
+     ],
+     [
+      "muted:chapter1:",
+      "colour",
+      1
+     ]
+    ],
+    "afterFix": {
+     "unreadable": [],
+     "unmeasured": [],
+     "stuck": [],
+     "doc": {
+      "base": "blank",
+      "theme": {
+       "ground": "#ffffff",
+       "ink": "#111111",
+       "muted": "#444444",
+       "accent": "#c8693a"
+      },
+      "scenes": {
+       "chapter1": {
+        "ground": "#f4efe6",
+        "look": {
+         "ink": "#68655e"
+        }
+       }
+      },
+      "art": []
+     }
+    },
+    "afterBacking": {
+     "unreadable": [],
+     "unmeasured": [],
+     "stuck": [],
+     "doc": {
+      "base": "blank",
+      "theme": {
+       "ground": "#ffffff",
+       "ink": "#111111",
+       "muted": "#444444",
+       "accent": "#c8693a"
+      },
+      "scenes": {
+       "chapter1": {
+        "ground": "#f4efe6",
+        "look": {
+         "ink": "#68655e"
+        }
+       }
+      },
+      "art": []
+     }
+    }
+   }
+  },
+  {
+   "name": "E_darkThemeLightScene",
+   "doc": {
+    "base": "blank",
+    "theme": {
+     "ground": "#111111",
+     "ink": "#f4efe6",
+     "muted": "#444444",
+     "accent": "#c8693a"
+    },
+    "scenes": {
+     "chapter1": {
+      "ground": "#f4efe6"
+     }
+    },
+    "art": []
+   },
+   "expect": {
+    "unreadable": [
+     [
+      "muted:style:",
+      1.94,
+      3
+     ],
+     [
+      "ink:chapter1:",
+      1,
+      4.5
+     ]
+    ],
+    "unmeasured": [],
+    "readings": [
+     [
+      "ink:style:",
+      "colour",
+      1
+     ],
+     [
+      "muted:style:",
+      "colour",
+      1
+     ],
+     [
+      "ink:chapter1:",
+      "colour",
+      1
+     ],
+     [
+      "muted:chapter1:",
+      "colour",
+      1
+     ]
+    ],
+    "afterFix": {
+     "unreadable": [],
+     "unmeasured": [],
+     "stuck": [],
+     "doc": {
+      "base": "blank",
+      "theme": {
+       "ground": "#111111",
+       "ink": "#f4efe6",
+       "muted": "#606060",
+       "accent": "#c8693a"
+      },
+      "scenes": {
+       "chapter1": {
+        "ground": "#f4efe6",
+        "look": {
+         "ink": "#6e6c68"
+        }
+       }
+      },
+      "art": []
+     }
+    },
+    "afterBacking": {
+     "unreadable": [],
+     "unmeasured": [],
+     "stuck": [],
+     "doc": {
+      "base": "blank",
+      "theme": {
+       "ground": "#111111",
+       "ink": "#f4efe6",
+       "muted": "#606060",
+       "accent": "#c8693a"
+      },
+      "scenes": {
+       "chapter1": {
+        "ground": "#f4efe6",
+        "look": {
+         "ink": "#6e6c68"
+        }
+       }
+      },
+      "art": []
+     }
+    }
+   }
+  },
+  {
+   "name": "F_everySceneGround",
+   "doc": {
+    "base": "blank",
+    "theme": {
+     "ground": "#ffffff",
+     "ink": "#111111",
+     "muted": "#444444",
+     "accent": "#c8693a"
+    },
+    "scenes": {
+     "*": {
+      "ground": "#222222"
+     },
+     "cover": {
+      "look": {
+       "ink": "#2a2a2a"
+      }
+     }
+    },
+    "art": []
+   },
+   "expect": {
+    "unreadable": [
+     [
+      "ink:cover:",
+      1.11,
+      4.5
+     ],
+     [
+      "muted:cover:",
+      1.63,
+      3
+     ]
+    ],
+    "unmeasured": [],
+    "readings": [
+     [
+      "ink:style:",
+      "colour",
+      1
+     ],
+     [
+      "muted:style:",
+      "colour",
+      1
+     ],
+     [
+      "ink:cover:",
+      "colour",
+      1
+     ],
+     [
+      "muted:cover:",
+      "colour",
+      1
+     ]
+    ],
+    "afterFix": {
+     "unreadable": [],
+     "unmeasured": [],
+     "stuck": [],
+     "doc": {
+      "base": "blank",
+      "theme": {
+       "ground": "#ffffff",
+       "ink": "#111111",
+       "muted": "#444444",
+       "accent": "#c8693a"
+      },
+      "scenes": {
+       "*": {
+        "ground": "#222222"
+       },
+       "cover": {
+        "look": {
+         "ink": "#8a8a8a",
+         "muted": "#737373"
+        }
+       }
+      },
+      "art": []
+     }
+    },
+    "afterBacking": {
+     "unreadable": [],
+     "unmeasured": [],
+     "stuck": [],
+     "doc": {
+      "base": "blank",
+      "theme": {
+       "ground": "#ffffff",
+       "ink": "#111111",
+       "muted": "#444444",
+       "accent": "#c8693a"
+      },
+      "scenes": {
+       "*": {
+        "ground": "#222222"
+       },
+       "cover": {
+        "look": {
+         "ink": "#8a8a8a",
+         "muted": "#737373"
+        }
+       }
+      },
+      "art": []
+     }
+    }
+   }
+  },
+  {
+   "name": "G_pictureDarkCells",
+   "doc": {
+    "base": "blank",
+    "theme": {
+     "ground": "#ffffff",
+     "ink": "#111111",
+     "muted": "#444444",
+     "accent": "#c8693a"
+    },
+    "scenes": {
+     "cover": {
+      "backdrop": "p1"
+     }
+    },
+    "art": [
+     {
+      "id": "p1",
+      "kind": "image",
+      "name": "pic",
+      "url": "x",
+      "size": 1,
+      "cells": [
+       "rgb(32,32,32)",
+       "rgb(32,32,32)",
+       "rgb(32,32,32)",
+       "rgb(32,32,32)",
+       "rgb(32,32,32)",
+       "rgb(32,32,32)",
+       "rgb(32,32,32)",
+       "rgb(32,32,32)",
+       "rgb(32,32,32)"
+      ]
+     }
+    ]
+   },
+   "expect": {
+    "unreadable": [
+     [
+      "ink:cover:",
+      1.16,
+      4.5
+     ],
+     [
+      "muted:cover:",
+      1.67,
+      3
+     ]
+    ],
+    "unmeasured": [],
+    "readings": [
+     [
+      "ink:style:",
+      "colour",
+      1
+     ],
+     [
+      "muted:style:",
+      "colour",
+      1
+     ],
+     [
+      "ink:cover:",
+      "picture",
+      9
+     ],
+     [
+      "muted:cover:",
+      "picture",
+      9
+     ]
+    ],
+    "afterFix": {
+     "unreadable": [],
+     "unmeasured": [],
+     "stuck": [],
+     "doc": {
+      "base": "blank",
+      "theme": {
+       "ground": "#ffffff",
+       "ink": "#111111",
+       "muted": "#444444",
+       "accent": "#c8693a"
+      },
+      "scenes": {
+       "cover": {
+        "backdrop": "p1",
+        "look": {
+         "ink": "#888888",
+         "muted": "#737373"
+        }
+       }
+      },
+      "art": [
+       {
+        "id": "p1",
+        "kind": "image",
+        "name": "pic",
+        "url": "x",
+        "size": 1,
+        "cells": [
+         "rgb(32,32,32)",
+         "rgb(32,32,32)",
+         "rgb(32,32,32)",
+         "rgb(32,32,32)",
+         "rgb(32,32,32)",
+         "rgb(32,32,32)",
+         "rgb(32,32,32)",
+         "rgb(32,32,32)",
+         "rgb(32,32,32)"
+        ]
+       }
+      ]
+     }
+    },
+    "afterBacking": {
+     "unreadable": [],
+     "unmeasured": [],
+     "stuck": [],
+     "doc": {
+      "base": "blank",
+      "theme": {
+       "ground": "#ffffff",
+       "ink": "#111111",
+       "muted": "#444444",
+       "accent": "#c8693a"
+      },
+      "scenes": {
+       "cover": {
+        "backdrop": "p1",
+        "look": {
+         "ink": "#888888",
+         "muted": "#737373"
+        }
+       }
+      },
+      "art": [
+       {
+        "id": "p1",
+        "kind": "image",
+        "name": "pic",
+        "url": "x",
+        "size": 1,
+        "cells": [
+         "rgb(32,32,32)",
+         "rgb(32,32,32)",
+         "rgb(32,32,32)",
+         "rgb(32,32,32)",
+         "rgb(32,32,32)",
+         "rgb(32,32,32)",
+         "rgb(32,32,32)",
+         "rgb(32,32,32)",
+         "rgb(32,32,32)"
+        ]
+       }
+      ]
+     }
+    }
+   }
+  },
+  {
+   "name": "H_pictureMixedCells",
+   "doc": {
+    "base": "blank",
+    "theme": {
+     "ground": "#ffffff",
+     "ink": "#111111",
+     "muted": "#444444",
+     "accent": "#c8693a"
+    },
+    "scenes": {
+     "cover": {
+      "backdrop": "p1"
+     }
+    },
+    "art": [
+     {
+      "id": "p1",
+      "kind": "image",
+      "name": "pic",
+      "url": "x",
+      "size": 1,
+      "cells": [
+       "rgb(240,240,240)",
+       "rgb(240,240,240)",
+       "rgb(240,240,240)",
+       "rgb(240,240,240)",
+       "rgb(240,240,240)",
+       "rgb(16,16,16)",
+       "rgb(16,16,16)",
+       "rgb(16,16,16)",
+       "rgb(16,16,16)"
+      ]
+     }
+    ]
+   },
+   "expect": {
+    "unreadable": [
+     [
+      "ink:cover:",
+      1.01,
+      4.5
+     ],
+     [
+      "muted:cover:",
+      1.95,
+      3
+     ]
+    ],
+    "unmeasured": [],
+    "readings": [
+     [
+      "ink:style:",
+      "colour",
+      1
+     ],
+     [
+      "muted:style:",
+      "colour",
+      1
+     ],
+     [
+      "ink:cover:",
+      "picture",
+      9
+     ],
+     [
+      "muted:cover:",
+      "picture",
+      9
+     ]
+    ],
+    "afterFix": {
+     "unreadable": [
+      [
+       "ink:cover:",
+       1.01,
+       4.5
+      ]
+     ],
+     "unmeasured": [],
+     "stuck": [
+      "cover"
+     ],
+     "doc": {
+      "base": "blank",
+      "theme": {
+       "ground": "#ffffff",
+       "ink": "#111111",
+       "muted": "#444444",
+       "accent": "#c8693a"
+      },
+      "scenes": {
+       "cover": {
+        "backdrop": "p1",
+        "look": {
+         "muted": "#606060"
+        }
+       }
+      },
+      "art": [
+       {
+        "id": "p1",
+        "kind": "image",
+        "name": "pic",
+        "url": "x",
+        "size": 1,
+        "cells": [
+         "rgb(240,240,240)",
+         "rgb(240,240,240)",
+         "rgb(240,240,240)",
+         "rgb(240,240,240)",
+         "rgb(240,240,240)",
+         "rgb(16,16,16)",
+         "rgb(16,16,16)",
+         "rgb(16,16,16)",
+         "rgb(16,16,16)"
+        ]
+       }
+      ]
+     }
+    },
+    "afterBacking": {
+     "unreadable": [],
+     "unmeasured": [],
+     "stuck": [],
+     "doc": {
+      "base": "blank",
+      "theme": {
+       "ground": "#ffffff",
+       "ink": "#111111",
+       "muted": "#444444",
+       "accent": "#c8693a"
+      },
+      "scenes": {
+       "cover": {
+        "backdrop": "p1",
+        "look": {
+         "muted": "#606060"
+        },
+        "layers": {
+         "title#*": {
+          "backing": {
+           "colour": "ground",
+           "opacity": 0.85
+          }
+         },
+         "words#*": {
+          "backing": {
+           "colour": "ground",
+           "opacity": 0.85
+          }
+         },
+         "eyebrow#*": {
+          "backing": {
+           "colour": "ground",
+           "opacity": 0.85
+          }
+         }
+        }
+       }
+      },
+      "art": [
+       {
+        "id": "p1",
+        "kind": "image",
+        "name": "pic",
+        "url": "x",
+        "size": 1,
+        "cells": [
+         "rgb(240,240,240)",
+         "rgb(240,240,240)",
+         "rgb(240,240,240)",
+         "rgb(240,240,240)",
+         "rgb(240,240,240)",
+         "rgb(16,16,16)",
+         "rgb(16,16,16)",
+         "rgb(16,16,16)",
+         "rgb(16,16,16)"
+        ]
+       }
+      ]
+     }
+    }
+   }
+  },
+  {
+   "name": "I_pictureNoCells",
+   "doc": {
+    "base": "blank",
+    "theme": {
+     "ground": "#ffffff",
+     "ink": "#111111",
+     "muted": "#444444",
+     "accent": "#c8693a"
+    },
+    "scenes": {
+     "cover": {
+      "backdrop": "p1"
+     }
+    },
+    "art": [
+     {
+      "id": "p1",
+      "kind": "image",
+      "name": "pic",
+      "url": "x",
+      "size": 1
+     }
+    ]
+   },
+   "expect": {
+    "unreadable": [],
+    "unmeasured": [
+     "cover"
+    ],
+    "readings": [
+     [
+      "ink:style:",
+      "colour",
+      1
+     ],
+     [
+      "muted:style:",
+      "colour",
+      1
+     ],
+     [
+      "ink:cover:",
+      "unknown",
+      0
+     ],
+     [
+      "muted:cover:",
+      "unknown",
+      0
+     ]
+    ],
+    "afterFix": {
+     "unreadable": [],
+     "unmeasured": [
+      "cover"
+     ],
+     "stuck": [],
+     "doc": {
+      "base": "blank",
+      "theme": {
+       "ground": "#ffffff",
+       "ink": "#111111",
+       "muted": "#444444",
+       "accent": "#c8693a"
+      },
+      "scenes": {
+       "cover": {
+        "backdrop": "p1"
+       }
+      },
+      "art": [
+       {
+        "id": "p1",
+        "kind": "image",
+        "name": "pic",
+        "url": "x",
+        "size": 1
+       }
+      ]
+     }
+    },
+    "afterBacking": {
+     "unreadable": [],
+     "unmeasured": [
+      "cover"
+     ],
+     "stuck": [],
+     "doc": {
+      "base": "blank",
+      "theme": {
+       "ground": "#ffffff",
+       "ink": "#111111",
+       "muted": "#444444",
+       "accent": "#c8693a"
+      },
+      "scenes": {
+       "cover": {
+        "backdrop": "p1"
+       }
+      },
+      "art": [
+       {
+        "id": "p1",
+        "kind": "image",
+        "name": "pic",
+        "url": "x",
+        "size": 1
+       }
+      ]
+     }
+    }
+   }
+  },
+  {
+   "name": "J_layerColourOnGradient",
+   "doc": {
+    "base": "blank",
+    "theme": {
+     "ground": "#ffffff",
+     "ink": "#111111",
+     "muted": "#444444",
+     "accent": "#c8693a"
+    },
+    "scenes": {
+     "cover": {
+      "grad": {
+       "stops": [
+        "#f0f0f0",
+        "#202020"
+       ],
+       "angle": 90
+      },
+      "layers": {
+       "title#1": {
+        "colour": "#888888"
+       },
+       "eyebrow#1": {
+        "colour": "#777777"
+       }
+      }
+     }
+    },
+    "art": []
+   },
+   "expect": {
+    "unreadable": [
+     [
+      "ink:cover:",
+      1.16,
+      4.5
+     ],
+     [
+      "muted:cover:",
+      1.67,
+      3
+     ],
+     [
+      "layer:cover:title#1",
+      3.11,
+      4.5
+     ]
+    ],
+    "unmeasured": [],
+    "readings": [
+     [
+      "ink:style:",
+      "colour",
+      1
+     ],
+     [
+      "muted:style:",
+      "colour",
+      1
+     ],
+     [
+      "ink:cover:",
+      "gradient",
+      2
+     ],
+     [
+      "muted:cover:",
+      "gradient",
+      2
+     ],
+     [
+      "layer:cover:title#1",
+      "gradient",
+      2
+     ],
+     [
+      "layer:cover:eyebrow#1",
+      "gradient",
+      2
+     ]
+    ],
+    "afterFix": {
+     "unreadable": [
+      [
+       "ink:cover:",
+       1.16,
+       4.5
+      ],
+      [
+       "layer:cover:title#1",
+       3.11,
+       4.5
+      ]
+     ],
+     "unmeasured": [],
+     "stuck": [
+      "cover"
+     ],
+     "doc": {
+      "base": "blank",
+      "theme": {
+       "ground": "#ffffff",
+       "ink": "#111111",
+       "muted": "#444444",
+       "accent": "#c8693a"
+      },
+      "scenes": {
+       "cover": {
+        "grad": {
+         "stops": [
+          "#f0f0f0",
+          "#202020"
+         ],
+         "angle": 90
+        },
+        "layers": {
+         "title#1": {
+          "colour": "#888888"
+         },
+         "eyebrow#1": {
+          "colour": "#777777"
+         }
+        },
+        "look": {
+         "muted": "#737373"
+        }
+       }
+      },
+      "art": []
+     }
+    },
+    "afterBacking": {
+     "unreadable": [],
+     "unmeasured": [],
+     "stuck": [],
+     "doc": {
+      "base": "blank",
+      "theme": {
+       "ground": "#ffffff",
+       "ink": "#111111",
+       "muted": "#444444",
+       "accent": "#c8693a"
+      },
+      "scenes": {
+       "cover": {
+        "grad": {
+         "stops": [
+          "#f0f0f0",
+          "#202020"
+         ],
+         "angle": 90
+        },
+        "layers": {
+         "title#1": {
+          "colour": "#5f5f5f"
+         },
+         "eyebrow#1": {
+          "colour": "#777777"
+         },
+         "title#*": {
+          "backing": {
+           "colour": "ground",
+           "opacity": 0.85
+          }
+         },
+         "words#*": {
+          "backing": {
+           "colour": "ground",
+           "opacity": 0.85
+          }
+         },
+         "eyebrow#*": {
+          "backing": {
+           "colour": "ground",
+           "opacity": 0.85
+          }
+         }
+        },
+        "look": {
+         "muted": "#737373"
+        }
+       }
+      },
+      "art": []
+     }
+    }
+   }
+  },
+  {
+   "name": "K_noirSeenAndLook",
+   "doc": {
+    "base": "noir",
+    "seen": {
+     "ink": "#f1e7dc",
+     "ground": "#0d0a09"
+    },
+    "theme": {
+     "accent": "#c8693a"
+    },
+    "scenes": {
+     "ending": {
+      "ground": "#f1e7dc"
+     }
+    },
+    "art": []
+   },
+   "expect": {
+    "unreadable": [
+     [
+      "ink:ending:",
+      1,
+      4.5
+     ],
+     [
+      "muted:ending:",
+      2.33,
+      3
+     ]
+    ],
+    "unmeasured": [],
+    "readings": [
+     [
+      "ink:style:",
+      "colour",
+      1
+     ],
+     [
+      "muted:style:",
+      "colour",
+      1
+     ],
+     [
+      "ink:ending:",
+      "colour",
+      1
+     ],
+     [
+      "muted:ending:",
+      "colour",
+      1
+     ]
+    ],
+    "afterFix": {
+     "unreadable": [],
+     "unmeasured": [],
+     "stuck": [],
+     "doc": {
+      "base": "noir",
+      "seen": {
+       "ink": "#f1e7dc",
+       "ground": "#0d0a09"
+      },
+      "theme": {
+       "accent": "#c8693a"
+      },
+      "scenes": {
+       "ending": {
+        "ground": "#f1e7dc",
+        "look": {
+         "ink": "#6c6863",
+         "muted": "#8f8075"
+        }
+       }
+      },
+      "art": []
+     }
+    },
+    "afterBacking": {
+     "unreadable": [],
+     "unmeasured": [],
+     "stuck": [],
+     "doc": {
+      "base": "noir",
+      "seen": {
+       "ink": "#f1e7dc",
+       "ground": "#0d0a09"
+      },
+      "theme": {
+       "accent": "#c8693a"
+      },
+      "scenes": {
+       "ending": {
+        "ground": "#f1e7dc",
+        "look": {
+         "ink": "#6c6863",
+         "muted": "#8f8075"
+        }
+       }
+      },
+      "art": []
+     }
+    }
+   }
+  },
+  {
+   "name": "L_backingBySlider",
+   "doc": {
+    "base": "blank",
+    "theme": {
+     "ground": "#101010",
+     "ink": "#f0f0f0",
+     "muted": "#d0d0d0",
+     "accent": "#c8693a"
+    },
+    "scenes": {
+     "cover": {
+      "backdrop": "p1",
+      "layers": {
+       "title#*": {
+        "backing": {
+         "colour": "ground",
+         "opacity": 0.2
+        }
+       },
+       "words#*": {
+        "backing": {
+         "colour": "ground",
+         "opacity": 0.2
+        }
+       }
+      }
+     }
+    },
+    "art": [
+     {
+      "id": "p1",
+      "kind": "image",
+      "name": "pic",
+      "url": "x",
+      "size": 1,
+      "cells": [
+       "rgb(240,240,240)",
+       "rgb(240,240,240)",
+       "rgb(240,240,240)",
+       "rgb(240,240,240)",
+       "rgb(240,240,240)",
+       "rgb(16,16,16)",
+       "rgb(16,16,16)",
+       "rgb(16,16,16)",
+       "rgb(16,16,16)"
+      ]
+     }
+    ]
+   },
+   "expect": {
+    "unreadable": [
+     [
+      "ink:cover:",
+      1.55,
+      4.5
+     ],
+     [
+      "muted:cover:",
+      1.35,
+      3
+     ]
+    ],
+    "unmeasured": [],
+    "readings": [
+     [
+      "ink:style:",
+      "colour",
+      1
+     ],
+     [
+      "muted:style:",
+      "colour",
+      1
+     ],
+     [
+      "ink:cover:",
+      "picture",
+      18
+     ],
+     [
+      "muted:cover:",
+      "picture",
+      9
+     ]
+    ],
+    "afterFix": {
+     "unreadable": [
+      [
+       "ink:cover:",
+       1.55,
+       4.5
+      ]
+     ],
+     "unmeasured": [],
+     "stuck": [
+      "cover"
+     ],
+     "doc": {
+      "base": "blank",
+      "theme": {
+       "ground": "#101010",
+       "ink": "#f0f0f0",
+       "muted": "#d0d0d0",
+       "accent": "#c8693a"
+      },
+      "scenes": {
+       "cover": {
+        "backdrop": "p1",
+        "layers": {
+         "title#*": {
+          "backing": {
+           "colour": "ground",
+           "opacity": 0.2
+          }
+         },
+         "words#*": {
+          "backing": {
+           "colour": "ground",
+           "opacity": 0.2
+          }
+         }
+        },
+        "look": {
+         "muted": "#878787"
+        }
+       }
+      },
+      "art": [
+       {
+        "id": "p1",
+        "kind": "image",
+        "name": "pic",
+        "url": "x",
+        "size": 1,
+        "cells": [
+         "rgb(240,240,240)",
+         "rgb(240,240,240)",
+         "rgb(240,240,240)",
+         "rgb(240,240,240)",
+         "rgb(240,240,240)",
+         "rgb(16,16,16)",
+         "rgb(16,16,16)",
+         "rgb(16,16,16)",
+         "rgb(16,16,16)"
+        ]
+       }
+      ]
+     }
+    },
+    "afterBacking": {
+     "unreadable": [],
+     "unmeasured": [],
+     "stuck": [],
+     "doc": {
+      "base": "blank",
+      "theme": {
+       "ground": "#101010",
+       "ink": "#f0f0f0",
+       "muted": "#d0d0d0",
+       "accent": "#c8693a"
+      },
+      "scenes": {
+       "cover": {
+        "backdrop": "p1",
+        "layers": {
+         "title#*": {
+          "backing": {
+           "colour": "ground",
+           "opacity": 0.85
+          }
+         },
+         "words#*": {
+          "backing": {
+           "colour": "ground",
+           "opacity": 0.85
+          }
+         },
+         "eyebrow#*": {
+          "backing": {
+           "colour": "ground",
+           "opacity": 0.85
+          }
+         }
+        },
+        "look": {
+         "muted": "#878787"
+        }
+       }
+      },
+      "art": [
+       {
+        "id": "p1",
+        "kind": "image",
+        "name": "pic",
+        "url": "x",
+        "size": 1,
+        "cells": [
+         "rgb(240,240,240)",
+         "rgb(240,240,240)",
+         "rgb(240,240,240)",
+         "rgb(240,240,240)",
+         "rgb(240,240,240)",
+         "rgb(16,16,16)",
+         "rgb(16,16,16)",
+         "rgb(16,16,16)",
+         "rgb(16,16,16)"
+        ]
+       }
+      ]
+     }
+    }
+   }
+  },
+  {
+   "name": "M_backingStrong",
+   "doc": {
+    "base": "blank",
+    "theme": {
+     "ground": "#101010",
+     "ink": "#f0f0f0",
+     "muted": "#d0d0d0",
+     "accent": "#c8693a"
+    },
+    "scenes": {
+     "cover": {
+      "backdrop": "p1",
+      "layers": {
+       "title#*": {
+        "backing": {
+         "colour": "ground",
+         "opacity": 0.95
+        }
+       },
+       "words#*": {
+        "backing": {
+         "colour": "ground",
+         "opacity": 0.95
+        }
+       },
+       "eyebrow#*": {
+        "backing": {
+         "colour": "ground",
+         "opacity": 0.95
+        }
+       }
+      }
+     }
+    },
+    "art": [
+     {
+      "id": "p1",
+      "kind": "image",
+      "name": "pic",
+      "url": "x",
+      "size": 1,
+      "cells": [
+       "rgb(240,240,240)",
+       "rgb(240,240,240)",
+       "rgb(240,240,240)",
+       "rgb(240,240,240)",
+       "rgb(240,240,240)",
+       "rgb(16,16,16)",
+       "rgb(16,16,16)",
+       "rgb(16,16,16)",
+       "rgb(16,16,16)"
+      ]
+     }
+    ]
+   },
+   "expect": {
+    "unreadable": [],
+    "unmeasured": [],
+    "readings": [
+     [
+      "ink:style:",
+      "colour",
+      1
+     ],
+     [
+      "muted:style:",
+      "colour",
+      1
+     ],
+     [
+      "ink:cover:",
+      "picture",
+      18
+     ],
+     [
+      "muted:cover:",
+      "picture",
+      9
+     ]
+    ],
+    "afterFix": {
+     "unreadable": [],
+     "unmeasured": [],
+     "stuck": [],
+     "doc": {
+      "base": "blank",
+      "theme": {
+       "ground": "#101010",
+       "ink": "#f0f0f0",
+       "muted": "#d0d0d0",
+       "accent": "#c8693a"
+      },
+      "scenes": {
+       "cover": {
+        "backdrop": "p1",
+        "layers": {
+         "title#*": {
+          "backing": {
+           "colour": "ground",
+           "opacity": 0.95
+          }
+         },
+         "words#*": {
+          "backing": {
+           "colour": "ground",
+           "opacity": 0.95
+          }
+         },
+         "eyebrow#*": {
+          "backing": {
+           "colour": "ground",
+           "opacity": 0.95
+          }
+         }
+        }
+       }
+      },
+      "art": [
+       {
+        "id": "p1",
+        "kind": "image",
+        "name": "pic",
+        "url": "x",
+        "size": 1,
+        "cells": [
+         "rgb(240,240,240)",
+         "rgb(240,240,240)",
+         "rgb(240,240,240)",
+         "rgb(240,240,240)",
+         "rgb(240,240,240)",
+         "rgb(16,16,16)",
+         "rgb(16,16,16)",
+         "rgb(16,16,16)",
+         "rgb(16,16,16)"
+        ]
+       }
+      ]
+     }
+    },
+    "afterBacking": {
+     "unreadable": [],
+     "unmeasured": [],
+     "stuck": [],
+     "doc": {
+      "base": "blank",
+      "theme": {
+       "ground": "#101010",
+       "ink": "#f0f0f0",
+       "muted": "#d0d0d0",
+       "accent": "#c8693a"
+      },
+      "scenes": {
+       "cover": {
+        "backdrop": "p1",
+        "layers": {
+         "title#*": {
+          "backing": {
+           "colour": "ground",
+           "opacity": 0.95
+          }
+         },
+         "words#*": {
+          "backing": {
+           "colour": "ground",
+           "opacity": 0.95
+          }
+         },
+         "eyebrow#*": {
+          "backing": {
+           "colour": "ground",
+           "opacity": 0.95
+          }
+         }
+        }
+       }
+      },
+      "art": [
+       {
+        "id": "p1",
+        "kind": "image",
+        "name": "pic",
+        "url": "x",
+        "size": 1,
+        "cells": [
+         "rgb(240,240,240)",
+         "rgb(240,240,240)",
+         "rgb(240,240,240)",
+         "rgb(240,240,240)",
+         "rgb(240,240,240)",
+         "rgb(16,16,16)",
+         "rgb(16,16,16)",
+         "rgb(16,16,16)",
+         "rgb(16,16,16)"
+        ]
+       }
+      ]
+     }
+    }
+   }
+  },
+  {
+   "name": "N_malformed",
+   "doc": {
+    "base": 5,
+    "theme": "x",
+    "scenes": {
+     "a": {
+      "grad": {
+       "stops": "no"
+      },
+      "layers": {
+       "title#1": null
+      }
+     },
+     "b": null
+    },
+    "art": [
+     null,
+     {
+      "id": 3
+     }
+    ]
+   },
+   "expect": {
+    "unreadable": [],
+    "unmeasured": [],
+    "readings": [
+     [
+      "ink:style:",
+      "colour",
+      1
+     ],
+     [
+      "muted:style:",
+      "colour",
+      1
+     ],
+     [
+      "ink:a:",
+      "colour",
+      1
+     ],
+     [
+      "muted:a:",
+      "colour",
+      1
+     ]
+    ],
+    "afterFix": {
+     "unreadable": [],
+     "unmeasured": [],
+     "stuck": [],
+     "doc": {
+      "base": 5,
+      "theme": "x",
+      "scenes": {
+       "a": {
+        "grad": {
+         "stops": "no"
+        },
+        "layers": {
+         "title#1": null
+        }
+       },
+       "b": null
+      },
+      "art": [
+       null,
+       {
+        "id": 3
+       }
+      ]
+     }
+    },
+    "afterBacking": {
+     "unreadable": [],
+     "unmeasured": [],
+     "stuck": [],
+     "doc": {
+      "base": 5,
+      "theme": "x",
+      "scenes": {
+       "a": {
+        "grad": {
+         "stops": "no"
+        },
+        "layers": {
+         "title#1": null
+        }
+       },
+       "b": null
+      },
+      "art": [
+       null,
+       {
+        "id": 3
+       }
+      ]
+     }
+    }
+   }
+  }
+ ]
+}

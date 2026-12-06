@@ -223,8 +223,8 @@ const markWord = (key: string): string | null => {
   return key.slice(0, i);
 };
 
-/** A ratio to one decimal, as text. */
-const one = (n: number): string => String(Math.round(n * 10) / 10);
+/** A ratio to one decimal, rounded down, as text: a failing 4.46 reads 4.4, never the 4.5 it missed. */
+const one = (n: number): string => String(Math.floor(n * 10 + 1e-9) / 10);
 const ok = (key: CheckKey, detail: string): CheckResult => ({ key, pass: true, detail });
 const no = (key: CheckKey, detail: string): CheckResult => ({ key, pass: false, detail });
 const kb = (n: number): string => (n >= 1024 * 1024 ? `${Math.round((n / 1024 / 1024) * 10) / 10} MB` : `${Math.round(n / 1024)} KB`);

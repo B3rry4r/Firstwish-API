@@ -969,6 +969,9 @@ model PublishedWish {
   title        String?
   wish         String?
   wishId       String?   @db.Uuid
+  /// G1: hidden from every public list by a "This is me" ask, kept so staff can put it back; hiddenReport is that report
+  hiddenAt     DateTime? @db.Timestamptz(3)
+  hiddenReport String?   @db.Uuid
   wishRef      Wish?     @relation("PublishedWish_wishId", fields: [wishId], references: [id], onDelete: Cascade, onUpdate: Cascade)
 
   @@index([wishId, id])
@@ -1104,6 +1107,8 @@ model Report {
   note            String?
   slug            String?
   personId        String?         @db.Uuid
+  /// G1: a keyed hash of the address a take-down ask came from (never the address), to count one address's asks in a week
+  addressKey      String?
   account         Account?        @relation("Report_accountId", fields: [accountId], references: [id])
   person          Person?         @relation("Report_personId", fields: [personId], references: [id])
   style           Style?          @relation("Report_styleId", fields: [styleId], references: [id])
@@ -1116,6 +1121,7 @@ model Report {
   @@index([wishId, id])
   @@index([decidedBy, id])
   @@index([status, id])
+  @@index([addressKey, createdAt])
   @@map("report")
 }
 
@@ -1621,6 +1627,8 @@ model Wish {
   step                     Int?
   version                  Int                 @default(0)
   passcodeHash             String?
+  /// G1: the receiver said no from the link in their email. It stays for good: no later ask to show this wish is taken. No name or address kept.
+  receiverRefusedAt        DateTime?           @db.Timestamptz(3)
   account                  Account             @relation("Wish_accountId", fields: [accountId], references: [id])
   business                 Business?           @relation("Wish_businessId", fields: [businessId], references: [id])
   aiRequestByWish          AiRequest[]         @relation("AiRequest_wishId")

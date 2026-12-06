@@ -65,6 +65,8 @@ export class ReceiverNoticeService {
       if (!locked.length) throw AppError.notFound(NONE);
       if (locked[0].refused) return;
       await tx.publishRequest.update({ where: { id: first.id }, data: { receiverRefusedAt: now, status: "refused" } });
+      // the marker lives on the wish itself (no email or name): nothing that happens to the ask or the listing clears it
+      await tx.wish.update({ where: { id: first.wishId }, data: { receiverRefusedAt: now } });
       await this.showing.dropForWishes(tx, [first.wishId], { keepAsks: true });
       const acct = await tx.account.findUniqueOrThrow({ where: { id: first.accountId }, select: { name: true } });
       const sent = await this.notices.send(tx, {

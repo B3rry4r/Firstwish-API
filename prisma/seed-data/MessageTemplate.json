@@ -129,6 +129,24 @@
    "version": 1
   },
   {
+   "seedKey": "hidden-claim:en-NG:1",
+   "body": "Hi {name},\n\nYour wish for {for} was hidden from Now showing. Someone said the wish shows them and asked for it to come down. The wish itself is still yours, and the link you shared still works.\n\nIf this is a mistake, tell us here and the team will look at it:\n{link}\n\nFirstwish",
+   "channel": "email",
+   "key": "hidden-claim",
+   "locale": "en-NG",
+   "subject": "Your wish for {for} was hidden from Now showing",
+   "version": 1
+  },
+  {
+   "seedKey": "relisted:en-NG:1",
+   "body": "Hi {name},\n\nThe team looked again. Your wish for {for} is back on Now showing.\n\nFirstwish",
+   "channel": "email",
+   "key": "relisted",
+   "locale": "en-NG",
+   "subject": "Your wish for {for} is back on Now showing",
+   "version": 1
+  },
+  {
    "seedKey": "receipt:en-NG:1",
    "body": "Hi {name},\n\nThank you. We received your payment of {amount}.\n\n{items}\n\nReference: {reference}\n\nFirstwish",
    "channel": "email",

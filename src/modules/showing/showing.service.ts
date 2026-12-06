@@ -33,6 +33,16 @@ const BIG = 10_000_000_000_000;
 /** A style's slug as the server keys it (styles.service). */
 const STYLE_SLUG = /^[a-z0-9][a-z0-9-]{0,63}$/;
 
+export interface PublishState {
+  status: string;
+  reason: string | null;
+  decidedAt: string | null;
+  listed: boolean;
+  hidden?: boolean;
+  appealed?: boolean;
+  receiverRefused?: boolean;
+}
+
 interface ListRow {
   src: "request" | "listed";
   id: string;
@@ -88,8 +98,8 @@ export class ShowingService implements OnModuleInit {
       if (await tx.publishRequest.findFirst({ where: { wishId, status: "waiting" }, select: { id: true } })) {
         throw AppError.conflict("already_waiting", "A request for this wish is already waiting.");
       }
-      // G1: a receiver who said no stays no: the wish is not asked for again
-      if (await tx.publishRequest.findFirst({ where: { wishId, receiverRefusedAt: { not: null } }, select: { id: true } })) {
+      // G1: a receiver who said no stays no. The marker is on the wish itself, so withdrawing, unlisting, resting or removing never clears it.
+      if ((await tx.wish.findUniqueOrThrow({ where: { id: wishId }, select: { receiverRefusedAt: true } })).receiverRefusedAt) {
         throw AppError.conflict("receiver_refused", "The receiver asked for this wish not to be shown.");
       }
       const screening = await this.screeningOf(tx, wishId);
@@ -122,16 +132,65 @@ export class ShowingService implements OnModuleInit {
   }
 
   /** The state of a wish's asks for its owner's detail: the last request, with the decline reason. */
-  async publishStateOf(wishIds: string[]): Promise<Map<string, { status: string; reason: string | null; decidedAt: string | null; listed: boolean; receiverRefused?: boolean }>> {
-    const out = new Map<string, { status: string; reason: string | null; decidedAt: string | null; listed: boolean; receiverRefused?: boolean }>();
+  async publishStateOf(wishIds: string[]): Promise<Map<string, PublishState>> {
+    const out = new Map<string, PublishState>();
     if (!wishIds.length) return out;
-    const rows = await this.db.$queryRaw<{ wishId: string; status: string; reason: string | null; decidedAt: Date | null; listed: boolean; receiverRefused: boolean }[]>`
+    const rows = await this.db.$queryRaw<{ wishId: string; status: string; reason: string | null; decidedAt: Date | null; listed: boolean; hidden: boolean; appealed: boolean; receiverRefused: boolean }[]>`
       SELECT DISTINCT ON (pr."wishId") pr."wishId"::text AS "wishId", pr.status::text AS status, d.reason, d."decidedAt",
-             EXISTS (SELECT 1 FROM published_wish pw WHERE pw."wishId" = pr."wishId") AS listed, (pr."receiverRefusedAt" IS NOT NULL) AS "receiverRefused"
+             EXISTS (SELECT 1 FROM published_wish pw WHERE pw."wishId" = pr."wishId" AND pw."hiddenAt" IS NULL) AS listed,
+             EXISTS (SELECT 1 FROM published_wish pw WHERE pw."wishId" = pr."wishId" AND pw."hiddenAt" IS NOT NULL) AS hidden,
+             EXISTS (SELECT 1 FROM report rp WHERE rp."wishId" = pr."wishId" AND rp.status = 'open' AND rp.note LIKE 'Appeal:%') AS appealed,
+             ((pr."receiverRefusedAt" IS NOT NULL) OR EXISTS (SELECT 1 FROM wish w WHERE w.id = pr."wishId" AND w."receiverRefusedAt" IS NOT NULL)) AS "receiverRefused"
         FROM publish_request pr LEFT JOIN moderation_decision d ON d.subject = 'publish_request' AND d."subjectId" = pr.id
        WHERE pr."wishId" = ANY(${wishIds}::uuid[]) ORDER BY pr."wishId", pr.id DESC`;
-    for (const r of rows) out.set(r.wishId, { status: r.status, reason: r.reason, decidedAt: r.decidedAt ? toWireInstant(r.decidedAt) : null, listed: r.listed, ...(r.receiverRefused ? { receiverRefused: true } : {}) });
+    for (const r of rows) {
+      out.set(r.wishId, {
+        status: r.status, reason: r.reason, decidedAt: r.decidedAt ? toWireInstant(r.decidedAt) : null, listed: r.listed,
+        ...(r.hidden ? { hidden: true, appealed: r.appealed } : {}), ...(r.receiverRefused ? { receiverRefused: true } : {}),
+      });
+    }
+    // a receiver's no outlives the ask (a withdrawal deletes it): the marker on the wish still says so
+    const marked = await this.db.wish.findMany({ where: { id: { in: wishIds.filter((w) => !out.has(w)) }, receiverRefusedAt: { not: null } }, select: { id: true } });
+    for (const m of marked) out.set(m.id, { status: "refused", reason: null, decidedAt: null, listed: false, receiverRefused: true });
     return out;
+  }
+
+  /**
+   * G1: "This is a mistake". The sender of a wish that a "This is me" ask hid puts an appeal in the staff queue. One open appeal at a time.
+   * A hide that is not there (the wish is listed, or was never) is 409.
+   */
+  async appealHidden(accountId: string, wishId: string): Promise<Obj> {
+    if (!isUuidV7(wishId)) throw AppError.notFound("No such wish.");
+    await this.db.$transaction(async (tx) => {
+      await lockAccount(tx, accountId);
+      await this.ownedWish(tx, accountId, wishId);
+      if (!(await tx.publishedWish.findFirst({ where: { wishId, hiddenAt: { not: null } }, select: { id: true } }))) throw AppError.conflict("not_allowed", "This wish is not hidden.");
+      if (await tx.report.findFirst({ where: { wishId, status: "open", note: { startsWith: "Appeal:" } }, select: { id: true } })) return;
+      const slug = (await tx.wishLink.findFirst({ where: { wishId, active: true }, orderBy: { createdAt: "desc" }, select: { slug: true } }))?.slug ?? null;
+      await tx.report.create({
+        data: { id: this.ids.id(), wishId, accountId, reason: "other", status: "open", slug, note: "Appeal: the sender says hiding this wish from Now showing was a mistake.", createdAt: this.clock.now() },
+      });
+    });
+    return this.withPublish(await this.wishes.get(accountId, wishId), wishId);
+  }
+
+  /** G1: hides listed wishes from every public list at once, and keeps the listing so staff can put it back. Saves and day picks are forgotten, as for a drop. Returns how many were hidden now. */
+  async hideForWishes(tx: Tx, wishIds: string[], reportId: string): Promise<number> {
+    const ids = wishIds.filter((w) => UUID.test(w));
+    if (!ids.length) return 0;
+    const live = await tx.publishedWish.findMany({ where: { wishId: { in: ids }, hiddenAt: null }, select: { wishId: true } });
+    if (!live.length) return 0;
+    await this.saved.forgetForWishes(tx, ids);
+    const nos = (await tx.wish.findMany({ where: { id: { in: ids }, no: { not: null } }, select: { no: true } })).map((w) => w.no as string);
+    if (nos.length) await tx.dayPick.deleteMany({ where: { wish: { in: nos }, date: { gte: new Date(`${lagosToday(this.clock.now())}T00:00:00.000Z`) } } });
+    return (await tx.publishedWish.updateMany({ where: { wishId: { in: ids }, hiddenAt: null }, data: { hiddenAt: this.clock.now(), hiddenReport: reportId } })).count;
+  }
+
+  /** G1: puts a hidden listing back at once. Not for a receiver's own no: that deletes the listing, and the marker on the wish blocks a new ask. Returns how many came back. */
+  async relistForWish(tx: Tx, wishId: string): Promise<number> {
+    const w = await tx.wish.findUnique({ where: { id: wishId }, select: { receiverRefusedAt: true } });
+    if (!w || w.receiverRefusedAt) return 0;
+    return (await tx.publishedWish.updateMany({ where: { wishId, hiddenAt: { not: null } }, data: { hiddenAt: null, hiddenReport: null } })).count;
   }
 
   private async withPublish(wish: Obj, wishId: string): Promise<Obj> {

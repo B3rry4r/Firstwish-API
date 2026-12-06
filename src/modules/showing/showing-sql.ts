@@ -20,7 +20,7 @@ export function lagosToday(now: Date): string {
  */
 export function publicNow(now: Date): Prisma.Sql {
   return Prisma.sql`
-    w.status = 'live' AND w."opensAt" IS NOT NULL AND w."opensAt" <= ${now}
+    pw."hiddenAt" IS NULL AND w.status = 'live' AND w."opensAt" IS NOT NULL AND w."opensAt" <= ${now}
     AND w."erasedAt" IS NULL AND w."removedAt" IS NULL AND w."passcodeHash" IS NULL
     AND w."endsAt" IS NOT NULL AND w."endsAt" > ${now}
     AND l.active AND a."erasedAt" IS NULL

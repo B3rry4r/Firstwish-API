@@ -14,6 +14,7 @@ import { AccessTokenVerifier, type Principal } from "../../common/auth/principal
 import type { AuditActor } from "../audit/audit.service";
 import { accountOf } from "../people/business-of";
 import { AdminRoute, StaffActor } from "../role-access/staff-section.guard";
+import { HiddenAppealParamsDto } from "./hidden-appeal.dto";
 import { ShowingService } from "./showing.service";
 
 /** E-136 and E-137 need the creator side (T-25): a person-only or business-only account gets 403 naming it. */
@@ -39,6 +40,14 @@ export class ShowingController {
   @HttpCode(201)
   ask(@Param() p: PostWishesByIdPublishRequestsParamsDto, @Body() b: PostWishesByIdPublishRequestsBodyDto, @CurrentPrincipal() who: Principal | undefined) {
     return this.showing.request(creatorSideOnly(who), p.id, b);
+  }
+
+  /** G1: "This is a mistake": the sender of a wish hidden by a "This is me" ask puts an appeal in the staff queue. */
+  @Roles("person", "creator", "business")
+  @Post("wishes/:id/hidden-appeal")
+  @HttpCode(200)
+  appeal(@Param() p: HiddenAppealParamsDto, @CurrentPrincipal() who: Principal | undefined) {
+    return this.showing.appealHidden(creatorSideOnly(who), p.id);
   }
 
   /** E-136. */

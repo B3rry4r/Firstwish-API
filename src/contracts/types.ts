@@ -5274,6 +5274,46 @@ export type DeleteWishesByIdGatherGiftsByGiftIdHeaders = Record<string, never>;
 /** 204 No Content: the response has no body (Q12). */
 export type DeleteWishesByIdGatherGiftsByGiftIdResponse = void;
 
+/** G1: what the receiver's link answers (E-293 to E-295). */
+export interface ReceiverNoticeView {
+  state: "showing" | "taken-down";
+  forName: string;
+  from: string;
+  href: string | null;
+}
+
+/** E-293 GET /v1/showing/receiver/:token. Auth: public (the signed link is the key). */
+export interface GetShowingReceiverByTokenParams {
+  token: string;
+}
+export type GetShowingReceiverByTokenQuery = Record<string, never>;
+export type GetShowingReceiverByTokenHeaders = Record<string, never>;
+export type GetShowingReceiverByTokenResponse = ReceiverNoticeView;
+
+/** E-294 POST /v1/showing/receiver/:token/keep. Auth: public. */
+export interface PostShowingReceiverByTokenKeepParams {
+  token: string;
+}
+export type PostShowingReceiverByTokenKeepBody = Record<string, never>;
+export type PostShowingReceiverByTokenKeepHeaders = Record<string, never>;
+export type PostShowingReceiverByTokenKeepResponse = ReceiverNoticeView;
+
+/** E-295 POST /v1/showing/receiver/:token/take-down. Auth: public. */
+export interface PostShowingReceiverByTokenTakeDownParams {
+  token: string;
+}
+export type PostShowingReceiverByTokenTakeDownBody = Record<string, never>;
+export type PostShowingReceiverByTokenTakeDownHeaders = Record<string, never>;
+export type PostShowingReceiverByTokenTakeDownResponse = ReceiverNoticeView;
+
+/** E-296 POST /v1/wishes/:id/hidden-appeal. Auth: own records. */
+export interface PostWishesByIdHiddenAppealParams {
+  id: string;
+}
+export type PostWishesByIdHiddenAppealBody = Record<string, never>;
+export type PostWishesByIdHiddenAppealHeaders = Record<string, never>;
+export type PostWishesByIdHiddenAppealResponse = Wish;
+
 /** E-262 POST /v1/g/:slug/voice/:id/confirm. Auth: public. */
 export interface PostGBySlugVoiceByIdConfirmParams {
   slug: string;
@@ -5792,6 +5832,10 @@ export interface EndpointContracts {
   "E-290": { params: PostGBySlugGiftParams; body: PostGBySlugGiftBody; headers: PostGBySlugGiftHeaders; response: PostGBySlugGiftResponse };
   "E-291": { params: PostGBySlugPhotoByIdConfirmParams; body: PostGBySlugPhotoByIdConfirmBody; headers: PostGBySlugPhotoByIdConfirmHeaders; response: PostGBySlugPhotoByIdConfirmResponse };
   "E-292": { params: DeleteWishesByIdGatherGiftsByGiftIdParams; body: DeleteWishesByIdGatherGiftsByGiftIdBody; headers: DeleteWishesByIdGatherGiftsByGiftIdHeaders; response: DeleteWishesByIdGatherGiftsByGiftIdResponse };
+  "E-293": { params: GetShowingReceiverByTokenParams; query: GetShowingReceiverByTokenQuery; headers: GetShowingReceiverByTokenHeaders; response: GetShowingReceiverByTokenResponse };
+  "E-294": { params: PostShowingReceiverByTokenKeepParams; body: PostShowingReceiverByTokenKeepBody; headers: PostShowingReceiverByTokenKeepHeaders; response: PostShowingReceiverByTokenKeepResponse };
+  "E-295": { params: PostShowingReceiverByTokenTakeDownParams; body: PostShowingReceiverByTokenTakeDownBody; headers: PostShowingReceiverByTokenTakeDownHeaders; response: PostShowingReceiverByTokenTakeDownResponse };
+  "E-296": { params: PostWishesByIdHiddenAppealParams; body: PostWishesByIdHiddenAppealBody; headers: PostWishesByIdHiddenAppealHeaders; response: PostWishesByIdHiddenAppealResponse };
   "E-286": { params: PostWishesByIdGatherOnParams; body: PostWishesByIdGatherOnBody; headers: PostWishesByIdGatherOnHeaders; response: PostWishesByIdGatherOnResponse };
   "E-288": { params: GetSampleWishesByKindByOccasionParams; query: GetSampleWishesByKindByOccasionQuery; headers: GetSampleWishesByKindByOccasionHeaders; response: GetSampleWishesByKindByOccasionResponse };
   "E-287": { params: GetSampleWishesParams; query: GetSampleWishesQuery; headers: GetSampleWishesHeaders; response: GetSampleWishesResponse };

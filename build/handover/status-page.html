@@ -37,11 +37,26 @@ figcaption{font-size:13px;color:var(--muted)}
   <section class="needs">
     <h2>Needs you <span class="pill ok">nothing to answer</span></h2>
     <p>No questions. I decide the rest myself from now on.</p>
-    <p><b>This is what you need to settle:</b> nothing to decide. One small job when you have 5 minutes: make a Google account for hello@moxnafrica.com and give it the Firstwish logo as its photo (so Gmail shows the logo on every email). When the fixes below go live, they get a "Retest" mark here for your tester. Still only you: one refund and one creator payout in Paystack test mode.</p>
+    <p><b>This is what you need to settle:</b> nothing to decide. One small job when you have 5 minutes: make a Google account for hello@moxnafrica.com and give it the Firstwish logo as its photo (so Gmail shows the logo on every email). Your tester can recheck everything marked "Retest" below; it is live. Still only you: one refund and one creator payout in Paystack test mode.</p>
   </section>
 
   <section>
-    <h2>Your staff sign-in code (6 Dec, 8:10) <span class="pill wait">fixing</span></h2>
+    <h2>Live now: please retest <span class="pill ok">Retest</span></h2>
+    <p class="muted">Live since 6 Dec (this morning). Every item passed a separate checker and the full test run (1,976 of 1,976).</p>
+    <ul>
+      <li><b>Studio "describe a style":</b> examples fold into short chips; new input box. <span class="pill ok">Retest</span></li>
+      <li><b>Creator profiles:</b> tapping a creator opens their page and styles (in the app and on the public site). <span class="pill ok">Retest</span></li>
+      <li><b>Home feed:</b> the social feed, with house wishes on Now Showing. <span class="pill ok">Retest</span></li>
+      <li><b>Make a wish "Skip":</b> goes to the next question. <span class="pill ok">Retest</span></li>
+      <li><b>Sign-in codes:</b> 10 an hour per address; a wait is shown in minutes; the email says which address and what it is for (app, team or take-down). Your design kept; only the big picture and the link row are gone from code emails. <span class="pill ok">Retest</span></li>
+      <li><b>Creatives (Vault):</b> choose photos, rename, remove, download switch, favourites per person, "turn these photos into a wish". <span class="pill ok">Retest</span></li>
+      <li><b>Receiver's rights:</b> the receiver gets an email when a wish goes public, with Keep or Take down; "This is me, take it down" on public wishes; the sender is told and can appeal; staff can put it back. <span class="pill ok">Retest</span></li>
+    </ul>
+    <p class="muted">Next to go live (passed checks, deploying after the last test run): test users no longer shown as creators to follow; header shows "Open app" when signed in; styled 404 page. Being checked: make-a-wish fixes (no empty drafts, date picker without past days) and Studio fixes (your own name in the sample, locked starters explain the Creator plan).</p>
+  </section>
+
+  <section>
+    <h2>Your staff sign-in code (6 Dec, 8:10) <span class="pill ok">fixed, live</span></h2>
     <ul>
       <li><b>Why it failed:</b> 604925 was not your code. It was a test account's code (my agent was signing in to delete the test accounts at the same minute). Your code was 342323, sent 17 seconds later. Both emails look exactly the same, so this was bound to happen.</li>
       <li><b>Fix:</b> code emails will say what they are for and which address they are for: "Firstwish team sign-in code" for the dashboard, "Firstwish sign-in code" for the app.</li>
@@ -63,9 +78,9 @@ figcaption{font-size:13px;color:var(--muted)}
     <h2>Everything promised but not fully built <span class="pill bad">33 found</span></h2>
     <p class="muted">A checker read every line of the product documents, every public page and every pricing card, and checked each promise in the code. 33 are missing or partly built; 20 of them are promised on a public page or pricing card, so they are launch work. In the order they will be built:</p>
     <ol class="ask">
-      <li><b>Creatives (Vault):</b> choose photos, rename, download switch, favourites per person, "turn these photos into a wish". <span class="pill wait">building</span></li>
-      <li><b>Receiver's rights:</b> the receiver is told when a wish goes public and can say no; "This is me, take it down" on every public wish. <span class="pill wait">next</span></li>
-      <li><b>Creator page and Now Showing:</b> creator pages open, house wishes listed (part of your tester's bugs). <span class="pill wait">building</span></li>
+      <li><b>Creatives (Vault):</b> choose photos, rename, download switch, favourites per person, "turn these photos into a wish". <span class="pill ok">live</span></li>
+      <li><b>Receiver's rights:</b> the receiver is told when a wish goes public and can say no; "This is me, take it down" on every public wish. <span class="pill ok">live</span></li>
+      <li><b>Creator page and Now Showing:</b> creator pages open, house wishes listed (part of your tester's bugs). <span class="pill ok">live</span></li>
       <li><b>Concierge for customers:</b> order, send photos and a voice note, pay, names sheet, report of who opened. Max 3 unpaid requests. <span class="pill wait">queued</span></li>
       <li><b>Emails:</b> receipt after every payment, Pass reminders 7 days and 1 day before, Pass and plan ending, anniversary wake-up, the video offer before a wish is erased. <span class="pill wait">queued</span></li>
       <li><b>Print the QR card</b> (Signature) and table cards for planners. <span class="pill wait">queued</span></li>
@@ -81,8 +96,18 @@ figcaption{font-size:13px;color:var(--muted)}
   </section>
 
   <section>
-    <h2>Your tester's bugs (6 Dec) <span class="pill wait">built, being checked</span></h2>
-    <p class="muted">All four are built. A separate checker is testing each one before it goes live. Found causes: Skip turned the question off, and the app then lost its place and went to the first screen. The home page had no feed: the house wishes were never put on Now Showing, and the page drew them as a list. Creator profiles existed on the server, but the app had no screen for them.</p>
+    <h2>Full tester walk of the live site (6 Dec) <span class="pill bad">22 found</span></h2>
+    <p class="muted">A checker used the live site like your tester, tapping every button on 132 pages, phone then desktop. 4 serious, 9 medium, 9 small. All being fixed.</p>
+    <ul>
+      <li><b>Serious:</b> in make a wish, "My favourite memory" saved the memory as the wish's name and jumped back to the start. Skip went back to the start. Creator names weren't links. Sign-in codes ran out after 4 tries. Cause: the limit was 5 codes an hour, shared by every address with a +tag, so my test accounts used up yours. Now 10 an hour, and the wait is shown in minutes.</li>
+      <li><b>Medium:</b> each "Make a wish" tap made another empty draft; test users showed as creators to follow; the header said "Sign in" when signed in; Now Showing was empty; the welcome date picker allowed past days; a sample wish had a black top half; a plain 404 page; Studio opened with someone else's sample text; two Studio buttons opened the same sheet, and the locked starters did nothing.</li>
+      <li><b>Small:</b> unclear wording, a dead Continue, a hidden hint, a line across the wax seal, repeated text, a white band, run-together words, a big gap on home.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>Your tester's bugs (6 Dec) <span class="pill ok">live: retest</span></h2>
+    <p class="muted">All four passed a separate checker and are live. Found causes: Skip turned the question off, and the app then lost its place and went to the first screen. The home page had no feed: the house wishes were never put on Now Showing, and the page drew them as a list. Creator profiles existed on the server, but the app had no screen for them.</p>
     <ul>
       <li>Studio "describe a style": the examples fold away into short chips, and the input box is redesigned.</li>
       <li>Tapping a creator opens their profile and their styles, not only Follow.</li>
@@ -98,7 +123,7 @@ figcaption{font-size:13px;color:var(--muted)}
       <li>Reactions on every ticket.</li>
       <li>Golden's gold words made darker where they are hard to read.</li>
       <li>More real AI tries are allowed before launch.</li>
-      <li>Test accounts: 3 of 4 deleted. The 4th hit the code limit; it will be deleted within the hour.</li>
+      <li>Test accounts: all 4 deleted. Two more old ones were found ("Walk One"); being deleted now.</li>
       <li>Also decided: a take-down hides at once; at most 3 unpaid Concierge requests per account; Vault overage free up to 10%; a reviewer can refuse a style with a reason; a friend can add a voice note on the gather link; wedding save-the-date gets a note section; darker input borders; light/dark follows each design; photo limits come from the server.</li>
     </ul>
   </section>

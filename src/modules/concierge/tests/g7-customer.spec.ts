@@ -129,8 +129,8 @@ describe("G7 Concierge: the customer's side", () => {
     expect((await http().get(`/v1/concierge-orders/${big.body.id}`).set("Authorization", b.auth).expect(200)).body.names).toHaveLength(500);
     const single = await place((await k.account()).auth, { names: ["Chi"] }).expect(201);
     expect(single.body.names).toHaveLength(1);
-    // the legacy call with no names at all still works
-    await place((await k.account()).auth, { kind: "list", count: 3 }).expect(201);
+    // a list with no names at all is refused (G7 round 1); a single wish with none still works
+    expect((await place((await k.account()).auth, { kind: "list", count: 3 }).expect(422)).body.error.code).toBe("names_needed");
   });
 
   it("3. money: price tampering, another's order, double pay, cancel after pay", async () => {

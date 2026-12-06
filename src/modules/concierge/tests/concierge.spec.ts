@@ -35,7 +35,7 @@ describe("concierge orders B19", () => {
     return p.promoKobo ?? p.listKobo;
   };
   const place = (auth: string, over: Record<string, unknown> = {}) =>
-    http().post("/v1/concierge-orders").set("Authorization", auth).send({ brief: "A wish for my mother", count: 1, kind: "single", rush: false, ...over });
+    http().post("/v1/concierge-orders").set("Authorization", auth).send({ brief: "A wish for my mother", count: 1, kind: "single", rush: false, ...over, ...(over.kind === "list" && over.names === undefined && typeof over.count === "number" ? { names: Array.from({ length: over.count }, (_x, i) => `Guest ${String.fromCharCode(97 + (i % 26))}${String.fromCharCode(97 + Math.floor(i / 26))}`) } : {}) });
 
   /** The payment the start would have stored, then the provider's good answer through the one settle path. */
   async function pay(accountId: string, orderId: string, amount?: bigint, businessId: string | null = null) {

@@ -127,6 +127,7 @@ export class ConciergeService implements OnModuleInit {
     const kind = body.kind === "list" ? "list" : "single";
     if (kind === "single" && body.count !== 1) throw AppError.validation({ count: "One wish is one. Choose a list for more." });
     if (kind === "list" && body.count < 2) throw AppError.validation({ count: "A list is two wishes or more." });
+    if (kind === "list" && (!Array.isArray(body.names) || body.names.length === 0)) throw new AppError(422, "names_needed", "The sheet has no names. Add at least two.", { names: "The sheet has no names. Add at least two." });
     const names = body.names === undefined ? null : body.names.map(cleanName);
     if (names) {
       if (kind === "single" && names.length > 1) throw AppError.validation({ names: "One wish has one name. Choose a list for more." });

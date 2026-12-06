@@ -38,7 +38,7 @@ export function nameFault(raw: string): string {
   if (name.length > MAX_NAME_CHARS) return `This name is longer than ${MAX_NAME_CHARS} characters.`;
   // eslint-disable-next-line no-control-regex
   if (/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f‪-‮⁦-⁩]/.test(raw)) return "This name has a character we cannot use.";
-  if (/^[=+@]/.test(name)) return "A name cannot start with = + or @.";
+  if (/^[=+\-@]/.test(name)) return "A name cannot start with = + - or @.";
   if (!/\p{L}/u.test(name)) return "A name needs at least one letter.";
   return "";
 }
@@ -113,28 +113,90 @@ const colOf = (ref: string): number => {
   return Math.max(0, n - 1);
 };
 
-/** The first sheet of an .xlsx as rows of text. */
+/** What one sheet may unpack to, and how far we read into it. */
+const MAX_SHEET_XML = 1_000_000;
+const MAX_SHEET_ROWS = 5000;
+const MAX_SHEET_CELLS = 50;
+const MAX_SHARED = 20_000;
+
+const tooBig = (): AppError =>
+  new AppError(422, "sheet_too_big", "This sheet is too big. A sheet holds up to 500 names.", { data: "This sheet is too big. A sheet holds up to 500 names." });
+
+/**
+ * A straight-line reader of a small XML dialect: indexOf only, never a backtracking pattern. Each search resumes where the last one ended
+ * and a search that found nothing is remembered, so a sheet of many unclosed tags costs one pass, not one pass per tag.
+ */
+class Xml {
+  private memo = new Map<string, number>();
+  constructor(readonly s: string) {}
+  private find(needle: string, from: number): number {
+    const c = this.memo.get(needle);
+    if (c !== undefined && (c === -1 || c >= from)) return c;
+    const at = this.s.indexOf(needle, from);
+    this.memo.set(needle, at);
+    return at;
+  }
+  /** The next <tag ...>body</tag> (or <tag .../>) that starts at or after `from` and before `limit`; null when there is none. */
+  next(tag: string, from: number, limit: number): { attrs: string; body: string; end: number } | null {
+    const s = this.s;
+    let p = from;
+    for (;;) {
+      p = this.find("<" + tag, p);
+      if (p < 0 || p >= limit) return null;
+      const c = s.charCodeAt(p + tag.length + 1);
+      if (!(c === 32 || c === 62 || c === 47 || c === 9 || c === 10 || c === 13)) { p += 1; continue; }
+      const gt = this.find(">", p);
+      if (gt < 0 || gt >= limit) return null;
+      if (s.charCodeAt(gt - 1) === 47) return { attrs: s.slice(p + tag.length + 1, gt - 1), body: "", end: gt + 1 };
+      const close = this.find("</" + tag + ">", gt + 1);
+      const shut = close < 0 || close >= limit;
+      return { attrs: s.slice(p + tag.length + 1, gt), body: s.slice(gt + 1, shut ? limit : close), end: shut ? limit : close + tag.length + 3 };
+    }
+  }
+}
+
+/** The text of every <t> inside a piece of XML, joined. */
+function texts(xml: string): string {
+  const x = new Xml(xml);
+  let out = "";
+  for (let e = x.next("t", 0, xml.length); e; e = x.next("t", e.end, xml.length)) out += e.body;
+  return unxml(out);
+}
+
+/** The first sheet of an .xlsx as rows of text. Read in one straight pass; refused over 1 MB unpacked; stops at 5000 rows and 50 cells a row. */
 function xlsxGrid(buf: Buffer): string[][] {
   const files = unzip(buf, (n) => n === "xl/sharedStrings.xml" || /^xl\/worksheets\/sheet\d+\.xml$/.test(n));
   const sheet = [...files.keys()].filter((k) => k.startsWith("xl/worksheets/")).sort((a, b) => Number(/\d+/.exec(a)?.[0]) - Number(/\d+/.exec(b)?.[0]))[0];
   if (!sheet) throw new Error("no sheet");
-  const shared = [...(files.get("xl/sharedStrings.xml")?.toString("utf8") ?? "").matchAll(/<si\b[^>]*>([\s\S]*?)<\/si>/g)].map((m) =>
-    unxml([...(m[1]).matchAll(/<t\b[^>]*>([\s\S]*?)<\/t>/g)].map((t) => t[1]).join("")));
-  const xml = (files.get(sheet) as Buffer).toString("utf8");
+  const sheetBuf = files.get(sheet) as Buffer;
+  const sharedBuf = files.get("xl/sharedStrings.xml");
+  if (sheetBuf.length > MAX_SHEET_XML || (sharedBuf?.length ?? 0) > MAX_SHEET_XML) throw tooBig();
+  const shared: string[] = [];
+  if (sharedBuf) {
+    const sx = new Xml(sharedBuf.toString("utf8"));
+    for (let e = sx.next("si", 0, sx.s.length); e && shared.length < MAX_SHARED; e = sx.next("si", e.end, sx.s.length)) shared.push(texts(e.body));
+  }
+  const x = new Xml(sheetBuf.toString("utf8"));
   const grid: string[][] = [];
-  for (const r of xml.matchAll(/<row\b[^>]*?(?:\sr="(\d+)")?[^>]*>([\s\S]*?)<\/row>/g)) {
+  let seen = 0;
+  for (let r = x.next("row", 0, x.s.length); r && seen < MAX_SHEET_ROWS; r = x.next("row", r.end, x.s.length)) {
+    seen++;
     const line: string[] = [];
-    for (const c of (r[2]).matchAll(/<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)) {
-      const attrs = c[1];
-      const body = c[2] ?? "";
-      const ref = /\br="([A-Z]+\d+)"/.exec(attrs)?.[1] ?? "";
-      const type = /\bt="(\w+)"/.exec(attrs)?.[1] ?? "";
-      const v = /<v>([\s\S]*?)<\/v>/.exec(body)?.[1] ?? "";
-      const text = type === "s" ? (shared[Number(v)] ?? "") : type === "inlineStr" ? unxml([...body.matchAll(/<t\b[^>]*>([\s\S]*?)<\/t>/g)].map((t) => t[1]).join("")) : unxml(v);
-      line[ref ? colOf(ref) : line.length] = text;
+    let cells = 0;
+    const rx = new Xml(r.body);
+    for (let c = rx.next("c", 0, r.body.length); c && cells < MAX_SHEET_CELLS; c = rx.next("c", c.end, r.body.length)) {
+      cells++;
+      const ref = /\br="([A-Z]+\d+)"/.exec(c.attrs)?.[1] ?? "";
+      const type = /\bt="(\w+)"/.exec(c.attrs)?.[1] ?? "";
+      const vi = c.body.indexOf("<v>");
+      const ve = vi < 0 ? -1 : c.body.indexOf("</v>", vi + 3);
+      const v = vi < 0 ? "" : c.body.slice(vi + 3, ve < 0 ? c.body.length : ve);
+      const text = type === "s" ? (shared[Number(v)] ?? "") : type === "inlineStr" ? texts(c.body) : unxml(v);
+      const at = ref ? colOf(ref) : line.length;
+      if (at >= MAX_SHEET_CELLS) continue;
+      line[at] = text;
     }
-    grid.push(Array.from(line, (x) => x ?? ""));
-    if (grid.length > MAX_NAMES + 50) break;
+    grid.push(Array.from(line, (z) => z ?? ""));
   }
   return grid;
 }

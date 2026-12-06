@@ -271,8 +271,8 @@ describe("INT-4 joins", () => {
     t.tokens.set("int4-owner", { kind: "staff", staffId: ids.next(), roles: ["owner"] } as never);
     const list = await t.http().get("/v1/admin/messages/templates").set(bearer("int4-owner"));
     expect(list.status).toBe(200);
-    const invite = (list.body.items as { key: string }[]).find((i) => i.key === "invite");
-    expect(invite).toMatchObject({ key: "invite", name: expect.any(String), subject: expect.any(String), placeholders: ["code"], version: 1, editedAt: null, editedBy: null });
+    // MAIL1B: the invite and code wording is fixed in code (code-email.ts), so staff no longer list or edit it
+    expect((list.body.items as { key: string }[]).find((i) => i.key === "invite")).toBeUndefined();
     const reg = t.app.get(FulfilmentRegistry);
     expect(reg).toBeDefined();
   });

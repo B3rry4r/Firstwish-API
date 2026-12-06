@@ -91,6 +91,25 @@ describe("HS3 house wishes", () => {
     expect(await db.wishLink.count({ where: { slug: { startsWith: "house-" } } })).toBe(links);
   });
 
+  it("QB2. every house wish is on Now showing, played by the house creator, listed once however often the seed runs", async () => {
+    const list = await t.http().get("/v1/showing").query({ limit: 50 });
+    expect(list.status).toBe(200);
+    const mine = (list.body.items as { style: string; creator: { handle?: string; name: string }; href: string; img: string }[]).filter((i) => i.creator.handle === "firstwish");
+    expect(mine.length).toBeGreaterThan(0);
+    const noir = mine.find((i) => i.style === "noir");
+    expect(noir).toMatchObject({ href: "/w/house-noir", creator: { handle: "firstwish", name: "Firstwish" } });
+    const before = await db.publishedWish.count();
+    seed();
+    expect(await db.publishedWish.count()).toBe(before);
+    const theirs = await t.http().get("/v1/creators/firstwish/wishes").query({ limit: 50 });
+    expect(theirs.status).toBe(200);
+    expect(theirs.body.items.length).toBeGreaterThan(0);
+    const styles = await t.http().get("/v1/creators/firstwish/styles").query({ limit: 50 });
+    expect(styles.status).toBe(200);
+    expect((styles.body.items as { slug: string }[]).some((i) => i.slug === "noir")).toBe(true);
+    expect(JSON.stringify(theirs.body)).not.toMatch(/email|accountId|bank/i);
+  });
+
   it("5. turning a style off unlists its house wish (link off, 410, no link on the staff read); on again brings it back; a re-run keeps it off", async () => {
     const off = await t.http().post("/v1/admin/styles/noir/switch").set({ Authorization: `Bearer ${ops}` }).send({ on: false, reason: "pulled for a check" });
     expect(off.status).toBe(200);

@@ -2743,6 +2743,8 @@ export interface PostConciergeOrdersBody {
   kind: string;
   /** boolean */
   rush: boolean;
+  /** array<string> (optional; the names of a sheet, 2 to 500 for a list, at most 1 for a single wish; each up to 120 characters; judged again on the server) */
+  names?: string[];
 }
 export type PostConciergeOrdersHeaders = Record<string, never>;
 export type PostConciergeOrdersResponse = ConciergeOrder;
@@ -5314,6 +5316,43 @@ export type PostWishesByIdHiddenAppealBody = Record<string, never>;
 export type PostWishesByIdHiddenAppealHeaders = Record<string, never>;
 export type PostWishesByIdHiddenAppealResponse = Wish;
 
+/** G7: one row of a names sheet, as looked at (E-298). */
+export interface NamesCheckRow {
+  row: number;
+  name: string;
+  ok: boolean;
+  reason: string;
+}
+/** G7: a names sheet looked at row by row (E-298). */
+export interface NamesCheck {
+  rows: NamesCheckRow[];
+  good: number;
+  bad: number;
+  max: number;
+  tooMany: boolean;
+}
+
+/** E-297 GET /v1/concierge-orders/:id/invoice. Auth: own records. */
+export interface GetConciergeOrdersByIdInvoiceParams {
+  id: string;
+}
+export type GetConciergeOrdersByIdInvoiceQuery = Record<string, never>;
+export type GetConciergeOrdersByIdInvoiceHeaders = Record<string, never>;
+export type GetConciergeOrdersByIdInvoiceResponse = InvoiceFile;
+
+/** E-298 POST /v1/concierge-orders/names-check. Auth: own records. */
+export type PostConciergeOrdersNamesCheckParams = Record<string, never>;
+export interface PostConciergeOrdersNamesCheckBody {
+  /** string (csv, xlsx or paste) */
+  format: string;
+  /** string (optional; pasted or csv words) */
+  text?: string;
+  /** string (optional; an xlsx file as base64) */
+  data?: string;
+}
+export type PostConciergeOrdersNamesCheckHeaders = Record<string, never>;
+export type PostConciergeOrdersNamesCheckResponse = NamesCheck;
+
 /** E-262 POST /v1/g/:slug/voice/:id/confirm. Auth: public. */
 export interface PostGBySlugVoiceByIdConfirmParams {
   slug: string;
@@ -5836,6 +5875,8 @@ export interface EndpointContracts {
   "E-294": { params: PostShowingReceiverByTokenKeepParams; body: PostShowingReceiverByTokenKeepBody; headers: PostShowingReceiverByTokenKeepHeaders; response: PostShowingReceiverByTokenKeepResponse };
   "E-295": { params: PostShowingReceiverByTokenTakeDownParams; body: PostShowingReceiverByTokenTakeDownBody; headers: PostShowingReceiverByTokenTakeDownHeaders; response: PostShowingReceiverByTokenTakeDownResponse };
   "E-296": { params: PostWishesByIdHiddenAppealParams; body: PostWishesByIdHiddenAppealBody; headers: PostWishesByIdHiddenAppealHeaders; response: PostWishesByIdHiddenAppealResponse };
+  "E-297": { params: GetConciergeOrdersByIdInvoiceParams; query: GetConciergeOrdersByIdInvoiceQuery; headers: GetConciergeOrdersByIdInvoiceHeaders; response: GetConciergeOrdersByIdInvoiceResponse };
+  "E-298": { params: PostConciergeOrdersNamesCheckParams; body: PostConciergeOrdersNamesCheckBody; headers: PostConciergeOrdersNamesCheckHeaders; response: PostConciergeOrdersNamesCheckResponse };
   "E-286": { params: PostWishesByIdGatherOnParams; body: PostWishesByIdGatherOnBody; headers: PostWishesByIdGatherOnHeaders; response: PostWishesByIdGatherOnResponse };
   "E-288": { params: GetSampleWishesByKindByOccasionParams; query: GetSampleWishesByKindByOccasionQuery; headers: GetSampleWishesByKindByOccasionHeaders; response: GetSampleWishesByKindByOccasionResponse };
   "E-287": { params: GetSampleWishesParams; query: GetSampleWishesQuery; headers: GetSampleWishesHeaders; response: GetSampleWishesResponse };

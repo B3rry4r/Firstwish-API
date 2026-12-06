@@ -3838,6 +3838,39 @@
     ]
    ]
   },
+  "ConciergeOrderName": {
+   "reason": "G7: a name on a Concierge order's sheet (one wish per name), in the sheet's order",
+   "columns": {
+    "orderId": {
+     "type": "String",
+     "attrs": "@db.Uuid",
+     "opt": false
+    },
+    "pos": {
+     "type": "Int",
+     "attrs": "",
+     "opt": false
+    },
+    "name": {
+     "type": "String",
+     "attrs": "",
+     "opt": false
+    }
+   },
+   "pk": [
+    "orderId",
+    "pos"
+   ],
+   "refs": {
+    "orderId": "ConciergeOrder"
+   },
+   "refOnDelete": {
+    "orderId": "Cascade"
+   },
+   "refOnUpdate": {
+    "orderId": "Cascade"
+   }
+  },
   "WishGatherGift": {
    "reason": "OW1: what a friend gave through a gather link besides a voice: a photo (its id is the stored file's) or a few words, with the friend's first name",
    "columns": {

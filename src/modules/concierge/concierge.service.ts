@@ -8,7 +8,7 @@ import { IdGenerator } from "../../common/ports/ids.port";
 import { decodeCursor, Page, toPage } from "../../common/pagination/cursor";
 import { toWireInstant } from "../../common/time/time";
 import { fullEmailOf, likeLiteral, searchWord } from "../../common/normalise/search-word";
-import type { ConciergeOrder, ConciergeOrderFile, ConciergeOrderFiles, ConciergeOrderWish as OrderWish, Maker } from "../../contracts";
+import type { ConciergeOrder, ConciergeOrderFile, InvoiceFile, ConciergeOrderFiles, ConciergeOrderWish as OrderWish, Maker } from "../../contracts";
 import { AuditActor, AuditService, requireReason } from "../audit/audit.service";
 import { FulfilmentRegistry, type FulfilmentContext } from "../payments/fulfilment.registry";
 import { flagRefundDue } from "../refunds/refund-due";
@@ -17,6 +17,7 @@ import { NoticesService } from "../notices/notices.service";
 import { InvoicesService } from "../pro-business/invoices.service";
 import { PriceBookService } from "../price-book/price-book.service";
 import { discounted } from "../price-book/price-math";
+import { vatBasisPoints, vatInside } from "../payments/ledger";
 import { ShowingLink } from "../showing/showing-link";
 import { BusinessOf } from "../people/business-of";
 import { ReceiverActivityService } from "../public-wishes/receiver-activity.service";
@@ -24,12 +25,15 @@ import { readLimits } from "../price-book/book-limits";
 import { WishesService } from "../wishes/wishes.service";
 import { WishLifecycleService } from "../wishes/wish-lifecycle.service";
 import { canMove, dueAtFor, OPEN, stateOf, UUID } from "./order-state";
+import { checkSheet, cleanName, namesFault, type SheetCheck, type SheetFormat } from "./names-sheet";
 import { orderFileLimits, orderFileRows, releaseOrderFiles, type OrderFileRow } from "../stored-files/order-files";
 import { SignedUrlsService } from "../stored-files/signed-urls.service";
 import { PHOTO_NOT_SHOWN_CODE } from "../stored-files/photo-cleaner";
 
 const SECTION = "/admin/concierge";
 const SKU = "concierge.single";
+/** OW8 (lead default): the most orders one account may have open and not yet paid. */
+const MAX_UNPAID = 3;
 type Tx = Prisma.TransactionClient;
 
 /** The staff caller: who they are and what they may see (A9: a maker sees only the orders given to them). */
@@ -114,16 +118,31 @@ export class ConciergeService implements OnModuleInit {
 
   // ---------------------------------------------------------------- the customer
 
-  /** E-40: places an order. The price comes from the price book, never from the request. */
-  async place(accountId: string, body: { brief: string; count: number; kind: string; rush?: boolean }): Promise<ConciergeOrder> {
+  /**
+   * E-40: places an order. The price comes from the price book, never from the request. G7: a sheet of names is two to 500 names and the count is
+   * the number of names (a count that says otherwise is refused); a single wish may name its one. At most 3 orders wait for payment per account.
+   */
+  async place(accountId: string, body: { brief: string; count: number; kind: string; rush?: boolean; names?: string[] }): Promise<ConciergeOrder> {
     if (body.rush === true) throw AppError.validation({ rush: "Rush is not sold." });
     const kind = body.kind === "list" ? "list" : "single";
     if (kind === "single" && body.count !== 1) throw AppError.validation({ count: "One wish is one. Choose a list for more." });
     if (kind === "list" && body.count < 2) throw AppError.validation({ count: "A list is two wishes or more." });
+    const names = body.names === undefined ? null : body.names.map(cleanName);
+    if (names) {
+      if (kind === "single" && names.length > 1) throw AppError.validation({ names: "One wish has one name. Choose a list for more." });
+      if (kind === "list" && names.length === 0) throw AppError.validation({ names: "The sheet has no names. Add at least two." });
+      if (kind === "list" && names.length < 2) throw AppError.validation({ names: "A sheet of one name is a single wish. Order a single wish, or add more names." });
+      const why = namesFault(names);
+      if (why) throw AppError.validation({ names: why });
+      if (kind === "list" && body.count !== names.length) throw AppError.validation({ count: `The sheet has ${names.length} names, so the order is for ${names.length} wishes.` });
+    }
     const now = this.clock.now();
     const id = this.ids.id();
     const orderId = await this.db.$transaction(async (tx) => {
       await lockAccount(tx, accountId);
+      // OW8: at most 3 open Concierge orders that are not paid (the 4th waits until one is paid or cancelled)
+      const waiting = await tx.conciergeOrder.count({ where: { accountId, status: { in: ["brief", "quoted"] } } });
+      if (waiting >= MAX_UNPAID) throw AppError.conflict("too_many_unpaid", `You already have ${MAX_UNPAID} Concierge orders waiting for payment. Pay for one or cancel one, then order again.`);
       const quote = await this.book.quote([{ sku: SKU, qty: body.count }], now, { db: tx });
       const pass = await this.hasPass(tx, accountId, now);
       const percent = pass ? (await this.entitlements.row(tx)).conciergePassDiscountPercent : 0;
@@ -134,9 +153,49 @@ export class ConciergeService implements OnModuleInit {
       });
       await tx.$executeRaw`INSERT INTO concierge_order_ext ("orderId", "amountKobo", "listKobo", "createdAt")
                            VALUES (${id}::uuid, ${amount}, ${BigInt(quote.listTotalKobo)}, ${now})`;
+      if (names?.length) await tx.conciergeOrderName.createMany({ data: names.map((name, i) => ({ orderId: id, pos: i + 1, name })) });
       return id;
     });
     return this.one({ accountId }, orderId);
+  }
+
+  /** G7: what the buyer's sheet looks like before the order is placed (row by row, with the reason for each refused row). Nothing is stored. */
+  checkNames(body: { format: string; text?: string; data?: string }): SheetCheck {
+    return checkSheet(body.format as SheetFormat, body.text, body.data);
+  }
+
+  /**
+   * G7: the buyer's invoice for a paid order, as a page the browser saves: the lines, the VAT inside the total (the price book's rate, as the
+   * payment's invoice computes it) and the total. A business's order shows the number of the invoice written when it was paid; a person's
+   * order is numbered by the order. Only the buyer's own paid order; another's, or one not paid, is 404.
+   */
+  async invoiceOwn(accountId: string, id: string): Promise<InvoiceFile> {
+    if (!UUID.test(id)) throw AppError.notFound();
+    const o = await this.db.conciergeOrder.findFirst({ where: { id, accountId }, include: { account: { select: { name: true } }, business: { select: { name: true, business: true } } } });
+    const ext = o ? (await this.db.$queryRaw<{ paymentId: string | null; paidAt: Date | null }[]>`SELECT "paymentId"::text AS "paymentId", "paidAt" FROM concierge_order_ext WHERE "orderId" = ${id}::uuid`)[0] : undefined;
+    if (!o || !ext?.paymentId || !ext.paidAt) throw AppError.notFound();
+    const pay = await this.db.payment.findUniqueOrThrow({ where: { id: ext.paymentId } });
+    const no = o.invoiceId ? ((await this.db.invoice.findUnique({ where: { id: o.invoiceId }, select: { no: true } }))?.no ?? "") : "";
+    const number = no || `C-${o.id.replace(/-/g, "").slice(-6).toUpperCase()}`;
+    const bps = vatBasisPoints((await this.entitlements.row(this.db)).vatRate);
+    const lines = (Array.isArray(pay.lines) ? (pay.lines as { sku?: string; name?: string; qty?: number; totalKobo?: number }[]) : []).map((l) => ({ sku: l.sku ?? "", what: l.name ?? l.sku ?? "Concierge", qty: l.qty ?? 1, amount: l.totalKobo ?? 0 }));
+    const carries = new Set((await this.db.price.findMany({ where: { version: pay.priceBookVersion, sku: { in: lines.map((l) => l.sku) }, vatIncluded: true }, select: { sku: true } })).map((p) => p.sku));
+    const vat = lines.reduce((n, l) => (carries.has(l.sku) && l.amount > 0 ? n + vatInside(BigInt(l.amount), bps) : n), 0n);
+    const total = Number(pay.amountKobo);
+    const void_ = o.status === "refunded";
+    const esc = (t: string): string => t.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c] ?? c));
+    const naira = (kobo: number): string => `NGN ${(kobo / 100).toLocaleString("en", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    const to = o.business?.business ?? o.business?.name ?? o.account.name ?? "";
+    const rows = lines.map((l) => `<tr><td>${esc(l.what)}${l.qty > 1 ? ` x ${l.qty}` : ""}</td><td class="n">${esc(naira(l.amount))}</td></tr>`).join("");
+    const text = [
+      `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Invoice ${esc(number)}</title>`,
+      `<style>body{font:16px/1.5 system-ui,sans-serif;max-width:640px;margin:32px auto;padding:0 16px}td{padding:6px 0}.n{text-align:right}.stamp{display:inline-block;border:2px solid #c8693a;color:#c8693a;padding:2px 10px;border-radius:6px}.void{color:#8a1f1f;border-color:#8a1f1f}</style></head><body>`,
+      `<h1>Invoice ${esc(number)}</h1>${void_ ? `<p class="stamp void">Void</p>` : `<p class="stamp">Paid</p>`}`,
+      `<p>Date: ${esc(ext.paidAt.toISOString().slice(0, 10))}${to ? `<br>To: ${esc(to)}` : ""}</p>`,
+      `<table>${rows}<tr><td>VAT included in the total</td><td class="n">${esc(naira(Number(vat)))}</td></tr><tr><td><b>Total</b></td><td class="n"><b>${esc(naira(total))}</b></td></tr></table>`,
+      `<p>Firstwish Concierge</p></body></html>`,
+    ].join("");
+    return { name: `invoice-${number}.html`, type: "text/html", text };
   }
 
   async readOwn(accountId: string, id: string): Promise<ConciergeOrder> {
@@ -536,11 +595,11 @@ export class ConciergeService implements OnModuleInit {
     return rows.length > 0;
   }
 
-  private async one(where: { accountId?: string; makerId?: string }, id: string, withPayment = false): Promise<ConciergeOrder> {
+  private async one(where: { accountId?: string; makerId?: string }, id: string, withPayment = false, withNames = true): Promise<ConciergeOrder> {
     if (!UUID.test(id)) throw AppError.notFound();
     const row = await this.db.conciergeOrder.findFirst({ where: { id, ...where } });
     if (!row) throw AppError.notFound();
-    return (await this.wire([row], withPayment))[0];
+    return (await this.wire([row], withPayment, withNames))[0];
   }
 
   private async page(where: { accountId?: string; makerId?: string; match?: Prisma.ConciergeOrderWhereInput }, q: { cursor?: string; limit?: number }, withPayment = false): Promise<Page<ConciergeOrder>> {
@@ -552,11 +611,42 @@ export class ConciergeService implements OnModuleInit {
     return { items: await this.wire(page.items, withPayment), nextCursor: page.nextCursor };
   }
 
+  /** G7: each name of the sheet with its wish's state. A wish is matched to the name it was made for, else the wishes left go to the names left in order. */
+  private report(
+    names: { pos: number; name: string }[],
+    wishIds: string[],
+    rows: Map<string, { id: string; name: string | null; status: string; openedAt: Date | null }>,
+    acts: Map<string, { opens: number; plays: number; reactions: Record<string, number>; favourites: number; shares: number }>,
+  ): unknown[] {
+    const norm = (t: string | null): string => cleanName(t ?? "").toLowerCase();
+    const free = [...wishIds];
+    const taken = new Map<number, string>();
+    for (const n of names) {
+      const at = free.findIndex((w) => norm(rows.get(w)?.name ?? null) === norm(n.name));
+      if (at >= 0) taken.set(n.pos, free.splice(at, 1)[0]);
+    }
+    for (const n of names) if (!taken.has(n.pos) && free.length) taken.set(n.pos, free.shift() as string);
+    return names.map((n) => {
+      const wishId = taken.get(n.pos) ?? null;
+      const a = wishId ? acts.get(wishId) : undefined;
+      const w = wishId ? rows.get(wishId) : undefined;
+      const opens = a?.opens ?? 0;
+      const plays = a?.plays ?? 0;
+      const reacted = Object.values(a?.reactions ?? {}).reduce((x, y) => x + y, 0) + (a?.favourites ?? 0);
+      const wasOpened = opens > 0 || plays > 0 || (w?.openedAt ?? null) !== null;
+      const wasSent = wasOpened || (a?.shares ?? 0) > 0 || w?.status === "live" || w?.status === "resting";
+      const state = !wishId ? "waiting" : reacted > 0 ? "reacted" : wasOpened ? "opened" : wasSent ? "sent" : "ready";
+      return { pos: n.pos, name: n.name, state, wishId, opens, reactions: reacted };
+    });
+  }
+
   /**
    * The orders on the wire. `record` is the report: for each delivered wish whether it was opened (counted from the receiver's opens).
+   * `names` (G7, one order read alone): the sheet's names, each with how far its wish has come: waiting (not made yet), ready (made and delivered), sent
+   * (shown or shared), opened (the receiver opened it) or reacted (the receiver reacted or kept it), counted from the rows the API already records.
    * `withPayment` (HY4) adds the payment's id and provider reference: only the staff roles that may read payments ask for it.
    */
-  private async wire(rows: OrderRow[], withPayment = false): Promise<ConciergeOrder[]> {
+  private async wire(rows: OrderRow[], withPayment = false, withNames = false): Promise<ConciergeOrder[]> {
     if (!rows.length) return [];
     const ids = rows.map((r) => r.id);
     const now = this.clock.now();
@@ -569,13 +659,17 @@ export class ConciergeService implements OnModuleInit {
     const wishIds = links.map((l) => l.wishId);
     const [acts, opened, makers, businesses] = await Promise.all([
       this.activity.summary(wishIds),
-      this.db.wish.findMany({ where: { id: { in: wishIds } }, select: { id: true, openedAt: true } }),
+      this.db.wish.findMany({ where: { id: { in: wishIds } }, select: { id: true, openedAt: true, name: true, status: true } }),
       this.db.staffAccount.findMany({ where: { id: { in: rows.map((r) => r.makerId).filter((m): m is string => !!m) } }, select: { id: true, name: true } }),
       this.db.business.findMany({ where: { id: { in: rows.map((r) => r.businessId).filter((b): b is string => !!b) } }, select: { id: true, name: true } }),
     ]);
     const payIds = withPayment ? exts.flatMap((e) => (e.paymentId ? [e.paymentId] : [])) : [];
     const refs = new Map((payIds.length ? await this.db.payment.findMany({ where: { id: { in: payIds } }, select: { id: true, providerReference: true } }) : []).map((p) => [p.id, p.providerReference]));
     const firstOpen = new Map(opened.map((w) => [w.id, w.openedAt]));
+    const sheet = withNames
+      ? await this.db.conciergeOrderName.findMany({ where: { orderId: { in: ids } }, orderBy: [{ orderId: "asc" }, { pos: "asc" }] })
+      : [];
+    const wishRow = new Map(opened.map((w) => [w.id, w]));
     const makerName = new Map(makers.map((m) => [m.id, m.name]));
     const bizName = new Map(businesses.map((b) => [b.id, b.name]));
     return rows.map((r): ConciergeOrder => {
@@ -602,7 +696,7 @@ export class ConciergeService implements OnModuleInit {
         kind: r.kind,
         makerId: r.makerId,
         makerName: (r.makerId ? makerName.get(r.makerId) : null) ?? "",
-        names: [],
+        names: withNames ? this.report(sheet.filter((n) => n.orderId === r.id), mine.map((m) => m.wishId), wishRow, acts) : [],
         namesFileId: r.namesFileId,
         nextDate: null,
         occasion: "",

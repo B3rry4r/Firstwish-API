@@ -2081,6 +2081,24 @@
         "public"
       ],
       "decision": "DEC-336"
+    },
+    {
+      "resource": "ConciergeOrder",
+      "method": "POST",
+      "path": "/v1/concierge-orders/names-check",
+      "auth": [
+        "user:owner"
+      ],
+      "decision": "DEC-338"
+    },
+    {
+      "resource": "ConciergeOrder",
+      "method": "GET",
+      "path": "/v1/concierge-orders/:id/invoice",
+      "auth": [
+        "user:owner"
+      ],
+      "decision": "DEC-338"
     }
   ],
   "fulfilment": {
@@ -3432,6 +3450,36 @@
         "entity": "PublishRequest",
         "cardinality": "single",
         "note": "{state taken-down, forName, from, href}: the wish leaves every public list at once (DEC-336)"
+      }
+    },
+    "POST /v1/concierge-orders": {
+      "decision": "DEC-338",
+      "set": {
+        "names": "array<string> (optional; the names of a sheet, 2 to 500 for a list, at most 1 for a single wish; each up to 120 characters; judged again on the server)"
+      }
+    },
+    "POST /v1/concierge-orders/names-check": {
+      "decision": "DEC-338",
+      "set": {
+        "format": "string (csv, xlsx or paste)",
+        "text": "string (optional; pasted or csv words)",
+        "data": "string (optional; an xlsx file as base64)"
+      },
+      "require": [
+        "format"
+      ],
+      "response": {
+        "entity": "ConciergeOrder",
+        "cardinality": "single",
+        "note": "{rows: [{row, name, ok, reason}], good, bad, max, tooMany}: the sheet looked at row by row; nothing is stored (DEC-338)"
+      }
+    },
+    "GET /v1/concierge-orders/:id/invoice": {
+      "decision": "DEC-338",
+      "response": {
+        "entity": "ConciergeOrder",
+        "cardinality": "single",
+        "note": "{name, type, text}: the buyer's invoice page for a paid order, VAT shown (DEC-338)"
       }
     }
   },

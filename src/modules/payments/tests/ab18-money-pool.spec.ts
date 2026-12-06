@@ -57,10 +57,11 @@ describe("API-BASE-18: settle, seal and refund, twenty at once on a pool of thre
   };
   /** A concierge order and its pending payment (the pool spec's way), with the real concierge handler behind it. */
   async function ordered(buyer: { id: string; auth: string }, tag: string) {
-    const created = await k.t.http().post("/v1/concierge-orders").set("Authorization", buyer.auth).send({ brief: `ab18 ${tag}`, count: 1, kind: "single", rush: false });
-    expect(created.status).toBe(201);
-    const orderId = created.body.id as string;
-    const amt = (await db.$queryRaw<{ a: bigint }[]>`SELECT "amountKobo" AS a FROM concierge_order_ext WHERE "orderId" = ${orderId}::uuid`)[0].a;
+    // G7 (OW8): the place route allows 3 unpaid orders per account, so the order of this one account is written straight to the tables
+    const orderId = ids.next();
+    const amt = 150000n;
+    await db.conciergeOrder.create({ data: { id: orderId, accountId: buyer.id, kind: "single", count: 1, rush: false, brief: `ab18 ${tag}`, status: "brief" } });
+    await db.$executeRaw`INSERT INTO concierge_order_ext ("orderId", "amountKobo", "listKobo", "createdAt") VALUES (${orderId}::uuid, ${amt}, ${amt}, now())`;
     const payId = ids.next();
     await db.payment.create({
       data: { id: payId, accountId: buyer.id, purpose: "concierge", subjectId: orderId, lines: [{ sku: "concierge.single", name: "c", qty: 1, unitKobo: Number(amt), totalKobo: Number(amt) }], amountKobo: amt, currency: "NGN", priceBookVersion: 1,

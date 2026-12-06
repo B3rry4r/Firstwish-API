@@ -3046,17 +3046,22 @@
     },
     {
       "field": "ConciergeOrder.names",
-      "writers": [],
+      "writers": [
+        "E-40"
+      ],
       "store": "ConciergeOrder",
       "readers": [
         "admin-concierge"
       ],
-      "writerActors": [],
+      "writerActors": [
+        "business",
+        "person"
+      ],
       "readerActors": [
         "staff"
       ],
-      "crossActor": false,
-      "noWriter": true
+      "crossActor": true,
+      "noWriter": false
     },
     {
       "field": "ConciergeOrder.namesFileId",
@@ -21078,6 +21083,6 @@
       "noWriter": false
     }
   ],
-  "crossActor": 35,
-  "noWriter": 693
+  "crossActor": 36,
+  "noWriter": 692
 }

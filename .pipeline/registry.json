@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "frozenAt": "2026-12-06T09:19:39Z",
+  "frozenAt": "2026-12-06T16:27:43Z",
   "framework": "nestjs",
   "generatedBy": "tools/pipeline/reconcile.py",
   "resources": [
@@ -3666,6 +3666,66 @@
           ],
           "notes": [
             "body by DEC-236"
+          ]
+        },
+        {
+          "id": "E-297",
+          "method": "POST",
+          "path": "/v1/business/plan/billing",
+          "auth": [
+            {
+              "kind": "role",
+              "role": "business"
+            }
+          ],
+          "body": [
+            {
+              "name": "action",
+              "type": "'stop-renewal'|'start-renewal'|'remove-card' (DEC-340)",
+              "from": [
+                "DEC-340"
+              ]
+            }
+          ],
+          "response": {
+            "entity": "Business",
+            "cardinality": "single",
+            "note": "the plan read, as GET /v1/business/plan answers (DEC-340)"
+          },
+          "sources": [
+            {
+              "src": "DEC-340",
+              "via": "ruling:DEC-340"
+            }
+          ],
+          "notes": [
+            "body by DEC-340"
+          ]
+        },
+        {
+          "id": "E-298",
+          "method": "POST",
+          "path": "/v1/business/plan/bills/:id/pay",
+          "auth": [
+            {
+              "kind": "role",
+              "role": "business"
+            }
+          ],
+          "body": [],
+          "response": {
+            "entity": "Business",
+            "cardinality": "single",
+            "note": "{payment: {state paid, failed or checkout, reference, authorizationUrl}, plan: the plan read} (DEC-340)"
+          },
+          "sources": [
+            {
+              "src": "DEC-340",
+              "via": "ruling:DEC-340"
+            }
+          ],
+          "notes": [
+            "body by DEC-340"
           ]
         },
         {

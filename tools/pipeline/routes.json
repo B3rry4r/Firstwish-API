@@ -2081,6 +2081,24 @@
         "public"
       ],
       "decision": "DEC-336"
+    },
+    {
+      "resource": "Business",
+      "method": "POST",
+      "path": "/v1/business/plan/billing",
+      "auth": [
+        "role:business"
+      ],
+      "decision": "DEC-340"
+    },
+    {
+      "resource": "Business",
+      "method": "POST",
+      "path": "/v1/business/plan/bills/:id/pay",
+      "auth": [
+        "role:business"
+      ],
+      "decision": "DEC-340"
     }
   ],
   "fulfilment": {
@@ -3432,6 +3450,25 @@
         "entity": "PublishRequest",
         "cardinality": "single",
         "note": "{state taken-down, forName, from, href}: the wish leaves every public list at once (DEC-336)"
+      }
+    },
+    "POST /v1/business/plan/billing": {
+      "decision": "DEC-340",
+      "set": {
+        "action": "'stop-renewal'|'start-renewal'|'remove-card' (DEC-340)"
+      },
+      "response": {
+        "entity": "Business",
+        "cardinality": "single",
+        "note": "the plan read, as GET /v1/business/plan answers (DEC-340)"
+      }
+    },
+    "POST /v1/business/plan/bills/:id/pay": {
+      "decision": "DEC-340",
+      "response": {
+        "entity": "Business",
+        "cardinality": "single",
+        "note": "{payment: {state paid, failed or checkout, reference, authorizationUrl}, plan: the plan read} (DEC-340)"
       }
     }
   },

@@ -7,6 +7,7 @@ import { Clock } from "../../common/ports/clock.port";
 import { IdGenerator } from "../../common/ports/ids.port";
 import { PAYOUT_EVENT_SINK, type PayoutEventSink } from "../payouts/payout-event-sink";
 import { REFUND_EVENT_SINK, type RefundEventSink } from "./refund-event-sink";
+import { authorizationOf } from "../../common/ports/adapters/paystack.adapter";
 import { SettlementService, type ProviderAnswer } from "./settlement.service";
 
 const PROVIDER = "paystack";
@@ -99,6 +100,7 @@ function answerOf(ev: Parsed): ProviderAnswer {
     paidAt: paid && !Number.isNaN(paid.getTime()) ? paid : null,
     feeKobo: fee,
     channel: typeof d.channel === "string" ? d.channel : null,
+    authorization: authorizationOf(d.authorization as never),
   };
 }
 

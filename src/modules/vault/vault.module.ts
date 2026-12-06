@@ -19,5 +19,6 @@ import { VaultSpaceService } from "./vault-space.service";
   imports: [ProBusinessModule, NoticesModule, PublicWishesModule, StoredFilesModule],
   controllers: [VaultController, RevealPublicController],
   providers: [VaultSpaceService, ShootsService, RevealsService, RevealsPublicService, UnlockTokens],
+  exports: [VaultSpaceService],
 })
 export class VaultModule {}

@@ -4,6 +4,9 @@ import { packPlaces } from "../royalties/draw-source";
 import { NoticesService } from "../notices/notices.service";
 import { InvoicesService } from "../pro-business/invoices.service";
 import type { FulfilmentContext } from "../payments/fulfilment.registry";
+import { PriceBookService } from "../price-book/price-book.service";
+import { PRICE_LOCK_MONTHS } from "../price-book/plan-lock";
+import { readOptions, writeOptions } from "../payments/payment-options";
 import { addDays, addMonths, GrantStore, monthKey, num, type GrantRow, type Tx } from "./grants";
 
 interface Biz {
@@ -54,7 +57,41 @@ export class BusinessHandlers {
     private readonly clock: Clock,
     private readonly invoices: InvoicesService,
     private readonly notices: NoticesService,
+    private readonly book: PriceBookService,
   ) {}
+
+  /**
+   * G6: after a plan payment settles. A card payment leaves the card Paystack gave back (the owner's own payment only): it is kept on the
+   * business and the plan renews by charging it until the owner stops it. The card is taken off the payment row either way. A business that
+   * pays its FIRST plan while the promotion price is on keeps the price of that day for 12 months (the day is the payment's start day, so a
+   * payment started on the last day and settled after it still keeps it).
+   */
+  private async afterPlan(tx: Tx, b: Biz, ctx: FulfilmentContext): Promise<void> {
+    const p = ctx.payment;
+    const opts = readOptions(p.options);
+    const card = opts.server.authorization;
+    const row = await tx.business.findUniqueOrThrow({ where: { id: b.id }, select: { priceLockedAt: true } });
+    const data: Record<string, unknown> = {};
+    if (card && typeof card.code === "string" && card.code && p.accountId && p.accountId === b.accountId) {
+      Object.assign(data, {
+        cardAuth: card.code,
+        cardLast4: String(card.last4 ?? ""),
+        cardBrand: String(card.brand ?? ""),
+        cardExp: card.expMonth && card.expYear ? `${card.expMonth}/${card.expYear}` : "",
+        cardEmail: p.payerContact ?? null,
+        autoRenew: true,
+      });
+    }
+    if (!row.priceLockedAt) {
+      const q = await this.book.quote([{ sku: ctx.line.sku }], p.createdAt, { version: p.priceBookVersion, db: tx });
+      if (q.lines[0]?.discounted) Object.assign(data, { priceLockedAt: p.createdAt, priceLockUntil: addMonths(p.createdAt, PRICE_LOCK_MONTHS) });
+    }
+    if (Object.keys(data).length) await tx.business.update({ where: { id: b.id }, data });
+    if (card) {
+      delete opts.server.authorization;
+      await tx.payment.update({ where: { id: p.id }, data: { options: writeOptions(opts) } });
+    }
+  }
 
   /**
    * B17: a plan that allows fewer logins than the business has keeps every login (nobody is removed behind the owner's back) and tells
@@ -143,24 +180,27 @@ export class BusinessHandlers {
     const plan = line.sku.slice("pro.".length);
     const g = await ctx.grant();
     const now = this.clock.now();
+    // G6: three months ahead is one payment of three times the month's price; each month paid pushes the end on by a month
+    const months = Math.max(1, line.qty);
     const live = b.renews !== null && b.renews.getTime() > now.getTime() && b.plan !== null && MONTHLY.has(b.plan);
     let data: Record<string, unknown>;
     if (live && b.renews) {
       // Paid again inside a period already paid for: the plan may change now and the period is pushed one month on from its end.
       // The running month is left as it is; the server rolls it when the month turns.
-      data = { plan, allowance: num(g.wishes), renews: addMonths(b.renews, 1) };
+      data = { plan, allowance: num(g.wishes), renews: addMonths(b.renews, months) };
     } else {
       // No live plan: a new period from now. A business with no month yet starts this one clean.
-      data = { plan, allowance: num(g.wishes), renews: addMonths(now, 1), ...(b.month ? {} : { month: monthKey(now), used: 0, rolled: 0 }) };
+      data = { plan, allowance: num(g.wishes), renews: addMonths(now, months), ...(b.month ? {} : { month: monthKey(now), used: 0, rolled: 0 }) };
     }
     await tx.business.update({ where: { id: b.id }, data: { ...data, since: b.since ?? now, version: { increment: 1 } } });
     await this.store.record(
       tx,
       grantId,
-      { plan, wishes: num(g.wishes), logins: num(g.logins), vaultGb: num(g.vaultGb), pushed: live, month: b.month ?? monthKey(now) },
+      { plan, wishes: num(g.wishes), logins: num(g.logins), vaultGb: num(g.vaultGb), months, pushed: live, month: b.month ?? monthKey(now) },
       data.renews as Date,
     );
     await this.loginsOverNotice(tx, b.id, num(g.logins));
+    await this.afterPlan(tx, b, ctx);
     await this.invoices.issue(tx, ctx.payment);
   }
 
@@ -191,6 +231,14 @@ export class BusinessHandlers {
     const b = await this.own(ctx, grantId);
     if (!b) return;
     const g = await ctx.grant();
+    // G6: a Vault bill for the month's extra blocks is paid here and grants no space (the blocks were already used)
+    if (ctx.request?.purpose === "vault-overage") {
+      await tx.$executeRaw`UPDATE vault_bill SET status = 'paid', "paidAt" = ${this.clock.now()}, "paymentId" = ${ctx.payment.id}::uuid
+                            WHERE id = ${ctx.request.subjectId ?? ""}::uuid AND "businessId" = ${b.id}::uuid AND status <> 'paid'`;
+      await this.store.record(tx, grantId, { gb: 0, blocks: line.qty, overage: true, bill: ctx.request.subjectId ?? null }, this.clock.now());
+      await this.invoices.issue(tx, ctx.payment);
+      return;
+    }
     const ends = addDays(this.clock.now(), num(g.days));
     await tx.business.update({ where: { id: b.id }, data: { version: { increment: 1 } } });
     await this.store.record(tx, grantId, { gb: num(g.vaultGb) * line.qty, blocks: line.qty, days: num(g.days) }, ends);

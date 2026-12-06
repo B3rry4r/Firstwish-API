@@ -19,6 +19,10 @@ class NeverAnswers extends PaymentsPort {
     this.calls++;
     return new Promise(() => undefined);
   }
+  chargeSaved(): Promise<VerifiedPayment> {
+    this.calls++;
+    return new Promise(() => undefined);
+  }
   verify(_reference: string): Promise<VerifiedPayment> {
     this.calls++;
     return new Promise(() => undefined);

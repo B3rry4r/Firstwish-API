@@ -229,6 +229,15 @@ model Business {
   revealAccessByBusiness   RevealAccess[]   @relation("RevealAccess_businessId")
   revealSendByBusiness     RevealSend[]     @relation("RevealSend_businessId")
   vaultPeakByBusiness      VaultPeak[]      @relation("VaultPeak_businessId")
+  autoRenew                Boolean          @default(false)
+  cardAuth                 String?
+  cardLast4                String?
+  cardBrand                String?
+  cardExp                  String?
+  cardEmail                String?
+  priceLockedAt            DateTime?        @db.Timestamptz(3)
+  priceLockUntil           DateTime?        @db.Timestamptz(3)
+  vaultBillByBusiness      VaultBill[]      @relation("VaultBill_businessId")
 
   @@index([accountId, id])
   @@map("business")
@@ -2117,6 +2126,25 @@ model VaultPeak {
 
   @@id([businessId, month])
   @@map("vault_peak")
+}
+
+/// table: G6, Vault space used past the plan's allowance, billed once a month from the month's peak
+model VaultBill {
+  id          String    @id @db.Uuid
+  businessId  String    @db.Uuid
+  month       String
+  peakBytes   BigInt
+  allowedBytes BigInt
+  blocks      Int
+  amountKobo  BigInt
+  status      String    @default("due")
+  paymentId   String?   @db.Uuid
+  createdAt   DateTime  @db.Timestamptz(3)
+  paidAt      DateTime? @db.Timestamptz(3)
+  business    Business  @relation("VaultBill_businessId", fields: [businessId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  @@unique([businessId, month])
+  @@map("vault_bill")
 }
 
 /// table: HM3 (DEC-214): the Idempotency-Key a person started a wish with and the draft it answered, so the same key answers the same draft whatever happened to the draft since

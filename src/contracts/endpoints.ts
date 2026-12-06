@@ -44,6 +44,8 @@ export const ENDPOINTS: readonly EndpointRow[] = [
   { id: "E-26", method: "PATCH", path: "/v1/business", resource: "Business", operation: "PatchBusiness", request: "PatchBusinessBodyDto", rawBody: false, noContent: false },
   { id: "E-27", method: "GET", path: "/v1/business/plan", resource: "Business", operation: "GetBusinessPlan", request: "GetBusinessPlanQueryDto", rawBody: false, noContent: false },
   { id: "E-269", method: "POST", path: "/v1/business/plan/pending/:reference/drop", resource: "Business", operation: "PostBusinessPlanPendingByReferenceDrop", request: "PostBusinessPlanPendingByReferenceDropBodyDto", rawBody: false, noContent: false },
+  { id: "E-297", method: "POST", path: "/v1/business/plan/billing", resource: "Business", operation: "PostBusinessPlanBilling", request: "PostBusinessPlanBillingBodyDto", rawBody: false, noContent: false },
+  { id: "E-298", method: "POST", path: "/v1/business/plan/bills/:id/pay", resource: "Business", operation: "PostBusinessPlanBillsByIdPay", request: "PostBusinessPlanBillsByIdPayBodyDto", rawBody: false, noContent: false },
   { id: "E-28", method: "GET", path: "/v1/chapter-specs", resource: "ChapterSpec", operation: "GetChapterSpecs", request: "GetChapterSpecsQueryDto", rawBody: false, noContent: false },
   { id: "E-29", method: "GET", path: "/v1/business/client-wishes", resource: "ClientWish", operation: "GetBusinessClientWishes", request: "GetBusinessClientWishesQueryDto", rawBody: false, noContent: false },
   { id: "E-30", method: "POST", path: "/v1/business/client-wishes", resource: "ClientWish", operation: "PostBusinessClientWishes", request: "PostBusinessClientWishesBodyDto", rawBody: false, noContent: false },

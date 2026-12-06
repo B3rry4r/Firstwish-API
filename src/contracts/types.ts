@@ -2490,6 +2490,19 @@ export interface PlanOffer {
   addsTo: Instant | null;
   replaces: string | null;
   words: string;
+  /** G6: three months ahead, paid by transfer: three times the month's price, and the day the plan then runs to */
+  threeMonthsKobo: Kobo;
+  threeMonthsRunsUntil: Instant;
+}
+/** G6: the saved card (last four digits only), the renewal, the kept price and the Vault bills of the business. */
+export interface PlanBilling {
+  card: { last4: string; brand: string; exp: string } | null;
+  renewsByCard: boolean;
+  renewalWords: string;
+  /** "Your price is kept until 12 March 2028", or null */
+  priceKept: string | null;
+  priceKeptUntil: Instant | null;
+  bills: { id: string; month: string; blocks: number; amountKobo: Kobo; status: "due" | "paid" | "free"; words: string }[];
 }
 /** HR1: a plan payment of the business that still waits to be paid. */
 export interface PendingPlan {
@@ -2510,8 +2523,28 @@ export interface BusinessPlanAnswer extends ProUsage {
   vault: { usedGb: number; allowedGb: number; billedKobo: Kobo };
   offers: PlanOffer[];
   pending: PendingPlan | null;
+  billing: PlanBilling;
 }
 export type GetBusinessPlanResponse = BusinessPlanAnswer;
+
+/** E-297 POST /v1/business/plan/billing. Auth: business; the owner only. Stops or starts renewal by card, or removes the saved card. */
+export type PostBusinessPlanBillingParams = Record<string, never>;
+export interface PostBusinessPlanBillingBody {
+  action: "stop-renewal" | "start-renewal" | "remove-card";
+}
+export type PostBusinessPlanBillingHeaders = Record<string, never>;
+export type PostBusinessPlanBillingResponse = BusinessPlanAnswer;
+
+/** E-298 POST /v1/business/plan/bills/:id/pay. Auth: business; the owner only. Pays a Vault bill with the saved card. */
+export interface PostBusinessPlanBillsByIdPayParams {
+  id: string;
+}
+export type PostBusinessPlanBillsByIdPayBody = Record<string, never>;
+export type PostBusinessPlanBillsByIdPayHeaders = Record<string, never>;
+export interface PostBusinessPlanBillsByIdPayResponse {
+  payment: { state: "paid" | "failed" | "checkout"; reference: string | null; authorizationUrl: string | null };
+  plan: BusinessPlanAnswer;
+}
 
 /** E-269 POST /v1/business/plan/pending/:reference/drop. Auth: business; the owner only (DEC-254). */
 export interface PostBusinessPlanPendingByReferenceDropParams {
@@ -5580,6 +5613,8 @@ export interface EndpointContracts {
   "E-25": { params: GetBusinessParams; query: GetBusinessQuery; headers: GetBusinessHeaders; response: GetBusinessResponse };
   "E-26": { params: PatchBusinessParams; body: PatchBusinessBody; headers: PatchBusinessHeaders; response: PatchBusinessResponse };
   "E-27": { params: GetBusinessPlanParams; query: GetBusinessPlanQuery; headers: GetBusinessPlanHeaders; response: GetBusinessPlanResponse };
+  "E-297": { params: PostBusinessPlanBillingParams; body: PostBusinessPlanBillingBody; headers: PostBusinessPlanBillingHeaders; response: PostBusinessPlanBillingResponse };
+  "E-298": { params: PostBusinessPlanBillsByIdPayParams; body: PostBusinessPlanBillsByIdPayBody; headers: PostBusinessPlanBillsByIdPayHeaders; response: PostBusinessPlanBillsByIdPayResponse };
   "E-269": { params: PostBusinessPlanPendingByReferenceDropParams; body: PostBusinessPlanPendingByReferenceDropBody; headers: PostBusinessPlanPendingByReferenceDropHeaders; response: PostBusinessPlanPendingByReferenceDropResponse };
   "E-28": { params: GetChapterSpecsParams; query: GetChapterSpecsQuery; headers: GetChapterSpecsHeaders; response: GetChapterSpecsResponse };
   "E-29": { params: GetBusinessClientWishesParams; query: GetBusinessClientWishesQuery; headers: GetBusinessClientWishesHeaders; response: GetBusinessClientWishesResponse };

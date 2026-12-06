@@ -14,6 +14,7 @@ import { PaymentsPort } from "../../common/ports/payments.port";
 import type { PostPaymentsBody, PaymentStart, PaymentStarted } from "../../contracts";
 import { BusinessOf, namedBusiness } from "../people/business-of";
 import { PriceBookService } from "../price-book/price-book.service";
+import { planQuote } from "../price-book/plan-lock";
 import { FulfilmentRegistry } from "./fulfilment.registry";
 import { paidLines, SettlementService, type SettleResult } from "./settlement.service";
 import { normaliseId } from "../../common/normalise/id";
@@ -147,7 +148,9 @@ export class PaymentsService {
       const existing = await tx.payment.findUnique({ where: { idempotencyKey: storedKey } });
       if (existing) return { row: existing, fresh: false, sameThing: false };
       const now = this.clock.now();
-      const quote = await this.book.quote(req.lines, now, { db: tx });
+      // G6: a business inside its price lock pays the price of its joining day (when that is lower) for a plan, one month or three
+      const lock = req.purpose === "pro_plan" && businessId && req.lines[0]?.sku !== "pro.pack" ? await tx.business.findUnique({ where: { id: businessId }, select: { priceLockedAt: true, priceLockUntil: true } }) : null;
+      const quote = lock ? await planQuote(this.book, tx, req.lines, now, lock) : await this.book.quote(req.lines, now, { db: tx });
       if (req.purpose === "pro_plan" && quote.lines.some((l) => l.sku === "pro.pack")) {
         throw AppError.validation({ lines: "A wish pack is bought as a pack, not as a plan. Choose Buy a pack." });
       }
@@ -157,8 +160,8 @@ export class PaymentsService {
         const since = new Date(now.getTime() - PLAN_PENDING_MINUTES * 60_000);
         const waiting = await tx.payment.findFirst({ where: { businessId, purpose: "pro_plan", status: { in: ["pending", "started"] }, fulfilledAt: null, createdAt: { gt: since } }, orderBy: { id: "desc" } });
         if (waiting) {
-          const wasSku = (Array.isArray(waiting.lines) ? (waiting.lines[0] as { sku?: string } | undefined) : undefined)?.sku;
-          if (wasSku === quote.lines[0]?.sku) return { row: waiting, fresh: false, sameThing: true };
+          const was = (Array.isArray(waiting.lines) ? (waiting.lines[0] as { sku?: string; qty?: number } | undefined) : undefined);
+          if (was?.sku === quote.lines[0]?.sku && (was?.qty ?? 1) === (quote.lines[0]?.qty ?? 1)) return { row: waiting, fresh: false, sameThing: true };
           throw new AppError(409, "plan_payment_pending", "A payment for a plan is waiting to be paid. Finish it, or wait for it to lapse, before you start another.", { reference: waiting.providerReference });
         }
       }
@@ -298,7 +301,7 @@ export class PaymentsService {
   private async askProvider(reference: string) {
     try {
       const v = await this.port.verify(reference);
-      return { reference, status: v.status, amountKobo: BigInt(v.amount.kobo), currency: "NGN", paidAt: v.paidAt };
+      return { reference, status: v.status, amountKobo: BigInt(v.amount.kobo), currency: "NGN", paidAt: v.paidAt, channel: v.channel ?? null, authorization: v.authorization ?? null };
     } catch {
       // FF1: the port is time-limited, so a provider that never answers arrives here as a PortTimeoutError within the limit. It
       // grants nothing: the caller answers the payment as it stands.

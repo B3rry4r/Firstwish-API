@@ -4536,6 +4536,26 @@
       "confidence": "high",
       "decidedAt": "2026-12-06T12:00:00Z",
       "source": "build/prompts/G1-RECEIVER.md"
+    },
+    {
+      "id": "DEC-340",
+      "topic": "G6: Pro billing: renewal by the saved card, three months ahead by transfer, the kept price, Vault bills",
+      "decision": "G6 (launch gap, DOC-GAP rows 9, 10, 11): POST /v1/business/plan/billing (owner; body {action: stop-renewal, start-renewal or remove-card}; answers the plan read) and POST /v1/business/plan/bills/:id/pay (owner; pays one Vault bill with the saved card; answers {payment, plan}). GET /v1/business/plan also answers `billing` (the saved card's last four digits, the renewal in words, the kept price, the Vault bills) and each offer's three-month price. Money: the card paid by is kept as the Paystack authorization on the business (never shown, blanked on erase); a plan renews by charging it 3 days before it ends, up to 3 tries a day apart, then it ends in words; three months ahead is packs 3 with way transfer (3 times the month's price, the book's); a business whose first plan is paid while the promotion price is on keeps that day's price for 12 months; Vault space used past the plan's space is billed once a month from the month's peak (free up to 10%, then whole blocks at the book's block prices), by the saved card or as a bill on the plan screen. Defaults (lead), owner may override.",
+      "closes": [],
+      "approvedBy": "lead default, owner may override",
+      "confidence": "high",
+      "decidedAt": "2026-12-06T15:00:00Z",
+      "source": "build/prompts/G6-PROBILLING.md"
+    },
+    {
+      "id": "DEC-341",
+      "topic": "The registry is frozen again after DEC-340",
+      "decision": "The registry is re-frozen after DEC-340 by tools/pipeline/freeze.py.",
+      "closes": [],
+      "approvedBy": "lead default, owner may override",
+      "confidence": "high",
+      "decidedAt": "2026-12-06T15:00:00Z",
+      "source": "build/prompts/G6-PROBILLING.md"
     }
   ]
 }

@@ -195,3 +195,8 @@
 - G4-L2 at 390 the per-person chip strip opens scrolled so "ALL" is clipped at the left.
 - G1-L1 staff need a neutral "reject appeal" (keep hidden, wish not removed); today keep=relist, take_down=remove. Lead ruling: add it.
 - G1-L2 hide -> sender withdraws -> re-asks is allowed (staff approval still needed). Accepted.
+- QF1-L1 (web) header says "SAVED" and eyebrow "A NEW WISH" before any draft exists (links with for=/style=).
+- QF1-L2 (web, base too) Back from the occasion screen skips the kind screen.
+- QF1-L3 (web, base too) a one-box memory is stored whole in memory.title with text "".
+- QF1-L4 (web) scripts/test-maker-answers.mjs covers lib/maker.ts only, not Maker.tsx (where the Skip jump lived).
+- QF1-L5 (web) Maker.tsx +2 lint warnings "Cannot access refs during render" (view.ready).

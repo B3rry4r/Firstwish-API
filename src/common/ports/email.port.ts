@@ -9,6 +9,8 @@ export interface OutgoingEmail {
   idempotencyKey?: string;
   /** YY1: where an answer to this email goes (a reply+<token>@ address that reaches its support thread). */
   replyTo?: string;
+  /** MAIL1: the List-Unsubscribe header value, on mail a person may turn off only (never a code or a receipt). */
+  listUnsubscribe?: string;
   /** HK1: the notice template this message was made from (the stand-in outbox line names it); a provider ignores it. */
   template?: string;
 }

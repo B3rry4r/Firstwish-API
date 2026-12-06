@@ -1,4 +1,5 @@
 import { TEMPLATES, type TemplateKey } from "./catalog";
+import { CODE_TEXT_TAIL, isCodeKey } from "./code-email";
 
 /**
  * ME1: the HTML part of every email. One shared layout around the staff-edited wording (the wording and subjects stay the catalog's and the
@@ -55,6 +56,12 @@ const WHY: Record<TemplateKey, string> = {
   receipt: "You are getting this because you made a payment on Firstwish.",
   refund: "You are getting this because a payment of yours was refunded.",
 };
+
+/** The "why you got this" line as the footer shows it (also the last line of a code email's text part). */
+export function whyLine(t: TemplateKey): string {
+  const spec = TEMPLATES[t];
+  return WHY[t] + (spec.mutable ? " You can turn this message off in your notice settings in the app." : " This one always goes out, so it cannot be turned off.");
+}
 
 const URL_RE = /https?:\/\/[^\s<>"']+/g;
 
@@ -216,6 +223,9 @@ function detailsBlock(rows: [string, string][], total: [string, string] | null =
 
 /** The whole HTML document for one message. */
 export function renderEmailHtml(input: EmailLayoutInput): string {
+  // MAIL1B: a code or invite email keeps this branded look, in a quieter form (see code-email.ts): no hero picture, no row of site links,
+  // a preheader that states the code. Everything else (lockup swap, tagline, mark) is as before.
+  const lean = isCodeKey(input.template);
   const spec = TEMPLATES[input.template];
   const str = (v: unknown): string | null => (typeof v === "string" || typeof v === "number" ? String(v).trim() || null : null);
   const d = (k: string) => str(input.data[k]);
@@ -229,12 +239,13 @@ export function renderEmailHtml(input: EmailLayoutInput): string {
   const title = spec ? TITLES[input.template] : input.subject;
   const heroLine = spec ? (HERO_LINES[input.template] ?? "") : "";
   const label = BUTTONS[input.template] ?? "Open it";
-  const hero = spec && HERO_KEYS.includes(input.template)
+  const hero = spec && !lean && HERO_KEYS.includes(input.template)
     ? `<tr><td class="fw-card" bgcolor="${C.card}" style="background-color:${C.card};border-left:1px solid ${C.line};border-right:1px solid ${C.line};padding:0;line-height:0;font-size:0;"><img src="${escapeHtml(`${site}/email/hero-${input.template}.png`)}" width="${HERO.width}" height="${HERO.height}" alt="A portrait from a Firstwish wish" style="display:block;border:0;width:100%;max-width:${HERO.width}px;height:auto;"></td></tr>`
     : "";
   const dark = `@media (prefers-color-scheme: dark){body,.fw-page{background-color:${DARK.page} !important}.fw-card{background-color:${DARK.card} !important;border-color:${DARK.line} !important}.fw-h,.fw-p{color:${DARK.ink} !important}.fw-muted{color:${DARK.muted} !important}.fw-code,.fw-det{background-color:${DARK.code} !important;border-color:${DARK.line} !important;color:${DARK.ink} !important}.fw-a{color:${DARK.link} !important}.fw-lt{display:none !important}.fw-dk{display:block !important;max-height:none !important;overflow:visible !important}}@media only screen and (max-width:420px){.fw-h{font-size:34px !important;line-height:34px !important}.fw-pad{padding-left:18px !important;padding-right:18px !important}}`;
   const why = (spec ? WHY[input.template] : "You are getting this because of your Firstwish account.") + stop;
-  const pre = spec ? preheader(input.template, d) : input.subject;
+  const pre = lean ? (code ? `Your sign-in code is ${code}` : "Your sign-in code") : spec ? preheader(input.template, d) : input.subject;
+  const bodyText = lean ? input.text.split(CODE_TEXT_TAIL)[0] : input.text;
   const a = (href: string, text: string) => `<a class="fw-a" href="${escapeHtml(href)}" style="color:${C.accentText};text-decoration:underline;">${escapeHtml(text)}</a>`;
   const nav = [["Home", "/"], ["How it works", "/how"], ["Privacy", "/privacy"], ["Terms", "/terms"]].map(([t, p]) => a(site + p, t)).join(`<span class="fw-muted" style="color:${C.line2};">&nbsp;&nbsp;|&nbsp;&nbsp;</span>`);
   return `<!doctype html>
@@ -246,12 +257,12 @@ export function renderEmailHtml(input: EmailLayoutInput): string {
 <tr><td class="fw-card fw-pad" bgcolor="${C.page}" style="background-color:${C.page};border:1px solid ${C.line};border-bottom:3px solid ${C.accent};border-radius:3px 3px 0 0;padding:18px 24px 14px 24px;"><a href="${escapeHtml(site)}" style="text-decoration:none;color:${C.ink};">${lockup}</a></td></tr>
 ${hero}<tr><td class="fw-card fw-pad" bgcolor="${C.card}" style="background-color:${C.card};border:1px solid ${C.line};border-top:0;border-radius:0 0 3px 3px;padding:30px 24px 18px 24px;">
 <h1 class="fw-h" style="margin:0 0 8px 0;font-family:${DISPLAY};font-size:44px;line-height:42px;letter-spacing:1px;font-weight:400;text-transform:uppercase;color:${C.ink};">${escapeHtml(title)}</h1>
-${heroLine ? `<p class="fw-muted" style="margin:0 0 24px 0;font-family:${SANS};font-size:17px;line-height:26px;color:${C.muted};">${escapeHtml(heroLine)}</p>` : ""}${code ? codeBlock(code) : ""}${bodyHtml(input.text, link, label)}${detailsBlock(spec ? facts(input.template, d, input.text) : [], spec ? totalRow(input.template, d) : null)}
+${heroLine ? `<p class="fw-muted" style="margin:0 0 24px 0;font-family:${SANS};font-size:17px;line-height:26px;color:${C.muted};">${escapeHtml(heroLine)}</p>` : ""}${code ? codeBlock(code) : ""}${bodyHtml(bodyText, link, label)}${detailsBlock(spec ? facts(input.template, d, input.text) : [], spec ? totalRow(input.template, d) : null)}
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-top:1px solid ${C.line};"><tr><td class="fw-muted" style="padding:16px 0 4px 0;font-family:${SANS};font-size:14px;line-height:22px;color:${C.muted};">Need help? Write to us on our ${a(site + "/contact", "contact page")} and we will answer.</td></tr></table>
 </td></tr>
 <tr><td align="center" class="fw-muted" style="padding:26px 8px 0 8px;font-family:${SANS};font-size:12.5px;line-height:20px;color:${C.muted};">
 <a href="${escapeHtml(site)}" style="text-decoration:none;"><img src="${escapeHtml(site + "/email/mark.png")}" width="32" height="32" alt="firstwish" style="display:inline-block;border:0;width:32px;height:32px;"></a><br>
-<span style="display:block;padding:10px 0 12px 0;font-size:13px;line-height:22px;">${nav}</span>
+${lean ? `<span style="display:block;height:10px;line-height:10px;font-size:1px;">&nbsp;</span>` : `<span style="display:block;padding:10px 0 12px 0;font-size:13px;line-height:22px;">${nav}</span>`}
 ${escapeHtml(why)}
 </td></tr>
 </table>

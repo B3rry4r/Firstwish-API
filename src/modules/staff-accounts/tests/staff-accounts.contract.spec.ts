@@ -61,6 +61,24 @@ describe("staff accounts and staff sign-in (contract)", () => {
       expect(await t.db.staffAccount.count({ where: { email: stranger } })).toBe(0);
     });
 
+    it("10 codes per email per hour: the 11th gets the same 204 and no email, and a +tag address shares the budget", async () => {
+      const s = await makeStaff(t.db, ["support"]);
+      const [local, host] = s.email.split("@");
+      for (let i = 0; i < 10; i++) {
+        expect((await t.http().post("/v1/admin/auth/code").send({ email: s.email })).status).toBe(204);
+        await t.settle();
+      }
+      expect(t.email.sent.filter((m) => m.to === s.email).length).toBe(10);
+      const eleventh = await t.http().post("/v1/admin/auth/code").send({ email: s.email });
+      await t.settle();
+      expect(eleventh.status).toBe(204);
+      expect(t.email.sent.filter((m) => m.to === s.email).length).toBe(10);
+      const tagged = `${local}+x@${host}`;
+      expect((await t.http().post("/v1/admin/auth/code").send({ email: tagged })).status).toBe(204);
+      await t.settle();
+      expect(t.email.lastTo(tagged)).toBeUndefined();
+    });
+
     it("a suspended member gets no code", async () => {
       const s = await makeStaff(t.db, ["support"], "suspended");
       expect((await t.http().post("/v1/admin/auth/code").send({ email: s.email })).status).toBe(204);

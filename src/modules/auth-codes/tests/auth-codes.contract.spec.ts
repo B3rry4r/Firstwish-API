@@ -97,17 +97,35 @@ describe("auth codes E-19, E-20 (contract)", () => {
       expect(res.body.error.code).toBe("code_wrong");
     });
 
-    it("5 codes per email per hour, then 429 until the oldest is an hour old", async () => {
+    it("10 codes per email per hour: the 11th is blocked with the wait in minutes, and the blocked ask does not move the window", async () => {
       const email = uniqueEmail("hour");
-      for (let i = 0; i < 5; i++) {
+      for (let i = 0; i < 10; i++) {
         expect((await ask(email, uniqueIp())).status).toBe(200);
         t.clock.advance(61_000);
       }
       const res = await ask(email, uniqueIp());
       expect(res.status).toBe(429);
-      expect(Number(res.headers["retry-after"])).toBe(3600 - 5 * 61);
+      expect(Number(res.headers["retry-after"])).toBe(3600 - 10 * 61);
+      expect(res.body.error.message).toBe("Too many codes asked for. Try again in 50 minutes.");
+      expect(res.body.error.message).not.toMatch(/second/);
+      t.clock.advance(60_000);
+      const again = await ask(email, uniqueIp());
+      expect(again.status).toBe(429);
+      expect(Number(again.headers["retry-after"])).toBe(3600 - 10 * 61 - 60);
+      expect(again.body.error.message).toBe("Too many codes asked for. Try again in 49 minutes.");
       t.clock.advance(3600_000);
       expect((await ask(email, uniqueIp())).status).toBe(200);
+    });
+
+    it("names with a +tag share one budget: 10 codes across +a and +b, then +c is blocked", async () => {
+      const base = uniqueEmail("tag");
+      const [local, host] = base.split("@");
+      for (let i = 0; i < 10; i++) {
+        expect((await ask(`${local}+${i % 2 ? "a" : "b"}@${host}`, uniqueIp())).status).toBe(200);
+        t.clock.advance(61_000);
+      }
+      expect((await ask(`${local}+c@${host}`, uniqueIp())).status).toBe(429);
+      expect((await ask(base, uniqueIp())).status).toBe(429);
     });
 
     it("20 codes per IP per hour, then 429", async () => {

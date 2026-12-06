@@ -15,10 +15,10 @@ import { RoleAccessService } from "../role-access/role-access.service";
 import { staffToWire } from "./staff-view";
 import { STAFF_SESSION } from "./staff-session";
 
-/** Staff codes: at most 5 per email in 10 minutes (B03), and 20 per address network in an hour (DEC-28's figure; U2). */
+/** Staff codes: at most 10 per email in an hour (DEC-27, lead ruling 6 Dec; was 5 in 10 minutes), and 20 per address network in an hour (DEC-28's figure; U2). */
 export const STAFF_CODE_LIMITS: AskLimits = {
   resendAfterSeconds: 0,
-  perEmail: { count: 5, seconds: 10 * 60 },
+  perEmail: { count: 10, seconds: 60 * 60 },
   perAddress: { count: 20, seconds: 60 * 60 },
 };
 /** An invite's code: the inviting owner's address is not counted. */

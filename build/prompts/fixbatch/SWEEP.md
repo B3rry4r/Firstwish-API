@@ -33,3 +33,7 @@ Payout: F10 earnings row layout, F11 Looking flash, F12 handle shown twice in re
 | LOW | FB07 | Public /creators/<handle> style tiles say "A FIRSTWISH STYLE" for a creator's style; check if pre-existing, label should name the creator. |
 | LOW | FB20 (pre-existing) | Studio home 'In review since <date>' tag is 217px in a 158px card: page scrolls sideways at 360 (403) and 390 (418). SW1. |
 | LOW | SW3 | styles/app-studio.css lines 167, 246, 268, 484, 526, 866, 1081: white text on var(--accent) (3.79:1); use --accent-fill. SW1. |
+| LOW | FB19 | Own picture corner drag grows about its vertical centre (top moves); anchor the opposite corner on both axes like text. SW1. |
+| LOW | FB19 | g-s grip on pictures, photos and shapes is not capped at the frame (drag +500: bottom 933 on a 693 frame). SW1. |
+| LOW | FB19 | Pasting text over the cap rejects the whole paste; trim to what fits instead. SW1. |
+| LOW | SW5 | Studio Submit sheet stays light in dark mode. SW1. |

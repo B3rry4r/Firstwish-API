@@ -16,3 +16,7 @@ Payout: F10 earnings row layout, F11 Looking flash, F12 handle shown twice in re
 - (V-FB01, LOW, same on base) API: a Creator plan bought again while active extends a month and adds 10 credits; the web never offers it then. Decide in sweep: refuse a second buy while active, or keep as a renewal.
 - (V-FB01, LOW) web: a late charge.success after a failed line leaves the open sheet showing the failed line until closed; re-read on the next payment poll.
 - (V-FB03r2, pre-existing, same on base; priority) API: wish attach does not lock stored_file rows, so sweepUnattached vs a wish attach at 7 days could race and delete a photo just attached. Use the releaseOne/lock pattern from fb03 on the wish attach path.
+- (V-FB04r2, LOW) web toasts: stacked toasts 71 px tall spaced 62 px overlap 9 px at 360; space by measured height.
+- (V-FB04r2, LOW) API dates: a removed date's id can be claimed by another account's POST with that id; refuse ids that ever belonged to another account (or keep a tombstone for the undo window).
+- (V-FB04r2, LOW) web lib/zone.ts maps Etc/GMT+1 etc. to UTC though the server accepts them; pass through zones the server accepts.
+- (V-FB04r2, LOW, pre-existing) names: refuse bidi override characters (U+202A-202E, U+2066-2069) in person and business names.

@@ -70,9 +70,12 @@ up() {
   if [[ -z "${STACK_SKIP_BUILD:-}" ]]; then (cd "$ROOT" && npm run -s build) || die "build failed"; fi
 
   local base="http://127.0.0.1:$port"
+  # the stand-in mail outbox lives in the stack's own folder (STACKS_DIR/<prefix>.outbox.jsonl, prefix is never empty); an outbox the caller named is kept
+  local outbox="${STANDIN_MAIL_OUTBOX:-$STACKS_DIR/$prefix.outbox.jsonl}"
+  [[ "$outbox" == /?* && "$outbox" != "/" ]] || die "the mail outbox needs a full file path, not '$outbox'"
   (
     cd "$ROOT"
-    env NODE_ENV=development PROVIDERS=standin PORT="$port" \
+    env NODE_ENV=development PROVIDERS=standin PORT="$port" STANDIN_MAIL_OUTBOX="$outbox" \
       DATABASE_URL="$url" REDIS_URL="redis://127.0.0.1:$REDIS_PORT" \
       INTERNAL_TOKEN="$(secret)" JWT_ACCESS_SECRET="$(secret)" REFRESH_TOKEN_PEPPER="$(secret)" AUTH_CODE_PEPPER="$(secret)" \
       COOKIE_DOMAIN=127.0.0.1 WEB_ORIGINS="${STACK_WEB_ORIGINS:-http://localhost:3000}" \
@@ -99,6 +102,7 @@ DB_NAME=$db
 DATABASE_URL=$url
 REDIS_URL=redis://127.0.0.1:$REDIS_PORT
 LOG=$log
+OUTBOX=$outbox
 ENV
   cat "$envfile"
 }

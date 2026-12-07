@@ -32,7 +32,7 @@ const TITLES: Record<TemplateKey, string> = {
   reveal: "Your photos are ready",
   receipt: "Your receipt",
   refund: "Your refund",
-  "receiver-notice": "Your wish is being shown",
+  "receiver-notice": "Your wish is on Now showing",
   "receiver-refused": "The receiver said no",
   decision: "A decision on a wish",
   "hidden-claim": "Your wish was hidden",
@@ -260,7 +260,7 @@ function preheader(t: TemplateKey, d: (k: string) => string | null): string {
     case "concierge-delivered": return `Your Concierge order is ready: ${v("count", "your items")} made for you.`;
     case "reveal": return `${v("business", "A business")} has sent you your photos.`;
     case "receipt": return `We received your payment${d("amount") ? ` of ${siteMoney(d("amount") as string)}` : ""}.`;
-    case "receiver-notice": return `${v("from", "Someone")} made a wish for you. You choose if it is shown.`;
+    case "receiver-notice": return `${v("from", "Someone")} made a wish for you. You choose if it stays on Now showing.`;
     case "hidden-claim": return `The wish for ${v("for", "them")} was hidden from Now showing.`;
     case "gather-nudge": return `${v("from", "A friend")} is waiting for your part of a wish for ${v("for", "someone")}.`;
     case "erased": return "Your account, wishes and dates are removed.";
@@ -268,7 +268,7 @@ function preheader(t: TemplateKey, d: (k: string) => string | null): string {
     case "relisted": return `The wish for ${v("for", "them")} is on Now showing again.`;
     case "decision": return v("subject", "A decision on a wish");
     case "receiver-refused": return `The wish for ${v("for", "them")} is no longer shown.`;
-    case "date-reminder": return `${v("for", "Someone")}'s day is in ${v("days", "a few days")}.`;
+    case "date-reminder": return `${v("for", "Someone")}'s ${v("what", "day")} is in ${v("days", "a few days")}.`;
     case "anniversary": return `The wish for ${v("for", "them")} has an anniversary. It can wake.`;
     case "pass-ends-soon": return `Your Pass ends on ${v("date", "soon")}.`;
     case "pass-ended": return `Your Pass ended on ${v("date", "recently")}.`;

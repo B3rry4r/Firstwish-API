@@ -31,7 +31,7 @@ let seq = 0;
 const webDoc = (over: Body = {}): Body => ({
   name: "Gold hour", base: "noir", brief: "Warm light.", theme: {}, scenes: { letter: { layers: {} }, ending: { layers: {} } }, art: [],
   made: { kinds: ["love"], occasions: {}, best: "portrait" }, tags: { mood: ["warm"], palette: "gold", family: "noir" }, still: "fade",
-  poster: { frame: "cover" }, holds: { portrait: "bars", landscape: "fills" }, ...over,
+  poster: { frame: "cover" }, holds: { portrait: "bars", landscape: "fills" }, rights: { confirmed: true }, ...over,
 });
 
 async function creator(opts: { credits?: number; reviewsLeft?: number } = {}) {

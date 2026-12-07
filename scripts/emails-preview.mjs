@@ -23,6 +23,8 @@ const SAMPLE = {
   name: "Ada", for: "Tunde", date: "14 March 2031", link: "https://firstwish.example/w/tunde-30-abc123", code: "482 915", business: "Lagos Light Studio",
   allowed: "3", used: "5", last4: "4821", bank: "Example Bank", count: "4", subject: "Your question about a wish", text: "Thank you for writing in. We have fixed it, and you can try again now.",
   amount: "NGN 12,500.00", items: "One wish with a video, kept for 1 year", reference: "FW-20310314-7Q2K", when: "14 March 2031, 15:42", method: "Card",
+  what: "birthday", video: "a video", month: "March 2031", wish: "Tunde's 30th", until: "14 March 2032", from: "Ada", ask: "a short note", days: "7", lead: "a week", years: "2",
+  plan: "Studio", wish_link: "https://firstwish.example/w/tunde-30-abc123", take_down_link: "https://firstwish.example/take-down/abc123",
 };
 try {
   execFileSync(join(ROOT, "node_modules/.bin/tsc"), [
@@ -37,7 +39,7 @@ try {
   for (const r of rows) {
     const spec = TEMPLATES[r.key];
     const extra = r.key === "receipt" ? ["when", "method"] : r.key === "refund" ? ["when"] : [];
-    const data = Object.fromEntries([...spec.allowed, ...extra].map((n) => [n, siteMoney(SAMPLE[n])]));
+    const data = Object.fromEntries([...spec.allowed, ...extra].map((n) => [n, siteMoney(SAMPLE[n] ?? `[${n}]`)]));
     const subject = fillSubject(r.subject, data);
     const text = fill(r.body, data);
     writeFileSync(join(outDir, `${r.key}.html`), renderEmailHtml({ template: r.key, subject, text, data, siteUrl: SITE }));

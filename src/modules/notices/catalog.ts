@@ -85,7 +85,7 @@ export const TEMPLATES: Readonly<Record<TemplateKey, TemplateSpec>> = {
     allowed: ["name", "amount", "items", "reference", "wish", "when", "method", "until", "link"], needs: ["amount", "items", "reference"], purpose: "receipt", noticeKind: null, mutable: false,
   },
   "receiver-notice": {
-    key: "receiver-notice", label: "A wish for you is being shown", when: "When a wish is approved for Now showing and the sender gave the receiver's email (G1).", audience: "The receiver of the wish",
+    key: "receiver-notice", label: "A wish for you is on Now showing", when: "When a wish is approved for Now showing and the sender gave the receiver's email (G1).", audience: "The receiver of the wish",
     allowed: ["name", "from", "wish_link", "link", "take_down_link"], needs: ["wish_link", "link", "take_down_link"], purpose: "wish-delivery", noticeKind: null, mutable: false,
   },
   "receiver-refused": {
@@ -114,7 +114,7 @@ export const TEMPLATES: Readonly<Record<TemplateKey, TemplateSpec>> = {
   },
   "date-reminder": {
     key: "date-reminder", label: "A day is coming", when: "7 days and 1 day before each date in People and dates, for an account that holds a Pass (G5).", audience: "The Pass holder",
-    allowed: ["name", "for", "date", "days", "link", "lead"], needs: ["name", "for", "days", "link", "lead"], purpose: "date-reminder", noticeKind: null, mutable: true,
+    allowed: ["name", "for", "what", "date", "days", "link", "lead"], needs: ["name", "for", "what", "days", "link", "lead"], purpose: "date-reminder", noticeKind: null, mutable: true,
   },
   anniversary: {
     key: "anniversary", label: "A resting wish has an anniversary", when: "On the yearly day a wish first opened, while it rests (G5).", audience: "The sender",

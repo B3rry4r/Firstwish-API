@@ -66,7 +66,7 @@ export class GatherService {
   private async owned(accountId: string, id: string) {
     if (!isUuid(id)) throw AppError.notFound("No such wish.");
     const biz = await this.business.find(accountId);
-    const w = await this.db.wish.findFirst({ where: { AND: [{ id }, biz ? { OR: [{ accountId }, { businessId: biz }] } : { accountId }, SHOWN_TO_BUYER] }, select: { id: true, accountId: true, status: true, openedAt: true, erasedAt: true, removedAt: true, name: true, timeZone: true } });
+    const w = await this.db.wish.findFirst({ where: { AND: [{ id }, biz ? { OR: [{ accountId }, { businessId: biz }] } : { accountId }, SHOWN_TO_BUYER] }, select: { id: true, accountId: true, status: true, openedAt: true, opensAt: true, erasedAt: true, removedAt: true, name: true, timeZone: true } });
     if (!w || w.erasedAt || w.removedAt || w.status === "removed") throw AppError.notFound("No such wish.");
     return w;
   }
@@ -114,7 +114,9 @@ export class GatherService {
     return Math.max(0, wishPhotoLimit(book, wish.ticket, wish.adds, wish.conciergeOrderId !== null) - own - (await friendPhotosArrived(this.db, wishId)));
   }
 
-  private canAdd(w: { status: string; openedAt: Date | null }): boolean {
+  private canAdd(w: { status: string; openedAt: Date | null; opensAt?: Date | null }): boolean {
+    // E11: a wish whose opening time has come is open already, even before the job writes openedAt: no more voices, and no nudge
+    if (w.opensAt && w.opensAt.getTime() <= this.clock.now().getTime()) return false;
     return (w.status === "draft" || w.status === "sealed") && !w.openedAt;
   }
 
@@ -124,7 +126,7 @@ export class GatherService {
   }
 
   /** G8: why a friend cannot add now, in words, or null while the link takes things. The deadline says its day. */
-  private closedWords(link: { active: boolean; deadline: Date | null }, w: { status: string; openedAt: Date | null; timeZone: string }): string | null {
+  private closedWords(link: { active: boolean; deadline: Date | null }, w: { status: string; openedAt: Date | null; opensAt?: Date | null; timeZone: string }): string | null {
     if (!link.active) return "The person who asked has turned this link off.";
     if (!this.canAdd(w)) return "This wish is no longer taking voices.";
     if (this.late(link)) return `This link closed on ${dayText(link.deadline as Date, w.timeZone)}. Ask the person who sent it if there is still room.`;
@@ -378,7 +380,7 @@ export class GatherService {
   private async friendLink(slug: string, address: string | null) {
     await this.limits.take("gather-look", this.limits.keyOf(address), LOOKS_PER_MINUTE, 60);
     if (!SLUG.test(slug)) throw AppError.notFound("No gather link is here.");
-    const link = await this.db.wishGather.findUnique({ where: { slug }, include: { wish: { select: { id: true, accountId: true, status: true, openedAt: true, erasedAt: true, removedAt: true, name: true, kind: true, occasion: true, timeZone: true } } } });
+    const link = await this.db.wishGather.findUnique({ where: { slug }, include: { wish: { select: { id: true, accountId: true, status: true, openedAt: true, opensAt: true, erasedAt: true, removedAt: true, name: true, kind: true, occasion: true, timeZone: true } } } });
     const w = link?.wish;
     if (!link || !w || w.erasedAt || w.removedAt || w.status === "removed") throw AppError.notFound("No gather link is here.");
     return { link, w };

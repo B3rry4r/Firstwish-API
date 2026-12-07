@@ -98,8 +98,9 @@ export function cleanDoc(input: unknown, field = "style"): Obj {
     else out[k] = t;
   }
   if (input.line !== undefined && input.line !== null) {
-    const l = text(input.line, 120);
+    const l = typeof input.line === "string" ? input.line.trim() : null;
     if (l === null) fields[`${field}.line`] = "Must be text.";
+    else if (l.length > 120) fields[`${field}.line`] = `The style line is at most 120 letters. This one is ${l.length}. Shorten it.`; // FB07: never a silent cut
     else if (l) out.line = l;
   }
   Object.assign(fields, shapeParts(input, field, out));

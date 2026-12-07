@@ -84,6 +84,17 @@ describe("FB06: moderation take-down, restore, receiver trust", () => {
     expect(m.html ?? "").toContain("asked to take a wish down");
   });
 
+  it("V-FB06: no take-down code is mailed for a wish that is already taken down", async () => {
+    const owner = await account(t, ["creator"]);
+    const w = await liveWish(t, owner);
+    const rep = await t.http().post("/v1/reports").set("X-Forwarded-For", uniqueAddress()).send({ slug: w.slug, reason: "abuse" });
+    expect((await decide(rep.body.id, { decision: "take_down" })).status).toBe(200);
+    const to = mail();
+    const r = await t.http().post(`/v1/w/${w.slug}/take-down`).set("X-Forwarded-For", uniqueAddress()).send({ contact: to });
+    expect(r.status).toBeGreaterThanOrEqual(400);
+    expect(t.email.sent.filter((e) => e.to === to)).toHaveLength(0);
+  });
+
   it("this-is-me not on Now showing: the code email and the confirm mail do not say it came off or that the maker was told", async () => {
     const owner = await account(t, ["creator"]);
     const w = await liveWish(t, owner);

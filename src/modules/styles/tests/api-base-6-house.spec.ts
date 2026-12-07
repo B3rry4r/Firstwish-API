@@ -91,6 +91,26 @@ describe("HS3 house wishes", () => {
     expect(await db.wishLink.count({ where: { slug: { startsWith: "house-" } } })).toBe(links);
   });
 
+  it("V-FB10. a re-run keeps a house wish's letter and kind that staff changed, and still brings an unchanged one up to date", async () => {
+    const [w, other] = await house();
+    const c = w.content as Record<string, unknown>;
+    await db.wish.update({ where: { id: w.id }, data: { occasion: "wedding", content: { ...c, letter: { paras: ["Staff words."] } } } });
+    // a row from before the guard (no hash) is brought up to date once
+    const oc = other.content as Record<string, unknown>;
+    const { seedHash: _h, ...bare } = oc;
+    await db.wish.update({ where: { id: other.id }, data: { content: { ...bare, letter: { paras: ["old"] } } } });
+    seed();
+    const kept = await db.wish.findUniqueOrThrow({ where: { id: w.id } });
+    expect(kept.occasion).toBe("wedding");
+    expect((kept.content as { letter: { paras: string[] } }).letter.paras).toEqual(["Staff words."]);
+    const fixed = await db.wish.findUniqueOrThrow({ where: { id: other.id } });
+    expect((fixed.content as { letter: { paras: string[] } }).letter.paras).not.toEqual(["old"]);
+    expect(typeof (fixed.content as { seedHash?: string }).seedHash).toBe("string");
+    seed();
+    expect((await db.wish.findUniqueOrThrow({ where: { id: w.id } })).occasion).toBe("wedding");
+    await db.wish.update({ where: { id: w.id }, data: { occasion: w.occasion, content: c as never } }); // put it back for the cases after
+  });
+
   it("QB2. every house wish is on Now showing, played by the house creator, listed once however often the seed runs", async () => {
     const list = await t.http().get("/v1/showing").query({ limit: 50 });
     expect(list.status).toBe(200);

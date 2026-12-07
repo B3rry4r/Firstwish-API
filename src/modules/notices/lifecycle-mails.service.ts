@@ -129,7 +129,7 @@ export class LifecycleMailsService implements OnModuleInit, OnApplicationBootstr
         const out = await this.notices.send(undefined, {
           template: "date-reminder", toAccountId: r.accountId, key: `date-reminder:${r.id}:${n}:${target}`,
           data: {
-            name: r.an?.trim() || "there", for: who, days: n === 1 ? "1 day" : "7 days", date: dayText(new Date(`${target}T12:00:00Z`), "UTC"), link,
+            name: r.an?.trim() || "there", for: who, what: r.what?.trim().toLowerCase() || "day", days: n === 1 ? "1 day" : "7 days", date: dayText(new Date(`${target}T12:00:00Z`), "UTC"), link,
             lead: start ? `You have already started a wish for ${who}. Open it here:` : `Start the wish for ${who} here:`,
           },
           notice: { kind: n === 7 ? "date_reminder_7d" : "date_reminder_1d", dateRowId: r.id },

@@ -29,7 +29,7 @@ let seq = 0;
 const goodDoc = (over: Body = {}): Body => ({
   name: "Gold hour", base: "noir", brief: "Warm light.", theme: {}, scenes: { letter: { layers: {} } }, art: [],
   made: { kinds: ["love"], occasions: {}, best: "portrait" }, tags: { mood: ["warm"], palette: "gold", family: "noir" }, still: "fade",
-  poster: { frame: "cover" }, holds: { portrait: "bars", landscape: "fills" }, ...over,
+  poster: { frame: "cover" }, holds: { portrait: "bars", landscape: "fills" }, rights: { confirmed: true }, ...over,
 });
 
 async function creator(opts: { plan?: "open" | "creator"; credits?: number; reviewsLeft?: number; extra?: number; sides?: string[] } = {}) {

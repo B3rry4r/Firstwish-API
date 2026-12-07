@@ -39,6 +39,10 @@ describe("FB09: GET /v1/me/saved lists the wishes an account saved (E-308)", () 
     expect((p2.body.items as { id: string }[]).map((i) => i.id)).toEqual([a.row]);
     expect(p2.body.nextCursor).toBeNull();
     expect((await saved(me.token, "?cursor=zzz")).status).toBe(422);
+    // V-FB09: a /v1/showing cursor (it carries a time) is not this list's cursor
+    const showing = await t.http().get("/v1/showing?limit=1").set(bearer(me.token));
+    expect(typeof showing.body.nextCursor).toBe("string");
+    expect((await saved(me.token, `?cursor=${showing.body.nextCursor as string}`)).status).toBe(422);
   });
 
   it("leaves out a wish taken off Now showing and what another account saved; needs a sign-in", async () => {

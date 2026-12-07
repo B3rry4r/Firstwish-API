@@ -227,6 +227,15 @@ describe("G8 the gather link, Acts I to III", () => {
     expect((await t.http().post(`/v1/wishes/${w.id}/gather/nudge`).set(w.auth).send({ friends: [{ name: "Late", email: mail() }] })).status).toBe(409);
   });
 
+  it("5a. E11: a wish whose opening time has come (job not yet run) takes no nudge: 409 and nothing queued", async () => {
+    const w = await setup("sealed");
+    const who = mail();
+    await open(w);
+    const r = await t.http().post(`/v1/wishes/${w.id}/gather/nudge`).set(w.auth).send({ friends: [{ name: "Late Friend", email: who }] });
+    expect(r.status).toBe(409);
+    expect(await db.messageDelivery.count({ where: { templateKey: "gather-nudge", to: who } })).toBe(0);
+  });
+
   it("5b. many nudges at the same moment to one new address send exactly one mail, and keep one friend row", async () => {
     for (const count of [2, 10, 10, 10]) {
       const w = await setup("draft");

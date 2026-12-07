@@ -97,6 +97,11 @@ export function cleanDoc(input: unknown, field = "style"): Obj {
     if (t === null) fields[`${field}.${k}`] = "Must be text.";
     else out[k] = t;
   }
+  if (input.line !== undefined && input.line !== null) {
+    const l = text(input.line, 120);
+    if (l === null) fields[`${field}.line`] = "Must be text.";
+    else if (l) out.line = l;
+  }
   Object.assign(fields, shapeParts(input, field, out));
   for (const k of ["style", "seen"] as const) if (input[k] !== undefined && input[k] !== null) out[k] = input[k];
   if (Object.keys(fields).length) throw AppError.validation(fields);
@@ -147,6 +152,8 @@ export function toWire(row: StudioStyleRow, level: string | null, review: Review
     brief: doc.brief ?? null,
     byline: m.byline,
     ending: doc.ending ?? null,
+    line: typeof doc.line === "string" ? doc.line : null,
+    rights: isObj(doc.rights) ? doc.rights : null,
     fallback: doc.fallback ?? null,
     from: m.from,
     holds: isObj(doc.holds) ? doc.holds : null,

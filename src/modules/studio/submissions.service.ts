@@ -1,4 +1,4 @@
-import { HttpStatus, Injectable, OnModuleInit } from "@nestjs/common";
+import { HttpStatus, Injectable, Logger, OnModuleInit } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
 import { lockAccount } from "../../common/db/account-lock";
 import { PrismaService } from "../../common/db/prisma.service";
@@ -8,8 +8,10 @@ import { Clock } from "../../common/ports/clock.port";
 import { IdGenerator } from "../../common/ports/ids.port";
 import { toWireInstant } from "../../common/time/time";
 import type { PostAdminStylesReviewByIdDecideBody, StyleSubmission, SubmissionView } from "../../contracts";
+import { NoticesService } from "../notices/notices.service";
 import { type AuditActor, AuditService, requireReason } from "../audit/audit.service";
 import { JobsService, type JobContext, type JobResult } from "../jobs/jobs.service";
+import { publicLine } from "../styles/style-line";
 import { type StudioEntry, StylesService } from "../styles/styles.service";
 import { CreatorStateService } from "./creator-state.service";
 import { allPass, CHECK_KEYS, fileIdsOf, runChecks, type CheckResult, type Manifest, type UsedFile } from "./submission-checks";
@@ -26,6 +28,7 @@ const notAllowed = (message: string) => AppError.conflict("not_allowed", message
 /** Sending a style in, its eight checks, and staff review (StyleSubmission, DEC-65). */
 @Injectable()
 export class SubmissionsService implements OnModuleInit {
+  private readonly log = new Logger(SubmissionsService.name);
   constructor(
     private readonly db: PrismaService,
     private readonly clock: Clock,
@@ -35,6 +38,7 @@ export class SubmissionsService implements OnModuleInit {
     private readonly styles: StylesService,
     private readonly audit: AuditService,
     private readonly jobs: JobsService,
+    private readonly notices: NoticesService,
   ) {}
 
   /** Not in tests (specs share one database: an app that handled the kind would run another spec's jobs); a spec calls registerAll(). */
@@ -97,6 +101,28 @@ export class SubmissionsService implements OnModuleInit {
     }
   }
 
+  /**
+   * STY-sh03: tells the creator how a submission came out: an email in the house layout and a notice in the app, written in one place so the four
+   * outcomes (approved, sent back, refused, sent back by the checks) read alike. The key is the submission and the outcome, so it is sent once.
+   */
+  private async tellCreator(tx: Tx, accountId: string, submissionId: string, outcome: "approved" | "returned" | "refused" | "auto-returned", styleName: string, why: string): Promise<string | null> {
+    const name = styleName.trim() ? `"${styleName.trim()}"` : "Your style";
+    const reason = why.trim();
+    const lines: Record<typeof outcome, { subject: string; text: string }> = {
+      approved: { subject: "Your style was approved", text: `${name} was approved. It is in the catalogue now, and people can make wishes in it.${reason ? `\n\nWhat the team wrote: ${reason}` : ""}` },
+      returned: { subject: "Your style was sent back", text: `The team looked at ${name} and sent it back to you to change.\n\nWhat the team wrote: ${reason || "Please look at it again."}\n\nChange it in the Studio and send it in again. This review is used.` },
+      refused: { subject: "Your style was not accepted", text: `The team looked at ${name} and could not accept it.\n\nWhat the team wrote: ${reason || "It is not a fit for the catalogue."}\n\nThis review is used. It is not given back.` },
+      "auto-returned": { subject: "Your style was sent back by the checks", text: `The automatic checks found something to fix in ${name}, so no one has read it yet.\n\n${reason}\n\nChange it in the Studio and send it in again. This review is given back to you.` },
+    };
+    const m = lines[outcome];
+    const who = await tx.creator.findUnique({ where: { accountId }, select: { name: true } });
+    const sent = await this.notices.send(tx, {
+      template: "decision", toAccountId: accountId, key: `style-${outcome}:${submissionId}`,
+      data: { name: (who?.name ?? "").trim() || "there", subject: m.subject, text: m.text }, notice: { kind: "publish_notice", subject: m.subject, body: m.text },
+    });
+    return sent.status === "queued" ? sent.deliveryId : null;
+  }
+
   // ------------------------------------------------------------------ the checks (a job)
 
   /** Runs the eight checks over the snapshot and stores each result. A style that fails one goes back to its creator with the reasons. */
@@ -115,6 +141,7 @@ export class SubmissionsService implements OnModuleInit {
     }
     const checks = runChecks(document, files, { base: await this.manifestOf(document.base), fallback: await this.manifestOf(document.fallback) });
     let passed = false;
+    let tell: string | null = null;
     const known = await this.db.styleSubmission.findUnique({ where: { id: submissionId }, select: { styleId: true } });
     if (!known) return { skipped: true };
     await this.db.$transaction(async (tx) => {
@@ -140,7 +167,9 @@ export class SubmissionsService implements OnModuleInit {
         await tx.studioStyle.update({ where: { id: style.id }, data: { status: "returned", document: json({ ...doc, version: metaOf(doc).version + 1, at: toWireInstant(this.clock.now()) }) } });
       }
       await this.state.giveReviewBack(tx, accountId, used);
+      tell = await this.tellCreator(tx, accountId, sub.id, "auto-returned", typeof document.name === "string" ? document.name : "", failed);
     });
+    await this.notices.deliverNow(tell);
     return { changed: { submissionId, passed, failed: checks.filter((k) => !k.pass).map((k) => k.key) } };
   }
 
@@ -209,6 +238,7 @@ export class SubmissionsService implements OnModuleInit {
     if (!UUID.test(id)) throw AppError.notFound("No submission has this id.");
     const note = typeof body.note === "string" && body.note.trim() ? body.note.trim().slice(0, 1000) : null;
     if ((body.decision === "return" || body.decision === "refuse") && !note && reason.length < 4) throw AppError.validation({ reason: "Say what to fix." });
+    let told: { accountId: string; outcome: "approved" | "returned" | "refused"; name: string; why: string } | null = null;
     const out = await this.db.$transaction(async (tx) => {
       // SA1: one lock order everywhere: the studio style first, then the submission (a creator's withdraw takes them the same way).
       const known = await tx.styleSubmission.findUnique({ where: { id }, select: { styleId: true } });
@@ -249,12 +279,24 @@ export class SubmissionsService implements OnModuleInit {
           },
         });
       }
+      // STY-sh04: a refused style keeps its review used (only the automatic checks give one back, before anyone has read the style)
+      told = { accountId: snap.accountId, outcome: body.decision === "approve" ? "approved" : body.decision === "refuse" ? "refused" : "returned", name: typeof doc.name === "string" ? doc.name : "", why: body.decision === "approve" ? (note ?? "") : (note ?? reason) };
       await this.audit.write(tx, {
         actor, section: "/admin/styles", action: `style-review.${body.decision}`,
         target: { type: "StyleSubmission", id }, reason, changedFields: body.decision === "approve" ? ["status", "level"] : ["status", "note"],
       });
       return updated;
     });
+    // STY-sh03: told after the decision is kept, in its own transaction: the notice takes the creator's account lock, which a creator's own withdraw takes before the style (SA1's order)
+    const t = told as { accountId: string; outcome: "approved" | "returned" | "refused"; name: string; why: string } | null;
+    if (t) {
+      try {
+        const tell = await this.db.$transaction((tx) => this.tellCreator(tx, t.accountId, id, t.outcome, t.name, t.why));
+        await this.notices.deliverNow(tell);
+      } catch (e) {
+        this.log.warn(`the creator was not told of the decision on ${id}: ${e instanceof Error ? e.message : String(e)}`);
+      }
+    }
     return this.drafts.submissionWire(out) as StyleSubmission;
   }
 
@@ -279,7 +321,7 @@ function entryOf(id: string, doc: Obj, handle: string, creatorName: string, crea
   const tags = obj(doc.tags);
   const s = (v: unknown): string => (typeof v === "string" ? v : "");
   return {
-    id, name: s(doc.name), handle, creatorName: creatorName || handle, creatorId, ...(templateCreatorId ? { templateCreatorId } : {}), line: s(doc.brief) || s(doc.name), kinds: arr(made.kinds ?? tags.kinds),
+    id, name: s(doc.name), handle, creatorName: creatorName || handle, creatorId, ...(templateCreatorId ? { templateCreatorId } : {}), line: publicLine(doc.line, doc.brief, s(doc.name), arr(made.kinds ?? tags.kinds)), kinds: arr(made.kinds ?? tags.kinds),
     mood: arr(made.mood ?? tags.mood), pace: s(made.pace), orientation: s(made.orientation), dimension: s(made.dimension), moves: s(made.moves),
     light: made.light === true,
   };

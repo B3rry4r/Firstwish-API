@@ -48,10 +48,10 @@ export interface SendNotice {
   /** B20: Reply-To for the email (a support reply's token address). */
   replyTo?: string;
   /** G5: the in-app notice written beside the email when the template has no fixed kind (a date reminder names its date row). */
-  notice?: { kind: NoticeKindDb; dateRowId?: string };
+  notice?: { kind: NoticeKindDb; dateRowId?: string; /** STY-sh03: the words the in-app notice shows (a notice with no fixed wording of its own) */ subject?: string; body?: string };
 }
 
-export type NoticeKindDb = "anniversary" | "date_reminder_7d" | "date_reminder_1d" | "pass_ends_soon" | "pass_ended" | "plan_renewal" | "plan_ended";
+export type NoticeKindDb = "publish_notice" | "anniversary" | "date_reminder_7d" | "date_reminder_1d" | "pass_ends_soon" | "pass_ended" | "plan_renewal" | "plan_ended";
 
 export type SendOutcome =
   | { status: "queued"; deliveryId: string }
@@ -153,6 +153,7 @@ export class NoticesService implements OnModuleInit {
         data: {
           id: this.ids.id(), kind: input.notice.kind, accountId, wishId: input.wishId ?? null, dateRowId: input.notice.dateRowId ?? null, dueAt: now,
           status: problem ? "cancelled" : "scheduled", deliveryId: id, key: spec.key,
+          ...(input.notice.body !== undefined ? { body: input.notice.body, subject: input.notice.subject ?? null } : {}),
         },
       });
     } else if (accountId && spec.noticeKind) {

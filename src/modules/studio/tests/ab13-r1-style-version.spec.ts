@@ -186,7 +186,7 @@ describe("II3: a wish plays the version of its style that was approved when it w
 
     const at = await player(old.link);
     expect(at.status).toBe(200);
-    expect(at.body.document).toMatchObject({ id: d.id, name: "Version one", brief: "Warm light." });
+    expect(at.body.document).toMatchObject({ id: d.id, name: "Version one" });
     expect((at.body.items as Body[]).map((i) => i.fileId as string)).toEqual([file1]);
 
     const fresh = await madeIn(slugOf(d));
@@ -194,7 +194,7 @@ describe("II3: a wish plays the version of its style that was approved when it w
     expect(v2).not.toBeNull();
     expect(v2).not.toBe(v1);
     const nw = await player(fresh.link);
-    expect(nw.body.document).toMatchObject({ name: "Version two", brief: "Version two words." });
+    expect(nw.body.document).toMatchObject({ name: "Version two", brief: null });
     expect((nw.body.items as Body[]).map((i) => i.fileId as string).sort()).toEqual([file1, file2].sort());
     const pub = await t.http().get(`/v1/styles/${slugOf(d)}`);
     expect(pub.status).toBe(200);

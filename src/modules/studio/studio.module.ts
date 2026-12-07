@@ -1,6 +1,7 @@
 import { Module } from "@nestjs/common";
 import { ENV } from "../../common/env/env.module";
 import type { Env } from "../../common/env/env";
+import { NoticesModule } from "../notices/notices.module";
 import { PublicWishesModule } from "../public-wishes/public-wishes.module";
 import { StoredFilesModule } from "../stored-files/stored-files.module";
 import { StylesModule } from "../styles/styles.module";
@@ -20,7 +21,7 @@ import { SubmissionsService } from "./submissions.service";
  * account erase.
  */
 @Module({
-  imports: [StylesModule, StoredFilesModule, PublicWishesModule],
+  imports: [StylesModule, StoredFilesModule, PublicWishesModule, NoticesModule],
   controllers: [StudioController, StudioAiController, StyleReviewController, StyleFilesPlayerController],
   providers: [
     CreatorStateService,

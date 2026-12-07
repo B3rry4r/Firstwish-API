@@ -265,7 +265,7 @@ export class PaymentsService {
   /** ID1: the wish's owner drops a waiting ticket payment at once; answers the payment as it stands. */
   async dropTicket(accountId: string, reference: string): Promise<PaymentView> {
     await this.ticketDrop.drop(accountId, reference);
-    return this.view(await this.own(accountId, reference));
+    return (await this.viewsWithRefunds([await this.own(accountId, reference)]))[0];
   }
 
   /** A repeat that arrives while the first is still asking the provider waits for the checkout address (a few seconds at most). */
@@ -310,7 +310,7 @@ export class PaymentsService {
       const answer = await this.askProvider(mine.providerReference);
       if (answer) await this.settlement.settle(answer);
     }
-    return this.view(await again());
+    return (await this.viewsWithRefunds([await again()]))[0];
   }
 
   /** The provider's answer for a reference, or null when the provider cannot be reached (the page shows the state it has). */
@@ -370,7 +370,16 @@ export class PaymentsService {
       take: limit + 1,
     });
     const page = rows.slice(0, limit);
-    return { items: page.map((p) => this.view(p)), nextCursor: rows.length > limit ? page[page.length - 1].id : null };
+    return { items: await this.viewsWithRefunds(page), nextCursor: rows.length > limit ? page[page.length - 1].id : null };
+  }
+
+  /** FB05: the refund-due sentence is shown only while the refund is not sent (same rule as the admin side). */
+  private async viewsWithRefunds(rows: Payment[]): Promise<PaymentView[]> {
+    const views = rows.map((p) => this.view(p));
+    const due = views.filter((v) => v.reason && v.status === "succeeded").map((v) => v.id);
+    if (!due.length) return views;
+    const sent = new Set((await this.db.refund.findMany({ where: { paymentId: { in: due }, status: "sent" }, select: { paymentId: true } })).map((r) => r.paymentId));
+    return views.map((v) => (sent.has(v.id) ? { ...v, reason: "" } : v));
   }
 
   view(p: Payment): PaymentView {

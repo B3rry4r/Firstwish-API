@@ -269,12 +269,14 @@ export class NoticesService implements OnModuleInit {
     vars.data = Object.fromEntries(Object.entries(vars.data).map(([k, v]) => [k, typeof v === "string" ? siteMoney(v) : v]));
     let subject: string;
     let text: string;
+    let htmlText = "";
     try {
       subject = fillSubject(t.subject, vars.data);
       text = fill(t.body, vars.data);
       // G5: the resting message always carries the video offer, whatever wording is in force (staff may place {video} themselves).
       if (key === "resting" && typeof vars.data.video === "string" && !placeholdersOf(t.body).includes("video")) text = `${text.replace(/\s+Firstwish\s*$/, "")}\n\n${vars.data.video}\n\nFirstwish`;
       // FB05: a receipt's text part says the wish, date, way paid, end date and app link, built here, before the sign-off.
+      htmlText = text;
       if (key === "receipt") {
         const lines = receiptTextLines(vars.data);
         if (lines) text = /\s+Firstwish\s*$/.test(text) ? `${text.replace(/\s+Firstwish\s*$/, "")}\n\n${lines}\n\nFirstwish` : `${text.trimEnd()}\n\n${lines}`;
@@ -287,7 +289,7 @@ export class NoticesService implements OnModuleInit {
     }
 
     try {
-      const html = renderEmailHtml({ template: key, subject, text, data: vars.data, siteUrl: this.env.PUBLIC_SITE_URL });
+      const html = renderEmailHtml({ template: key, subject, text: key === "receipt" ? htmlText : text, data: vars.data, siteUrl: this.env.PUBLIC_SITE_URL });
       const sent = await this.email.send({ to, subject, text, html, idempotencyKey: `delivery:${row.id}`, template: key, ...(vars.replyTo ? { replyTo: vars.replyTo } : {}), ...(unsubscribable(key) ? { listUnsubscribe: this.unsubscribeMailto() } : {}) });
       return this.settle(row.id, key, "delivered", null, sent.id);
     } catch (e) {

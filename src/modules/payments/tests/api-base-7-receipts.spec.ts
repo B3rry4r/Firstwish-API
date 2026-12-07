@@ -6,6 +6,7 @@ import { createTestApp, TestApp } from "../../../../test/kit/app";
 import { makeStaff, seedRoleTable } from "../../staff-accounts/tests/staff-kit";
 import { SettlementService } from "../settlement.service";
 import { AdminPaymentsService } from "../../refunds/admin-payments.service";
+import { PaymentsService } from "../payments.service";
 import { testWishNo, RUN } from "../../../../test/kit/unique";
 
 const ROOT = join(__dirname, "../../../..");
@@ -245,6 +246,12 @@ describe("HW1 receipts", () => {
     const text = mailTo(a.contact)[0].text;
     for (const line of ["Wish: Tola", "Date: 10 March 2033", "Paid with: Card", `Open in the app: http://localhost:3000/app/wishes/${w}`]) expect(text.split(line).length - 1).toBe(1);
     expect(text).not.toContain("Valid until");
+    const html = mailTo(a.contact)[0].html ?? "";
+    const link = `http://localhost:3000/app/wishes/${w}`;
+    for (const fact of ["Tola", "10 March 2033", "Card"]) expect(html.split(fact).length - 1).toBe(1);
+    expect(html.split(`href="${link}"`).length - 1).toBe(2); // the button and the copy-this-link fallback
+    expect(html.split(`>${link}<`).length - 1).toBe(1); // shown as words once
+    expect(html).not.toContain("Open in the app:");
     const b = await account();
     const plan = await pending({ accountId: b.id }, [{ sku: "creator.plan" }], {}, "creator_plan");
     await settle.settle(answer(plan));
@@ -253,6 +260,8 @@ describe("HW1 receipts", () => {
     const mail = mailTo(b.contact)[0];
     expect(mail.text).toContain(`Valid until: ${day}`);
     expect(mail.html ?? "").toContain(day);
+    expect((mail.html ?? "").split(day).length - 1).toBe(1);
+    expect(mail.text.split(`Valid until: ${day}`).length - 1).toBe(1);
   });
 
   it("FB05: the refund-due sentence shows while the refund is due and not started, not after", async () => {
@@ -269,5 +278,19 @@ describe("HW1 receipts", () => {
     await db.refund.updateMany({ where: { paymentId: p.id }, data: { status: "succeeded" as never } });
     await db.payment.update({ where: { id: p.id }, data: { status: "refunded" } });
     expect((await admin.byReference(p.reference)).refundDue).toBe("");
+  });
+
+  it("FB05: the customer's payment view carries the refund-due sentence only until a refund is sent", async () => {
+    const a = await account();
+    const w = await wish(a.id);
+    const p = await pending({ accountId: a.id }, [{ sku: "ticket.keepsake" }], { subjectId: w });
+    await settle.settle(answer(p));
+    await db.payment.update({ where: { id: p.id }, data: { flags: ["refund_due", "refund_due:ticket_already_paid"] } });
+    const mine = t.app.get(PaymentsService);
+    const reason = async () => (await mine.listOwn(a.id)).items.find((i) => i.reference === p.reference)?.reason;
+    expect(await reason()).toMatch(/marked to be refunded/);
+    const f = await makeStaff(db, ["finance"]);
+    await db.refund.create({ data: { id: ids.next(), paymentId: p.id, amountKobo: p.total, status: "sent", reason: "staff_decision", requestedBy: f.id } as never });
+    expect(await reason()).toBe("");
   });
 });

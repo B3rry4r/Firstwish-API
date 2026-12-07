@@ -22,3 +22,8 @@ Things only a real device, real store or real provider can confirm. QA confirms 
 - In Studio, Submit: the button stays off until you tick that you own the rights; the sheet says a refused style uses the review.
 - As staff, open Styles review: each card shows an upright and a sideways preview; Approve works.
 - After approving, the creator gets one email and one notice; the public style shows the creator's line or a neutral one, never the private description, and "By @handle" opens the creator.
+
+## Studio home (FB20)
+- With a style sent back, the home chips add up to All and the card says "Sent back".
+- Turn off every "Made for" kind: a warning shows; Submit's checks say to choose one.
+- As a new creator, open Studio, set a handle: you land in Studio.

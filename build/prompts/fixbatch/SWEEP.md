@@ -16,3 +16,6 @@ Payout: F10 earnings row layout, F11 Looking flash, F12 handle shown twice in re
 | V-FB13 | LOW | Contact email field has no maxLength; subject/body maxLength 200/5500 vs limits 150/5000 (text past 5500 cut silently). |
 | V-FB06 | LOW | A take-down code is still sent for a wish that is already taken down (pre-existing). Reference-data spec "seed equals web files" hash drift (SOURCE.json) — pending base check from FB06 r1. |
 | V-FB10 | LOW | Seed rewrites house wishes' content.letter/note, kind, occasion (and showing kind/occasion) every deploy; a staff edit to a house letter would be lost (no staff screen edits them today). Add a seed comment or an editedAt guard. |
+| V-FB16 | LOW | Renamed non-image .jpg gets "The file is not of the type asked." (confirm step) instead of naming the types; "?" fallback tile contrast 3.26:1 light; focus drops to body after keyboard Remove; Add tile still shows at 6 of 6; no e2e 'remove double tap'. |
+| V-FB09 | LOW | A /v1/showing cursor on /me/saved gives 200 empty instead of 422. |
+| PROCESS | MED | scripts/stack.sh sets no STANDIN_MAIL_OUTBOX (or an empty dir prefix: a v09 outbox landed at /v09.mail.jsonl, example.test only, safety check stops its removal). Fix stack.sh to write the outbox under the stack's own folder. |

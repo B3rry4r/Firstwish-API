@@ -912,3 +912,8 @@ Owner (6 Dec): answered: OW7, OW8 (recorded). New from the owner's QA: (1) Studi
 - FB10 LIVE: Railway SUCCESS + health ok; Vercel dpl_8gvQnkuW5kW2uGcXAmEkvfhqQbvv; /w/unknown 404, /w/house-noir 200, /showing hero link prefilled.
 - V-FB06 r2 MERGE (all four fixes hold; pictures in v06r2pics). Merged fb06 into both (API conflicts: TemplateKey union, template list spec, MessageTemplate erased+decision rows, email-layout why/pre from fb06 + receipt bodyText from HEAD; web test:client union). Checks running before push of web.
 - FB09 built (API ea80763, web 837c832): GET /v1/me/saved (E-308, registry reopened: DEC-353/354, new lock sha 691dd9fc), /app/saved, card Make one like this + Report, feed paging, follower count from server, 480px feed box. V-FB09 spawned (6750/6751). Merge note: SF1 and any other registry reopen will conflict on E-308/DEC-353/354/lock: re-run reconcile+freeze at merge.
+- FB06 released: Railway SUCCESS + health ok; Vercel dpl_Gcqx4REzxJP83XyDiffgU5XMZKDa building (web e0f451c).
+- V-FB16 MERGE (LOWs to SWEEP). Merged fb16 into both (web test:client union). Checks running.
+- V-FB09 FIX (HIGH Report missing on creator wishes in house styles: hide rule used style.house; MED Report shown on house wishes in Saved). Builder resumed for r1.
+- FB08 built (API 53bcefd): sender sealed/opens/opened mails once, quiet templates, action buttons, receiver-notice buttons, resting link to app page. V-FB08 spawned (6762/6763) incl. no mails for old wishes after deploy.
+- Process: stack.sh outbox lands at / (v09.mail.jsonl, example.test only; safety check blocks removing it). SWEEP row added.

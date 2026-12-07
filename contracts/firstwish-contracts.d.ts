@@ -1030,6 +1030,13 @@ export interface Notice {
 export interface NoticePrefs {
     channel: "email";
     muted: unknown[];
+    /** YOU-A4: the messages a person can turn off, from the server's catalog (the sign-in code, receipts and legal mails are not in it). */
+    kinds?: {
+        key: string;
+        label: string;
+        when: string;
+        audience: string;
+    }[];
 }
 /** Numbers: view. figures worked out by the server (DEC-113); each line's target is read from NumbersTarget, null when no target is set (DEC-132, which closes HALT-1) */
 export interface Numbers {
@@ -3265,8 +3272,8 @@ export type GetMeNoticesResponse = PaginatedList<Notice>;
 /** E-78 PATCH /v1/me/notice-prefs. Auth: signed in. */
 export type PatchMeNoticePrefsParams = Record<string, never>;
 export interface PatchMeNoticePrefsBody {
-    /** array<string> */
-    muted: string[];
+    /** array<string> (optional; left out, nothing changes and the answer is the current choices) */
+    muted?: string[];
 }
 export type PatchMeNoticePrefsHeaders = Record<string, never>;
 export type PatchMeNoticePrefsResponse = NoticePrefs;

@@ -46,11 +46,12 @@ export class NoticesMeService {
 
   async prefs(accountId: string): Promise<NoticePrefs> {
     const row = await this.prisma.noticePrefs.findUnique({ where: { accountId } });
-    return { channel: "email", muted: mutedOf(row?.muted) };
+    return { channel: "email", muted: mutedOf(row?.muted), kinds: turnOffKinds() };
   }
 
   /** E-78. The kinds turned off, replacing the list. The sign-in code cannot be turned off; an unknown kind is 422. */
-  async setMuted(accountId: string, muted: string[]): Promise<NoticePrefs> {
+  async setMuted(accountId: string, muted: string[] | undefined): Promise<NoticePrefs> {
+    if (muted === undefined) return this.prefs(accountId); // YOU-A4: no list sent reads the choices and the messages that can be turned off, changing nothing
     const clean = [...new Set(muted.map((m) => m.trim().toLowerCase()))];
     const bad = clean.filter((m) => !(MUTABLE_KEYS as string[]).includes(m));
     if (bad.length) {
@@ -62,8 +63,13 @@ export class NoticesMeService {
       await lockAccount(tx, accountId);
       await tx.noticePrefs.upsert({ where: { accountId }, create: { id: this.ids.id(), accountId, channel: "email", muted: clean }, update: { muted: clean, channel: "email" } });
     });
-    return { channel: "email", muted: clean };
+    return { channel: "email", muted: clean, kinds: turnOffKinds() };
   }
+}
+
+/** YOU-A4: every message a person may turn off, from the catalog (so a new kind shows on the settings screen with no web change). */
+function turnOffKinds(): NoticePrefs["kinds"] {
+  return MUTABLE_KEYS.map((k) => ({ key: k, label: TEMPLATES[k].label, when: TEMPLATES[k].when.replace(/\s*\([A-Z]{1,3}\d+\)/g, ""), audience: TEMPLATES[k].audience }));
 }
 
 function mutedOf(v: unknown): TemplateKey[] {

@@ -11,3 +11,9 @@ Things only a real device, real store or real provider can confirm. QA confirms 
 - On a phone, open a Before-and-after wish with a long name: the whole name and date show, nothing under the Menu button.
 - Boarding-pass, Tailored, Pinboard: the Menu button covers no counter or date.
 - On a laptop, open a Screening or Reel wish: it plays in a centred wide frame, not a thin strip.
+
+## Studio (SF1)
+- Open Studio, add a picture: it shows in front. Bring to front / Send to back change what is on top.
+- Drag a picture, a shape and text: each moves. With a shape selected, drag the picture next to it: the picture moves, the shape stays.
+- Reload Studio a few times: the style's look (colours, title type) is there every time.
+- Turn a text box and push it to an edge: it stays inside the frame, in the editor and in Preview.

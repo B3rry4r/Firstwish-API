@@ -36,6 +36,7 @@ import {
   STAGING_SWEEP_AFTER_SECONDS,
   stagingKeyOf,
   typeFromBytes,
+  typeWords,
   UPLOAD_TTL_SECONDS,
   variantsOf,
 } from "./file-rules";
@@ -216,7 +217,7 @@ export class StoredFilesService {
     if (!rule) throw AppError.validation({ purpose: "Must be one of photo, voice, clip, vault, studio, picture, poster, sound, model, profile or brand." });
     const contentType = normaliseType(body.contentType);
     if (!contentType || !rule.types.includes(contentType)) {
-      throw AppError.validation({ contentType: contentType === "image/svg+xml" ? "An SVG is not taken as a picture." : isHeicType(contentType) ? HEIC_WORDS : `Not a type taken for ${rule.purpose}.` });
+      throw AppError.validation({ contentType: contentType === "image/svg+xml" ? "An SVG is not taken as a picture." : isHeicType(contentType) ? HEIC_WORDS : typeWords(rule) });
     }
     // X25: kind is the media kind (image, sound, model, video) and must agree with the type.
     if (body.kind !== undefined && body.kind !== mediaKindOf(contentType)) throw AppError.validation({ kind: "Does not match the type." });

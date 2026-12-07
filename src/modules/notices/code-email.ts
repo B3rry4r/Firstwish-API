@@ -22,9 +22,11 @@ export function codeMessage(key: "code" | "invite", to: string, data: Record<str
   const address = to && to !== "none" ? to : "this address";
   const tail = `${CODE_TEXT_TAIL} Write to us at ${site.replace(/\/+$/, "")}/contact and we will answer.${why ? `\n\n${why}` : ""}`;
   if (takedown) {
+    // FB06 (E9): say what the code does. The footer is the take-down one too (email-layout.ts), not the sign-in text.
+    const tdTail = `${CODE_TEXT_TAIL} Write to us at ${site.replace(/\/+$/, "")}/contact and we will answer.\n\nYou are getting this because someone asked to take a wish down on Firstwish and gave this email address. This one always goes out, so it cannot be turned off.`;
     return {
       subject: `Firstwish take-down code: ${code}`,
-      text: `Your Firstwish take-down code is ${code}.\n\nIt was sent for ${address} and confirms your take-down request. It opens nothing else. It works for 10 minutes.\n\nIf you did not ask for it, you can ignore this email.${tail}`,
+      text: `Your Firstwish take-down code is ${code}.\n\nIt was sent for ${address} and confirms your take-down request. It opens nothing else. It works for 10 minutes.\n\nWhen you enter it, the wish comes off Now showing at once and the person who sent it is told. If you asked by mistake, or the team finds the ask was wrong, the team can put it back, and you will be told.\n\nIf you did not ask for it, you can ignore this email. Nothing happens until the code is entered.${tdTail}`,
     };
   }
   if (key === "invite") {

@@ -33,6 +33,7 @@ const TITLES: Record<TemplateKey, string> = {
   refund: "Your refund",
   "receiver-notice": "Your wish is being shown",
   "receiver-refused": "The receiver said no",
+  decision: "A decision on a wish",
   "hidden-claim": "Your wish was hidden",
   relisted: "Your wish is back",
   "gather-nudge": "Your part of a wish",
@@ -71,6 +72,7 @@ const WHY: Record<TemplateKey, string> = {
   receipt: "You are getting this because you made a payment on Firstwish.",
   refund: "You are getting this because a payment of yours was refunded.",
   "receiver-notice": "You are getting this because someone made a wish for you and asked to show it on Firstwish.",
+  decision: "You are getting this because of a decision about a wish on Firstwish that you made or asked about.",
   "receiver-refused": "You are getting this because the receiver of a wish you made chose to take it down.",
   "hidden-claim": "You are getting this because a wish you made was hidden from Now showing.",
   relisted: "You are getting this because a wish you made is back on Now showing.",
@@ -175,6 +177,7 @@ const HERO_LINES: Partial<Record<TemplateKey, string>> = {
   refund: "Nothing more for you to do.",
   "receiver-notice": "It stays yours to decide.",
   "receiver-refused": "It was taken off Now showing at once.",
+  decision: "Here is what was decided and what you can do.",
   "hidden-claim": "Nothing is lost. The team will look.",
   relisted: "Nothing more for you to do.",
   "gather-nudge": "It takes a minute, and you need no account.",
@@ -224,6 +227,7 @@ function preheader(t: TemplateKey, d: (k: string) => string | null): string {
     case "gather-nudge": return `${v("from", "A friend")} is waiting for your part of a wish for ${v("for", "someone")}.`;
     case "gather-opened": return `${v("for", "Someone")} just opened the wish ${v("from", "a friend")} made.`;
     case "relisted": return `The wish for ${v("for", "them")} is on Now showing again.`;
+    case "decision": return v("subject", "A decision on a wish");
     case "receiver-refused": return `The wish for ${v("for", "them")} is no longer shown.`;
     case "date-reminder": return `${v("for", "Someone")}'s day is in ${v("days", "a few days")}.`;
     case "anniversary": return `The wish for ${v("for", "them")} has an anniversary. It can wake.`;
@@ -264,6 +268,7 @@ function facts(t: TemplateKey, d: (k: string) => string | null, body: string): [
       case "team-date": case "team-approve": return [["For", d("for")], ["Day", d("date")]];
       case "receiver-notice": return [["From", d("from")]];
       case "receiver-refused": return [["For", d("for")]];
+      case "decision": return [];
       case "hidden-claim": return [["For", d("for")]];
       case "relisted": return [["For", d("for")]];
       case "gather-nudge": return [["From", d("from")], ["For", d("for")]];
@@ -298,6 +303,8 @@ export function renderEmailHtml(input: EmailLayoutInput): string {
   // MAIL1B: a code or invite email keeps this branded look, in a quieter form (see code-email.ts): no hero picture, no row of site links,
   // a preheader that states the code. Everything else (lockup swap, tagline, mark) is as before.
   const lean = isCodeKey(input.template);
+  // FB06 (E9): a take-down code is not a sign-in code, so its title, footer and preheader say so
+  const takedownCode = input.template === "code" && input.data.audience === "takedown";
   // G5: a receipt is a record of a payment: no promo hero picture and no row of site links (the lockup, headline, details and footer stay).
   const quiet = lean || input.template === "receipt";
   const spec = TEMPLATES[input.template];
@@ -310,15 +317,15 @@ export function renderEmailHtml(input: EmailLayoutInput): string {
   const site = (input.siteUrl && /^https?:\/\//i.test(input.siteUrl) ? input.siteUrl : FALLBACK_SITE).replace(/\/+$/, "");
   const imgStyle = `border:0;outline:none;text-decoration:none;width:${LOCKUP.width}px;height:${LOCKUP.height}px;font-family:Georgia,'Times New Roman',serif;font-size:26px;line-height:30px;color:${C.ink};`;
   const lockup = `<img class="fw-lt" src="${escapeHtml(site + LOCKUP.path)}" width="${LOCKUP.width}" height="${LOCKUP.height}" alt="firstwish" style="display:block;${imgStyle}"><!--[if !mso]><!--><img class="fw-dk" src="${escapeHtml(site + LOCKUP.darkPath)}" width="${LOCKUP.width}" height="${LOCKUP.height}" alt="" style="display:none;max-height:0;overflow:hidden;${imgStyle}"><!--<![endif]-->`;
-  const title = spec ? TITLES[input.template] : input.subject;
-  const heroLine = spec ? (HERO_LINES[input.template] ?? "") : "";
+  const title = takedownCode ? "Your take-down code" : spec && input.template !== "decision" ? TITLES[input.template] : input.subject;
+  const heroLine = takedownCode ? "One step, and the wish comes off Now showing." : spec ? (HERO_LINES[input.template] ?? "") : "";
   const label = BUTTONS[input.template] ?? "Open it";
   const hero = spec && !quiet && HERO_KEYS.includes(input.template)
     ? `<tr><td class="fw-card" bgcolor="${C.card}" style="background-color:${C.card};border-left:1px solid ${C.line};border-right:1px solid ${C.line};padding:0;line-height:0;font-size:0;"><img src="${escapeHtml(`${site}/email/hero-${input.template}.png`)}" width="${HERO.width}" height="${HERO.height}" alt="A portrait from a Firstwish wish" style="display:block;border:0;width:100%;max-width:${HERO.width}px;height:auto;"></td></tr>`
     : "";
   const dark = `@media (prefers-color-scheme: dark){body,.fw-page{background-color:${DARK.page} !important}.fw-card{background-color:${DARK.card} !important;border-color:${DARK.line} !important}.fw-h,.fw-p{color:${DARK.ink} !important}.fw-muted{color:${DARK.muted} !important}.fw-code,.fw-det{background-color:${DARK.code} !important;border-color:${DARK.line} !important;color:${DARK.ink} !important}.fw-a{color:${DARK.link} !important}.fw-lt{display:none !important}.fw-dk{display:block !important;max-height:none !important;overflow:visible !important}}@media only screen and (max-width:420px){.fw-h{font-size:34px !important;line-height:34px !important}.fw-pad{padding-left:18px !important;padding-right:18px !important}}`;
-  const why = (spec ? WHY[input.template] : "You are getting this because of your Firstwish account.") + stop;
-  const pre = lean ? (code ? `Your sign-in code is ${code}` : "Your sign-in code") : spec ? preheader(input.template, d) : input.subject;
+  const why = (takedownCode ? "You are getting this because someone asked to take a wish down on Firstwish and gave this email address." : spec ? WHY[input.template] : "You are getting this because of your Firstwish account.") + stop;
+  const pre = lean ? (takedownCode ? `Your take-down code is ${code ?? ""}` : code ? `Your sign-in code is ${code}` : "Your sign-in code") : spec ? preheader(input.template, d) : input.subject;
   const bodyText = lean ? input.text.split(CODE_TEXT_TAIL)[0] : input.text;
   const a = (href: string, text: string) => `<a class="fw-a" href="${escapeHtml(href)}" style="color:${C.accentText};text-decoration:underline;">${escapeHtml(text)}</a>`;
   const nav = [["Home", "/"], ["How it works", "/how"], ["Privacy", "/privacy"], ["Terms", "/terms"]].map(([t, p]) => a(site + p, t)).join(`<span class="fw-muted" style="color:${C.line2};">&nbsp;&nbsp;|&nbsp;&nbsp;</span>`);

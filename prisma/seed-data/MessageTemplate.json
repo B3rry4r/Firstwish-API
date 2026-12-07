@@ -262,6 +262,15 @@
    "locale": "en-NG",
    "subject": "Approve the wish for {for}",
    "version": 1
+  },
+  {
+   "seedKey": "decision:en-NG:1",
+   "body": "Hi {name},\n\n{text}\n\nFirstwish",
+   "channel": "email",
+   "key": "decision",
+   "locale": "en-NG",
+   "subject": "{subject}",
+   "version": 1
   }
  ]
 }

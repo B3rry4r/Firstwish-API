@@ -93,6 +93,7 @@ export class ReportsService {
     const code = body.code.trim();
     const now = this.clock.now();
     let tell: string | null = null;
+    let tellAsker: string | null = null;
     const out = await this.db.$transaction(async (tx) => {
       const w = await this.wishAt(tx, slug);
       const rows = await tx.$queryRaw<{ id: string; codeHash: string; tries: number }[]>`
@@ -128,6 +129,16 @@ export class ReportsService {
         });
         tell = sent.deliveryId;
       }
+      // FB06 (MOD-S6): the asker is told what was decided, once for each ask (the key is the report's)
+      const forName = ((await tx.wish.findUniqueOrThrow({ where: { id: w.id }, select: { name: true } })).name ?? "").trim() || "them";
+      const told = await this.notices.send(tx, {
+        template: "decision", toEmail: email, wishId: w.id, key: `this-is-me-asker:${id}`,
+        data: {
+          name: "there", subject: "The wish is off Now showing",
+          text: `You said the wish for ${forName} shows you and asked for it to come down. It is off Now showing now, and the person who made it has been told. The wish itself is not deleted. If this was a mistake, or the team finds the ask was wrong, the team can put it back and we will tell you.`,
+        },
+      });
+      tellAsker = told.status === "queued" ? told.deliveryId : null;
       return { kind: "ok" as const, id, at: open?.createdAt ?? now };
     });
     if (out.kind === "wrong") {
@@ -136,6 +147,7 @@ export class ReportsService {
     }
     if (out.kind !== "ok") throw this.codeDead();
     await this.notices.deliverNow(tell);
+    await this.notices.deliverNow(tellAsker);
     return this.publicWire(out.id, slug, "this-is-me", out.at);
   }
 
@@ -206,6 +218,8 @@ export class ReportsService {
     if (!UUID.test(id)) throw AppError.notFound("No such report.");
     let tellRelist: string | null = null;
     let tellRejected: string | null = null;
+    let tellDown: string | null = null;
+    let tellAsker: string | null = null;
     await this.db.$transaction(async (tx) => {
       const locked = await tx.$queryRaw<{ id: string }[]>`SELECT id::text AS id FROM report WHERE id = ${id}::uuid FOR UPDATE`;
       if (!locked.length) throw AppError.notFound("No such report.");
@@ -220,7 +234,22 @@ export class ReportsService {
         if (body.decision === "ban" && !r.accountId) throw AppError.conflict("not_allowed", "This report names no account to ban.");
         if (r.wishId) {
           const w = await this.lifecycle.lock(tx, r.wishId);
-          if (!outOfSight(stateOf(w)) && stateOf(w) !== "erased") await this.lifecycle.move(tx, w, "taken_down", { cause: `report:${r.id}` });
+          if (!outOfSight(stateOf(w)) && stateOf(w) !== "erased") {
+            await this.lifecycle.move(tx, w, "taken_down", { cause: `report:${r.id}` });
+            // FB06 (MOD-A2): the sender is told it was taken down for a report, and how to appeal
+            if (body.decision === "take_down" && r.accountId && !erased) {
+              const info = await tx.wish.findUniqueOrThrow({ where: { id: r.wishId }, select: { name: true, account: { select: { name: true } } } });
+              const site = this.env.PUBLIC_SITE_URL.replace(/\/+$/, "");
+              const sent = await this.notices.send(tx, {
+                template: "decision", toAccountId: r.accountId, wishId: r.wishId, key: `taken-down:${r.id}`,
+                data: {
+                  name: (info.account.name ?? "").trim() || "there", subject: "Your wish was taken down after a report",
+                  text: `The team looked at a report about your wish for ${(info.name ?? "").trim() || "them"} and took it down. Its link no longer opens. The wish is not erased yet.\n\nIf you think this is a mistake, you can appeal from the wish page and the team will look again:\n${site}/app/wishes/${r.wishId}`,
+                },
+              });
+              tellDown = sent.deliveryId;
+            }
+          }
           else if (stateOf(w) === "taken_down") {
             // IF4a: an upheld report on a wish its owner removed makes the removal the staff's take-down: it is not erased at the owner's day and the owner cannot bring it back
             const last = await tx.wishTransition.findFirst({ where: { wishId: r.wishId, to: "taken_down" }, orderBy: { id: "desc" } });
@@ -252,6 +281,22 @@ export class ReportsService {
           tellRelist = sent.deliveryId;
         }
       }
+      // FB06 (MOD-S6): the asker is told when the team decides their take-down ask (kept: put back; the ask was upheld: it stays down)
+      if (r.reason === "this_is_me" && r.reporterContact && (body.decision === "keep" || body.decision === "take_down")) {
+        const info = r.wishId ? await tx.wish.findUnique({ where: { id: r.wishId }, select: { name: true } }) : null;
+        const forName = (info?.name ?? "").trim() || "them";
+        const put = body.decision === "keep";
+        const sent = await this.notices.send(tx, {
+          template: "decision", toEmail: r.reporterContact, wishId: r.wishId ?? undefined, key: `this-is-me-decided:${r.id}`,
+          data: {
+            name: "there", subject: put ? "The wish is back on Now showing" : "The wish stays down",
+            text: put
+              ? `The team looked at your ask to take down the wish for ${forName}. They decided it was not right to keep it down, and the wish is back on Now showing. The person who made it has been told.`
+              : `The team looked at your ask to take down the wish for ${forName} and agreed. The wish stays off Firstwish.`,
+          },
+        });
+        tellAsker = sent.status === "queued" ? sent.deliveryId : null;
+      }
       // SMALL1 (G1-L1): rejecting an appeal keeps the listing hidden and the wish where it is; the sender is told in neutral words
       if (body.decision === "reject_appeal" && r.wishId && r.accountId && !erased) {
         const info = await tx.wish.findUniqueOrThrow({ where: { id: r.wishId }, select: { name: true } });
@@ -269,6 +314,8 @@ export class ReportsService {
     });
     await this.notices.deliverNow(tellRelist);
     await this.notices.deliverNow(tellRejected);
+    await this.notices.deliverNow(tellDown);
+    await this.notices.deliverNow(tellAsker);
     return (await this.wire([id], "report"))[0] as unknown as Report;
   }
 

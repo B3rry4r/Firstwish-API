@@ -81,6 +81,9 @@ export function refundDueWords(flags: readonly string[]): string {
   return "This payment gave nothing. It is marked to be refunded.";
 }
 
+const STUDIO_PURPOSES = new Set(["creator-plan", "signed", "credit-pack", "extra-review"]);
+const NO_SUBJECT = new Set(["pass", "pro-plan", "wish-pack", "vault-space"]);
+
 const wireState = (s: Payment["status"]): PaymentStart["state"] => s.replace("_", "-") as PaymentStart["state"];
 
 @Injectable()
@@ -139,6 +142,17 @@ export class PaymentsService {
       if (!holder) throw AppError.notFound();
       email = holder.email;
       businessId = null;
+    }
+
+    // FB05: the subject of a payment is the payer's own. A Studio purchase may name a style of the payer's; the other kinds that name nothing take none.
+    // (A wish for a ticket, extra or keep is judged by the fulfilment bundle's start check.)
+    const subject = req.info.subjectId;
+    if (subject && accountId) {
+      if (STUDIO_PURPOSES.has(req.wirePurpose)) {
+        if (!(await this.db.studioStyle.findFirst({ where: { id: subject, accountId }, select: { id: true } }))) throw AppError.validation({ subjectId: "Name one of your own styles." });
+      } else if (NO_SUBJECT.has(req.wirePurpose)) {
+        throw AppError.validation({ subjectId: "This payment is not for a wish or a style: leave the subject out." });
+      }
     }
 
     const created = await this.db.$transaction(async (tx) => {
@@ -251,7 +265,7 @@ export class PaymentsService {
   /** ID1: the wish's owner drops a waiting ticket payment at once; answers the payment as it stands. */
   async dropTicket(accountId: string, reference: string): Promise<PaymentView> {
     await this.ticketDrop.drop(accountId, reference);
-    return this.view(await this.own(accountId, reference));
+    return (await this.viewsWithRefunds([await this.own(accountId, reference)]))[0];
   }
 
   /** A repeat that arrives while the first is still asking the provider waits for the checkout address (a few seconds at most). */
@@ -296,7 +310,7 @@ export class PaymentsService {
       const answer = await this.askProvider(mine.providerReference);
       if (answer) await this.settlement.settle(answer);
     }
-    return this.view(await again());
+    return (await this.viewsWithRefunds([await again()]))[0];
   }
 
   /** The provider's answer for a reference, or null when the provider cannot be reached (the page shows the state it has). */
@@ -356,7 +370,16 @@ export class PaymentsService {
       take: limit + 1,
     });
     const page = rows.slice(0, limit);
-    return { items: page.map((p) => this.view(p)), nextCursor: rows.length > limit ? page[page.length - 1].id : null };
+    return { items: await this.viewsWithRefunds(page), nextCursor: rows.length > limit ? page[page.length - 1].id : null };
+  }
+
+  /** FB05: the refund-due sentence is shown only while the refund is not sent (same rule as the admin side). */
+  private async viewsWithRefunds(rows: Payment[]): Promise<PaymentView[]> {
+    const views = rows.map((p) => this.view(p));
+    const due = views.filter((v) => v.reason && v.status === "succeeded").map((v) => v.id);
+    if (!due.length) return views;
+    const sent = new Set((await this.db.refund.findMany({ where: { paymentId: { in: due }, status: { in: ["sent", "succeeded"] } }, select: { paymentId: true } })).map((r) => r.paymentId));
+    return views.map((v) => (sent.has(v.id) ? { ...v, reason: "" } : v));
   }
 
   view(p: Payment): PaymentView {
@@ -387,7 +410,7 @@ export class PaymentsService {
       updatedAt: p.updatedAt.toISOString(),
       verifiedAt: p.verifiedAt ? p.verifiedAt.toISOString() : null,
       fulfilled: p.fulfilledAt !== null,
-      reason: p.status === "failed" ? (opts.server.reason ?? "The payment did not go through.") : refundDueWords(p.flags),
+      reason: p.status === "failed" ? (opts.server.reason ?? "The payment did not go through.") : p.status === "succeeded" ? refundDueWords(p.flags) : "", // FB05: not once a refund started or done
     };
   }
 }

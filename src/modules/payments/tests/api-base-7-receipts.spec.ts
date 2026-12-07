@@ -5,6 +5,8 @@ import { UuidV7Maker } from "../../../common/ids/uuidv7";
 import { createTestApp, TestApp } from "../../../../test/kit/app";
 import { makeStaff, seedRoleTable } from "../../staff-accounts/tests/staff-kit";
 import { SettlementService } from "../settlement.service";
+import { AdminPaymentsService } from "../../refunds/admin-payments.service";
+import { PaymentsService } from "../payments.service";
 import { testWishNo, RUN } from "../../../../test/kit/unique";
 
 const ROOT = join(__dirname, "../../../..");
@@ -91,12 +93,34 @@ describe("HW1 receipts", () => {
     expect(mail[0].subject).toBe("Your Firstwish receipt");
     expect(mail[0].text).toContain("Hi Ada");
     expect(mail[0].text).toContain("Line ticket.keepsake");
-    expect(mail[0].text).toContain(p.reference);
+    expect(mail[0].text).not.toContain(p.reference);
     expect(mail[0].text).toMatch(/Thank you\. We received your payment of ₦[\d,]+(\.\d\d)?\./);
     const vat = (await db.ledgerEntry.findMany({ where: { paymentId: p.id, account: "vat_payable" } })).reduce((n, r) => n + r.amountKobo, 0n);
     if (vat > 0n) expect(mail[0].text).toContain("VAT included in this amount: ₦");
     else expect(mail[0].text).not.toContain("VAT");
     expect(await db.messageDelivery.findFirstOrThrow({ where: { idempotencyKey: `receipt:${p.id}` } })).toMatchObject({ templateKey: "receipt", purpose: "receipt", status: "delivered" });
+  });
+
+  it("receipt carries wish, date, link: the wish title, the date, the app link, a short reference, no duplicate lines", async () => {
+    const a = await account();
+    const w = await wish(a.id, { name: "Tola" });
+    const p = await pending({ accountId: a.id }, [{ sku: "ticket.signature" }], { subjectId: w });
+    expect((await settle.settle(answer(p))).outcome).toBe("fulfilled");
+    const mail = mailTo(a.contact);
+    expect(mail).toHaveLength(1);
+    const html = mail[0].html ?? "";
+    const site = "http://localhost:3000";
+    expect(html).toContain("Tola");
+    expect(html).toContain("10 March 2033");
+    expect(html).toContain("Card");
+    expect(html).toContain(`${site}/app/wishes/${w}`);
+    const short = `FW-${p.reference.replace(/[^A-Za-z0-9]/g, "").slice(-8).toUpperCase()}`;
+    expect(html).toContain(short);
+    expect(html).not.toContain(p.reference);
+    expect(mail[0].text).not.toContain(p.reference);
+    // the reference and the item are each said once
+    expect(html.split(short).length - 1).toBe(1);
+    expect(html.split("Line ticket.signature").length - 1).toBe(1);
   });
 
   it("every kind of line sends its receipt: extra, keep, wake, plan, pack, Vault space, Concierge, credits and the creator plan", async () => {
@@ -194,5 +218,79 @@ describe("HW1 receipts", () => {
     expect(r.status).toBe(200);
     const keys = (r.body.items as { key: string }[]).map((i) => i.key);
     expect(keys).toEqual(expect.arrayContaining(["receipt", "refund"]));
+  });
+
+  it("FB05: a payment row with another person's wish as its subject gives a receipt without that wish; the link is the app", async () => {
+    const a = await account();
+    const b = await account();
+    const theirs = await wish(b.id, { name: "Bolanle" });
+    const p = await pending({ accountId: a.id }, [{ sku: "creator.credit-pack" }], { subjectId: theirs }, "credit_pack");
+    expect((await settle.settle(answer(p))).outcome).toBe("fulfilled");
+    const mail = mailTo(a.contact)[0];
+    expect(mail.html ?? "").not.toContain("Bolanle");
+    expect(mail.text).not.toContain("Bolanle");
+    expect(mail.html ?? "").not.toContain(theirs);
+    expect(mail.html ?? "").toContain("http://localhost:3000/app");
+    // even for a wish purpose, a wish that is not the payer's is not named
+    const p2 = await pending({ accountId: a.id }, [{ sku: "extra.five-photos" }], { subjectId: theirs }, "extra");
+    await settle.settle(answer(p2));
+    const second = mailTo(a.contact).find((m) => m !== mail);
+    expect(second?.html ?? "").not.toContain("Bolanle");
+  });
+
+  it("FB05: the text part says the wish, date, way paid and app link once each; a plan says valid until, from its real end date", async () => {
+    const a = await account();
+    const w = await wish(a.id, { name: "Tola" });
+    const p = await pending({ accountId: a.id }, [{ sku: "ticket.signature" }], { subjectId: w });
+    await settle.settle(answer(p));
+    const text = mailTo(a.contact)[0].text;
+    for (const line of ["Wish: Tola", "Date: 10 March 2033", "Paid with: Card", `Open in the app: http://localhost:3000/app/wishes/${w}`]) expect(text.split(line).length - 1).toBe(1);
+    expect(text).not.toContain("Valid until");
+    const html = mailTo(a.contact)[0].html ?? "";
+    const link = `http://localhost:3000/app/wishes/${w}`;
+    for (const fact of ["Tola", "10 March 2033", "Card"]) expect(html.split(fact).length - 1).toBe(1);
+    expect(html.split(`href="${link}"`).length - 1).toBe(2); // the button and the copy-this-link fallback
+    expect(html.split(`>${link}<`).length - 1).toBe(1); // shown as words once
+    expect(html).not.toContain("Open in the app:");
+    const b = await account();
+    const plan = await pending({ accountId: b.id }, [{ sku: "creator.plan" }], {}, "creator_plan");
+    await settle.settle(answer(plan));
+    const grant = await db.purchaseGrant.findFirstOrThrow({ where: { paymentId: plan.id } });
+    const day = new Intl.DateTimeFormat("en-GB", { timeZone: "Africa/Lagos", day: "numeric", month: "long", year: "numeric" }).format(grant.endsAt as Date);
+    const mail = mailTo(b.contact)[0];
+    expect(mail.text).toContain(`Valid until: ${day}`);
+    expect(mail.html ?? "").toContain(day);
+    expect((mail.html ?? "").split(day).length - 1).toBe(1);
+    expect(mail.text.split(`Valid until: ${day}`).length - 1).toBe(1);
+  });
+
+  it("FB05: the refund-due sentence shows while the refund is due and not started, not after", async () => {
+    const a = await account();
+    const w = await wish(a.id);
+    const p = await pending({ accountId: a.id }, [{ sku: "ticket.keepsake" }], { subjectId: w });
+    await settle.settle(answer(p));
+    await db.payment.update({ where: { id: p.id }, data: { flags: ["refund_due", "refund_due:ticket_already_paid"] } });
+    const admin = t.app.get(AdminPaymentsService);
+    expect((await admin.byReference(p.reference)).refundDue).toMatch(/marked to be refunded/);
+    const f = await makeStaff(db, ["finance"]);
+    await db.refund.create({ data: { id: ids.next(), paymentId: p.id, amountKobo: p.total, status: "sent", reason: "staff_decision", requestedBy: f.id } as never });
+    expect((await admin.byReference(p.reference)).refundDue).toBe("");
+    await db.refund.updateMany({ where: { paymentId: p.id }, data: { status: "succeeded" as never } });
+    await db.payment.update({ where: { id: p.id }, data: { status: "refunded" } });
+    expect((await admin.byReference(p.reference)).refundDue).toBe("");
+  });
+
+  it("FB05: the customer's payment view carries the refund-due sentence only until a refund is sent", async () => {
+    const a = await account();
+    const w = await wish(a.id);
+    const p = await pending({ accountId: a.id }, [{ sku: "ticket.keepsake" }], { subjectId: w });
+    await settle.settle(answer(p));
+    await db.payment.update({ where: { id: p.id }, data: { flags: ["refund_due", "refund_due:ticket_already_paid"] } });
+    const mine = t.app.get(PaymentsService);
+    const reason = async () => (await mine.listOwn(a.id)).items.find((i) => i.reference === p.reference)?.reason;
+    expect(await reason()).toMatch(/marked to be refunded/);
+    const f = await makeStaff(db, ["finance"]);
+    await db.refund.create({ data: { id: ids.next(), paymentId: p.id, amountKobo: p.total, status: "sent", reason: "staff_decision", requestedBy: f.id } as never });
+    expect(await reason()).toBe("");
   });
 });

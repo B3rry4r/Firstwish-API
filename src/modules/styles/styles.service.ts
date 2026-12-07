@@ -23,6 +23,7 @@ import {
   styleToWire,
 } from "./style-view";
 import { ApprovedStyleDocuments } from "./approved-document";
+import { neutralLine } from "./style-line";
 
 const SECTION = "/admin/styles";
 const SLUG = /^[a-z0-9][a-z0-9-]{0,63}$/;
@@ -100,7 +101,8 @@ export class StylesService {
       orderBy: { slug: "asc" },
       take: limit + 1,
     });
-    const page = toPage(rows, limit, (r) => ({ key: r.slug ?? "", id: r.id }));
+    const page0 = toPage(rows, limit, (r) => ({ key: r.slug ?? "", id: r.id }));
+    const page = { ...page0, items: await this.withoutBrief(page0.items) };
     const counts = await this.countsFor(page.items.map((r) => r.slug ?? ""));
     const shows = await this.showcases(page.items.map((r) => r.slug ?? ""));
     return { items: await Promise.all(page.items.map(async (r) => { const w = styleToWire(r, counts.get(r.slug ?? "") ?? zero(), false, shows.get(r.slug ?? "") ?? null); return { ...w, creator: await this.creatorUnlessErased(w.creator) }; })), nextCursor: page.nextCursor };
@@ -126,18 +128,37 @@ export class StylesService {
        WHERE "on" AND slug IS NOT NULL AND (creator->>'creatorId' = ${creatorId} OR (${house}::boolean AND house IS TRUE) OR id IN (SELECT "styleId" FROM style_submission WHERE "creatorId" = ${creatorId}::uuid AND status = 'live')) AND (${after}::text IS NULL OR slug > ${after}::text)
        ORDER BY slug ASC LIMIT ${limit + 1}`;
     const rows = await this.db.style.findMany({ where: { id: { in: found.map((f) => f.id) } }, orderBy: { slug: "asc" } });
-    const page = toPage(rows, limit, (r) => ({ key: r.slug ?? "", id: r.id }));
+    const page0 = toPage(rows, limit, (r) => ({ key: r.slug ?? "", id: r.id }));
+    const page = { ...page0, items: await this.withoutBrief(page0.items) };
     const counts = await this.countsFor(page.items.map((r) => r.slug ?? ""));
     const shows = await this.showcases(page.items.map((r) => r.slug ?? ""));
     return { items: await Promise.all(page.items.map(async (r) => { const w = styleToWire(r, counts.get(r.slug ?? "") ?? zero(), false, shows.get(r.slug ?? "") ?? null); return { ...w, creator: await this.creatorUnlessErased(w.creator) }; })), nextCursor: page.nextCursor };
   }
 
+  /**
+   * STY-sh02: a creator's style approved before the line was its own carries the brief the creator typed as its line and feel. The public reads give those the
+   * style's neutral line instead (the stored row is left as it is; staff see it).
+   */
+  private async withoutBrief<T extends StyleRow>(rows: T[]): Promise<T[]> {
+    const studioIds = rows.filter((r) => (r.slug ?? "").startsWith("studio-") && UUID.test(r.id)).map((r) => r.id);
+    if (!studioIds.length) return rows;
+    const docs = await this.db.$queryRaw<{ id: string; brief: string | null }[]>`SELECT id::text AS id, document->>'brief' AS brief FROM studio_style WHERE id = ANY(${studioIds}::uuid[])`;
+    const briefs = new Map(docs.filter((d) => d.brief && d.brief.trim()).map((d) => [d.id, d.brief!.trim()]));
+    return rows.map((r) => {
+      const b = briefs.get(r.id);
+      if (!b || ((r.line ?? "").trim() !== b && (r.feel ?? "").trim() !== b)) return r;
+      const line = neutralLine(r.name ?? "", Array.isArray(r.kinds) ? (r.kinds as unknown[]) : []);
+      return { ...r, line, feel: line };
+    });
+  }
+
   /** E-196 (HX4): a style whose creator's account is erased names no one: its `creator` carries no creatorId (the byline is already empty). */
   private async creatorUnlessErased(c: StyleOut["creator"]): Promise<StyleOut["creator"]> {
-    const ref = c as { creatorId?: string } | null;
+    const ref = c as { creatorId?: string; handle?: string; name?: string } | null;
     if (!ref?.creatorId || !UUID.test(ref.creatorId)) return c;
-    const who = await this.db.creator.findUnique({ where: { id: ref.creatorId }, select: { account: { select: { erasedAt: true } } } });
-    if (who?.account && !who.account.erasedAt) return c;
+    const who = await this.db.creator.findUnique({ where: { id: ref.creatorId }, select: { name: true, account: { select: { erasedAt: true, handle: true, name: true } } } });
+    // STY-F5: the style stores {creatorId}; the public wire is {handle, name}, so a byline can name and link the creator
+    if (who?.account && !who.account.erasedAt) return { ...ref, handle: who.account.handle ?? ref.handle ?? "", name: (who.name ?? "").trim() || (who.account.name ?? "").trim() || who.account.handle || ref.name || "" } as StyleOut["creator"];
     const { creatorId: _gone, ...rest } = ref;
     return (Object.keys(rest).length ? rest : null) as StyleOut["creator"];
   }
@@ -146,8 +167,9 @@ export class StylesService {
   async publicOne(idOrSlug: string): Promise<StyleOut> {
     const key = canonSlug(idOrSlug);
     const where: Prisma.StyleWhereInput = UUID.test(key) ? { id: key } : SLUG.test(key) ? { slug: key } : { id: "00000000-0000-0000-0000-000000000000" };
-    const row = await this.db.style.findFirst({ where: { ...where, on: true } });
-    if (!row) throw AppError.notFound("No style has this name.");
+    const found = await this.db.style.findFirst({ where: { ...where, on: true } });
+    if (!found) throw AppError.notFound("No style has this name.");
+    const [row] = await this.withoutBrief([found]);
     const counts = await this.countsFor([row.slug ?? ""]);
     // II1: a style that is on and was approved gives its approved document (the maker's preview and the style's page play it); a house style gives null
     const document = await this.approved.of(row.id);

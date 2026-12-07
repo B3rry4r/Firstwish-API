@@ -132,7 +132,7 @@ describe("II1: the approved document plays at a receiver's link and at the publi
     expect(at.status).toBe(200);
     expect(at.body.style).toBe(slugOf(d));
     expect((at.body.items as Body[]).map((i) => i.fileId as string)).toEqual([file]);
-    expect(at.body.document).toMatchObject({ id: d.id, name: "Gold hour", base: "noir", brief: "Warm light.", status: "live", level: "standard", on: false });
+    expect(at.body.document).toMatchObject({ id: d.id, name: "Gold hour", base: "noir", brief: null, status: "live", level: "standard", on: false });
     expect(at.body.document.scenes).toEqual({ letter: { layers: {} } });
     expect(Object.keys(at.body.document).sort()).toEqual(Object.keys(mine).sort());
     expect(at.body.document.review).toBeNull();
@@ -196,13 +196,13 @@ describe("II1: the approved document plays at a receiver's link and at the publi
 
   it("an edit saved after approval does not change what the public reads: the approved version is given", async () => {
     const c = await creator();
-    const d = await approved(c, { name: "First look", brief: "Approved words." });
+    const d = await approved(c, { name: "First look", brief: null });
     const { link } = await wishIn(slugOf(d));
     // a live row edited underneath (nothing in the app does this): the public still reads the version the reviewer approved
     const row = await db.studioStyle.findUniqueOrThrow({ where: { id: d.id } });
     await db.studioStyle.update({ where: { id: d.id }, data: { document: { ...(row.document as Body), name: "Sneaky edit", brief: "Not approved." } } });
-    expect((await t.http().get(`/v1/styles/${slugOf(d)}`)).body.document).toMatchObject({ name: "First look", brief: "Approved words." });
-    expect((await player(link)).body.document).toMatchObject({ name: "First look", brief: "Approved words." });
+    expect((await t.http().get(`/v1/styles/${slugOf(d)}`)).body.document).toMatchObject({ name: "First look", brief: null });
+    expect((await player(link)).body.document).toMatchObject({ name: "First look", brief: null });
   });
 
   it("taken back by its creator, edited and saved: E-196 stops giving it; the wish already made still plays the approved version, files included", async () => {
@@ -222,7 +222,7 @@ describe("II1: the approved document plays at a receiver's link and at the publi
     expect((await t.http().get(`/v1/styles/${slugOf(d)}`)).status).toBe(404);
     const at = await player(link);
     expect(at.status).toBe(200);
-    expect(at.body.document).toMatchObject({ id: d.id, name: "First look", brief: "Warm light." });
+    expect(at.body.document).toMatchObject({ id: d.id, name: "First look", brief: null });
     expect((at.body.items as Body[]).map((i) => i.fileId as string)).toEqual([file]);
     // sent in again: the old approved version still plays until the new one is approved
     await checked(c, d);

@@ -101,7 +101,7 @@ export const TEMPLATES: Readonly<Record<TemplateKey, TemplateSpec>> = {
     allowed: ["name", "for"], needs: ["for"], purpose: "support", noticeKind: null, mutable: false,
   },
   decision: {
-    key: "decision", label: "A decision on a wish", when: "When a report is decided (a wish taken down, a take-down ask answered) or a request for Now showing is declined (FB06). The words are written where it is sent.", audience: "The sender, or the person who asked for a take-down",
+    key: "decision", label: "A decision on a wish", when: "When a report is decided (a wish taken down, a take-down ask answered), a request for Now showing is declined (FB06), or a creator's style is approved, sent back or refused (STY-sh03). The words are written where it is sent.", audience: "The sender, the person who asked for a take-down, or a creator",
     allowed: ["name", "subject", "text"], needs: ["subject", "text"], purpose: "support", noticeKind: null, mutable: false,
   },
   "gather-nudge": {

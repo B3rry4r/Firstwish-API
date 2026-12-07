@@ -61,6 +61,7 @@ export class ApprovedStyleDocuments {
       style?.level ?? null,
       null,
     );
-    return wire;
+    // the receiver's read is public: the private brief the creator typed and the words of their rights line never leave with it (STY-sh02)
+    return { ...wire, brief: null, rights: null } as StudioStyle;
   }
 }

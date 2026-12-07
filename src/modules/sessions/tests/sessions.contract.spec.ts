@@ -19,6 +19,7 @@ describe("sessions E-159..E-162 (contract)", () => {
       t.clock.advance(60_000);
       const res = await refresh(s.cookie);
       expect(res.status).toBe(200);
+      expect(String(res.headers["set-cookie"])).toContain("fw_in=1"); // SW3: a refresh sent with no fw_in flag backfills it
       expect(res.body).toMatchObject({ isNew: false, accessToken: expect.any(String), session: { id: expect.any(String) } });
       expect(Object.keys(res.body as object).sort()).toEqual(["accessExpiresAt", "accessToken", "isNew", "session"]);
       const child = await t.db.session.findUniqueOrThrow({ where: { id: res.body.session.id as string } });

@@ -27,6 +27,10 @@ describe("email canon: trimmed, lowercased", () => {
     expect(normaliseEmail("ada@")).toBeNull();
     expect(normaliseEmail("ada example.com")).toBeNull();
   });
+  it("refuses a local part over 64 characters, keeps one of 64 (SW3 A10)", () => {
+    expect(normaliseEmail(`${"a".repeat(65)}@example.test`)).toBeNull();
+    expect(normaliseEmail(`${"a".repeat(64)}@example.test`)).toBe(`${"a".repeat(64)}@example.test`);
+  });
 });
 
 describe("handle canon (R5)", () => {

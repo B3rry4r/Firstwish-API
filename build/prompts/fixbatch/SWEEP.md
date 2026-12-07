@@ -29,3 +29,5 @@ Payout: F10 earnings row layout, F11 Looking flash, F12 handle shown twice in re
 | LOW | FB11 | Reel play/pause is 19-20px when a landscape style is watched in portrait; the ::after tap room does not take taps. |
 | LOW | FB11 | check-played-layout flags milestone gift-strip text at 844x390 and 1440 (likely off-centre carousel slides); confirm by eye. |
 | LOW | FB07 | Server accepts a style submit without the rights tick (web requires it; Approve stays off). Consider requiring it server-side once old specs are updated. |
+| LOW | FB07 | Style line over 120 chars is silently cut to 120 instead of a 422 (web field has maxLength). |
+| LOW | FB07 | Public /creators/<handle> style tiles say "A FIRSTWISH STYLE" for a creator's style; check if pre-existing, label should name the creator. |

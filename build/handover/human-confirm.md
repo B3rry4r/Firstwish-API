@@ -17,3 +17,8 @@ Things only a real device, real store or real provider can confirm. QA confirms 
 - Drag a picture, a shape and text: each moves. With a shape selected, drag the picture next to it: the picture moves, the shape stays.
 - Reload Studio a few times: the style's look (colours, title type) is there every time.
 - Turn a text box and push it to an edge: it stays inside the frame, in the editor and in Preview.
+
+## Style publishing (FB07)
+- In Studio, Submit: the button stays off until you tick that you own the rights; the sheet says a refused style uses the review.
+- As staff, open Styles review: each card shows an upright and a sideways preview; Approve works.
+- After approving, the creator gets one email and one notice; the public style shows the creator's line or a neutral one, never the private description, and "By @handle" opens the creator.

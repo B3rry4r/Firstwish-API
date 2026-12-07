@@ -25,15 +25,18 @@ export function standinStorageMiddleware(storage: StandinStorage | null): Reques
     const sig = typeof q.signature === "string" ? q.signature : "";
     if (path.slice(0, slash) !== storage.bucket) return none();
     if (req.method === "PUT") return void receivePut(storage, req, res, key, Number(q.expires), sig);
-    const hit = storage.serve(key, Number(q.expires), sig);
+    const saveAs = typeof q.saveAs === "string" ? q.saveAs : "";
+    const hit = storage.serve(key, Number(q.expires), sig, saveAs);
     if (!hit) {
       // M2: the signature is good but the cap dropped the bytes: say so, not "not found"
-      if (storage.wasDropped(key) && storage.signedRead(key, Number(q.expires), sig)) {
+      if (storage.wasDropped(key) && storage.signedRead(key, Number(q.expires), sig, saveAs)) {
         return void res.status(410).json({ error: { code: "gone", message: "This file was dropped: the stand-in storage keeps only the newest files." } });
       }
       return none();
     }
-    res.status(200).setHeader("content-type", hit.contentType).setHeader("cache-control", "private, no-store").send(hit.bytes);
+    res.status(200).setHeader("content-type", hit.contentType).setHeader("cache-control", "private, no-store");
+    if (saveAs && /^[A-Za-z0-9._ -]{1,100}$/.test(saveAs)) res.setHeader("content-disposition", `attachment; filename="${saveAs}"`);
+    res.send(hit.bytes);
   };
 }
 

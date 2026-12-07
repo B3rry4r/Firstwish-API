@@ -10,7 +10,7 @@ import { LinkLimits, READS_PER_MINUTE, UNLOCKS_PER_HOUR } from "../public-wishes
 import { UnlockTokens } from "../public-wishes/unlock-token";
 import { verify } from "../public-wishes/public-wishes.service";
 import { SignedUrlsService, type SizedRead } from "../stored-files/signed-urls.service";
-import { fileName } from "./vault-shared";
+import { fileName, safeDownloadName } from "./vault-shared";
 import { heartPositions, heartsByOf, heartsByPositions, idsOf, MAX_HEARTS, peopleOf, SetName, syncHearts, unionOf } from "./vault-shared";
 
 /** Who is asking: the address (from the trusted proxy setting; only a keyed hash of it is ever kept) and the unlock token. Nothing the page sends names a visitor (IC5). */
@@ -110,7 +110,8 @@ export class RevealsPublicService {
         index.push(pos);
         if (giveDownloads) {
           const f = meta.get(id);
-          downloads.push({ name: fileName(id, f?.contentType ?? "", f?.shownName), url: (await this.reads.signedRead({ fileId: id }, { type: "allowed" })).url });
+          const name = safeDownloadName(fileName(id, f?.contentType ?? "", f?.shownName), f?.contentType ?? "");
+          downloads.push({ name, url: (await this.reads.signedRead({ fileId: id }, { type: "allowed" }, undefined, name)).url });
         }
       } catch (e) {
         if (!(e instanceof AppError)) throw e; // a file that was removed is left out

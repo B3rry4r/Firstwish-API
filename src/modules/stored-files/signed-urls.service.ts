@@ -9,6 +9,7 @@ import { toWireInstant } from "../../common/time/time";
 import type { InternalSignedUrlsSignedReadBody, SignedUrl } from "../../contracts";
 import { IMAGE_WIDTHS, isImage, isUuid, READ_TTL_SECONDS, variantsOf } from "./file-rules";
 import { needsCleaning, photoNotShown, PhotoCleaner } from "./photo-cleaner";
+import { safeDownloadName } from "../vault/vault-shared";
 import { businessAccessOf } from "./vault-access";
 
 /**
@@ -46,7 +47,7 @@ export class SignedUrlsService {
   ) {}
 
   /** `ttlSeconds` (R3: a render's files live as long as the render may run) replaces the ten minutes; nothing else passes it. */
-  async signedRead(input: InternalSignedUrlsSignedReadBody, reader: Reader, ttlSeconds: number = READ_TTL_SECONDS): Promise<SignedRead> {
+  async signedRead(input: InternalSignedUrlsSignedReadBody, reader: Reader, ttlSeconds: number = READ_TTL_SECONDS, saveAs?: string): Promise<SignedRead> {
     if (!isUuid(input.fileId)) throw AppError.notFound("No such file.");
     let where: Prisma.StoredFileWhereInput;
     if (reader.type === "owner") where = { id: input.fileId, ownerAccountId: reader.accountId, status: { in: ["ready", "screening"] } };
@@ -65,7 +66,7 @@ export class SignedUrlsService {
     const file = await this.db.storedFile.findFirst({ where });
     if (!file) throw AppError.notFound("No such file.");
     await this.cleanFirst(file, reader);
-    return this.grant(file, input.variant ?? "original", ttlSeconds);
+    return this.grant(file, input.variant ?? "original", ttlSeconds, saveAs ? safeDownloadName(saveAs, file.contentType) : undefined);
   }
 
   /**
@@ -86,7 +87,7 @@ export class SignedUrlsService {
     throw photoNotShown(file.contentType);
   }
 
-  private async grant(file: FileRow, variant: string, ttlSeconds: number): Promise<SignedRead> {
+  private async grant(file: FileRow, variant: string, ttlSeconds: number, saveAs?: string): Promise<SignedRead> {
     let key = file.objectKey;
     if (variant !== "original") {
       const v = variantsOf(file).find((x) => `w${x.width}` === variant);
@@ -102,7 +103,7 @@ export class SignedUrlsService {
       if ((e as { code?: string } | null)?.code === "P2003") throw AppError.notFound("No such file.");
       throw e;
     }
-    const url = await this.storage.signDownload(key, ttlSeconds);
+    const url = await this.storage.signDownload(key, ttlSeconds, saveAs);
     return { fileId: file.id, variant, url, expiresAt: toWireInstant(expiresAt) };
   }
 

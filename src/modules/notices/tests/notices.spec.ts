@@ -334,7 +334,7 @@ describe("notices (contract)", () => {
       const a = await account();
       const r = await t.http().patch("/v1/me/notice-prefs").set(bearer(a.token)).send({ muted: [" Opened ", "opened", "sealed"] });
       expect(r.status).toBe(200);
-      expect(r.body).toEqual({ channel: "email", muted: ["opened", "sealed"] });
+      expect(r.body).toMatchObject({ channel: "email", muted: ["opened", "sealed"] });
       const key = `k-${ids.next()}`;
       expect(await notices.send(undefined, { template: "opened", toAccountId: a.id, data: { name: "Ada", for: "T" }, key })).toMatchObject({ status: "skipped", reason: "muted" });
       expect(await db.messageDelivery.count({ where: { idempotencyKey: key } })).toBe(0);

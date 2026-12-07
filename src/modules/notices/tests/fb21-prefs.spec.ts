@@ -1,0 +1,42 @@
+import { account, B12App, b13App, bearer } from "../../showing/tests/b13-kit";
+import { MUTABLE_KEYS, TEMPLATES } from "../catalog";
+import { NOTICE_SETTINGS_PATH, renderEmailHtml } from "../email-layout";
+
+describe("FB21: the notice settings read (YOU-A4, YOU-E2)", () => {
+  let t: B12App;
+  beforeAll(async () => { t = await b13App(); });
+  afterAll(() => t.close());
+  const send = (token: string, body: Record<string, unknown>) => t.http().patch("/v1/me/notice-prefs").set(bearer(token)).send(body);
+
+  it("a body with no list reads the choices and lists every kind the catalog lets a person turn off, never the sign-in code", async () => {
+    const me = await account(t);
+    expect((await t.http().patch("/v1/me/notice-prefs").send({})).status).toBe(401);
+    const r = await send(me.token, {});
+    expect(r.status).toBe(200);
+    expect(r.body.muted).toEqual([]);
+    const keys = (r.body.kinds as { key: string }[]).map((k) => k.key);
+    expect(keys).toEqual([...MUTABLE_KEYS]);
+    for (const k of ["sealed", "opens", "opened", "date-reminder"]) expect(keys).toContain(k);
+    for (const k of ["code", "receipt", "invite"]) expect(keys).not.toContain(k);
+    for (const k of r.body.kinds as { key: keyof typeof TEMPLATES; label: string }[]) expect(k.label).toBe(TEMPLATES[k.key].label);
+  });
+
+  it("turning one off persists and a read after shows it; reading again changes nothing; another account is untouched", async () => {
+    const me = await account(t);
+    const other = await account(t);
+    expect((await send(me.token, { muted: ["opened"] })).body.muted).toEqual(["opened"]);
+    expect((await send(me.token, {})).body.muted).toEqual(["opened"]);
+    expect((await send(other.token, {})).body.muted).toEqual([]);
+    expect((await send(me.token, { muted: ["receipt"] })).status).toBe(422);
+  });
+
+  it("the footer of a message a person can turn off links 'notice settings' to the settings screen; one they cannot says so", () => {
+    const data = { name: "Ada", for: "Tunde", date: "14 March 2031" };
+    const html = renderEmailHtml({ template: "sealed", subject: "s", text: "t", data, siteUrl: "https://site.example" });
+    expect(html).toContain(`<a class="fw-a" href="https://site.example${NOTICE_SETTINGS_PATH}"`);
+    expect(html).toMatch(/turn this message off in your <a[^>]*>notice settings<\/a>/);
+    const code = renderEmailHtml({ template: "code", subject: "s", text: "t", data: { code: "123456" }, siteUrl: "https://site.example" });
+    expect(code).not.toContain(NOTICE_SETTINGS_PATH);
+    expect(code).toContain("cannot be turned off");
+  });
+});

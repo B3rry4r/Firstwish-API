@@ -93,10 +93,21 @@ const WHY: Record<TemplateKey, string> = {
   "team-approve": "You are getting this because you own a business on Firstwish.",
 };
 
+/** YOU-E2: where "notice settings" in a footer lands: the screen that lists the messages a person can turn off. */
+export const NOTICE_SETTINGS_PATH = "/app/notices";
+
+/** The footer line, with the words "notice settings" a link to the settings screen (the address is not printed). */
+function footerHtml(why: string, href: string): string {
+  const words = "notice settings";
+  const i = why.indexOf(words);
+  if (i < 0) return escapeHtml(why);
+  return `${escapeHtml(why.slice(0, i))}<a class="fw-a" href="${escapeHtml(href)}" style="color:${C.accentText};text-decoration:underline;">${words}</a>${escapeHtml(why.slice(i + words.length))}`;
+}
+
 /** The "why you got this" line as the footer shows it (also the last line of a code email's text part). */
 export function whyLine(t: TemplateKey): string {
   const spec = TEMPLATES[t];
-  return WHY[t] + (spec.mutable ? " You can turn this message off in your notice settings in the app." : " This one always goes out, so it cannot be turned off.");
+  return WHY[t] + (spec.mutable ? " You can turn this message off in your notice settings." : " This one always goes out, so it cannot be turned off.");
 }
 
 const URL_RE = /https?:\/\/[^\s<>"']+/g;
@@ -359,7 +370,7 @@ export function renderEmailHtml(input: EmailLayoutInput): string {
   const link = rawLink && /^https?:\/\//i.test(rawLink) ? rawLink : null;
   const named = new Map<string, { label: string; button: boolean }>();
   for (const [k, v] of Object.entries(LINKS[input.template] ?? {})) { const u = d(k); if (u && /^https?:\/\//i.test(u)) named.set(u, v); }
-  const stop = spec?.mutable ? " You can turn this message off in your notice settings in the app." : spec ? " This one always goes out, so it cannot be turned off." : "";
+  const stop = spec?.mutable ? " You can turn this message off in your notice settings." : spec ? " This one always goes out, so it cannot be turned off." : "";
   const site = (input.siteUrl && /^https?:\/\//i.test(input.siteUrl) ? input.siteUrl : FALLBACK_SITE).replace(/\/+$/, "");
   const imgStyle = `border:0;outline:none;text-decoration:none;width:${LOCKUP.width}px;height:${LOCKUP.height}px;font-family:Georgia,'Times New Roman',serif;font-size:26px;line-height:30px;color:${C.ink};`;
   const lockup = `<img class="fw-lt" src="${escapeHtml(site + LOCKUP.path)}" width="${LOCKUP.width}" height="${LOCKUP.height}" alt="firstwish" style="display:block;${imgStyle}"><!--[if !mso]><!--><img class="fw-dk" src="${escapeHtml(site + LOCKUP.darkPath)}" width="${LOCKUP.width}" height="${LOCKUP.height}" alt="" style="display:none;max-height:0;overflow:hidden;${imgStyle}"><!--<![endif]-->`;
@@ -390,7 +401,7 @@ ${heroLine ? `<p class="fw-muted" style="margin:0 0 24px 0;font-family:${SANS};f
 <tr><td align="center" class="fw-muted" style="padding:26px 8px 0 8px;font-family:${SANS};font-size:12.5px;line-height:20px;color:${C.muted};">
 <a href="${escapeHtml(site)}" style="text-decoration:none;"><img src="${escapeHtml(site + "/email/mark.png")}" width="32" height="32" alt="firstwish" style="display:inline-block;border:0;width:32px;height:32px;"></a><br>
 ${quiet ? `<span style="display:block;height:10px;line-height:10px;font-size:1px;">&nbsp;</span>` : `<span style="display:block;padding:10px 0 12px 0;font-size:13px;line-height:22px;">${nav}</span>`}
-${escapeHtml(why)}
+${footerHtml(why, `${site}${NOTICE_SETTINGS_PATH}`)}
 </td></tr>
 </table>
 </td></tr></table>

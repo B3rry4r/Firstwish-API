@@ -206,4 +206,20 @@ describe("IF1: the return path of a payment start", () => {
     expect(reasonOf(vault)).toBe("");
     expect((await post(a.auth, { purpose: "vault-space", id: "block", packs: 1, returnPath: "/app/pro/wishes" })).status).toBe(422);
   });
+
+  it("creator plan buy from studio path", async () => {
+    const creator = await k.account();
+    // PAY-F1: a Studio editor buy names the style it is opened on; that path is served for a creator-plan start
+    const style = ids.next();
+    const buyPaths = [`/app/creator/studio/${style}`];
+    for (const [purpose, extra] of [["creator-plan", {}], ["signed", {}], ["credit-pack", { packs: 1 }], ["extra-review", {}]] as const) {
+      for (const path of buyPaths) {
+        const ok = await post(creator.auth, { purpose, ...extra, subjectId: style, returnPath: path });
+        expect([purpose, ok.status]).toEqual([purpose, 201]);
+        expect(lastStart().callbackUrl).toBe(back(path, ok.body.payment.reference));
+      }
+      // without the subject the editor path is still refused (the web sends the subject)
+      expect((await post(creator.auth, { purpose, ...extra, returnPath: buyPaths[0] })).status).toBe(422);
+    }
+  });
 });

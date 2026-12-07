@@ -15,3 +15,4 @@ Payout: F10 earnings row layout, F11 Looking flash, F12 handle shown twice in re
 - (V-FB01, LOW, same on base) API payments: a subjectId for a style the payer does not own is accepted (only widens the return path; nothing fulfils on it). Add an ownership check: refuse 422 unless the style belongs to the payer.
 - (V-FB01, LOW, same on base) API: a Creator plan bought again while active extends a month and adds 10 credits; the web never offers it then. Decide in sweep: refuse a second buy while active, or keep as a renewal.
 - (V-FB01, LOW) web: a late charge.success after a failed line leaves the open sheet showing the failed line until closed; re-read on the next payment poll.
+- (V-FB03r2, pre-existing, same on base; priority) API: wish attach does not lock stored_file rows, so sweepUnattached vs a wish attach at 7 days could race and delete a photo just attached. Use the releaseOne/lock pattern from fb03 on the wish attach path.

@@ -224,12 +224,13 @@ export class PlanView {
           : effect === "adds_month"
             ? `You are on ${line.name} until ${day(u.renews as Date)}. Paying adds a month: it then runs to ${day(ends)}.`
             : `You are on ${nameOf(u.plan)} until ${day(u.renews as Date)}. Paying for ${line.name} swaps it in from today. The time you paid for is kept: ${line.name} runs to ${day(ends)}. This month's wishes already made stay counted.`;
+      const nm3 = line.name.split(",")[0];
       const words3 =
         effect === "starts"
-          ? `Paying starts ${line.name} today. Three months paid by transfer: it runs to ${day(ends3)}.`
+          ? `Paying starts ${nm3} today. Three months paid by transfer: it runs to ${day(ends3)}.`
           : effect === "adds_month"
-            ? `You are on ${line.name} until ${day(u.renews as Date)}. Paying adds three months: it then runs to ${day(ends3)}.`
-            : `You are on ${nameOf(u.plan)} until ${day(u.renews as Date)}. Paying for ${line.name} swaps it in from today. The time you paid for is kept: ${line.name} runs to ${day(ends3)}. This month's wishes already made stay counted.`;
+            ? `You are on ${nm3} until ${day(u.renews as Date)}. Paying adds three months: it then runs to ${day(ends3)}.`
+            : `You are on ${nameOf(u.plan)} until ${day(u.renews as Date)}. Paying for ${nm3} swaps it in from today. The time you paid for is kept: ${nm3} runs to ${day(ends3)}. This month's wishes already made stay counted.`;
       return {
         plan,
         name: line.name,

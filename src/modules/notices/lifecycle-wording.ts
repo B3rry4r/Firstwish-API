@@ -3,6 +3,10 @@
  * get the email. The same words are in prisma/seed-data/MessageTemplate.json.
  */
 export const LIFECYCLE_WORDING: Readonly<Record<string, { subject: string; body: string }>> = {
+  erased: {
+    subject: "Your Firstwish account is erased",
+    body: "Hi,\n\nYour Firstwish account is erased. Your wishes, your dates and your sign in are removed, and this cannot be undone.\n\nIf you paid for a Pass, erasing does not refund it. To ask about a refund, write to us at the contact page on our site and we will answer.\n\nIf you did not do this, write to us at once.\n\nFirstwish",
+  },
   "date-reminder": {
     subject: "{for}'s day is in {days}",
     body: "Hi {name},\n\n{for}'s day is in {days}. {lead}\n{link}\n\nFirstwish",

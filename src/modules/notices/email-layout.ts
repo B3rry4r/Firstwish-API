@@ -38,6 +38,7 @@ const TITLES: Record<TemplateKey, string> = {
   relisted: "Your wish is back",
   "gather-nudge": "Your part of a wish",
   "gather-opened": "The wish was opened",
+  erased: "Your account is erased",
   "date-reminder": "A day is coming",
   anniversary: "A wish has an anniversary",
   "pass-ends-soon": "Your Pass ends soon",
@@ -78,6 +79,7 @@ const WHY: Record<TemplateKey, string> = {
   relisted: "You are getting this because a wish you made is back on Now showing.",
   "gather-nudge": "You are getting this because a friend named you as someone who can add to their wish.",
   "gather-opened": "You are getting this because you asked to be told when the wish was opened.",
+  erased: "You are getting this because the Firstwish account for this address was erased.",
   "date-reminder": "You are getting this because you hold a Pass and keep this date in People and dates.",
   anniversary: "You are getting this because a wish you made is resting.",
   "pass-ends-soon": "You are getting this because you hold a Firstwish Pass.",
@@ -182,6 +184,7 @@ const HERO_LINES: Partial<Record<TemplateKey, string>> = {
   relisted: "Nothing more for you to do.",
   "gather-nudge": "It takes a minute, and you need no account.",
   "gather-opened": "Nothing more for you to do.",
+  erased: "Nothing more for you to do.",
   "date-reminder": "A little time to make it count.",
   anniversary: "It is still here, and it can wake.",
   "pass-ends-soon": "Your wishes and keeps stay yours.",
@@ -226,6 +229,7 @@ function preheader(t: TemplateKey, d: (k: string) => string | null): string {
     case "receiver-notice": return `${v("from", "Someone")} made a wish for you. You choose if it is shown.`;
     case "hidden-claim": return `The wish for ${v("for", "them")} was hidden from Now showing.`;
     case "gather-nudge": return `${v("from", "A friend")} is waiting for your part of a wish for ${v("for", "someone")}.`;
+    case "erased": return "Your account, wishes and dates are removed.";
     case "gather-opened": return `${v("for", "Someone")} just opened the wish ${v("from", "a friend")} made.`;
     case "relisted": return `The wish for ${v("for", "them")} is on Now showing again.`;
     case "receiver-refused": return `The wish for ${v("for", "them")} is no longer shown.`;
@@ -273,6 +277,7 @@ function facts(t: TemplateKey, d: (k: string) => string | null, body: string): [
       case "relisted": return [["For", d("for")]];
       case "gather-nudge": return [["From", d("from")], ["For", d("for")]];
       case "gather-opened": return [["From", d("from")], ["For", d("for")]];
+      case "erased": return [];
     }
   })();
   const said = (v: string) => new RegExp(`(^|[^\\p{L}\\p{N}])${v.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}($|[^\\p{L}\\p{N}])`, "iu").test(body);

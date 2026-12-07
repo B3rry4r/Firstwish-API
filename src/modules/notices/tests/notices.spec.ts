@@ -375,7 +375,7 @@ describe("notices (contract)", () => {
       for (const who of ["owner", "ops", "support"]) {
         const r = await t.http().get("/v1/admin/messages/templates?limit=50").set(bearer(who));
         expect(r.status).toBe(200);
-        expect((r.body.items as { key: string }[]).map((i) => i.key)).toEqual(["anniversary", "bank-changed", "concierge-delivered", "date-reminder", "gather-nudge", "gather-opened", "hidden-claim", "login-invite", "logins-over", "opened", "opens", "pass-ended", "pass-ends-soon", "payout-sent", "plan-ended", "plan-renewal", "receipt", "receiver-notice", "receiver-refused", "refund", "relisted", "resting", "resting-receiver", "reveal", "sealed", "team-approve", "team-date"]);
+        expect((r.body.items as { key: string }[]).map((i) => i.key)).toEqual(["anniversary", "bank-changed", "concierge-delivered", "date-reminder", "erased", "gather-nudge", "gather-opened", "hidden-claim", "login-invite", "logins-over", "opened", "opens", "pass-ended", "pass-ends-soon", "payout-sent", "plan-ended", "plan-renewal", "receipt", "receiver-notice", "receiver-refused", "refund", "relisted", "resting", "resting-receiver", "reveal", "sealed", "team-approve", "team-date"]);
         expect(r.body.nextCursor).toBeNull();
       }
       const p = await t.http().get("/v1/admin/messages/templates").query({ limit: 2 }).set(bearer("ops"));

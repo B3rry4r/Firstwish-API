@@ -126,6 +126,10 @@ describe("STY-sh02: the public line of a style is its own, never the brief", () 
     expect(one.body.feel).toBe(one.body.line);
     expect(one.body.document.brief).toBeNull();
     expect(one.body.document.rights).toBeNull();
+    // STY-F5: the byline can name and link the creator
+    const who = await db.account.findUniqueOrThrow({ where: { id: c.id } });
+    expect(one.body.creator).toMatchObject({ handle: who.handle, name: expect.stringContaining("Maker") });
+    expect(one.body.by).toBe(who.handle);
     const list = await allStyles();
     expect(list.status).toBe(200);
     const mine = (list.body.items as Body[]).find((s) => s.slug === slug);

@@ -9,7 +9,7 @@ import { CODE_TEXT_TAIL, isCodeKey } from "./code-email";
  * height and alt text for mail apps that block images. Colours, type and shape follow the live site (styles/cinema.css and site.css: warm paper
  * ground, white cards with a hairline, 3 px corners, copper accent, Bebas Neue headline and button, Inter body).
  */
-const C = { page: "#f5f2ec", card: "#ffffff", ink: "#111111", muted: "#5d5850", line: "#ddd6cb", line2: "#b8afa2", accent: "#c8693a", accentText: "#87510f", codeBg: "#f5f2ec" } as const;
+const C = { page: "#f5f2ec", card: "#ffffff", ink: "#111111", muted: "#5d5850", line: "#ddd6cb", line2: "#b8afa2", accent: "#c8693a", accentFill: "#ad5830", accentText: "#87510f", codeBg: "#f5f2ec" } as const;
 const SANS = "Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
 const DISPLAY = "'Bebas Neue','Oswald',Impact,'Helvetica Neue Condensed','Arial Narrow',sans-serif";
 const FONTS_URL = "https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;600&display=swap";
@@ -127,7 +127,7 @@ function linkify(raw: string): string {
 
 function button(url: string, label: string, fallback = true): string {
   const u = escapeHtml(url);
-  return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="width:100%;margin:8px 0 12px 0;"><tr><td align="center" bgcolor="${C.accent}" style="background-color:${C.accent};border-radius:3px;"><a href="${u}" style="display:block;padding:17px 20px 14px 20px;font-family:${DISPLAY};font-size:24px;line-height:26px;letter-spacing:2px;font-weight:400;text-transform:uppercase;color:#ffffff;background-color:${C.accent};text-decoration:none;border-radius:3px;">${escapeHtml(label)}</a></td></tr></table>${fallback ? `<p class="fw-muted" style="margin:0 0 22px 0;font-family:${SANS};font-size:13px;line-height:20px;color:${C.muted};">If the button does not work, copy this link into your browser:<br>${linkify(url)}</p>` : ""}`;
+  return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="width:100%;margin:8px 0 12px 0;"><tr><td align="center" bgcolor="${C.accentFill}" style="background-color:${C.accentFill};border-radius:3px;"><a href="${u}" style="display:block;padding:17px 20px 14px 20px;font-family:${DISPLAY};font-size:24px;line-height:26px;letter-spacing:2px;font-weight:400;text-transform:uppercase;color:#ffffff;background-color:${C.accentFill};text-decoration:none;border-radius:3px;">${escapeHtml(label)}</a></td></tr></table>${fallback ? `<p class="fw-muted" style="margin:0 0 22px 0;font-family:${SANS};font-size:13px;line-height:20px;color:${C.muted};">If the button does not work, copy this link into your browser:<br>${linkify(url)}</p>` : ""}`;
 }
 
 function codeBlock(code: string): string {

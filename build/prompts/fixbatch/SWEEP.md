@@ -20,3 +20,4 @@ Payout: F10 earnings row layout, F11 Looking flash, F12 handle shown twice in re
 - (V-FB04r2, LOW) API dates: a removed date's id can be claimed by another account's POST with that id; refuse ids that ever belonged to another account (or keep a tombstone for the undo window).
 - (V-FB04r2, LOW) web lib/zone.ts maps Etc/GMT+1 etc. to UTC though the server accepts them; pass through zones the server accepts.
 - (V-FB04r2, LOW, pre-existing) names: refuse bidi override characters (U+202A-202E, U+2066-2069) in person and business names.
+- (V-FB05r2, LOW, not FB05) admin payment sheet shows Wish 'None' for an extra that has a wish.

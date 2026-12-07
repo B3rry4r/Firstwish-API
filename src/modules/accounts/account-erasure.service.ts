@@ -131,11 +131,9 @@ export class AccountErasureService {
       if (!to) return null;
       return (await this.notices.send(tx, { template: "erased", toEmail: to, data: {}, key: `account-erased:${accountId}` })).deliveryId;
     });
-    if (sent) {
-      await this.notices.deliverNow(sent);
-      // the delivery log keeps no address once the mail has gone (an erased person leaves nothing behind)
-      await this.prisma.messageDelivery.updateMany({ where: { id: sent, status: "delivered" }, data: { to: "", vars: Prisma.DbNull } });
-    }
+    // The delivery log keeps no address once the mail is settled, whatever the outcome (sent, dropped, failed, retried later by the job):
+    // the notice service blanks the erased mail's address and values when it settles it.
+    if (sent) await this.notices.deliverNow(sent);
   }
 
   private async requireFreshSignIn(tx: Db, accountId: string, familyId: string): Promise<void> {

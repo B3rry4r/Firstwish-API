@@ -73,6 +73,8 @@ export class AccountSidesService {
     const businessName = (body.business ?? fromPro)?.trim();
     if (businessName !== undefined && (businessName.length === 0 || businessName.length > BUSINESS_NAME_MAX)) {
       fields.business = `Must be 1 to ${BUSINESS_NAME_MAX} characters.`;
+    } else if (businessName !== undefined && /[<>]/.test(businessName)) {
+      fields.business = "Use letters, numbers and plain marks. No < or >.";
     }
     const ownerName = body.name?.trim();
     if (ownerName !== undefined) { const bad = nameProblem(ownerName); if (bad) fields.name = bad; }
@@ -112,6 +114,10 @@ export class AccountSidesService {
     if (p.business === undefined) return undefined;
     if (typeof p.business !== "string" || p.business.trim().length > BUSINESS_NAME_MAX) {
       fields["pro.business"] = `Must be text of ${BUSINESS_NAME_MAX} characters or fewer.`;
+      return undefined;
+    }
+    if (/[<>]/.test(p.business)) {
+      fields["pro.business"] = "Use letters, numbers and plain marks. No < or >.";
       return undefined;
     }
     return p.business;

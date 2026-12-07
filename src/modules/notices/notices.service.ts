@@ -197,6 +197,11 @@ export class NoticesService implements OnModuleInit {
 
   /** The sign-in code is never kept once its email is settled. */
   private async scrub(tx: Tx, deliveryId: string, key: string): Promise<void> {
+    // ACC-A3: the erased person's mail keeps no address and no values once it is settled, whatever the outcome (sent, dropped, failed).
+    if (key === "erased") {
+      await tx.$executeRaw`UPDATE message_delivery SET "to" = '', vars = NULL, error = CASE WHEN error IS NULL THEN NULL ELSE regexp_replace(error, '[^[:space:]<>"]+@[^[:space:]<>"]+', '[address]', 'g') END WHERE id = ${deliveryId}::uuid`;
+      return;
+    }
     if (key !== "code" && key !== "invite") return;
     await tx.$executeRaw`UPDATE message_delivery SET vars = jsonb_set(vars, '{data,code}', '"removed"'::jsonb) WHERE id = ${deliveryId}::uuid AND vars #> '{data,code}' IS NOT NULL`;
   }
@@ -287,7 +292,8 @@ export class NoticesService implements OnModuleInit {
       return this.settle(row.id, key, "delivered", null, sent.id);
     } catch (e) {
       const { forGood, reason } = classify(e);
-      if (forGood || tries >= DELIVERY_TRIES) return this.settle(row.id, key, "failed", reason);
+      // the erased person's mail is tried once: a retry would have to keep the address, which an erase never does
+      if (forGood || tries >= DELIVERY_TRIES || key === "erased") return this.settle(row.id, key, "failed", reason);
       await this.prisma.messageDelivery.updateMany({ where: { id: row.id, status: "sending" }, data: { status: "queued", error: reason, updatedAt: this.clock.now() } });
       return { outcome: "retry", reason, again: new Date(this.clock.now().getTime() + RETRY_WAIT_MS[Math.min(tries - 1, RETRY_WAIT_MS.length - 1)]) };
     }

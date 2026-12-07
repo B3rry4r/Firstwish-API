@@ -81,6 +81,7 @@ export class BusinessService {
         case "line": {
           const max = TEXT_MAX[k];
           if (typeof v !== "string" || v.trim().length > max) fields[at] = `Must be text of ${max} characters or fewer.`;
+          else if (k === "business" && /[<>]/.test(v)) fields[at] = "Use letters, numbers and plain marks. No < or >.";
           else out[k] = v.trim();
           break;
         }

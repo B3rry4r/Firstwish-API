@@ -904,3 +904,4 @@ Owner (6 Dec): answered: OW7, OW8 (recorded). New from the owner's QA: (1) Studi
 - FB10 (6750/6751) and FB16 (6768/6769) builders spawned.
 - FB10 built (API 53f923a, web 91ac881): seed picks supported kind/occasion for 43 house wishes and repairs rows, house letter words per kind, hero make link prefilled (makeOneHref shared in components/wish/share.ts for FB09), /w/unknown real 404. V-FB10 spawned (6750/6751) incl. seed idempotence on production-like data.
 - FB12+FB13 LIVE: /sample 200, /, /pricing, /contact, /business/planners 200; planner heading live.
+- FB16 built (API 4fdaab1, web 87780bb): photo limit from server with grammar, double-tap Remove guard, upload refusal names types, gather picture fallback tile. V-FB16 spawned (6768/6769), told to drive the gather fallback in a browser.

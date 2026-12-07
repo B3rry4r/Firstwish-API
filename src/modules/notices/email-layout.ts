@@ -191,7 +191,7 @@ const HERO_LINES: Partial<Record<TemplateKey, string>> = {
 };
 
 /** E3: the words on the main button. */
-const BUTTONS: Partial<Record<TemplateKey, string>> = { "date-reminder": "Start the wish", anniversary: "Wake the wish", "resting-receiver": "See the wish", "team-date": "Add your words", "team-approve": "Approve the date", opens: "See the wish", resting: "Keep the wish", reveal: "See your photos", "receiver-notice": "Keep it showing", "hidden-claim": "This is a mistake", "gather-nudge": "Add yours" };
+const BUTTONS: Partial<Record<TemplateKey, string>> = { receipt: "Open Firstwish", "date-reminder": "Start the wish", anniversary: "Wake the wish", "resting-receiver": "See the wish", "team-date": "Add your words", "team-approve": "Approve the date", opens: "See the wish", resting: "Keep the wish", reveal: "See your photos", "receiver-notice": "Keep it showing", "hidden-claim": "This is a mistake", "gather-nudge": "Add yours" };
 
 /** The templates that carry a picture, made from the site's own imagery (web: public/email/hero-<key>.png, 1200 x 440 shown at 600 x 220). */
 const HERO_KEYS: readonly TemplateKey[] = ["sealed", "opens", "opened", "resting", "reveal", "concierge-delivered", "invite", "login-invite", "receipt", "refund"];
@@ -218,7 +218,7 @@ function preheader(t: TemplateKey, d: (k: string) => string | null): string {
     case "support": return "Our reply to your message.";
     case "concierge-delivered": return `Your Concierge order is ready: ${v("count", "your items")} made for you.`;
     case "reveal": return `${v("business", "A business")} has sent you your photos.`;
-    case "receipt": return `We received your payment${d("amount") ? ` of ${siteMoney(d("amount") as string)}` : ""}. Reference ${v("reference", "inside")}.`;
+    case "receipt": return `We received your payment${d("amount") ? ` of ${siteMoney(d("amount") as string)}` : ""}.`;
     case "receiver-notice": return `${v("from", "Someone")} made a wish for you. You choose if it is shown.`;
     case "hidden-claim": return `The wish for ${v("for", "them")} was hidden from Now showing.`;
     case "gather-nudge": return `${v("from", "A friend")} is waiting for your part of a wish for ${v("for", "someone")}.`;
@@ -254,7 +254,7 @@ function facts(t: TemplateKey, d: (k: string) => string | null, body: string): [
       case "support": return [["About", d("subject")]];
       case "concierge-delivered": return [["Made for you", d("count")]];
       case "reveal": return [["From", d("business")]];
-      case "receipt": return [["Paid for", d("items")], ["Reference", d("reference")], ["Date", d("when")], ["Paid with", d("method")]];
+      case "receipt": return [["Wish", d("wish")], ["Paid for", d("items")], ["Reference", d("reference")], ["Date", d("when")], ["Paid with", d("method")]];
       case "refund": return [["Reference", d("reference")], ["Date", d("when")]];
       case "date-reminder": return [["For", d("for")], ["Day", d("date")]];
       case "anniversary": return [["For", d("for")]];
@@ -280,6 +280,13 @@ function facts(t: TemplateKey, d: (k: string) => string | null, body: string): [
 function totalRow(t: TemplateKey, d: (k: string) => string | null): [string, string] | null {
   const a = d("amount");
   return a && (t === "receipt" || t === "refund") ? [t === "receipt" ? "Total paid" : "Total refunded", siteMoney(a)] : null;
+}
+
+/** A receipt's table already states the items and the reference, so the letter drops the paragraphs that only repeat them (the text part keeps them). */
+function withoutRepeats(text: string, said: (string | null)[]): string {
+  const seen = said.flatMap((v) => (v ? v.split("\n").map((x) => x.trim()) : [])).filter(Boolean);
+  const repeats = (l: string) => seen.includes(l.trim()) || /^Reference:/i.test(l.trim());
+  return text.replace(/\r\n?/g, "\n").split(/\n{2,}/).filter((para) => !para.split("\n").every(repeats)).join("\n\n");
 }
 
 function detailsBlock(rows: [string, string][], total: [string, string] | null = null): string {
@@ -319,7 +326,7 @@ export function renderEmailHtml(input: EmailLayoutInput): string {
   const dark = `@media (prefers-color-scheme: dark){body,.fw-page{background-color:${DARK.page} !important}.fw-card{background-color:${DARK.card} !important;border-color:${DARK.line} !important}.fw-h,.fw-p{color:${DARK.ink} !important}.fw-muted{color:${DARK.muted} !important}.fw-code,.fw-det{background-color:${DARK.code} !important;border-color:${DARK.line} !important;color:${DARK.ink} !important}.fw-a{color:${DARK.link} !important}.fw-lt{display:none !important}.fw-dk{display:block !important;max-height:none !important;overflow:visible !important}}@media only screen and (max-width:420px){.fw-h{font-size:34px !important;line-height:34px !important}.fw-pad{padding-left:18px !important;padding-right:18px !important}}`;
   const why = (spec ? WHY[input.template] : "You are getting this because of your Firstwish account.") + stop;
   const pre = lean ? (code ? `Your sign-in code is ${code}` : "Your sign-in code") : spec ? preheader(input.template, d) : input.subject;
-  const bodyText = lean ? input.text.split(CODE_TEXT_TAIL)[0] : input.text;
+  const bodyText = lean ? input.text.split(CODE_TEXT_TAIL)[0] : input.template === "receipt" ? withoutRepeats(input.text, [d("items"), d("reference")]) : input.text;
   const a = (href: string, text: string) => `<a class="fw-a" href="${escapeHtml(href)}" style="color:${C.accentText};text-decoration:underline;">${escapeHtml(text)}</a>`;
   const nav = [["Home", "/"], ["How it works", "/how"], ["Privacy", "/privacy"], ["Terms", "/terms"]].map(([t, p]) => a(site + p, t)).join(`<span class="fw-muted" style="color:${C.line2};">&nbsp;&nbsp;|&nbsp;&nbsp;</span>`);
   return `<!doctype html>

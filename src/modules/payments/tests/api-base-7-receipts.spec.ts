@@ -91,12 +91,34 @@ describe("HW1 receipts", () => {
     expect(mail[0].subject).toBe("Your Firstwish receipt");
     expect(mail[0].text).toContain("Hi Ada");
     expect(mail[0].text).toContain("Line ticket.keepsake");
-    expect(mail[0].text).toContain(p.reference);
+    expect(mail[0].text).not.toContain(p.reference);
     expect(mail[0].text).toMatch(/Thank you\. We received your payment of ₦[\d,]+(\.\d\d)?\./);
     const vat = (await db.ledgerEntry.findMany({ where: { paymentId: p.id, account: "vat_payable" } })).reduce((n, r) => n + r.amountKobo, 0n);
     if (vat > 0n) expect(mail[0].text).toContain("VAT included in this amount: ₦");
     else expect(mail[0].text).not.toContain("VAT");
     expect(await db.messageDelivery.findFirstOrThrow({ where: { idempotencyKey: `receipt:${p.id}` } })).toMatchObject({ templateKey: "receipt", purpose: "receipt", status: "delivered" });
+  });
+
+  it("receipt carries wish, date, link: the wish title, the date, the app link, a short reference, no duplicate lines", async () => {
+    const a = await account();
+    const w = await wish(a.id, { name: "Tola" });
+    const p = await pending({ accountId: a.id }, [{ sku: "ticket.signature" }], { subjectId: w });
+    expect((await settle.settle(answer(p))).outcome).toBe("fulfilled");
+    const mail = mailTo(a.contact);
+    expect(mail).toHaveLength(1);
+    const html = mail[0].html ?? "";
+    const site = "http://localhost:3000";
+    expect(html).toContain("Tola");
+    expect(html).toContain("10 March 2033");
+    expect(html).toContain("Card");
+    expect(html).toContain(`${site}/app/wishes/${w}`);
+    const short = `FW-${p.reference.replace(/[^A-Za-z0-9]/g, "").slice(-8).toUpperCase()}`;
+    expect(html).toContain(short);
+    expect(html).not.toContain(p.reference);
+    expect(mail[0].text).not.toContain(p.reference);
+    // the reference and the item are each said once
+    expect(html.split(short).length - 1).toBe(1);
+    expect(html.split("Line ticket.signature").length - 1).toBe(1);
   });
 
   it("every kind of line sends its receipt: extra, keep, wake, plan, pack, Vault space, Concierge, credits and the creator plan", async () => {

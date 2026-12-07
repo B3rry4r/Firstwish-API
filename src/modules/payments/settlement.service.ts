@@ -1,5 +1,7 @@
 import { normaliseReference } from "../../common/normalise/reference";
-import { Injectable } from "@nestjs/common";
+import { Inject, Injectable } from "@nestjs/common";
+import { ENV } from "../../common/env/env.module";
+import type { Env } from "../../common/env/env";
 import type { Payment, Prisma } from "@prisma/client";
 import { PrismaService } from "../../common/db/prisma.service";
 import { lockAccount } from "../../common/db/account-lock";
@@ -72,6 +74,7 @@ export class SettlementService {
     private readonly events: EventsService,
     private readonly registry: FulfilmentRegistry,
     private readonly notices: NoticesService,
+    @Inject(ENV) private readonly env: Env,
   ) {}
 
   /**
@@ -253,7 +256,8 @@ export class SettlementService {
    */
   private async receipt(tx: Prisma.TransactionClient, p: Payment, lines: PaidLineInfo[], vatKobo: bigint): Promise<void> {
     const name = p.accountId ? (await tx.account.findUnique({ where: { id: p.accountId }, select: { name: true } }))?.name ?? null : null;
-    const data = receiptData(p, lines, vatKobo, name);
+    const wish = p.subjectId && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(p.subjectId) ? await tx.wish.findUnique({ where: { id: p.subjectId }, select: { id: true, name: true } }) : null;
+    const data = receiptData(p, lines, vatKobo, name, { wish: wish?.name ?? null, wishId: wish?.id ?? null, site: this.env.PUBLIC_SITE_URL });
     const key = `receipt:${p.id}`;
     if (p.accountId) await this.notices.send(tx, { template: "receipt", toAccountId: p.accountId, data, key });
     else if (p.payerContact) await this.notices.send(tx, { template: "receipt", toEmail: p.payerContact, data, key });

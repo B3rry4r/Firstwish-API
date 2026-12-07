@@ -244,7 +244,7 @@ export class ReportsService {
                 template: "decision", toAccountId: r.accountId, wishId: r.wishId, key: `taken-down:${r.id}`,
                 data: {
                   name: (info.account.name ?? "").trim() || "there", subject: "Your wish was taken down after a report",
-                  text: `The team looked at a report about your wish for ${(info.name ?? "").trim() || "them"} and took it down. Its link no longer opens. The wish is not erased yet.\n\nIf you think this is a mistake, you can appeal from the wish page and the team will look again:\n${site}/app/wishes/${r.wishId}`,
+                  text: `The team looked at a report about your wish for ${(info.name ?? "").trim() || "them"} and took it down. Its link no longer opens. The wish is not erased yet.\n\nIf you think this is a mistake, write to us and the team will look again:\n${site}/contact\n\nYou can see where it stands on the wish page:\n${site}/app/wishes/${r.wishId}`,
                 },
               });
               tellDown = sent.deliveryId;

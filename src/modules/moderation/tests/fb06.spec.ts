@@ -40,7 +40,7 @@ describe("FB06: moderation take-down, restore, receiver trust", () => {
     expect(await link(w.slug)).toBe(200);
   });
 
-  it("take_down mails sender: the sender is told it was taken down for a report, with the appeal way, and no mail says deleted", async () => {
+  it("take_down mails sender: the sender is told it was taken down for a report, with the way to write to the team, and no mail says deleted", async () => {
     const owner = await account(t, ["creator"]);
     const w = await liveWish(t, owner);
     const rep = await t.http().post("/v1/reports").set("X-Forwarded-For", uniqueAddress()).send({ slug: w.slug, reason: "abuse" });
@@ -48,7 +48,7 @@ describe("FB06: moderation take-down, restore, receiver trust", () => {
     const m = sentTo(owner.email, /taken down after a report/);
     expect(m).toHaveLength(1);
     expect(m[0].text).toContain("report");
-    expect(m[0].text).toContain("appeal");
+    expect(m[0].text).toContain("/contact");
     expect(m[0].text.toLowerCase()).not.toContain("deleted");
     expect(m[0].text).not.toContain("30 days");
   });

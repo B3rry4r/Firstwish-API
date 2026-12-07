@@ -378,7 +378,7 @@ export class PaymentsService {
     const views = rows.map((p) => this.view(p));
     const due = views.filter((v) => v.reason && v.status === "succeeded").map((v) => v.id);
     if (!due.length) return views;
-    const sent = new Set((await this.db.refund.findMany({ where: { paymentId: { in: due }, status: "sent" }, select: { paymentId: true } })).map((r) => r.paymentId));
+    const sent = new Set((await this.db.refund.findMany({ where: { paymentId: { in: due }, status: { in: ["sent", "succeeded"] } }, select: { paymentId: true } })).map((r) => r.paymentId));
     return views.map((v) => (sent.has(v.id) ? { ...v, reason: "" } : v));
   }
 

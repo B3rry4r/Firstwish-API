@@ -259,6 +259,8 @@ export interface RoyaltySummary {
 /** E-154: the creator's accruals and reversals, newest first, with the summary (WW7). */
 export interface RoyaltyEarnings extends PaginatedList<RoyaltyAccrual> {
   summary: RoyaltySummary;
+  /** The payout bank account now on file (number masked), or null when none is set. */
+  bank?: BankAccount | null;
 }
 
 /** Account: table. written by E-3, E-7, E-9, E-11 and server:sessions; the person's account (sessions declaration Me); erase really removes personal fields, so name, contact (the email, S-27), phone, bio and handle are nullable in storage */
@@ -383,6 +385,8 @@ export interface Ban {
 export interface BankAccount {
   accountNumber: string;
   bankCode: string;
+  /** The bank's name for its code, as the creator sees it. */
+  bankName?: string;
 }
 
 /** Business: table. written by E-9 (set up) and E-26 (brand); a business side of an account; brand is embedded JSON (Brand) */

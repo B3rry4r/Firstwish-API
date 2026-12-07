@@ -181,6 +181,16 @@ const JOB_TIME_LIMITS = {
 /* Q11: the config tables no route writes, from the web app's constants (prisma/seed-data, named in schema-map seedFrom). */
 const SEED_DATA = ["EndingPurpose", "OpeningDef", "ChapterSpec", "Moment", "Template", "SavedReply", "Provider", "MessageTemplate", "SampleWish"];
 
+/* A message template ships its wording through the seed (it runs on every deploy). A row staff never edited (editedAt null) takes
+   the seed's subject and body when they differ, and its version goes up by one; a staff-edited row is never touched. */
+async function seedMessageTemplate(db, id, row) {
+  const had = await db.messageTemplate.findUnique({ where: { id } });
+  if (!had) { await db.messageTemplate.create({ data: { id, ...row } }); return; }
+  if (had.editedAt) return;
+  if (had.body === row.body && (had.subject ?? null) === (row.subject ?? null)) return;
+  await db.messageTemplate.update({ where: { id }, data: { body: row.body, subject: row.subject ?? null, version: had.version + 1 } });
+}
+
 async function seedCatalogues(db) {
   for (const table of SEED_DATA) {
     const doc = JSON.parse(readFileSync(join(ROOT, `prisma/seed-data/${table}.json`), "utf8"));
@@ -189,7 +199,8 @@ async function seedCatalogues(db) {
       const row = Object.fromEntries(Object.entries(r).filter(([, v]) => v !== null && v !== undefined));
       const id = seedId(`${table}:${seedKey}`);
       // J7: staff edit a message in place (wording and version), so a re-run only creates a row that is absent and never rewrites one. A sample wish (API-BASE-16) is owned here once seeded: the same.
-      await model.upsert({ where: { id }, create: { id, ...row }, update: table === "MessageTemplate" || table === "SampleWish" ? {} : row });
+      if (table === "MessageTemplate") { await seedMessageTemplate(db, id, row); continue; }
+      await model.upsert({ where: { id }, create: { id, ...row }, update: table === "SampleWish" ? {} : row });
     }
   }
 }

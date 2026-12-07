@@ -5,7 +5,7 @@ import { maskEmail } from "../../common/normalise/mask-email";
  */
 export type G5Key = "date-reminder" | "anniversary" | "pass-ends-soon" | "pass-ended" | "plan-renewal" | "plan-ended" | "resting-receiver";
 export type G9Key = "team-date" | "team-approve";
-export type TemplateKey = G5Key | G9Key | "sealed" | "opens" | "opened" | "resting" | "code" | "invite" | "login-invite" | "logins-over" | "bank-changed" | "support" | "concierge-delivered" | "reveal" | "receipt" | "refund" | "receiver-notice" | "receiver-refused" | "hidden-claim" | "relisted" | "gather-nudge" | "gather-opened";
+export type TemplateKey = G5Key | G9Key | "sealed" | "opens" | "opened" | "resting" | "code" | "invite" | "login-invite" | "logins-over" | "bank-changed" | "payout-sent" | "support" | "concierge-delivered" | "reveal" | "receipt" | "refund" | "receiver-notice" | "receiver-refused" | "hidden-claim" | "relisted" | "gather-nudge" | "gather-opened";
 
 export interface TemplateSpec {
   key: TemplateKey;
@@ -63,6 +63,10 @@ export const TEMPLATES: Readonly<Record<TemplateKey, TemplateSpec>> = {
   "bank-changed": {
     key: "bank-changed", label: "Your payout bank account changed", when: "When a creator saves a new payout bank account.", audience: "The creator",
     allowed: ["last4", "bank"], needs: ["last4", "bank"], purpose: "support", noticeKind: null, mutable: false,
+  },
+  "payout-sent": {
+    key: "payout-sent", label: "Your payout was sent", when: "When a monthly payout is handed to the bank.", audience: "The creator",
+    allowed: ["month", "amount", "last4", "bank"], needs: ["month", "amount"], purpose: "support", noticeKind: null, mutable: false,
   },
   support: {
     key: "support", label: "A reply from support", when: "When staff answer a support thread.", audience: "The person who wrote in",

@@ -84,8 +84,17 @@
    "version": 1
   },
   {
+   "seedKey": "payout-sent:en-NG:1",
+   "body": "Hi,\n\nYour {month} payout of {amount} was sent to your bank account ending {last4}. It can take a little while to show.\n\nFirstwish",
+   "channel": "email",
+   "key": "payout-sent",
+   "locale": "en-NG",
+   "subject": "Your {month} payout was sent",
+   "version": 1
+  },
+  {
    "seedKey": "bank-changed:en-NG:1",
-   "body": "Payouts will now go to the account ending {last4} at bank {bank}. If this was not you, sign in and change it back, then write to us.\n\nFirstwish",
+   "body": "Payouts will now go to the account ending {last4} at {bank}. If this was not you, sign in and change it back, then write to us.\n\nFirstwish",
    "channel": "email",
    "key": "bank-changed",
    "locale": "en-NG",

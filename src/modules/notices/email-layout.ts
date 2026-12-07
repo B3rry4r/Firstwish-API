@@ -27,6 +27,7 @@ const TITLES: Record<TemplateKey, string> = {
   "login-invite": "You have a new login",
   "logins-over": "More logins than your plan",
   "bank-changed": "Your payout bank changed",
+  "payout-sent": "Your payout was sent",
   support: "A reply from Firstwish",
   reveal: "Your photos are ready",
   receipt: "Your receipt",
@@ -65,6 +66,7 @@ const WHY: Record<TemplateKey, string> = {
   "login-invite": "You are getting this because a business added this email address as a login.",
   "logins-over": "You are getting this because you own a business on Firstwish.",
   "bank-changed": "You are getting this because the payout bank account on your Firstwish account changed.",
+  "payout-sent": "You are getting this because a payout from your Firstwish account was sent.",
   support: "You are getting this because you wrote to Firstwish support.",
   "concierge-delivered": "You are getting this because you placed a Concierge order.",
   reveal: "You are getting this because a business sent you your photos on Firstwish.",
@@ -169,6 +171,7 @@ const HERO_LINES: Partial<Record<TemplateKey, string>> = {
   "login-invite": "A business has made room for you.",
   "logins-over": "A quick look at who has a login.",
   "bank-changed": "A change to your payouts, for your records.",
+  "payout-sent": "Your payout is on its way to your bank.",
   support: "We read what you wrote. Here is our answer.",
   reveal: "Made with you in mind.",
   receipt: "Keep this for your records.",
@@ -214,6 +217,7 @@ function preheader(t: TemplateKey, d: (k: string) => string | null): string {
     case "invite": return "You are invited to the Firstwish team. Your sign-in code works for 10 minutes.";
     case "login-invite": return `${v("business", "A business")} has added you as a login on Firstwish.`;
     case "logins-over": return `${v("business", "Your business")} has more logins than its plan. Nobody is removed.`;
+    case "payout-sent": return `Your ${v("month", "monthly")} payout${d("amount") ? ` of ${siteMoney(d("amount") as string)}` : ""} was sent to your bank.`;
     case "bank-changed": return `Payouts now go to the account ending ${v("last4", "on file")}.`;
     case "support": return "Our reply to your message.";
     case "concierge-delivered": return `Your Concierge order is ready: ${v("count", "your items")} made for you.`;
@@ -250,6 +254,7 @@ function facts(t: TemplateKey, d: (k: string) => string | null, body: string): [
       case "invite": return [["Works for", "10 minutes"]];
       case "login-invite": return [["Business", d("business")]];
       case "logins-over": return [["Business", d("business")], ["Logins on your plan", d("allowed")], ["Logins in use", d("used")]];
+      case "payout-sent": return [["Month", d("month")], ["Amount", d("amount")], ["Bank", d("bank")], ["Account ending", d("last4")]];
       case "bank-changed": return [["Bank", d("bank")], ["Account ending", d("last4")]];
       case "support": return [["About", d("subject")]];
       case "concierge-delivered": return [["Made for you", d("count")]];

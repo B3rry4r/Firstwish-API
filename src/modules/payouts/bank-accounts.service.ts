@@ -6,6 +6,7 @@ import { IdGenerator } from "../../common/ports/ids.port";
 import type { BankAccount, PostBankAccountsBody } from "../../contracts";
 import { NoticesService } from "../notices/notices.service";
 import { maskNumber } from "./payout-wire";
+import { bankName } from "./banks";
 import { AccountNotFound, PayoutProviderPort } from "../../common/ports/payout-provider.port";
 
 const NUMBER = /^\d{10}$/;
@@ -51,10 +52,10 @@ export class BankAccountsService {
       const id = this.ids.id();
       await tx.bankAccount.create({ data: { id, creatorId: creator.id, accountNumber, bankCode } });
       // WW5: one notice per change, through the notices path, saved with the change; the key is the new bank row's id.
-      const sent = await this.notices.send(tx, { template: "bank-changed", toAccountId: accountId, data: { last4: accountNumber.slice(-4), bank: bankCode }, key: `bank-change:${id}` });
+      const sent = await this.notices.send(tx, { template: "bank-changed", toAccountId: accountId, data: { last4: accountNumber.slice(-4), bank: bankName(bankCode) }, key: `bank-change:${id}` });
       return { deliveryId: sent.deliveryId };
     });
     if (made) await this.notices.deliverNow(made.deliveryId);
-    return { accountNumber: maskNumber(accountNumber), bankCode };
+    return { accountNumber: maskNumber(accountNumber), bankCode, bankName: bankName(bankCode) };
   }
 }

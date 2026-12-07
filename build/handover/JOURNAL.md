@@ -903,3 +903,4 @@ Owner (6 Dec): answered: OW7, OW8 (recorded). New from the owner's QA: (1) Studi
 - V-FB06: FIX (MED dead Restore on team take-downs in the wishes list; MED node_modules symlink committed in API 8403ee7; LOW this-is-me wording when not listed; LOW pre-existing this-is-me/this_is_me count). FB06 r1 spawned (6762/6763). Lead removed a stray 468M node_modules/node_modules copy in the shared API node_modules (broke Nest DI in tests). Orphan next-servers (fb12/fb13 leftovers) stopped by PID.
 - FB10 (6750/6751) and FB16 (6768/6769) builders spawned.
 - FB10 built (API 53f923a, web 91ac881): seed picks supported kind/occasion for 43 house wishes and repairs rows, house letter words per kind, hero make link prefilled (makeOneHref shared in components/wish/share.ts for FB09), /w/unknown real 404. V-FB10 spawned (6750/6751) incl. seed idempotence on production-like data.
+- FB12+FB13 LIVE: /sample 200, /, /pricing, /contact, /business/planners 200; planner heading live.

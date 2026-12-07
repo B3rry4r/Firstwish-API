@@ -69,7 +69,7 @@ export class NoticesMeService {
 
 /** YOU-A4: every message a person may turn off, from the catalog (so a new kind shows on the settings screen with no web change). */
 function turnOffKinds(): NoticePrefs["kinds"] {
-  return MUTABLE_KEYS.map((k) => ({ key: k, label: TEMPLATES[k].label, when: TEMPLATES[k].when, audience: TEMPLATES[k].audience }));
+  return MUTABLE_KEYS.map((k) => ({ key: k, label: TEMPLATES[k].label, when: TEMPLATES[k].when.replace(/\s*\([A-Z]{1,3}\d+\)/g, ""), audience: TEMPLATES[k].audience }));
 }
 
 function mutedOf(v: unknown): TemplateKey[] {

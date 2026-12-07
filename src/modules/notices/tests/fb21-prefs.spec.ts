@@ -18,6 +18,7 @@ describe("FB21: the notice settings read (YOU-A4, YOU-E2)", () => {
     expect(keys).toEqual([...MUTABLE_KEYS]);
     for (const k of ["sealed", "opens", "opened", "date-reminder"]) expect(keys).toContain(k);
     for (const k of ["code", "receipt", "invite"]) expect(keys).not.toContain(k);
+    for (const k of r.body.kinds as { when: string }[]) expect(k.when).not.toMatch(/\([A-Z]{1,3}\d+\)/); // no staff ticket codes in words a person reads
     for (const k of r.body.kinds as { key: keyof typeof TEMPLATES; label: string }[]) expect(k.label).toBe(TEMPLATES[k.key].label);
   });
 

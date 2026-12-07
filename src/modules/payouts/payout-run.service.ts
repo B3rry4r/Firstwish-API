@@ -9,6 +9,8 @@ import { Money } from "../../common/money/money";
 import { decodeCursor, DEFAULT_LIMIT, encodeCursor } from "../../common/pagination/cursor";
 import type { Payout } from "../../contracts";
 import { AuditService, requireReason, type AuditActor } from "../audit/audit.service";
+import { NoticesService } from "../notices/notices.service";
+import { bankName } from "./banks";
 import { RoyaltiesService } from "../royalties/royalties.service";
 import { isMonth, monthOf } from "../royalties/royalty-math";
 import { DEFAULT_RUN_DAY, isRunDay } from "./run-day";
@@ -71,6 +73,7 @@ export class PayoutRunService implements PayoutEventSink {
     private readonly royalties: RoyaltiesService,
     private readonly provider: PayoutProviderPort,
     private readonly audit: AuditService,
+    private readonly notices: NoticesService,
   ) {}
 
   /** The payout threshold in kobo, from the price-book setting. */
@@ -251,7 +254,7 @@ export class PayoutRunService implements PayoutEventSink {
 
   private async markSent(payoutId: string, providerReference: string | null): Promise<void> {
     const now = this.clock.now();
-    await this.db.$transaction(async (tx) => {
+    const told = await this.db.$transaction(async (tx) => {
       let moved: number;
       try {
         moved = await tx.$executeRaw`
@@ -260,8 +263,29 @@ export class PayoutRunService implements PayoutEventSink {
         // the provider's reference is already another payout's: keep ours without it
         moved = 0;
       }
-      if (moved === 1) await tx.$executeRaw`UPDATE payout_detail SET "sentAt" = ${now}, "sendingUntil" = NULL WHERE "payoutId" = ${payoutId}::uuid`;
+      if (moved !== 1) return null;
+      await tx.$executeRaw`UPDATE payout_detail SET "sentAt" = ${now}, "sendingUntil" = NULL WHERE "payoutId" = ${payoutId}::uuid`;
+      return this.tellSent(tx, payoutId);
     });
+    if (told) await this.notices.deliverNow(told);
+  }
+
+  /** The creator is told by email that the month's payout was sent: once for each payout (the key is the payout's id), saved with the change. */
+  private async tellSent(tx: Tx, payoutId: string): Promise<string | null> {
+    const rows = await tx.$queryRaw<{ accountId: string | null; month: string; amountKobo: bigint; accountNumber: string | null; bankCode: string | null }[]>`
+      SELECT c."accountId"::text AS "accountId", p.month, p."amountKobo", b."accountNumber", b."bankCode"
+        FROM payout p JOIN creator c ON c.id = p."creatorId" JOIN bank_account b ON b.id = p."bankAccountId" WHERE p.id = ${payoutId}::uuid`;
+    const r = rows[0];
+    if (!r?.accountId) return null;
+    const [y, m] = r.month.split("-").map(Number);
+    const month = `${new Date(Date.UTC(y, m - 1, 1)).toLocaleString("en-GB", { month: "long", timeZone: "UTC" })} ${y}`;
+    const sent = await this.notices.send(tx, {
+      template: "payout-sent",
+      toAccountId: r.accountId,
+      data: { month, amount: `NGN ${(Number(r.amountKobo) / 100).toLocaleString("en-US", { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`, last4: (r.accountNumber ?? "").slice(-4), bank: r.bankCode ? bankName(r.bankCode) : "" },
+      key: `payout-sent:${payoutId}`,
+    });
+    return sent.deliveryId;
   }
 
   /** Marks a payout failed and gives the balance back (the journal the other way round). Only from pending or sent. */

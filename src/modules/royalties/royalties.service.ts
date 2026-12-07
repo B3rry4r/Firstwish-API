@@ -6,7 +6,9 @@ import { Clock } from "../../common/ports/clock.port";
 import { IdGenerator } from "../../common/ports/ids.port";
 import { decodeCursor, DEFAULT_LIMIT, encodeCursor } from "../../common/pagination/cursor";
 import { toWireInstant } from "../../common/time/time";
-import type { EarningsSummary, RoyaltyAccrual } from "../../contracts";
+import type { BankAccount, EarningsSummary, RoyaltyAccrual } from "../../contracts";
+import { bankName } from "../payouts/banks";
+import { maskNumber } from "../payouts/payout-wire";
 import { readOptions } from "../payments/payment-options";
 import { paidLines } from "../payments/settlement.service";
 import { revenueAccount } from "../payments/ledger";
@@ -345,9 +347,9 @@ export class RoyaltiesService {
   }
 
   /** E-154: the creator's own earnings, newest first (accruals and reversals), with the summary. Owner check is the query. */
-  async earnings(accountId: string, cursor: string | undefined, limit = DEFAULT_LIMIT): Promise<{ items: RoyaltyAccrual[]; nextCursor: string | null; summary: Summary }> {
+  async earnings(accountId: string, cursor: string | undefined, limit = DEFAULT_LIMIT): Promise<{ items: RoyaltyAccrual[]; nextCursor: string | null; summary: Summary; bank: BankAccount | null }> {
     const c = await this.db.creator.findUnique({ where: { accountId }, select: { id: true } });
-    if (!c) return { items: [], nextCursor: null, summary: this.empty() };
+    if (!c) return { items: [], nextCursor: null, summary: this.empty(), bank: null };
     let after: string | null = null;
     if (cursor) {
       const pos = decodeCursor(cursor);
@@ -378,7 +380,13 @@ export class RoyaltiesService {
       }),
     );
     const last = page[page.length - 1];
-    return { items, nextCursor: rows.length > limit && last ? encodeCursor({ key: 0, id: last.id }) : null, summary: await this.summary(c.id) };
+    return { items, nextCursor: rows.length > limit && last ? encodeCursor({ key: 0, id: last.id }) : null, summary: await this.summary(c.id), bank: await this.bankOf(c.id) };
+  }
+
+  /** The payout bank account now on file, number masked; null when none. */
+  private async bankOf(creatorId: string): Promise<BankAccount | null> {
+    const b = await this.db.bankAccount.findFirst({ where: { creatorId, accountNumber: { not: null } }, orderBy: { id: "desc" }, select: { accountNumber: true, bankCode: true } });
+    return b?.accountNumber && b.bankCode ? { accountNumber: maskNumber(b.accountNumber), bankCode: b.bankCode, bankName: bankName(b.bankCode) } : null;
   }
 
   private empty(): Summary {

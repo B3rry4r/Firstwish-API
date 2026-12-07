@@ -12,12 +12,6 @@ Emails: E9 take-down code footer (in FB06), E10 date-reminder says no kind, E11 
 Maker: G0-10 no name limits, G0-12 SAVED on blank, G0-13 no photo reorder, G0-14 40% off said twice, G0-15 AI buttons under Continue, G0-17; audit7 W6 300 chars, W7 no share on gather, W12, W13, W14, W16, W17, W19 invitation not an occasion, MA-3 welcome back heading, MA-5 chips are anchors, PS-14.
 Gather/friend: F3 'The first 0 were added', F4 native email bubble, F5 phone nudge, F6 reaction free text, F7, F8 script-tag console error, F9 double 404, F10 expired receiver link no contact.
 Payout: F10 earnings row layout, F11 Looking flash, F12 handle shown twice in review header.
-- (V-FB01, LOW, same on base) API payments: a subjectId for a style the payer does not own is accepted (only widens the return path; nothing fulfils on it). Add an ownership check: refuse 422 unless the style belongs to the payer.
-- (V-FB01, LOW, same on base) API: a Creator plan bought again while active extends a month and adds 10 credits; the web never offers it then. Decide in sweep: refuse a second buy while active, or keep as a renewal.
-- (V-FB01, LOW) web: a late charge.success after a failed line leaves the open sheet showing the failed line until closed; re-read on the next payment poll.
-- (V-FB03r2, pre-existing, same on base; priority) API: wish attach does not lock stored_file rows, so sweepUnattached vs a wish attach at 7 days could race and delete a photo just attached. Use the releaseOne/lock pattern from fb03 on the wish attach path.
-- (V-FB04r2, LOW) web toasts: stacked toasts 71 px tall spaced 62 px overlap 9 px at 360; space by measured height.
-- (V-FB04r2, LOW) API dates: a removed date's id can be claimed by another account's POST with that id; refuse ids that ever belonged to another account (or keep a tombstone for the undo window).
-- (V-FB04r2, LOW) web lib/zone.ts maps Etc/GMT+1 etc. to UTC though the server accepts them; pass through zones the server accepts.
-- (V-FB04r2, LOW, pre-existing) names: refuse bidi override characters (U+202A-202E, U+2066-2069) in person and business names.
-- (V-FB05r2, LOW, not FB05) admin payment sheet shows Wish 'None' for an extra that has a wish.
+| V-FB12 | LOW | Stacked pricing table: "Become the next ticket" row shows a PREMIERE label with an empty value; price and struck list price sit at opposite ends of the row (space-between); sample "Back to photographers" pill wraps to two lines at 360. |
+| V-FB13 | LOW | Contact email field has no maxLength; subject/body maxLength 200/5500 vs limits 150/5000 (text past 5500 cut silently). |
+| V-FB06 | LOW | A take-down code is still sent for a wish that is already taken down (pre-existing). Reference-data spec "seed equals web files" hash drift (SOURCE.json) — pending base check from FB06 r1. |

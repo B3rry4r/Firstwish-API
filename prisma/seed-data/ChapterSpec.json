@@ -851,6 +851,18 @@
    "type": "details"
   },
   {
+   "seedKey": "note:31360bcebb81",
+   "ask": {
+    "hint": "Two or three sentences.",
+    "input": "text",
+    "title": "A note from the two of you."
+   },
+   "line": "A short note, signed.",
+   "rule": "on",
+   "title": "A note from us",
+   "type": "note"
+  },
+  {
    "seedKey": "timeline:472cdd4cda7b",
    "ask": {
     "hint": "Three or four moments, each with its date.",

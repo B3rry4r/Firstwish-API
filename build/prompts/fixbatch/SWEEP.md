@@ -15,3 +15,4 @@ Payout: F10 earnings row layout, F11 Looking flash, F12 handle shown twice in re
 | V-FB12 | LOW | Stacked pricing table: "Become the next ticket" row shows a PREMIERE label with an empty value; price and struck list price sit at opposite ends of the row (space-between); sample "Back to photographers" pill wraps to two lines at 360. |
 | V-FB13 | LOW | Contact email field has no maxLength; subject/body maxLength 200/5500 vs limits 150/5000 (text past 5500 cut silently). |
 | V-FB06 | LOW | A take-down code is still sent for a wish that is already taken down (pre-existing). Reference-data spec "seed equals web files" hash drift (SOURCE.json) — pending base check from FB06 r1. |
+| V-FB10 | LOW | Seed rewrites house wishes' content.letter/note, kind, occasion (and showing kind/occasion) every deploy; a staff edit to a house letter would be lost (no staff screen edits them today). Add a seed comment or an editedAt guard. |

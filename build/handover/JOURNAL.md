@@ -905,3 +905,7 @@ Owner (6 Dec): answered: OW7, OW8 (recorded). New from the owner's QA: (1) Studi
 - FB10 built (API 53f923a, web 91ac881): seed picks supported kind/occasion for 43 house wishes and repairs rows, house letter words per kind, hero make link prefilled (makeOneHref shared in components/wish/share.ts for FB09), /w/unknown real 404. V-FB10 spawned (6750/6751) incl. seed idempotence on production-like data.
 - FB12+FB13 LIVE: /sample 200, /, /pricing, /contact, /business/planners 200; planner heading live.
 - FB16 built (API 4fdaab1, web 87780bb): photo limit from server with grammar, double-tap Remove guard, upload refusal names types, gather picture fallback tile. V-FB16 spawned (6768/6769), told to drive the gather fallback in a browser.
+- V-FB10 MERGE (seed idempotent, staff edits on showing rows survive; LOW to SWEEP). Merged fb10 into both branches (web test:client union). API b547595, web cc97ec8; tsc/test:client 0. Railway api+worker deploys started; Vercel after health.
+- FB06 r1 done (API 3ec2a88, web 31390c5): team take-down row says Taken down + Write to us, deletedNote, node_modules untracked, this-is-me wording follows the real hide; counts spelling was correct (enum label vs Prisma name), spec added. V-FB06 r2 spawned (6762/6763).
+- Base gate fix (lead, T0 generated): reference-data spec failed on base since the wedding note chapter landed in web. Re-ran scripts/export-seed-data.mjs: ChapterSpec gains the wedding "A note from us" chapter, SOURCE.json hashes updated. Spec 7/7.
+- FB09 builder spawned (6750/6751) on the base with FB10.

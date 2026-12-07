@@ -526,11 +526,11 @@
   },
   {
    "path": "lib/api.ts",
-   "sha256": "f053b915d4ff109a7431ccd5da603b228bfd59bfb04e7d0a181eb21fded1b50e"
+   "sha256": "db974ea5199a0c17801eb78844ffcf4fdffa472878ea122ab37d25816acddd04"
   },
   {
    "path": "lib/catalog.ts",
-   "sha256": "d139a3f6c327d93246feefd86883b17e343fef8652ceaea8400d861f91c3fcad"
+   "sha256": "e6a85fc15e3f8b60cb80442b5303bbc7516b4430d3f72648856f50734c580fdc"
   },
   {
    "path": "lib/engine/moments.ts",
@@ -546,7 +546,7 @@
   },
   {
    "path": "lib/engine/types.ts",
-   "sha256": "1bc9556a6035e0789fc48f3ab80e6a2837154687e6a31ff7c10eab501bd54ea3"
+   "sha256": "d3839fa0a1be672b312296ce66e9b06a143c99f43f67ba8c55b24a738de0c303"
   },
   {
    "path": "lib/levels.ts",
@@ -554,7 +554,7 @@
   },
   {
    "path": "lib/occasions.ts",
-   "sha256": "6d0a5f259462883da625189fd9f5548e27f59b67fece3f34d722d456d55e0045"
+   "sha256": "17fc186f60ea59e42b1f39bd31f2dfc8661957ca1a1c6fa6693cf5dbf869ecd1"
   },
   {
    "path": "lib/pics.ts",
@@ -562,7 +562,7 @@
   },
   {
    "path": "lib/studio.ts",
-   "sha256": "94b12b854c5c7b3d0ab316bbccff7c8b53cf22401942c50cbcbf790bdc34cab5"
+   "sha256": "7a5a80c8883679e5b038da129c05c2694cf0ae05434d92007c33b476fda04dc5"
   },
   {
    "path": "lib/styles.ts",
@@ -570,7 +570,7 @@
   },
   {
    "path": "styles/studio-colours.ts",
-   "sha256": "ef8da4c639800a3053b5f7084e7d5629dcf9a56a9761ef764cc4fd84e53f5829"
+   "sha256": "9d9fa6e8281ad866972ae2426faa0bf737dda905be7dea127c725d07d91aa6a7"
   }
  ],
  "owned": {

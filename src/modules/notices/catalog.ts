@@ -5,7 +5,7 @@ import { maskEmail } from "../../common/normalise/mask-email";
  */
 export type G5Key = "date-reminder" | "anniversary" | "pass-ends-soon" | "pass-ended" | "plan-renewal" | "plan-ended" | "resting-receiver";
 export type G9Key = "team-date" | "team-approve";
-export type TemplateKey = G5Key | G9Key | "sealed" | "opens" | "opened" | "resting" | "code" | "invite" | "login-invite" | "logins-over" | "bank-changed" | "support" | "concierge-delivered" | "reveal" | "receipt" | "refund" | "receiver-notice" | "receiver-refused" | "hidden-claim" | "relisted" | "gather-nudge" | "gather-opened";
+export type TemplateKey = G5Key | G9Key | "sealed" | "opens" | "opened" | "resting" | "code" | "invite" | "login-invite" | "logins-over" | "bank-changed" | "payout-sent" | "support" | "concierge-delivered" | "reveal" | "receipt" | "refund" | "receiver-notice" | "receiver-refused" | "hidden-claim" | "relisted" | "gather-nudge" | "gather-opened" | "erased";
 
 export interface TemplateSpec {
   key: TemplateKey;
@@ -64,6 +64,10 @@ export const TEMPLATES: Readonly<Record<TemplateKey, TemplateSpec>> = {
     key: "bank-changed", label: "Your payout bank account changed", when: "When a creator saves a new payout bank account.", audience: "The creator",
     allowed: ["last4", "bank"], needs: ["last4", "bank"], purpose: "support", noticeKind: null, mutable: false,
   },
+  "payout-sent": {
+    key: "payout-sent", label: "Your payout was sent", when: "When a monthly payout is handed to the bank.", audience: "The creator",
+    allowed: ["month", "amount", "last4", "bank"], needs: ["month", "amount"], purpose: "support", noticeKind: null, mutable: false,
+  },
   support: {
     key: "support", label: "A reply from support", when: "When staff answer a support thread.", audience: "The person who wrote in",
     allowed: ["subject", "text"], needs: ["text"], purpose: "support", noticeKind: null, mutable: false,
@@ -78,7 +82,7 @@ export const TEMPLATES: Readonly<Record<TemplateKey, TemplateSpec>> = {
   },
   receipt: {
     key: "receipt", label: "Your receipt", when: "When a payment settles (HW1): one email for each payment, whatever it paid for.", audience: "The account that paid, or the link holder who paid",
-    allowed: ["name", "amount", "items", "reference"], needs: ["amount", "items", "reference"], purpose: "receipt", noticeKind: null, mutable: false,
+    allowed: ["name", "amount", "items", "reference", "wish", "when", "method", "until", "link"], needs: ["amount", "items", "reference"], purpose: "receipt", noticeKind: null, mutable: false,
   },
   "receiver-notice": {
     key: "receiver-notice", label: "A wish for you is being shown", when: "When a wish is approved for Now showing and the sender gave the receiver's email (G1).", audience: "The receiver of the wish",
@@ -139,6 +143,10 @@ export const TEMPLATES: Readonly<Record<TemplateKey, TemplateSpec>> = {
   "team-approve": {
     key: "team-approve", label: "A date needs approving", when: "The day before a person's birthday or work anniversary in a business's People, once for each date, to the owner who approves (G9).", audience: "The business owner",
     allowed: ["name", "for", "date", "business", "link"], needs: ["for", "link"], purpose: "date-reminder", noticeKind: null, mutable: false,
+  },
+  erased: {
+    key: "erased", label: "Your account is erased", when: "When a person erases their own account (the address is read before it is blanked).", audience: "The person who erased",
+    allowed: [], needs: [], purpose: "support", noticeKind: null, mutable: false,
   },
   refund: {
     key: "refund", label: "Your refund", when: "When the provider confirms a refund (HW1).", audience: "The account that was refunded, or the link holder who paid",

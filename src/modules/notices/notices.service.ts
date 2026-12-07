@@ -7,7 +7,7 @@ import type { Env } from "../../common/env/env";
 import { normaliseEmail } from "../../common/normalise/email";
 import { Clock } from "../../common/ports/clock.port";
 import { EmailPort } from "../../common/ports/email.port";
-import { renderEmailHtml, siteMoney, whyLine } from "./email-layout";
+import { receiptTextLines, renderEmailHtml, siteMoney, whyLine } from "./email-layout";
 import { codeMessage, isCodeKey } from "./code-email";
 import { IdGenerator } from "../../common/ports/ids.port";
 import { isPortTimeout } from "../../common/ports/time-limit";
@@ -197,6 +197,11 @@ export class NoticesService implements OnModuleInit {
 
   /** The sign-in code is never kept once its email is settled. */
   private async scrub(tx: Tx, deliveryId: string, key: string): Promise<void> {
+    // ACC-A3: the erased person's mail keeps no address and no values once it is settled, whatever the outcome (sent, dropped, failed).
+    if (key === "erased") {
+      await tx.$executeRaw`UPDATE message_delivery SET "to" = '', vars = NULL, error = CASE WHEN error IS NULL THEN NULL ELSE regexp_replace(error, '[^[:space:]<>"]+@[^[:space:]<>"]+', '[address]', 'g') END WHERE id = ${deliveryId}::uuid`;
+      return;
+    }
     if (key !== "code" && key !== "invite") return;
     await tx.$executeRaw`UPDATE message_delivery SET vars = jsonb_set(vars, '{data,code}', '"removed"'::jsonb) WHERE id = ${deliveryId}::uuid AND vars #> '{data,code}' IS NOT NULL`;
   }
@@ -269,11 +274,18 @@ export class NoticesService implements OnModuleInit {
     vars.data = Object.fromEntries(Object.entries(vars.data).map(([k, v]) => [k, typeof v === "string" ? siteMoney(v) : v]));
     let subject: string;
     let text: string;
+    let htmlText = "";
     try {
       subject = fillSubject(t.subject, vars.data);
       text = fill(t.body, vars.data);
       // G5: the resting message always carries the video offer, whatever wording is in force (staff may place {video} themselves).
       if (key === "resting" && typeof vars.data.video === "string" && !placeholdersOf(t.body).includes("video")) text = `${text.replace(/\s+Firstwish\s*$/, "")}\n\n${vars.data.video}\n\nFirstwish`;
+      // FB05: a receipt's text part says the wish, date, way paid, end date and app link, built here, before the sign-off.
+      htmlText = text;
+      if (key === "receipt") {
+        const lines = receiptTextLines(vars.data);
+        if (lines) text = /\s+Firstwish\s*$/.test(text) ? `${text.replace(/\s+Firstwish\s*$/, "")}\n\n${lines}\n\nFirstwish` : `${text.trimEnd()}\n\n${lines}`;
+      }
       // MAIL1: a code email's subject and words are written in code (code-email.ts): they name the address and what the code opens.
       if (isCodeKey(key)) ({ subject, text } = codeMessage(key, to, vars.data, this.env.PUBLIC_SITE_URL ?? "https://firstwish.moxnafrica.com", whyLine(key)));
     } catch (e) {
@@ -282,12 +294,13 @@ export class NoticesService implements OnModuleInit {
     }
 
     try {
-      const html = renderEmailHtml({ template: key, subject, text, data: vars.data, siteUrl: this.env.PUBLIC_SITE_URL });
+      const html = renderEmailHtml({ template: key, subject, text: key === "receipt" ? htmlText : text, data: vars.data, siteUrl: this.env.PUBLIC_SITE_URL });
       const sent = await this.email.send({ to, subject, text, html, idempotencyKey: `delivery:${row.id}`, template: key, ...(vars.replyTo ? { replyTo: vars.replyTo } : {}), ...(unsubscribable(key) ? { listUnsubscribe: this.unsubscribeMailto() } : {}) });
       return this.settle(row.id, key, "delivered", null, sent.id);
     } catch (e) {
       const { forGood, reason } = classify(e);
-      if (forGood || tries >= DELIVERY_TRIES) return this.settle(row.id, key, "failed", reason);
+      // the erased person's mail is tried once: a retry would have to keep the address, which an erase never does
+      if (forGood || tries >= DELIVERY_TRIES || key === "erased") return this.settle(row.id, key, "failed", reason);
       await this.prisma.messageDelivery.updateMany({ where: { id: row.id, status: "sending" }, data: { status: "queued", error: reason, updatedAt: this.clock.now() } });
       return { outcome: "retry", reason, again: new Date(this.clock.now().getTime() + RETRY_WAIT_MS[Math.min(tries - 1, RETRY_WAIT_MS.length - 1)]) };
     }

@@ -277,6 +277,23 @@ describe("creators' money (B16)", () => {
       expect(j.unbalanced).toEqual([]);
     });
 
+    it("payout sent notifies creator: one email after the run, naming month, amount and bank; running again sends no second", async () => {
+      const a = await creator("Zainab");
+      const s = await style("zainab-premium", "premium", { creatorId: a.creatorId });
+      await earn(s, "2026-11-20T10:00:00Z", 700000n);
+      const before = t.email.sent.length;
+      await runs.run("2026-11");
+      const mail = t.email.sent.slice(before).filter((m) => m.text.includes("payout"));
+      expect(mail).toHaveLength(1);
+      expect(mail[0].text).toContain("November 2026");
+      expect(mail[0].text).toContain("₦7,000");
+      expect(mail[0].text).toContain("0123456789".slice(-4));
+      expect(mail[0].text).not.toContain("0123456789");
+      expect(await db.messageDelivery.count({ where: { templateKey: "payout-sent" } })).toBeGreaterThanOrEqual(1);
+      await runs.run("2026-11");
+      expect(t.email.sent.slice(before).filter((m) => m.text.includes("payout"))).toHaveLength(1);
+    });
+
     it("the run refuses a month that is not over; an unknown or odd event changes nothing", async () => {
       await expect(runs.run("2026-12")).rejects.toMatchObject({ code: "validation_failed" });
       await expect(runs.run("2027-01")).rejects.toMatchObject({ code: "validation_failed" });
@@ -288,7 +305,7 @@ describe("creators' money (B16)", () => {
 
     it("5 runs at once make one set of payouts and ask the provider once for each", async () => {
       const cs = [];
-      for (const name of ["Kemi", "Lola", "Moyo"]) {
+      for (const name of ["Kayode", "Lola", "Moyo"]) {
         const c = await creator(name);
         const s = await style(`${name}-premium`.toLowerCase(), "premium", { creatorId: c.creatorId });
         await earn(s, "2026-11-15T10:00:00Z", 600000n); // 600000
@@ -427,7 +444,7 @@ describe("creators' money (B16)", () => {
 
       const ok = await post(c.token, { accountNumber: " 0123 456-789 ", bankCode: " 058 " }); // not canonical: spaces and a dash
       expect(ok.status).toBe(201);
-      expect(ok.body).toEqual({ accountNumber: "******6789", bankCode: "058" });
+      expect(ok.body).toEqual({ accountNumber: "******6789", bankCode: "058", bankName: "Guaranty Trust Bank" });
       expect(provider.resolved.at(-1)).toEqual({ bankCode: "058", accountNumber: "0123456789" });
       expect(JSON.stringify(ok.body)).not.toContain("012345");
       expect(await db.bankAccount.findMany({ where: { creatorId: c.creatorId } })).toMatchObject([{ accountNumber: "0123456789", bankCode: "058" }]);
@@ -442,7 +459,7 @@ describe("creators' money (B16)", () => {
       expect(t.email.sent.slice(sentBefore)).toHaveLength(1);
 
       const changed = await post(c.token, { accountNumber: "9876543210", bankCode: "044" });
-      expect(changed.body).toEqual({ accountNumber: "******3210", bankCode: "044" });
+      expect(changed.body).toEqual({ accountNumber: "******3210", bankCode: "044", bankName: "Access Bank" });
       expect(await db.bankAccount.count({ where: { creatorId: c.creatorId } })).toBe(2); // earlier payouts keep the account they went to
       expect(t.email.sent.slice(sentBefore)).toHaveLength(2);
       // WW5: one bank-changed notice per change, by the notices path
@@ -451,6 +468,20 @@ describe("creators' money (B16)", () => {
       const sentTo = t.email.sent.slice(sentBefore).map((m) => m.text);
       expect(sentTo[1]).toContain("3210");
       expect(sentTo[1]).not.toContain("9876543210");
+    });
+
+    it("bank-changed names bank: the email says the bank's name, never its code; the creator's earnings carry the account on file", async () => {
+      const c = await creator("Bimbo", { bank: false });
+      const sentBefore = t.email.sent.length;
+      expect((await post(c.token, { accountNumber: "9876543210", bankCode: "044" })).status).toBe(201);
+      const text = t.email.sent.slice(sentBefore)[0].text;
+      expect(text).toContain("Access Bank");
+      expect(text).not.toMatch(/bank 044|at bank \d/);
+      const e = await t.http().get("/v1/creator/earnings").set(bearer(c.token));
+      expect(e.status).toBe(200);
+      expect(e.body.bank).toEqual({ accountNumber: "******3210", bankCode: "044", bankName: "Access Bank" });
+      const none = await creator("Yemi", { bank: false });
+      expect((await t.http().get("/v1/creator/earnings").set(bearer(none.token))).body.bank).toBeNull();
     });
   });
 

@@ -7,11 +7,10 @@ import { AppError, ErrorFields } from "../../common/errors/app-error";
 import { canonicalHandle, handleProblem } from "../../common/normalise/handle";
 import { Clock } from "../../common/ports/clock.port";
 import { IdGenerator } from "../../common/ports/ids.port";
-import { Db, HANDLE_TAKEN, isUniqueViolation, readContact, setHandle, Side, sidesOf } from "./account-rules";
+import { Db, HANDLE_TAKEN, isUniqueViolation, nameProblem, readContact, setHandle, Side, sidesOf } from "./account-rules";
 import { AccountsService, MeView } from "./accounts.service";
 
 const BUSINESS_NAME_MAX = 48;
-const NAME_MAX = 80;
 
 /**
  * The creator and business sides of an account (E-8 to E-11) and the handle check (E-5). Turning a side on makes its row once
@@ -41,7 +40,7 @@ export class AccountSidesService {
   async creatorOn(accountId: string, body: PostMeCreatorBody): Promise<MeView> {
     const fields: ErrorFields = {};
     const name = body.name?.trim();
-    if (name !== undefined && (name.length === 0 || name.length > NAME_MAX)) fields.name = `Must be 1 to ${NAME_MAX} characters.`;
+    if (name !== undefined) { const bad = nameProblem(name); if (bad) fields.name = bad; }
     await this.inLockedAccount(accountId, async (tx, row) => {
       const phone = body.contact !== undefined ? readContact(body.contact, row.contact, fields) : undefined;
       if (Object.keys(fields).length) throw AppError.validation(fields);
@@ -74,9 +73,11 @@ export class AccountSidesService {
     const businessName = (body.business ?? fromPro)?.trim();
     if (businessName !== undefined && (businessName.length === 0 || businessName.length > BUSINESS_NAME_MAX)) {
       fields.business = `Must be 1 to ${BUSINESS_NAME_MAX} characters.`;
+    } else if (businessName !== undefined && /[<>]/.test(businessName)) {
+      fields.business = "Use letters, numbers and plain marks. No < or >.";
     }
     const ownerName = body.name?.trim();
-    if (ownerName !== undefined && (ownerName.length === 0 || ownerName.length > NAME_MAX)) fields.name = `Must be 1 to ${NAME_MAX} characters.`;
+    if (ownerName !== undefined) { const bad = nameProblem(ownerName); if (bad) fields.name = bad; }
     await this.inLockedAccount(accountId, async (tx, row) => {
       const phone = body.contact !== undefined ? readContact(body.contact, row.contact, fields) : undefined;
       const name = businessName ?? row.business ?? undefined;
@@ -113,6 +114,10 @@ export class AccountSidesService {
     if (p.business === undefined) return undefined;
     if (typeof p.business !== "string" || p.business.trim().length > BUSINESS_NAME_MAX) {
       fields["pro.business"] = `Must be text of ${BUSINESS_NAME_MAX} characters or fewer.`;
+      return undefined;
+    }
+    if (/[<>]/.test(p.business)) {
+      fields["pro.business"] = "Use letters, numbers and plain marks. No < or >.";
       return undefined;
     }
     return p.business;

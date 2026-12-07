@@ -6,7 +6,7 @@ import { normaliseEmail } from "../../common/normalise/email";
 import { decodeCursor, Page, toPage } from "../../common/pagination/cursor";
 import { toWireInstant } from "../../common/time/time";
 import { maskEmail } from "../../common/normalise/mask-email";
-import { PaymentsService } from "../payments/payments.service";
+import { PaymentsService, refundDueWords } from "../payments/payments.service";
 import { readOptions } from "../payments/payment-options";
 import { refundView } from "./refund-wire";
 
@@ -37,6 +37,8 @@ export type AdminPayment = Omit<PaymentView, "state"> & {
   personName: string;
   payerContact: string | null;
   flags: string[];
+  /** Why a refund is due, in a plain sentence (empty unless the payment is marked refund due). */
+  refundDue: string;
   record: number;
   ref: string;
   reason: string;
@@ -182,6 +184,7 @@ export class AdminPaymentsService {
       personName: who?.name ?? "",
       payerContact: p.payerContact ? maskEmail(p.payerContact) : null,
       flags: p.flags,
+      refundDue: !refundStarted && p.status === "succeeded" ? refundDueWords(p.flags) : "", // FB05: only while the refund is due and not started
       record: v.amountKobo,
       ref: p.providerReference,
       reason: "",

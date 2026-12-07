@@ -27,6 +27,7 @@ const TITLES: Record<TemplateKey, string> = {
   "login-invite": "You have a new login",
   "logins-over": "More logins than your plan",
   "bank-changed": "Your payout bank changed",
+  "payout-sent": "Your payout was sent",
   support: "A reply from Firstwish",
   reveal: "Your photos are ready",
   receipt: "Your receipt",
@@ -37,6 +38,7 @@ const TITLES: Record<TemplateKey, string> = {
   relisted: "Your wish is back",
   "gather-nudge": "Your part of a wish",
   "gather-opened": "The wish was opened",
+  erased: "Your account is erased",
   "date-reminder": "A day is coming",
   anniversary: "A wish has an anniversary",
   "pass-ends-soon": "Your Pass ends soon",
@@ -65,6 +67,7 @@ const WHY: Record<TemplateKey, string> = {
   "login-invite": "You are getting this because a business added this email address as a login.",
   "logins-over": "You are getting this because you own a business on Firstwish.",
   "bank-changed": "You are getting this because the payout bank account on your Firstwish account changed.",
+  "payout-sent": "You are getting this because a payout from your Firstwish account was sent.",
   support: "You are getting this because you wrote to Firstwish support.",
   "concierge-delivered": "You are getting this because you placed a Concierge order.",
   reveal: "You are getting this because a business sent you your photos on Firstwish.",
@@ -76,6 +79,7 @@ const WHY: Record<TemplateKey, string> = {
   relisted: "You are getting this because a wish you made is back on Now showing.",
   "gather-nudge": "You are getting this because a friend named you as someone who can add to their wish.",
   "gather-opened": "You are getting this because you asked to be told when the wish was opened.",
+  erased: "You are getting this because the Firstwish account for this address was erased.",
   "date-reminder": "You are getting this because you hold a Pass and keep this date in People and dates.",
   anniversary: "You are getting this because a wish you made is resting.",
   "pass-ends-soon": "You are getting this because you hold a Firstwish Pass.",
@@ -169,6 +173,7 @@ const HERO_LINES: Partial<Record<TemplateKey, string>> = {
   "login-invite": "A business has made room for you.",
   "logins-over": "A quick look at who has a login.",
   "bank-changed": "A change to your payouts, for your records.",
+  "payout-sent": "Your payout is on its way to your bank.",
   support: "We read what you wrote. Here is our answer.",
   reveal: "Made with you in mind.",
   receipt: "Keep this for your records.",
@@ -179,6 +184,7 @@ const HERO_LINES: Partial<Record<TemplateKey, string>> = {
   relisted: "Nothing more for you to do.",
   "gather-nudge": "It takes a minute, and you need no account.",
   "gather-opened": "Nothing more for you to do.",
+  erased: "Nothing more for you to do.",
   "date-reminder": "A little time to make it count.",
   anniversary: "It is still here, and it can wake.",
   "pass-ends-soon": "Your wishes and keeps stay yours.",
@@ -191,7 +197,7 @@ const HERO_LINES: Partial<Record<TemplateKey, string>> = {
 };
 
 /** E3: the words on the main button. */
-const BUTTONS: Partial<Record<TemplateKey, string>> = { "date-reminder": "Start the wish", anniversary: "Wake the wish", "resting-receiver": "See the wish", "team-date": "Add your words", "team-approve": "Approve the date", opens: "See the wish", resting: "Keep the wish", reveal: "See your photos", "receiver-notice": "Keep it showing", "hidden-claim": "This is a mistake", "gather-nudge": "Add yours" };
+const BUTTONS: Partial<Record<TemplateKey, string>> = { receipt: "Open Firstwish", "date-reminder": "Start the wish", anniversary: "Wake the wish", "resting-receiver": "See the wish", "team-date": "Add your words", "team-approve": "Approve the date", opens: "See the wish", resting: "Keep the wish", reveal: "See your photos", "receiver-notice": "Keep it showing", "hidden-claim": "This is a mistake", "gather-nudge": "Add yours" };
 
 /** The templates that carry a picture, made from the site's own imagery (web: public/email/hero-<key>.png, 1200 x 440 shown at 600 x 220). */
 const HERO_KEYS: readonly TemplateKey[] = ["sealed", "opens", "opened", "resting", "reveal", "concierge-delivered", "invite", "login-invite", "receipt", "refund"];
@@ -214,14 +220,16 @@ function preheader(t: TemplateKey, d: (k: string) => string | null): string {
     case "invite": return "You are invited to the Firstwish team. Your sign-in code works for 10 minutes.";
     case "login-invite": return `${v("business", "A business")} has added you as a login on Firstwish.`;
     case "logins-over": return `${v("business", "Your business")} has more logins than its plan. Nobody is removed.`;
+    case "payout-sent": return `Your ${v("month", "monthly")} payout${d("amount") ? ` of ${siteMoney(d("amount") as string)}` : ""} was sent to your bank.`;
     case "bank-changed": return `Payouts now go to the account ending ${v("last4", "on file")}.`;
     case "support": return "Our reply to your message.";
     case "concierge-delivered": return `Your Concierge order is ready: ${v("count", "your items")} made for you.`;
     case "reveal": return `${v("business", "A business")} has sent you your photos.`;
-    case "receipt": return `We received your payment${d("amount") ? ` of ${siteMoney(d("amount") as string)}` : ""}. Reference ${v("reference", "inside")}.`;
+    case "receipt": return `We received your payment${d("amount") ? ` of ${siteMoney(d("amount") as string)}` : ""}.`;
     case "receiver-notice": return `${v("from", "Someone")} made a wish for you. You choose if it is shown.`;
     case "hidden-claim": return `The wish for ${v("for", "them")} was hidden from Now showing.`;
     case "gather-nudge": return `${v("from", "A friend")} is waiting for your part of a wish for ${v("for", "someone")}.`;
+    case "erased": return "Your account, wishes and dates are removed.";
     case "gather-opened": return `${v("for", "Someone")} just opened the wish ${v("from", "a friend")} made.`;
     case "relisted": return `The wish for ${v("for", "them")} is on Now showing again.`;
     case "receiver-refused": return `The wish for ${v("for", "them")} is no longer shown.`;
@@ -250,11 +258,12 @@ function facts(t: TemplateKey, d: (k: string) => string | null, body: string): [
       case "invite": return [["Works for", "10 minutes"]];
       case "login-invite": return [["Business", d("business")]];
       case "logins-over": return [["Business", d("business")], ["Logins on your plan", d("allowed")], ["Logins in use", d("used")]];
+      case "payout-sent": return [["Month", d("month")], ["Amount", d("amount")], ["Bank", d("bank")], ["Account ending", d("last4")]];
       case "bank-changed": return [["Bank", d("bank")], ["Account ending", d("last4")]];
       case "support": return [["About", d("subject")]];
       case "concierge-delivered": return [["Made for you", d("count")]];
       case "reveal": return [["From", d("business")]];
-      case "receipt": return [["Paid for", d("items")], ["Reference", d("reference")], ["Date", d("when")], ["Paid with", d("method")]];
+      case "receipt": return [["Wish", d("wish")], ["Paid for", d("items")], ["Reference", d("reference")], ["Date", d("when")], ["Paid with", d("method")], ["Valid until", d("until")]];
       case "refund": return [["Reference", d("reference")], ["Date", d("when")]];
       case "date-reminder": return [["For", d("for")], ["Day", d("date")]];
       case "anniversary": return [["For", d("for")]];
@@ -268,6 +277,7 @@ function facts(t: TemplateKey, d: (k: string) => string | null, body: string): [
       case "relisted": return [["For", d("for")]];
       case "gather-nudge": return [["From", d("from")], ["For", d("for")]];
       case "gather-opened": return [["From", d("from")], ["For", d("for")]];
+      case "erased": return [];
     }
   })();
   const said = (v: string) => new RegExp(`(^|[^\\p{L}\\p{N}])${v.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}($|[^\\p{L}\\p{N}])`, "iu").test(body);
@@ -276,10 +286,24 @@ function facts(t: TemplateKey, d: (k: string) => string | null, body: string): [
   return rows.filter((r): r is [string, string] => !!r[1] && (keep || !said(r[1]))).map(([k, v]) => [k, siteMoney(v)]);
 }
 
+/** FB05: the receipt's facts as lines of the text part (the same facts as the table, each once), written here and not in the wording. */
+export function receiptTextLines(d: Record<string, unknown>): string {
+  const v = (k: string) => (typeof d[k] === "string" && (d[k] as string).trim() ? (d[k] as string).trim() : null);
+  const rows: [string, string | null][] = [["Wish", v("wish")], ["Date", v("when")], ["Paid with", v("method")], ["Valid until", v("until")], ["Open in the app", v("link")]];
+  return rows.filter((r): r is [string, string] => !!r[1]).map(([k, x]) => `${k}: ${x}`).join("\n");
+}
+
 /** The total line that closes a receipt or a refund table, from the notice's amount. */
 function totalRow(t: TemplateKey, d: (k: string) => string | null): [string, string] | null {
   const a = d("amount");
   return a && (t === "receipt" || t === "refund") ? [t === "receipt" ? "Total paid" : "Total refunded", siteMoney(a)] : null;
+}
+
+/** A receipt's table already states the items and the reference, so the letter drops the paragraphs that only repeat them (the text part keeps them). */
+function withoutRepeats(text: string, said: (string | null)[]): string {
+  const seen = said.flatMap((v) => (v ? v.split("\n").map((x) => x.trim()) : [])).filter(Boolean);
+  const repeats = (l: string) => seen.includes(l.trim()) || /^Reference:/i.test(l.trim());
+  return text.replace(/\r\n?/g, "\n").split(/\n{2,}/).filter((para) => !para.split("\n").every(repeats)).join("\n\n");
 }
 
 function detailsBlock(rows: [string, string][], total: [string, string] | null = null): string {
@@ -319,7 +343,7 @@ export function renderEmailHtml(input: EmailLayoutInput): string {
   const dark = `@media (prefers-color-scheme: dark){body,.fw-page{background-color:${DARK.page} !important}.fw-card{background-color:${DARK.card} !important;border-color:${DARK.line} !important}.fw-h,.fw-p{color:${DARK.ink} !important}.fw-muted{color:${DARK.muted} !important}.fw-code,.fw-det{background-color:${DARK.code} !important;border-color:${DARK.line} !important;color:${DARK.ink} !important}.fw-a{color:${DARK.link} !important}.fw-lt{display:none !important}.fw-dk{display:block !important;max-height:none !important;overflow:visible !important}}@media only screen and (max-width:420px){.fw-h{font-size:34px !important;line-height:34px !important}.fw-pad{padding-left:18px !important;padding-right:18px !important}}`;
   const why = (spec ? WHY[input.template] : "You are getting this because of your Firstwish account.") + stop;
   const pre = lean ? (code ? `Your sign-in code is ${code}` : "Your sign-in code") : spec ? preheader(input.template, d) : input.subject;
-  const bodyText = lean ? input.text.split(CODE_TEXT_TAIL)[0] : input.text;
+  const bodyText = lean ? input.text.split(CODE_TEXT_TAIL)[0] : input.template === "receipt" ? withoutRepeats(input.text, [d("items"), d("reference")]) : input.text;
   const a = (href: string, text: string) => `<a class="fw-a" href="${escapeHtml(href)}" style="color:${C.accentText};text-decoration:underline;">${escapeHtml(text)}</a>`;
   const nav = [["Home", "/"], ["How it works", "/how"], ["Privacy", "/privacy"], ["Terms", "/terms"]].map(([t, p]) => a(site + p, t)).join(`<span class="fw-muted" style="color:${C.line2};">&nbsp;&nbsp;|&nbsp;&nbsp;</span>`);
   return `<!doctype html>

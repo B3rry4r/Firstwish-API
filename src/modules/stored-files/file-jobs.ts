@@ -10,9 +10,18 @@ import { playableFileIds } from "../styles/approved-document";
 import { readLimits } from "../price-book/book-limits";
 import { ImageSizesPort } from "../../common/ports/image-sizes.port";
 import { PhotoCleaner } from "./photo-cleaner";
+import { dropFileHearts } from "../vault/vault-shared";
 
 /** HW5: a confirmed upload that nothing names is removed once it is this old. */
 export const UNATTACHED_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
+
+/**
+ * PRO-02: a confirmed Vault upload that no shoot or reveal names is released (and removed) once it is this old (counted from its confirm). The web
+ * attaches a batch only when every file has finished, and a sheet can stay open, so a short age would take a file the business is still using.
+ */
+export const ORPHAN_VAULT_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
+
+type Gone = { id: string; objectKey: string; variants: Prisma.JsonValue };
 
 /** The subject of an upload-cleanup job that removes every stored file of one account (X10). */
 export const ERASE_FILES_PREFIX = "erase-files:";
@@ -110,11 +119,11 @@ export class FileJobs {
        ORDER BY f.id LIMIT ${batch}`;
     let removed = 0;
     for (const { id } of old) {
-      // claimed one row at a time: the row is re-read under the same conditions, so a file attached since is left alone
-      const gone = await this.db.$transaction(async (tx) => {
-        const rows = await tx.$queryRaw<{ id: string; objectKey: string; variants: Prisma.JsonValue }[]>`
-          SELECT f.id::text AS id, f."objectKey", f.variants FROM stored_file f
-           WHERE f.id = ${id}::uuid AND f.status IN ('ready', 'screening') AND f."updatedAt" < ${before}
+      // one transaction per row: the row is locked, then looked at again, then deleted; the objects go after the commit
+      const gone = await this.releaseOne(id, before, ["ready", "screening"], null, async (tx) => {
+        const free = await tx.$queryRaw<{ n: number }[]>`
+          SELECT 1 AS n FROM stored_file f
+           WHERE f.id = ${id}::uuid
              AND (f."styleId" IS NULL OR NOT EXISTS (SELECT 1 FROM studio_style y WHERE y.id = f."styleId"))
              AND NOT EXISTS (SELECT 1 FROM wish_file w WHERE w."fileId" = f.id)
              AND NOT EXISTS (SELECT 1 FROM voice_note v WHERE v.id = f.id AND v."wishId" IS NOT NULL)
@@ -122,12 +131,64 @@ export class FileJobs {
              AND NOT EXISTS (SELECT 1 FROM creator c WHERE c.img = f.id::text)
              AND NOT EXISTS (SELECT 1 FROM business b WHERE b.brand::text LIKE '%' || f.id::text || '%')
              AND NOT EXISTS (SELECT 1 FROM shoot s WHERE s.files::text LIKE '%' || f.id::text || '%')
-             AND NOT EXISTS (SELECT 1 FROM reveal_access a WHERE a."fileIds" @> to_jsonb(f.id::text))
-           FOR UPDATE SKIP LOCKED`;
-        return rows[0] ?? null;
+             AND NOT EXISTS (SELECT 1 FROM reveal_access a WHERE a."fileIds" @> to_jsonb(f.id::text))`;
+        return free.length > 0;
       });
       if (!gone) continue;
-      await this.dropFile(gone);
+      await this.dropObjects(gone);
+      removed++;
+    }
+    return removed;
+  }
+
+  /**
+   * One abandoned file, safely: in ONE transaction the row is locked FOR UPDATE (a concurrent attach locks the same row, so one of the two
+   * goes first), checked again with a fresh statement (so an attach that committed first is seen), and deleted with its dependants; a Vault
+   * file also gives its bytes back to the business's counter (never below 0). Answers the file for the caller to remove its objects after the commit, or null.
+   */
+  private async releaseOne(id: string, before: Date, statuses: string[], purpose: "vault-file" | null, stillFree: (tx: Prisma.TransactionClient) => Promise<boolean>): Promise<Gone | null> {
+    return this.db.$transaction(async (tx) => {
+      const rows = await tx.$queryRaw<(Gone & { bytes: bigint; businessId: string | null; purpose: string })[]>`
+        SELECT f.id::text AS id, f."objectKey", f.variants, f.bytes, f."businessId"::text AS "businessId", f.purpose::text AS purpose FROM stored_file f
+         WHERE f.id = ${id}::uuid AND f.status::text = ANY(${statuses}) AND f."updatedAt" < ${before} AND (${purpose}::text IS NULL OR f.purpose::text = ${purpose}::text)
+         FOR UPDATE SKIP LOCKED`;
+      const f = rows[0];
+      if (!f) return null;
+      if (!(await stillFree(tx))) return null;
+      if (f.purpose === "vault-file") {
+        await dropFileHearts(tx, f.id);
+        if (f.businessId) await tx.$executeRaw`UPDATE business SET vault = GREATEST(COALESCE(vault, 0) - ${f.bytes}, 0), version = version + 1 WHERE id = ${f.businessId}::uuid`;
+      }
+      await this.dropRows(tx, f.id);
+      return { id: f.id, objectKey: f.objectKey, variants: f.variants };
+    });
+  }
+
+  /**
+   * PRO-02: Vault files that were confirmed but never put into a shoot (the business left or failed Make the shoot) are removed after
+   * ORPHAN_VAULT_MAX_AGE_MS, so they stop counting toward the space. A file a shoot or a reveal names is never touched; each row is
+   * checked again in the claim. Answers how many it removed.
+   */
+  async sweepOrphanVaultFiles(batch = 100): Promise<number> {
+    const before = new Date(this.clock.now().getTime() - ORPHAN_VAULT_MAX_AGE_MS);
+    const old = await this.db.$queryRaw<{ id: string }[]>`
+      SELECT f.id::text AS id FROM stored_file f
+       WHERE f.status IN ('ready', 'screening') AND f.purpose = 'vault-file' AND f."updatedAt" < ${before}
+         AND NOT EXISTS (SELECT 1 FROM shoot s WHERE s.proofs::text LIKE '%' || f.id::text || '%' OR s.finals::text LIKE '%' || f.id::text || '%' OR s.files::text LIKE '%' || f.id::text || '%')
+         AND NOT EXISTS (SELECT 1 FROM reveal_access a WHERE a."fileIds" @> to_jsonb(f.id::text))
+       ORDER BY f.id LIMIT ${batch}`;
+    let removed = 0;
+    for (const { id } of old) {
+      const gone = await this.releaseOne(id, before, ["ready", "screening"], "vault-file", async (tx) => {
+        const free = await tx.$queryRaw<{ n: number }[]>`
+          SELECT 1 AS n FROM stored_file f
+           WHERE f.id = ${id}::uuid
+             AND NOT EXISTS (SELECT 1 FROM shoot s WHERE s.proofs::text LIKE '%' || f.id::text || '%' OR s.finals::text LIKE '%' || f.id::text || '%' OR s.files::text LIKE '%' || f.id::text || '%')
+             AND NOT EXISTS (SELECT 1 FROM reveal_access a WHERE a."fileIds" @> to_jsonb(f.id::text))`;
+        return free.length > 0;
+      });
+      if (!gone) continue;
+      await this.dropObjects(gone);
       removed++;
     }
     return removed;
@@ -222,6 +283,7 @@ export class FileJobs {
     const now = this.clock.now();
     let removed = await this.sweepUnconfirmed(batch);
     removed += await this.sweepUnattached(batch);
+    removed += await this.sweepOrphanVaultFiles(batch);
     removed += await this.sweepUnpaidOrderFiles(batch);
     // IM1: pictures stored before round 23 are made clean here (the first read cleans one too); not counted as removed
     await this.cleaner.sweep(batch);
@@ -305,25 +367,36 @@ export class FileJobs {
   }
 
   /** The objects first (safe to repeat), then every row that names the file and the file's own row. */
-  private async dropFile(f: { id: string; objectKey: string; variants: Prisma.JsonValue }): Promise<void> {
+  private async dropFile(f: Gone): Promise<void> {
+    await this.removeObjects(f);
+    await this.db.$transaction((tx) => this.dropRows(tx, f.id));
+    // a sizing job that wrote a copy after the first pass and before the row went finds the row on its own re-check, or this pass removes the copy
+    await this.removeObjects(f);
+  }
+
+  /** After the commit that deleted the row: the objects go (twice, as dropFile does, for a copy a sizing job wrote meanwhile). */
+  private async dropObjects(f: Gone): Promise<void> {
+    await this.removeObjects(f);
+    await this.removeObjects(f);
+  }
+
+  private async removeObjects(f: Gone): Promise<void> {
     // every sized key the rules can name (all IMAGE_WIDTHS), not only those the row lists: a sizing job may have written one it has not saved yet
     const keys = [f.objectKey, stagingKeyOf(f.objectKey), ...new Set([...variantsOf(f as Parameters<typeof variantsOf>[0]).map((v) => v.key), ...IMAGE_WIDTHS.map((w) => sizedKeyOf(f.objectKey, w))])];
     for (const key of keys) await this.storage.delete(key);
-    await this.db.$transaction(async (tx) => {
-      const id = f.id;
-      await tx.aiRequest.updateMany({ where: { inputFileId: id }, data: { inputFileId: null } });
-      await tx.aiRequest.updateMany({ where: { voiceFileId: id }, data: { voiceFileId: null } });
-      await tx.conciergeOrder.updateMany({ where: { namesFileId: id }, data: { namesFileId: null } });
-      await tx.conciergeOrder.updateMany({ where: { reportFileId: id }, data: { reportFileId: null } });
-      await tx.qrCard.updateMany({ where: { fileId: id }, data: { fileId: null } });
-      await tx.renderJob.updateMany({ where: { outputFileId: id }, data: { outputFileId: null } });
-      await tx.wishFile.deleteMany({ where: { fileId: id } });
-      await tx.voiceNote.deleteMany({ where: { id } });
-      await tx.uploadTicket.deleteMany({ where: { id } });
-      await tx.storedFile.deleteMany({ where: { id } });
-    });
-    // a sizing job that wrote a copy after the first pass and before the row went finds the row on its own re-check, or this pass removes the copy
-    for (const key of keys) await this.storage.delete(key);
+  }
+
+  private async dropRows(tx: Prisma.TransactionClient, id: string): Promise<void> {
+    await tx.aiRequest.updateMany({ where: { inputFileId: id }, data: { inputFileId: null } });
+    await tx.aiRequest.updateMany({ where: { voiceFileId: id }, data: { voiceFileId: null } });
+    await tx.conciergeOrder.updateMany({ where: { namesFileId: id }, data: { namesFileId: null } });
+    await tx.conciergeOrder.updateMany({ where: { reportFileId: id }, data: { reportFileId: null } });
+    await tx.qrCard.updateMany({ where: { fileId: id }, data: { fileId: null } });
+    await tx.renderJob.updateMany({ where: { outputFileId: id }, data: { outputFileId: null } });
+    await tx.wishFile.deleteMany({ where: { fileId: id } });
+    await tx.voiceNote.deleteMany({ where: { id } });
+    await tx.uploadTicket.deleteMany({ where: { id } });
+    await tx.storedFile.deleteMany({ where: { id } });
   }
 
   /**

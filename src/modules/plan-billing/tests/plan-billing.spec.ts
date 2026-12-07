@@ -197,6 +197,13 @@ describe("G6 Pro billing", () => {
     expect((await biz(o.businessId)).renews?.toISOString()).toBe("2027-09-01T09:00:00.000Z");
     const read = await t.http().get("/v1/business/plan").set(bearer(o.token));
     expect(read.body.offers[0].threeMonthsKobo).toBe(read.body.offers[0].priceKobo * 3);
+    // offers three-month words: they name the three-month end, not the one-month end
+    const o0 = read.body.offers[0];
+    expect(o0.threeMonthsWords.toLowerCase()).toContain("three months");
+    const end3 = new Date(o0.threeMonthsRunsUntil).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+    expect(o0.threeMonthsWords).toContain(end3);
+    expect(o0.words).not.toContain(end3);
+    expect(o0.threeMonthsWords).not.toBe(o0.words);
   });
 
   it("8. price lock edges: 30 and 31 January keep the price, 1 February does not; renewals use it for 12 months", async () => {

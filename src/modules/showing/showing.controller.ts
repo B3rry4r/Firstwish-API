@@ -2,7 +2,7 @@ import { Body, Controller, Delete, Get, Headers, HttpCode, Param, Post, Put, Que
 import type { Response } from "express";
 import { publicRead } from "../../common/http/public-cache";
 import {
-  DeleteWishesByIdPublishRequestsBodyDto, DeleteWishesByIdPublishRequestsParamsDto, GetAdminShowingQueryDto, GetShowingQueryDto, GetStylesByIdWishesParamsDto, GetStylesByIdWishesQueryDto,
+  DeleteWishesByIdPublishRequestsBodyDto, DeleteWishesByIdPublishRequestsParamsDto, GetAdminShowingQueryDto, GetMeSavedQueryDto, GetShowingQueryDto, GetStylesByIdWishesParamsDto, GetStylesByIdWishesQueryDto,
   PostAdminShowingListedByNoUnlistBodyDto, PostAdminShowingListedByNoUnlistParamsDto, PostAdminShowingRequestsByIdDecideBodyDto,
   PostAdminShowingRequestsByIdDecideParamsDto, PostWishesByIdPublishRequestsBodyDto, PostWishesByIdPublishRequestsParamsDto,
   PostWishesByIdHiddenAppealParamsDto, PutAdminShowingDayByDateBodyDto, PutAdminShowingDayByDateParamsDto,
@@ -62,6 +62,13 @@ export class ShowingController {
   async list(@Query() q: GetShowingQueryDto, @Headers("authorization") auth: string | undefined, @Res({ passthrough: true }) res: Response) {
     const viewer = await this.viewer(auth);
     return publicRead(res, await this.showing.publicList(q, viewer), viewer === null);
+  }
+
+  /** E-308 (FB09): the wishes the signed-in account saved, newest save first. Private to the account, so no shared cache. */
+  @Roles("person", "creator", "business")
+  @Get("me/saved")
+  saved(@Query() q: GetMeSavedQueryDto, @CurrentPrincipal() p: Principal | undefined) {
+    return this.showing.savedList(accountOf(p), q);
   }
 
   /** E-284 (IF6): the wishes shown now in one style. The same for everyone, so a shared cache may keep it. */

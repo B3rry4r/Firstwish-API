@@ -3967,6 +3967,17 @@ export interface PostAdminShowingListedByNoUnlistBody {
 export type PostAdminShowingListedByNoUnlistHeaders = Record<string, never>;
 export type PostAdminShowingListedByNoUnlistResponse = PaginatedList<PublishedWish>;
 
+/** E-308 GET /v1/me/saved. Auth: signed in. */
+export type GetMeSavedParams = Record<string, never>;
+export interface GetMeSavedQuery {
+  /** string (optional; the nextCursor of the page before) */
+  cursor?: string;
+  /** integer (optional; 1 to 50) */
+  limit?: number;
+}
+export type GetMeSavedHeaders = Record<string, never>;
+export type GetMeSavedResponse = PaginatedList<PublishedWish>;
+
 /** E-140 GET /v1/showing. Auth: public. */
 export type GetShowingParams = Record<string, never>;
 export interface GetShowingQuery {
@@ -5922,6 +5933,7 @@ export interface EndpointContracts {
   "E-137": { params: PostWishesByIdPublishRequestsParams; body: PostWishesByIdPublishRequestsBody; headers: PostWishesByIdPublishRequestsHeaders; response: PostWishesByIdPublishRequestsResponse };
   "E-138": { params: GetAdminShowingParams; query: GetAdminShowingQuery; headers: GetAdminShowingHeaders; response: GetAdminShowingResponse };
   "E-139": { params: PostAdminShowingListedByNoUnlistParams; body: PostAdminShowingListedByNoUnlistBody; headers: PostAdminShowingListedByNoUnlistHeaders; response: PostAdminShowingListedByNoUnlistResponse };
+  "E-308": { params: GetMeSavedParams; query: GetMeSavedQuery; headers: GetMeSavedHeaders; response: GetMeSavedResponse };
   "E-140": { params: GetShowingParams; query: GetShowingQuery; headers: GetShowingHeaders; response: GetShowingResponse };
   "E-141": { params: PostQrCardsParams; body: PostQrCardsBody; headers: PostQrCardsHeaders; response: PostQrCardsResponse };
   "E-142": { params: DeleteFeedWishesByIdReactionParams; body: DeleteFeedWishesByIdReactionBody; headers: DeleteFeedWishesByIdReactionHeaders; response: DeleteFeedWishesByIdReactionResponse };

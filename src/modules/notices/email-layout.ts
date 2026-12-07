@@ -318,7 +318,7 @@ export function renderEmailHtml(input: EmailLayoutInput): string {
   const imgStyle = `border:0;outline:none;text-decoration:none;width:${LOCKUP.width}px;height:${LOCKUP.height}px;font-family:Georgia,'Times New Roman',serif;font-size:26px;line-height:30px;color:${C.ink};`;
   const lockup = `<img class="fw-lt" src="${escapeHtml(site + LOCKUP.path)}" width="${LOCKUP.width}" height="${LOCKUP.height}" alt="firstwish" style="display:block;${imgStyle}"><!--[if !mso]><!--><img class="fw-dk" src="${escapeHtml(site + LOCKUP.darkPath)}" width="${LOCKUP.width}" height="${LOCKUP.height}" alt="" style="display:none;max-height:0;overflow:hidden;${imgStyle}"><!--<![endif]-->`;
   const title = takedownCode ? "Your take-down code" : spec && input.template !== "decision" ? TITLES[input.template] : input.subject;
-  const heroLine = takedownCode ? "One step, and the wish comes off Now showing." : spec ? (HERO_LINES[input.template] ?? "") : "";
+  const heroLine = takedownCode ? (input.data.showing === "yes" ? "One step, and the wish comes off Now showing." : "One step, and the team looks at your ask.") : spec ? (HERO_LINES[input.template] ?? "") : "";
   const label = BUTTONS[input.template] ?? "Open it";
   const hero = spec && !quiet && HERO_KEYS.includes(input.template)
     ? `<tr><td class="fw-card" bgcolor="${C.card}" style="background-color:${C.card};border-left:1px solid ${C.line};border-right:1px solid ${C.line};padding:0;line-height:0;font-size:0;"><img src="${escapeHtml(`${site}/email/hero-${input.template}.png`)}" width="${HERO.width}" height="${HERO.height}" alt="A portrait from a Firstwish wish" style="display:block;border:0;width:100%;max-width:${HERO.width}px;height:auto;"></td></tr>`

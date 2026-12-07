@@ -1,4 +1,5 @@
 import { PrismaService } from "../../../common/db/prisma.service";
+import { ReportsService } from "../reports.service";
 import { account, B12App, b13App, bearer, liveWish, staffOf, uniqueAddress } from "../../showing/tests/b13-kit";
 
 /** FB06: staff restore brings the link back; take-downs and declines are mailed; "This is me" is told to both sides. */
@@ -65,12 +66,17 @@ describe("FB06: moderation take-down, restore, receiver trust", () => {
     expect(m[0].text).toContain("The photo is not clear");
   });
 
-  it("this-is-me code email footer: says take-down, not sign-in, in text and html", async () => {
+  const list = (wishId: string) => db.publishedWish.create({ data: { id: t.id(), wishId, title: "Shown" } });
+  const codeMail = async (slug: string, contact: string) => {
+    await t.http().post(`/v1/w/${slug}/take-down`).set("X-Forwarded-For", uniqueAddress()).send({ contact });
+    return t.email.sent.filter((e) => e.to === contact).at(-1)!;
+  };
+
+  it("this-is-me code email footer: says take-down, not sign-in, in text and html; on Now showing it says the wish comes off", async () => {
     const owner = await account(t, ["creator"]);
     const w = await liveWish(t, owner);
-    const contact = mail();
-    await t.http().post(`/v1/w/${w.slug}/take-down`).set("X-Forwarded-For", uniqueAddress()).send({ contact });
-    const m = t.email.sent.filter((e) => e.to === contact).at(-1)!;
+    await list(w.id);
+    const m = await codeMail(w.slug, mail());
     expect(m.text).toContain("comes off Now showing at once");
     expect(m.text).toContain("asked to take a wish down");
     expect(m.text).not.toContain("sign-in code");
@@ -78,15 +84,50 @@ describe("FB06: moderation take-down, restore, receiver trust", () => {
     expect(m.html ?? "").toContain("asked to take a wish down");
   });
 
+  it("this-is-me not on Now showing: the code email and the confirm mail do not say it came off or that the maker was told", async () => {
+    const owner = await account(t, ["creator"]);
+    const w = await liveWish(t, owner);
+    const contact = mail();
+    const m = await codeMail(w.slug, contact);
+    expect(m.text).not.toContain("comes off Now showing at once");
+    expect(m.text).toContain("not on Now showing");
+    expect(m.html ?? "").not.toContain("comes off Now showing");
+    const a = await thisIsMe(w.slug, contact);
+    const told = sentTo(contact, /look at your ask/);
+    expect(told).toHaveLength(1);
+    expect(told[0].text).toContain("has not been told");
+    expect(told[0].text).not.toContain("It is off Now showing now");
+    expect(sentTo(contact, /off Now showing/)).toHaveLength(0);
+    expect(sentTo(owner.email, /hidden from Now showing|hidden/i)).toHaveLength(0);
+    expect(a.id).toBeTruthy();
+  });
+
   it("asker told of decision: told when the wish comes down, and when staff put it back; the sender is told both times", async () => {
     const owner = await account(t, ["creator"]);
     const w = await liveWish(t, owner);
+    await list(w.id);
     const a = await thisIsMe(w.slug);
     const first = sentTo(a.contact, /off Now showing/);
     expect(first).toHaveLength(1);
     expect(first[0].text).toContain("the person who made it has been told");
+    expect(sentTo(owner.email, /hidden/i)).toHaveLength(1);
     expect(await db.report.count({ where: { id: a.id, status: "open" } })).toBe(1);
     expect((await decide(a.id, { decision: "keep" })).status).toBe(200);
     expect(sentTo(a.contact, /back on Now showing/)).toHaveLength(1);
+  });
+
+  it("take-down counts: an open this-is-me ask is counted as a take-down request, not as a report", async () => {
+    const owner = await account(t, ["creator"]);
+    const w = await liveWish(t, owner);
+    const reports = (): Promise<{ reports: number; takedowns: number }> => t.app.get(ReportsService, { strict: false }).counts();
+    const before = await reports();
+    await thisIsMe(w.slug);
+    const mid = await reports();
+    expect(mid.takedowns).toBe(before.takedowns + 1);
+    expect(mid.reports).toBe(before.reports);
+    await t.http().post("/v1/reports").set("X-Forwarded-For", uniqueAddress()).send({ slug: w.slug, reason: "abuse" });
+    const after = await reports();
+    expect(after.reports).toBe(mid.reports + 1);
+    expect(after.takedowns).toBe(mid.takedowns);
   });
 });

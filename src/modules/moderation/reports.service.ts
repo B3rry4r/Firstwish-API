@@ -119,7 +119,8 @@ export class ReportsService {
           },
         });
       }
-      if ((await this.showing.hideForWishes(tx, [w.id], id)) > 0) {
+      const hidden = (await this.showing.hideForWishes(tx, [w.id], id)) > 0;
+      if (hidden) {
         // the sender is told once for each ask, with the way to say it is a mistake
         const site = this.env.PUBLIC_SITE_URL.replace(/\/+$/, "");
         const info = await tx.wish.findUniqueOrThrow({ where: { id: w.id }, select: { name: true, account: { select: { name: true } } } });
@@ -134,8 +135,10 @@ export class ReportsService {
       const told = await this.notices.send(tx, {
         template: "decision", toEmail: email, wishId: w.id, key: `this-is-me-asker:${id}`,
         data: {
-          name: "there", subject: "The wish is off Now showing",
-          text: `You said the wish for ${forName} shows you and asked for it to come down. It is off Now showing now, and the person who made it has been told. The wish itself is not deleted. If this was a mistake, or the team finds the ask was wrong, the team can put it back and we will tell you.`,
+          name: "there", subject: hidden ? "The wish is off Now showing" : "The team will look at your ask",
+          text: hidden
+            ? `You said the wish for ${forName} shows you and asked for it to come down. It is off Now showing now, and the person who made it has been told. The wish itself is not deleted. If this was a mistake, or the team finds the ask was wrong, the team can put it back and we will tell you.`
+            : `You said the wish for ${forName} shows you and asked for it to come down. It was not on Now showing, so nothing was taken off it, and the person who made it has not been told. The team will look at your ask and we will tell you what they decide.`,
         },
       });
       tellAsker = told.status === "queued" ? told.deliveryId : null;
@@ -169,7 +172,9 @@ export class ReportsService {
       await tx.$executeRaw`
         INSERT INTO take_down_code (id, "wishId", email, "codeHash", tries, "expiresAt", "createdAt")
         VALUES (${id}::uuid, ${w.id}::uuid, ${email}, ${this.hash(w.id, email, code)}, 0, ${expiresAt}, ${now})`;
-      return this.notices.send(tx, { template: "code", toEmail: email, data: { code, audience: "takedown" }, key: `take-down-code:${id}` });
+      // FB06 r1: the code email says "comes off Now showing" only when the wish is on Now showing right now
+      const showing = (await tx.publishedWish.count({ where: { wishId: w.id, hiddenAt: null } })) > 0;
+      return this.notices.send(tx, { template: "code", toEmail: email, data: { code, audience: "takedown", showing: showing ? "yes" : "no" }, key: `take-down-code:${id}` });
     });
     if (delivery.deliveryId) await this.notices.deliverNow(delivery.deliveryId);
     return { sent: true, expiresAt: toWireInstant(expiresAt) };

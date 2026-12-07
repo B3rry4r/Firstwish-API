@@ -119,11 +119,18 @@ export class PeopleService {
       if (!item || typeof item !== "object") return void skipped.push({ row, reason: "Not a person.", field: "row" });
       const r = item as Record<string, unknown>;
       const text = (k: string) => (typeof r[k] === "string" ? r[k].trim().slice(0, PERSON_TEXT_MAX) : "");
+      const whole = (k: string) => (typeof r[k] === "string" ? r[k].trim() : "");
       const name = text("name");
       const birthday = normaliseDateOnly(text("birthday"));
       const start = normaliseDateOnly(text("start"));
       if (!name) return void skipped.push({ row, reason: "Needs a name.", field: "name" });
+      // a name or team past the limit is flagged, never cut short without a word
+      if (whole("name").length > PERSON_TEXT_MAX) return void skipped.push({ row, reason: `A name is ${PERSON_TEXT_MAX} characters or fewer.`, field: "name" });
+      if (whole("team").length > PERSON_TEXT_MAX) return void skipped.push({ row, reason: `A team is ${PERSON_TEXT_MAX} characters or fewer.`, field: "team" });
       if (!birthday && !start) return void skipped.push({ row, reason: "Needs a birthday or start date we can read.", field: text("birthday") || !text("start") ? "birthday" : "start" });
+      // a date that was typed but cannot be read is refused with its field, not dropped while the other date is taken
+      if (text("birthday") && !birthday) return void skipped.push({ row, reason: "That birthday is not a date we can read. Write it as day/month/year, for example 14/03/1994.", field: "birthday" });
+      if (text("start") && !start) return void skipped.push({ row, reason: "That start date is not a date we can read. Write it as day/month/year, for example 02/06/2021.", field: "start" });
       // HR5: a phone that is not one is refused, not stored blank
       const phone = text("phone") ? normalisePhone(text("phone")) : null;
       if (text("phone") && !phone) return void skipped.push({ row, reason: "That is not a phone number we can use. Write it with its country code, or leave it empty.", field: "phone" });

@@ -211,6 +211,8 @@ describe("IF1: the return path of a payment start", () => {
     const creator = await k.account();
     // PAY-F1: a Studio editor buy names the style it is opened on; that path is served for a creator-plan start
     const style = ids.next();
+    // FB05: the subject must be the creator's own style
+    await k.db.studioStyle.create({ data: { id: style, accountId: creator.id, status: "draft", document: { id: style, name: "Style" }, version: 0 } });
     const buyPaths = [`/app/creator/studio/${style}`];
     for (const [purpose, extra] of [["creator-plan", {}], ["signed", {}], ["credit-pack", { packs: 1 }], ["extra-review", {}]] as const) {
       for (const path of buyPaths) {

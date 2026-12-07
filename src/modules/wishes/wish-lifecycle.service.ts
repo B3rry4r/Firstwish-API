@@ -1,5 +1,5 @@
 import { readLimits } from "../price-book/book-limits";
-import { Injectable, OnModuleInit } from "@nestjs/common";
+import { Inject, Injectable, OnModuleInit } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
 import { PrismaService } from "../../common/db/prisma.service";
 import { AppError } from "../../common/errors/app-error";
@@ -15,6 +15,11 @@ import { EntitlementsService, grantOf } from "../price-book/entitlements.service
 import { JobsService, JobContext, JobResult } from "../jobs/jobs.service";
 import { ShowingLink } from "../showing/showing-link";
 import { SavedWishesService } from "../saved-wishes/saved-wishes.service";
+import { ENV } from "../../common/env/env.module";
+import type { Env } from "../../common/env/env";
+import { isTimeZone } from "../../common/time/time";
+import { NoticesService } from "../notices/notices.service";
+import { dayText } from "../notices/zoned";
 import { canMove, outOfSight, stateOf, WishState } from "./wish-state";
 
 type Tx = Prisma.TransactionClient;
@@ -103,7 +108,30 @@ export class WishLifecycleService implements OnModuleInit {
     private readonly entitlements: EntitlementsService,
     private readonly storage: StoragePort,
     private readonly showing: ShowingLink,
+    private readonly notices: NoticesService,
+    @Inject(ENV) private readonly env: Env,
   ) {}
+
+  /**
+   * FB08 (E1): the sender's own mail at each step of a wish's day: sealed (at the seal), opens (at the open time), opened (at the first
+   * opening). Queued in the caller's transaction, once for each wish and open time; a wish a business made for a client sends nothing
+   * (the business is not the sender), nor does an erased wish or account.
+   */
+  async mailSender(tx: Tx, wishId: string, template: "sealed" | "opens" | "opened"): Promise<void> {
+    const w = await tx.wish.findUnique({ where: { id: wishId }, select: { accountId: true, businessId: true, name: true, opensAt: true, timeZone: true, erasedAt: true } });
+    if (!w || w.erasedAt || w.businessId || !w.opensAt) return;
+    const acct = await tx.account.findUnique({ where: { id: w.accountId }, select: { name: true, timeZone: true } });
+    const zone = acct?.timeZone && isTimeZone(acct.timeZone) ? acct.timeZone : w.timeZone;
+    const data: Record<string, string> = { name: acct?.name?.trim() || "there", for: w.name?.trim() || "them" };
+    if (template === "sealed") data.date = dayText(w.opensAt, zone);
+    if (template === "opens") {
+      const link = await tx.wishLink.findFirst({ where: { wishId, active: true }, orderBy: { createdAt: "desc" }, select: { slug: true } });
+      if (!link) return;
+      data.link = `${this.env.PUBLIC_SITE_URL.replace(/\/+$/, "")}/w/${link.slug}`;
+    }
+    const key = template === "opened" ? `opened:${wishId}` : `${template}:${wishId}:${w.opensAt.toISOString()}`;
+    await this.notices.send(tx, { template, toAccountId: w.accountId, wishId, data, key });
+  }
 
   private endHook: EndFn | null = null;
 
@@ -269,6 +297,7 @@ export class WishLifecycleService implements OnModuleInit {
     }
     const endsAt = (await termEnd(tx, { ticket: w.ticket, openedAt: at, weddingDate: w.weddingDate, timeZone: w.timeZone }, (t) => this.entitlements.row(t))) as Date;
     await this.move(tx, w, "live", { cause: "receiver.open", data: { openedAt: at, endsAt } });
+    await this.mailSender(tx, w.id, "opened");
     const owner = await tx.$queryRaw<{ gone: boolean }[]>`
       SELECT (a."erasedAt" IS NOT NULL OR ba."erasedAt" IS NOT NULL) AS gone
         FROM wish w JOIN account a ON a.id = w."accountId"
@@ -293,6 +322,7 @@ export class WishLifecycleService implements OnModuleInit {
     const w = await this.prisma.wish.findUnique({ where: { id: c.subjectId }, select: { status: true, erasedAt: true, opensAt: true } });
     if (!w || stateOf(w) !== "sealed") return { skipped: true };
     if (w.opensAt && w.opensAt.getTime() > c.now.getTime()) return { skipped: true, again: w.opensAt };
+    await this.prisma.$transaction((tx) => this.mailSender(tx, c.subjectId, "opens"));
     return { changed: { openable: true } };
   }
 

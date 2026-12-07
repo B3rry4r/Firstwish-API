@@ -114,19 +114,20 @@ function linkify(raw: string): string {
   return out + escapeHtml(raw.slice(last));
 }
 
-function button(url: string, label: string): string {
+function button(url: string, label: string, fallback = true): string {
   const u = escapeHtml(url);
-  return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="width:100%;margin:8px 0 12px 0;"><tr><td align="center" bgcolor="${C.accent}" style="background-color:${C.accent};border-radius:3px;"><a href="${u}" style="display:block;padding:17px 20px 14px 20px;font-family:${DISPLAY};font-size:24px;line-height:26px;letter-spacing:2px;font-weight:400;text-transform:uppercase;color:#ffffff;background-color:${C.accent};text-decoration:none;border-radius:3px;">${escapeHtml(label)}</a></td></tr></table><p class="fw-muted" style="margin:0 0 22px 0;font-family:${SANS};font-size:13px;line-height:20px;color:${C.muted};">If the button does not work, copy this link into your browser:<br>${linkify(url)}</p>`;
+  return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="width:100%;margin:8px 0 12px 0;"><tr><td align="center" bgcolor="${C.accent}" style="background-color:${C.accent};border-radius:3px;"><a href="${u}" style="display:block;padding:17px 20px 14px 20px;font-family:${DISPLAY};font-size:24px;line-height:26px;letter-spacing:2px;font-weight:400;text-transform:uppercase;color:#ffffff;background-color:${C.accent};text-decoration:none;border-radius:3px;">${escapeHtml(label)}</a></td></tr></table>${fallback ? `<p class="fw-muted" style="margin:0 0 22px 0;font-family:${SANS};font-size:13px;line-height:20px;color:${C.muted};">If the button does not work, copy this link into your browser:<br>${linkify(url)}</p>` : ""}`;
 }
 
 function codeBlock(code: string): string {
   return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="margin:0 0 20px 0;"><tr><td class="fw-code" align="center" bgcolor="${C.codeBg}" style="background-color:${C.codeBg};border:1px solid ${C.line2};border-radius:3px;padding:18px 8px;font-family:${MONO};font-size:34px;line-height:40px;font-weight:700;letter-spacing:6px;color:${C.ink};">${escapeHtml(code)}</td></tr></table>`;
 }
 
+const a2 = (href: string, text: string) => `<a class="fw-a" href="${escapeHtml(href)}" style="color:${C.accentText};text-decoration:underline;">${escapeHtml(text)}</a>`;
 const P = `margin:0 0 16px 0;font-family:${SANS};font-size:16px;line-height:24px;color:${C.ink};`;
 
 /** The filled wording as paragraphs: a blank line starts a new one, a single line break stays a break, a line that is only a link becomes a button. */
-function bodyHtml(text: string, link: string | null, label: string): string {
+function bodyHtml(text: string, link: string | null, label: string, extra: Map<string, { label: string; button: boolean }> = new Map()): string {
   const out: string[] = [];
   let buttoned = false;
   for (const para of text.replace(/\r\n?/g, "\n").trim().split(/\n{2,}/)) {
@@ -137,7 +138,12 @@ function bodyHtml(text: string, link: string | null, label: string): string {
     };
     for (const line of para.split("\n")) {
       const t = line.trim();
-      if (link && t === link) {
+      const more = extra.get(t);
+      if (more) {
+        flush();
+        out.push(more.button ? button(t, more.label, false) : `<p class="fw-p" style="${P}">${a2(t, more.label)}</p>`);
+        if (t === link) buttoned = true;
+      } else if (link && t === link) {
         flush();
         out.push(button(link, label));
         buttoned = true;
@@ -200,10 +206,24 @@ const HERO_LINES: Partial<Record<TemplateKey, string>> = {
 };
 
 /** E3: the words on the main button. */
-const BUTTONS: Partial<Record<TemplateKey, string>> = { receipt: "Open Firstwish", "date-reminder": "Start the wish", anniversary: "Wake the wish", "resting-receiver": "See the wish", "team-date": "Add your words", "team-approve": "Approve the date", opens: "See the wish", resting: "Keep the wish", reveal: "See your photos", "receiver-notice": "Keep it showing", "hidden-claim": "This is a mistake", "gather-nudge": "Add yours" };
+const BUTTONS: Partial<Record<TemplateKey, string>> = { receipt: "Open Firstwish", "date-reminder": "Start the wish", anniversary: "Wake the wish", "resting-receiver": "See the wish", "team-date": "Add your words", "team-approve": "Approve the date", opens: "See the wish", resting: "Keep the wish", reveal: "See your photos", "receiver-notice": "Keep it showing", "hidden-claim": "This is a mistake", "gather-nudge": "Add yours",
+  "login-invite": "Sign in", "pass-ends-soon": "Keep your Pass", "pass-ended": "Get a Pass", "plan-renewal": "Pay in the app", "plan-ended": "Pay in the app", "bank-changed": "Check your bank", "logins-over": "Open Logins", "concierge-delivered": "See your order", opened: "See your wish" };
+
+/** FB08 (E4): where the main button goes when the notice carries no link of its own: the app screen the words send the reader to. */
+const APP_PATH: Partial<Record<TemplateKey, string>> = {
+  receipt: "/app", "login-invite": "/sign-in", "pass-ends-soon": "/app/pass", "pass-ended": "/app/pass", "plan-renewal": "/app/pro/plan", "plan-ended": "/app/pro/plan",
+  "bank-changed": "/app/pro", "logins-over": "/app/pro", "concierge-delivered": "/app/concierge", opened: "/app/wishes",
+};
+
+/** FB08 (E5): a message whose wording holds more than one link names each: a main button, a second button, or a quiet link (the address is never printed). */
+const LINKS: Partial<Record<TemplateKey, Record<string, { label: string; button: boolean }>>> = {
+  "receiver-notice": { link: { label: "Keep it showing", button: true }, take_down_link: { label: "Take it down", button: true }, wish_link: { label: "Open the wish", button: false } },
+};
 
 /** The templates that carry a picture, made from the site's own imagery (web: public/email/hero-<key>.png, 1200 x 440 shown at 600 x 220). */
-const HERO_KEYS: readonly TemplateKey[] = ["sealed", "opens", "opened", "resting", "reveal", "concierge-delivered", "invite", "login-invite", "receipt", "refund"];
+const HERO_KEYS: readonly TemplateKey[] = ["sealed", "opens", "opened", "reveal"];
+/** FB08 (E3): the wish-moment mails keep the picture and the row of site links; every other mail is quiet (no picture, no marketing links). */
+const NAV_KEYS: readonly TemplateKey[] = HERO_KEYS;
 const HERO = { width: 600, height: 220 } as const;
 
 /** The site's own money form (lib/api.ts formatKobo): "NGN 12,500" or "NGN 12,500.00" is written "₦12,500"; a fraction of a naira stays ("₦1,500.50"). */
@@ -293,7 +313,7 @@ function facts(t: TemplateKey, d: (k: string) => string | null, body: string): [
 
 /** FB05: the receipt's facts as lines of the text part (the same facts as the table, each once), written here and not in the wording. */
 export function receiptTextLines(d: Record<string, unknown>): string {
-  const v = (k: string) => (typeof d[k] === "string" && (d[k] as string).trim() ? (d[k] as string).trim() : null);
+  const v = (k: string) => (typeof d[k] === "string" && (d[k]).trim() ? (d[k]).trim() : null);
   const rows: [string, string | null][] = [["Wish", v("wish")], ["Date", v("when")], ["Paid with", v("method")], ["Valid until", v("until")], ["Open in the app", v("link")]];
   return rows.filter((r): r is [string, string] => !!r[1]).map(([k, x]) => `${k}: ${x}`).join("\n");
 }
@@ -330,13 +350,15 @@ export function renderEmailHtml(input: EmailLayoutInput): string {
   // FB06 (E9): a take-down code is not a sign-in code, so its title, footer and preheader say so
   const takedownCode = input.template === "code" && input.data.audience === "takedown";
   // G5: a receipt is a record of a payment: no promo hero picture and no row of site links (the lockup, headline, details and footer stay).
-  const quiet = lean || input.template === "receipt";
+  const quiet = lean || !NAV_KEYS.includes(input.template);
   const spec = TEMPLATES[input.template];
   const str = (v: unknown): string | null => (typeof v === "string" || typeof v === "number" ? String(v).trim() || null : null);
   const d = (k: string) => str(input.data[k]);
   const code = spec?.allowed.includes("code") ? d("code") : null;
-  const rawLink = d("link");
+  const rawLink = d("link") ?? (spec && APP_PATH[input.template] ? `${(input.siteUrl && /^https?:\/\//i.test(input.siteUrl) ? input.siteUrl : FALLBACK_SITE).replace(/\/+$/, "")}${APP_PATH[input.template]}` : null);
   const link = rawLink && /^https?:\/\//i.test(rawLink) ? rawLink : null;
+  const named = new Map<string, { label: string; button: boolean }>();
+  for (const [k, v] of Object.entries(LINKS[input.template] ?? {})) { const u = d(k); if (u && /^https?:\/\//i.test(u)) named.set(u, v); }
   const stop = spec?.mutable ? " You can turn this message off in your notice settings in the app." : spec ? " This one always goes out, so it cannot be turned off." : "";
   const site = (input.siteUrl && /^https?:\/\//i.test(input.siteUrl) ? input.siteUrl : FALLBACK_SITE).replace(/\/+$/, "");
   const imgStyle = `border:0;outline:none;text-decoration:none;width:${LOCKUP.width}px;height:${LOCKUP.height}px;font-family:Georgia,'Times New Roman',serif;font-size:26px;line-height:30px;color:${C.ink};`;
@@ -362,7 +384,7 @@ export function renderEmailHtml(input: EmailLayoutInput): string {
 <tr><td class="fw-card fw-pad" bgcolor="${C.page}" style="background-color:${C.page};border:1px solid ${C.line};border-bottom:3px solid ${C.accent};border-radius:3px 3px 0 0;padding:18px 24px 14px 24px;"><a href="${escapeHtml(site)}" style="text-decoration:none;color:${C.ink};">${lockup}</a></td></tr>
 ${hero}<tr><td class="fw-card fw-pad" bgcolor="${C.card}" style="background-color:${C.card};border:1px solid ${C.line};border-top:0;border-radius:0 0 3px 3px;padding:30px 24px 18px 24px;">
 <h1 class="fw-h" style="margin:0 0 8px 0;font-family:${DISPLAY};font-size:44px;line-height:42px;letter-spacing:1px;font-weight:400;text-transform:uppercase;color:${C.ink};">${escapeHtml(title)}</h1>
-${heroLine ? `<p class="fw-muted" style="margin:0 0 24px 0;font-family:${SANS};font-size:17px;line-height:26px;color:${C.muted};">${escapeHtml(heroLine)}</p>` : ""}${code ? codeBlock(code) : ""}${bodyHtml(bodyText, link, label)}${detailsBlock(spec ? facts(input.template, d, input.text) : [], spec ? totalRow(input.template, d) : null)}
+${heroLine ? `<p class="fw-muted" style="margin:0 0 24px 0;font-family:${SANS};font-size:17px;line-height:26px;color:${C.muted};">${escapeHtml(heroLine)}</p>` : ""}${code ? codeBlock(code) : ""}${bodyHtml(bodyText, link, label, named)}${detailsBlock(spec ? facts(input.template, d, input.text) : [], spec ? totalRow(input.template, d) : null)}
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-top:1px solid ${C.line};"><tr><td class="fw-muted" style="padding:16px 0 4px 0;font-family:${SANS};font-size:14px;line-height:22px;color:${C.muted};">Need help? Write to us on our ${a(site + "/contact", "contact page")} and we will answer.</td></tr></table>
 </td></tr>
 <tr><td align="center" class="fw-muted" style="padding:26px 8px 0 8px;font-family:${SANS};font-size:12.5px;line-height:20px;color:${C.muted};">

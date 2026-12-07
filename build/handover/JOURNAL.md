@@ -910,3 +910,4 @@ Owner (6 Dec): answered: OW7, OW8 (recorded). New from the owner's QA: (1) Studi
 - Base gate fix (lead, T0 generated): reference-data spec failed on base since the wedding note chapter landed in web. Re-ran scripts/export-seed-data.mjs: ChapterSpec gains the wedding "A note from us" chapter, SOURCE.json hashes updated. Spec 7/7.
 - FB09 builder spawned (6750/6751) on the base with FB10.
 - FB10 LIVE: Railway SUCCESS + health ok; Vercel dpl_8gvQnkuW5kW2uGcXAmEkvfhqQbvv; /w/unknown 404, /w/house-noir 200, /showing hero link prefilled.
+- V-FB06 r2 MERGE (all four fixes hold; pictures in v06r2pics). Merged fb06 into both (API conflicts: TemplateKey union, template list spec, MessageTemplate erased+decision rows, email-layout why/pre from fb06 + receipt bodyText from HEAD; web test:client union). Checks running before push of web.

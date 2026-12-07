@@ -69,8 +69,9 @@ export class S3Storage extends StoragePort {
     return { url, method: "PUT", headers, expiresAt: new Date(this.clock.now().getTime() + input.expiresInSeconds * 1000) };
   }
 
-  async signDownload(key: string, expiresInSeconds: number): Promise<string> {
-    return getSignedUrl(this.client, new GetObjectCommand({ Bucket: this.config.bucket, Key: key }), { expiresIn: expiresInSeconds });
+  async signDownload(key: string, expiresInSeconds: number, saveAs?: string): Promise<string> {
+    const disposition = saveAs ? { ResponseContentDisposition: `attachment; filename="${saveAs}"` } : {};
+    return getSignedUrl(this.client, new GetObjectCommand({ Bucket: this.config.bucket, Key: key, ...disposition }), { expiresIn: expiresInSeconds });
   }
 
   /** FB4: one authenticated read: the bucket's own head. NOT RUN against R2 or Spaces: the owner gives the keys later. */

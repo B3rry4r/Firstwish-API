@@ -24,7 +24,8 @@ export interface StoredObject {
  */
 export abstract class StoragePort {
   abstract signUpload(input: SignUpload): Promise<SignedUpload>;
-  abstract signDownload(key: string, expiresInSeconds: number): Promise<string>;
+  /** `saveAs`: a safe file name; the read then answers with Content-Disposition: attachment; filename="<saveAs>" so a click saves the file. */
+  abstract signDownload(key: string, expiresInSeconds: number, saveAs?: string): Promise<string>;
   /** Size and type of a stored object, or null when there is none. */
   abstract head(key: string): Promise<StoredObject | null>;
   /** The first `bytes` bytes of an object (for screening by file signature), or null when there is none. */

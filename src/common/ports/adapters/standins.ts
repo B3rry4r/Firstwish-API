@@ -342,20 +342,22 @@ export class StandinStorage extends StoragePort {
     return { ok: true };
   }
 
-  signDownload(key: string, expiresInSeconds: number): Promise<string> {
+  signDownload(key: string, expiresInSeconds: number, saveAs?: string): Promise<string> {
     const exp = Math.floor(this.clock.now().getTime() / 1000) + expiresInSeconds;
-    return Promise.resolve(`${this.base}/${this.bucket}/${encodeURI(key)}?expires=${exp}&signature=${this.sig(key, exp)}`);
+    /* the name is part of what is signed, as a real store signs the response header: it cannot be changed on the address */
+    const as = saveAs ? `&saveAs=${encodeURIComponent(saveAs)}` : "";
+    return Promise.resolve(`${this.base}/${this.bucket}/${encodeURI(key)}?expires=${exp}&signature=${this.sig(key, exp, saveAs ? `as:${saveAs}` : "")}${as}`);
   }
 
   /** True when the signature and expiry are right for a signed read of `key` (whether or not the object is still there). */
-  signedRead(key: string, expires: number, signature: string): boolean {
-    return Number.isFinite(expires) && expires * 1000 >= this.clock.now().getTime() && signature === this.sig(key, expires);
+  signedRead(key: string, expires: number, signature: string, saveAs = ""): boolean {
+    return Number.isFinite(expires) && expires * 1000 >= this.clock.now().getTime() && signature === this.sig(key, expires, saveAs ? `as:${saveAs}` : "");
   }
 
   /** HP3: the bytes behind a signed download url, or null when the signature is wrong, the url has expired or there is no object. */
-  serve(key: string, expires: number, signature: string): { bytes: Buffer; contentType: string } | null {
+  serve(key: string, expires: number, signature: string, saveAs = ""): { bytes: Buffer; contentType: string } | null {
     if (!Number.isFinite(expires) || expires * 1000 < this.clock.now().getTime()) return null;
-    if (signature !== this.sig(key, expires)) return null;
+    if (signature !== this.sig(key, expires, saveAs ? `as:${saveAs}` : "")) return null;
     const o = this.objects.get(key);
     return o ? { bytes: o.bytes, contentType: o.contentType } : null;
   }

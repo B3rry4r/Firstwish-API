@@ -15,6 +15,20 @@ const EXT: Record<string, string> = {
 /** The name a Vault file shows under (the same as the Vault file list, E-214): the name the business gave it (IB3), else the server's own. */
 export const fileName = (id: string, contentType: string, shown?: string | null): string => shown || `vault-${id.slice(-12)}.${EXT[contentType] ?? "bin"}`;
 
+/**
+ * REV-pro07: the name a download is saved under, safe to put in a Content-Disposition header: plain ASCII letters, digits, dot, dash,
+ * underscore and space only (no quotes, slashes, semicolons or line breaks), at most 100 long, and ending with the extension that
+ * matches the file's type (the type's extension is added when the name has none, or has a different one).
+ */
+export const safeDownloadName = (name: string, contentType: string): string => {
+  const ext = EXT[contentType] ?? "";
+  const base = (name || "photo").replace(/[^A-Za-z0-9._ -]+/g, "_").replace(/^[. ]+/, "").replace(/\.{2,}/g, ".").trim() || "photo";
+  const stem = base.replace(/\.[A-Za-z0-9]{1,5}$/, "").slice(0, 90) || "photo";
+  const own = /\.([A-Za-z0-9]{1,5})$/.exec(base)?.[1]?.toLowerCase();
+  const end = ext || own || "bin";
+  return `${stem}.${end === "jpeg" ? "jpg" : end}`;
+};
+
 /** A json column read as a list of file ids (anything else in it is dropped). */
 export const idsOf = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string" && UUID.test(x)) : []);
 

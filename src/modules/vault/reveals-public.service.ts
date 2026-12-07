@@ -1,4 +1,5 @@
 import { Injectable } from "@nestjs/common";
+import { brandName } from "../business/brand-name";
 import type { RevealPlay } from "../../contracts";
 import { PrismaService } from "../../common/db/prisma.service";
 import { AppError } from "../../common/errors/app-error";
@@ -9,7 +10,7 @@ import { LinkLimits, READS_PER_MINUTE, UNLOCKS_PER_HOUR } from "../public-wishes
 import { UnlockTokens } from "../public-wishes/unlock-token";
 import { verify } from "../public-wishes/public-wishes.service";
 import { SignedUrlsService, type SizedRead } from "../stored-files/signed-urls.service";
-import { fileName } from "./vault-shared";
+import { fileName, safeDownloadName } from "./vault-shared";
 import { heartPositions, heartsByOf, heartsByPositions, idsOf, MAX_HEARTS, peopleOf, SetName, syncHearts, unionOf } from "./vault-shared";
 
 /** Who is asking: the address (from the trusted proxy setting; only a keyed hash of it is ever kept) and the unlock token. Nothing the page sends names a visitor (IC5). */
@@ -40,6 +41,8 @@ interface Row {
   reveal: unknown;
   ownerErased: boolean;
   business: string | null;
+  bizName: string | null;
+  brand: unknown;
 }
 
 const CODE = /^[A-Za-z0-9_-]{22}$/;
@@ -69,7 +72,7 @@ export class RevealsPublicService {
     const rows = await this.db.$queryRaw<Row[]>`
       SELECT a."linkId"::text AS "linkId", a."businessId"::text AS "businessId", a."shootId"::text AS "shootId", a."wishId"::text AS "wishId", a.hearts, a."heartsBy", a.downloads, a."set", a."fileIds", a."passcodeHash", a."endsAt", a."offAt",
              w.no AS "wishNo", COALESCE(w."endsAt", ww."endsAt", a."endsAt") AS "wishEndsAt", w."sentAt", w.reveal,
-             (o."erasedAt" IS NOT NULL) AS "ownerErased", b.business
+             (o."erasedAt" IS NOT NULL) AS "ownerErased", b.business, b.name AS "bizName", b.brand
         FROM reveal_access a
         JOIN business b ON b.id = a."businessId"
         LEFT JOIN account o ON o.id = b."accountId"
@@ -107,7 +110,8 @@ export class RevealsPublicService {
         index.push(pos);
         if (giveDownloads) {
           const f = meta.get(id);
-          downloads.push({ name: fileName(id, f?.contentType ?? "", f?.shownName), url: (await this.reads.signedRead({ fileId: id }, { type: "allowed" })).url });
+          const name = safeDownloadName(fileName(id, f?.contentType ?? "", f?.shownName), f?.contentType ?? "");
+          downloads.push({ name, url: (await this.reads.signedRead({ fileId: id }, { type: "allowed" }, undefined, name)).url });
         }
       } catch (e) {
         if (!(e instanceof AppError)) throw e; // a file that was removed is left out
@@ -125,7 +129,7 @@ export class RevealsPublicService {
       photoVariants,
       index,
       content: words,
-      business: r.business ?? "",
+      business: brandName({ brand: r.brand, business: r.business, name: r.bizName }),
       hearts: heartPositions(r.fileIds, r.hearts),
       ...this.byPerson(r),
       ...(giveDownloads ? { downloads } : {}),

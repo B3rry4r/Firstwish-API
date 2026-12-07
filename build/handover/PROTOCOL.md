@@ -85,3 +85,6 @@ For the owner: <anything waiting on them, or "nothing new">.
 
 Do section 1 again. Believe the repo, not your memory: heads, JOURNAL.md, the rulings' end, the verdicts. If two
 chats' notes disagree, the newer JOURNAL entry wins, and say so in your own entry.
+
+## Release rule (owner, 2026-12-07)
+No deploy per fix. Merge and check each fix locally; no Vercel or Railway deploy and no push of the web branch until every open fix is merged and checked. Then one release: push, one Railway deploy (api + worker), one Vercel deploy, one live check, one status page update.

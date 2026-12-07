@@ -6,3 +6,8 @@ Things only a real device, real store or real provider can confirm. QA confirms 
 - Emails (FB08): a sealed, an opening and an opened email look right in Gmail on a phone, light and dark.
 - Public site sample (FB12): "Watch the sample" plays on a phone.
 - Paystack test mode: one refund, one creator payout (already on the status page).
+
+## Played wish layout (FB11)
+- On a phone, open a Before-and-after wish with a long name: the whole name and date show, nothing under the Menu button.
+- Boarding-pass, Tailored, Pinboard: the Menu button covers no counter or date.
+- On a laptop, open a Screening or Reel wish: it plays in a centred wide frame, not a thin strip.

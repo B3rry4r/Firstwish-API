@@ -21,3 +21,4 @@ Payout: F10 earnings row layout, F11 Looking flash, F12 handle shown twice in re
 | PROCESS | MED | scripts/stack.sh sets no STANDIN_MAIL_OUTBOX (or an empty dir prefix: a v09 outbox landed at /v09.mail.jsonl, example.test only, safety check stops its removal). Fix stack.sh to write the outbox under the stack's own folder. |
 | V-FB14 | LOW | A download address made before downloads are turned off still works for its 10 minutes (same as plain photo addresses). |
 | TOOLING | LOW | node scripts/emails-preview.mjs crashes on base (siteMoney reads .replace of undefined, email-layout.js:194). |
+| PROCESS | FB21 | Notice prefs are read with PATCH {} (no GET). Add GET /v1/me/notice-prefs at the next registry pass and switch the web to it. |

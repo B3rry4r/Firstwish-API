@@ -948,3 +948,7 @@ Owner (6 Dec): answered: OW7, OW8 (recorded). New from the owner's QA: (1) Studi
 - 2026-12-07T13:48:59Z FB21 merge checks green (api tsc, gates, contracts equal, 82 notices tests, web tsc, test:client, build).
 - 2026-12-07T14:36:57Z V-SF1-final2: FIX. HIGH-suspect: after reload Studio Cover canvas shows no own look (white board, added things only), base not compared. MED rotated text near edge clipped (Held skips rotation). Shape at 1440 not dragged. Passed: bars, drag 390, positions 390/1440, title 390, 236 studio specs; made/Frame is Studio-only (house styles not affected). Stray in-repo worktrees removed. SF1I spawned (6820-6823) to compare base and fix all three.
 - 2026-12-07T14:37:16Z FB11 builder spawned (6830/6831), independent of SF1. FB07 overlaps SF1 (Sheets.tsx, submission-checks.ts): waits for SF1 merge.
+
+## 2026-12-07 FB11 hand-back
+- FB11 builder done: web fb11 4c7b44c on 8239b4c, API unchanged. Fixed PW1 (name fit measured in capitals), PW2 (--fe-menu-clear corner), PLAY-DESK partly (16:9 landscape frame on desktop), PW4+5 (44px targets on aisle/milestone/screening, fe-turn not selectable). Known gaps: reel controls ~20px when a landscape style is watched in portrait (scaled strip); boarding-pass cuts a single very long first name.
+- V-FB11 lean verifier spawned (ports 6832/6833). No deploy (release rule).

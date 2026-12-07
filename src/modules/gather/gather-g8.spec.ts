@@ -236,6 +236,15 @@ describe("G8 the gather link, Acts I to III", () => {
     expect(await db.messageDelivery.count({ where: { templateKey: "gather-nudge", to: who } })).toBe(0);
   });
 
+  it("5a2. SW4: a draft with a past date still takes voices; a sealed wish past its date does not", async () => {
+    const d = await setup("draft");
+    await db.wish.update({ where: { id: d.id }, data: { opensAt: new Date("2020-01-01T00:00:00.000Z") } });
+    expect((await words(d.slug, "Early Friend", "still writing this one")).status).toBe(201);
+    const s = await setup("sealed");
+    await open(s);
+    expect((await words(s.slug, "Late Friend", "too late")).status).toBe(409);
+  });
+
   it("5b. many nudges at the same moment to one new address send exactly one mail, and keep one friend row", async () => {
     for (const count of [2, 10, 10, 10]) {
       const w = await setup("draft");

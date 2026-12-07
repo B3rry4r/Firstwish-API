@@ -59,7 +59,7 @@ const SHAPE: Record<(typeof CONTENT_KEYS)[number], Shape> = {
   off: list(str, 30),
   on: list(str, 30),
   opening: obj({ id: str, scene: str, values: { t: "map" }, soundId: file("sound") }),
-  partner: str,
+  partner: text(60),
   reasons: list(obj({ title: str, note: text(500) }), 50),
   story: obj({
     title: str, text: str, captions: list(str, 60), modelId: file("model"),
@@ -67,7 +67,7 @@ const SHAPE: Record<(typeof CONTENT_KEYS)[number], Shape> = {
     clips: list(obj({ clipId: file("clip"), caption: str }), 50),
   }),
   studio: str,
-  timeline: list(obj({ when: str, what: str }), 100),
+  timeline: list(obj({ when: text(60), what: text(200) }), 100),
   voices: obj({ ask: str, items: list(obj({ name: str, text: str, role: str, voiceId: file("voice") }), 100) }),
 };
 

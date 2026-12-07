@@ -73,6 +73,8 @@ describe("ME1 email html", () => {
     expect(reveal).toContain(">See your photos</a>");
     expect(reveal.match(/href="https:\/\/x\.example\/w\/a"/g)).toHaveLength(2);
     expect(reveal).toContain("If the button does not work");
+    expect(reveal).toContain("background-color:#ad5830"); // SW4 E13: white on #ad5830 is 4.98:1, on the old copper 3.79
+    expect(reveal).not.toMatch(/color:#ffffff;background-color:#c8693a/);
   });
   it("escapes every filled value: a name with a tag stays text", () => {
     const evil = `<script>alert("x")</script> & 'q'`;

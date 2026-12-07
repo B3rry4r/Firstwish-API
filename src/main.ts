@@ -20,6 +20,10 @@ async function bootstrap(): Promise<void> {
   setupApp(app);
   app.enableShutdownHooks();
   await app.listen(port);
+  // SW4 G0-17: Node closes an idle connection after 5 s; a proxy in front (the web app's rewrite) reuses it a moment later and gets ECONNRESET. Hold it longer than the proxy does.
+  const http = app.getHttpServer() as { keepAliveTimeout: number; headersTimeout: number };
+  http.keepAliveTimeout = 65_000;
+  http.headersTimeout = 66_000;
   process.stdout.write(`Firstwish API listening on port ${port}\n`);
 }
 

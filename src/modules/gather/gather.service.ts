@@ -116,7 +116,8 @@ export class GatherService {
 
   private canAdd(w: { status: string; openedAt: Date | null; opensAt?: Date | null }): boolean {
     // E11: a wish whose opening time has come is open already, even before the job writes openedAt: no more voices, and no nudge
-    if (w.opensAt && w.opensAt.getTime() <= this.clock.now().getTime()) return false;
+    // a draft is not a promise yet: its date may be past and it still takes voices (the owner is still making it)
+    if (w.status !== "draft" && w.opensAt && w.opensAt.getTime() <= this.clock.now().getTime()) return false;
     return (w.status === "draft" || w.status === "sealed") && !w.openedAt;
   }
 

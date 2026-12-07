@@ -70,6 +70,8 @@ describe("API-BASE-5 wishes (through the real routes)", () => {
         ["cover.school", { cover: { school: "x".repeat(121) } }],
         ["cover.years", { cover: { years: "y".repeat(61) } }],
         ["cover.born", { cover: { born: 5 } }],
+        ["partner", { partner: "p".repeat(61) }], // SW4 G0-10: a second name has a limit
+        ["timeline[0].what", { timeline: [{ when: "1999", what: "w".repeat(201) }] }],
         ["letter.line", { letter: { paras: ["a"], line: "z".repeat(301) } }],
         ["reasons[0].note", { reasons: [{ title: "t", note: "n".repeat(501) }] }],
         ["memory.quote", { memory: { title: "t", text: "t", quote: "q".repeat(501) } }],

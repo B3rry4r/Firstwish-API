@@ -32,3 +32,4 @@ Payout: F10 earnings row layout, F11 Looking flash, F12 handle shown twice in re
 | LOW | FB07 | Style line over 120 chars is silently cut to 120 instead of a 422 (web field has maxLength). |
 | LOW | FB07 | Public /creators/<handle> style tiles say "A FIRSTWISH STYLE" for a creator's style; check if pre-existing, label should name the creator. |
 | LOW | FB20 (pre-existing) | Studio home 'In review since <date>' tag is 217px in a 158px card: page scrolls sideways at 360 (403) and 390 (418). SW1. |
+| LOW | SW3 | styles/app-studio.css lines 167, 246, 268, 484, 526, 866, 1081: white text on var(--accent) (3.79:1); use --accent-fill. SW1. |

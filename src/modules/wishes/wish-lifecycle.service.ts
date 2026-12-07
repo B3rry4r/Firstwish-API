@@ -129,6 +129,7 @@ export class WishLifecycleService implements OnModuleInit {
       if (!link) return;
       data.link = `${this.env.PUBLIC_SITE_URL.replace(/\/+$/, "")}/w/${link.slug}`;
     }
+    if (template === "opened") data.link = `${this.env.PUBLIC_SITE_URL.replace(/\/+$/, "")}/app/wishes/${wishId}`; // the sender's button opens this wish in the app
     const key = template === "opened" ? `opened:${wishId}` : `${template}:${wishId}:${w.opensAt.toISOString()}`;
     await this.notices.send(tx, { template, toAccountId: w.accountId, wishId, data, key });
   }

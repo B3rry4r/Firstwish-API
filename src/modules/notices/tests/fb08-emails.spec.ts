@@ -75,6 +75,44 @@ describe("FB08 emails", () => {
     expect(await k.db.messageDelivery.count({ where: { id: { in: all.map((r) => r.id) }, status: { notIn: ["queued", "failed"] } } })).toBe(3);
   }, 60_000);
 
+  it("an open by the wish's own sender is a preview; an anonymous or other signed-in open counts", async () => {
+    const open = new Date(NOW.getTime() + DAY);
+    const mine = async () => {
+      k.t.clock.set(NOW);
+      const w = await sealed(open);
+      k.t.clock.set(new Date(open.getTime() + 60_000));
+      await k.t.app.get(JobsService).runDue(100, [w.id]);
+      const slug = (await k.db.wishLink.findFirstOrThrow({ where: { wishId: w.id } })).slug;
+      return { ...w, slug };
+    };
+    const post = (slug: string, auth?: string) => { const r = k.t.http().post(`/v1/w/${slug}/opens`).send({}); return auth ? r.set("Authorization", auth) : r; };
+    // the sender previews: the wish plays, nothing is recorded, no mail, no term
+    const a = await mine();
+    const prev = await post(a.slug, a.u.auth);
+    expect(prev.status).toBe(200);
+    expect(prev.body.state).toBe("open");
+    expect(prev.body.content).toBeDefined();
+    const row = await k.db.wish.findUniqueOrThrow({ where: { id: a.id } });
+    expect(row.openedAt).toBeNull();
+    expect(row.endsAt).toBeNull();
+    expect(row.status).toBe("sealed");
+    expect(await k.db.wishOpen.count({ where: { wishId: a.id } })).toBe(0);
+    expect(await rowsOf(a.id, "opened")).toHaveLength(0);
+    // an anonymous open counts, once
+    expect((await post(a.slug)).status).toBe(200);
+    expect((await post(a.slug)).status).toBe(200);
+    expect(await rowsOf(a.id, "opened")).toHaveLength(1);
+    expect((await k.db.wish.findUniqueOrThrow({ where: { id: a.id } })).openedAt).not.toBeNull();
+    // the opened mail's button goes to this wish in the app
+    expect(((await rowsOf(a.id, "opened"))[0].vars as { data: { link: string } }).data.link).toMatch(new RegExp(`/app/wishes/${a.id}$`));
+    // a signed-in person who is not the sender counts as an open
+    const b = await mine();
+    const other = await k.account();
+    expect((await post(b.slug, other.auth)).status).toBe(200);
+    expect(await rowsOf(b.id, "opened")).toHaveLength(1);
+    expect(await k.db.wishOpen.count({ where: { wishId: b.id } })).toBeGreaterThan(0);
+  }, 60_000);
+
   it("resting link is app wish page: the first link of the resting mail opens the app, the receiver's mail keeps the public page", async () => {
     const jobs = k.t.app.get(JobsService);
     const life = k.t.app.get(WishLifecycleService);

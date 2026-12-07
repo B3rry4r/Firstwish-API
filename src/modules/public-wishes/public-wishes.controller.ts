@@ -1,3 +1,4 @@
+import { AccessTokenVerifier } from "../../common/auth/principal";
 import { Body, Controller, Get, Headers, HttpCode, Param, Post, Req, Res, UseFilters } from "@nestjs/common";
 import type { Request, Response } from "express";
 import {
@@ -23,7 +24,15 @@ import { Caller, PublicWishesService } from "./public-wishes.service";
 @UseFilters(SlugControlFilter)
 @Controller("w/:slug")
 export class PublicWishesController {
-  constructor(private readonly wishes: PublicWishesService) {}
+  constructor(private readonly wishes: PublicWishesService, private readonly tokens: AccessTokenVerifier) {}
+
+  /** FB08: a good bearer on the open call names the viewer; none, or a bad one, reads as a visitor. */
+  private async viewer(auth: string | undefined): Promise<string | null> {
+    const m = /^Bearer\s+(\S+)$/i.exec(auth ?? "");
+    if (!m) return null;
+    const p = await this.tokens.verify(m[1]).catch(() => null);
+    return p?.kind === "user" ? p.accountId : null;
+  }
 
   private caller(req: Request, token?: string, session?: string): Caller {
     return { address: req.ip ?? null, head: req.method === "HEAD", userAgent: req.headers["user-agent"] ?? null, token, session };
@@ -47,9 +56,9 @@ export class PublicWishesController {
   @Public()
   @Post("opens")
   @HttpCode(200)
-  async opens(@Param() p: PostWBySlugOpensParamsDto, @Req() req: Request, @Res({ passthrough: true }) res: Response, @Headers("x-unlock-token") token?: string, @Headers("x-wish-session") session?: string): Promise<PublicWishView> {
+  async opens(@Param() p: PostWBySlugOpensParamsDto, @Req() req: Request, @Res({ passthrough: true }) res: Response, @Headers("x-unlock-token") token?: string, @Headers("x-wish-session") session?: string, @Headers("authorization") auth?: string): Promise<PublicWishView> {
     res.setHeader("Cache-Control", "no-store");
-    return this.wishes.open(p.slug, this.caller(req, token, session)).catch((e: unknown) => withRetryAfter(res, e));
+    return this.wishes.open(p.slug, { ...this.caller(req, token, session), viewer: await this.viewer(auth) }).catch((e: unknown) => withRetryAfter(res, e));
   }
 
   @Public()

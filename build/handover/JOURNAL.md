@@ -917,3 +917,8 @@ Owner (6 Dec): answered: OW7, OW8 (recorded). New from the owner's QA: (1) Studi
 - V-FB09 FIX (HIGH Report missing on creator wishes in house styles: hide rule used style.house; MED Report shown on house wishes in Saved). Builder resumed for r1.
 - FB08 built (API 53bcefd): sender sealed/opens/opened mails once, quiet templates, action buttons, receiver-notice buttons, resting link to app page. V-FB08 spawned (6762/6763) incl. no mails for old wishes after deploy.
 - Process: stack.sh outbox lands at / (v09.mail.jsonl, example.test only; safety check blocks removing it). SWEEP row added.
+- FB16 released: Railway SUCCESS + health ok; Vercel dpl_Cocv9Bss2zvpvhMHUXso4VUsykC2 (web a00ab4e) building.
+- FB09 r1 (web 82cd06c): Report hidden only for the house account's wishes (creator.handle firstwish, same rule as API house.ts). Accepted on lead diff read (5 lines). Merged fb09 into both (web test:client union; contracts equal). Checks running.
+- V-FB08 FIX (MED: sender opening own wish sends "opened" and, pre-existing, starts the term). Lead decision: a signed-in owner's open is a preview: no open recorded, no mail, no term; web sends the bearer when signed in. LOW: opened button to /app/wishes/<id>. FB08 builder resumed for r1 (6762/6763).
+- FB18 built (web 4887c07): cover-first detail picture, wish time zone everywhere, Sealed step Preview + Card, sealed edit explains. Lead default: Preview = public link (owner open is a preview after FB08 r1). V-FB18 spawned (6768/6769).
+- SF1G partial (web 170a65c): drag 74 ok, bars 5 sizes ok, caption clamp fix; title last line cut at frame bottom still open, Preview title and 1440 unrun. SF1H spawned (6770/6771).

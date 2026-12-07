@@ -252,10 +252,11 @@ export class ShootsService {
       const row = rows[0];
       if (!row) throw AppError.notFound();
       await this.space.needRoom(tx, businessId);
-      const found = await tx.storedFile.findMany({
-        where: { id: { in: want }, businessId, purpose: "vault_file", status: { in: ["ready", "screening"] } },
-        select: { id: true, contentType: true },
-      });
+      // the files are locked, so the orphan sweep cannot delete one between this check and the save; a file that is gone is refused
+      const found = await tx.$queryRaw<{ id: string; contentType: string }[]>`
+        SELECT f.id::text AS id, f."contentType" FROM stored_file f
+         WHERE f.id = ANY(${want}::uuid[]) AND f."businessId" = ${businessId}::uuid AND f.purpose = 'vault-file' AND f.status::text IN ('ready', 'screening')
+         ORDER BY f.id FOR UPDATE`;
       if (found.length !== want.length) throw AppError.validation({ files: "Some of these are not files you uploaded to the Vault." });
       const have = new Set(idsOf(row[set]));
       const fresh = want.filter((f) => !have.has(f));

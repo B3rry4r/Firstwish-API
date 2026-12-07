@@ -307,6 +307,7 @@ describe("B08 refunds, the settlement check and staff payments (contract)", () =
     expect(list.status).toBe(200);
     const mine = itemsOf(list).find((i) => i.reference === p.reference);
     expect(mine?.flags).toEqual(expect.arrayContaining(["refund_due", "account_erased"]));
+    expect((mine as unknown as { refundDue: string }).refundDue).toBe("This payment gave nothing. It is marked to be refunded.");
     expect(itemsOf(list).every((i) => i.flags.includes("refund_due"))).toBe(true);
     const r = await t.http().post(`/v1/admin/payments/${p.reference}/refund`).set(auth(staff.owner.token)).send({ reason: REASON });
     expect(r.status).toBe(200);

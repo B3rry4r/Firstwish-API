@@ -10,6 +10,7 @@ import { IdGenerator } from "../../common/ports/ids.port";
 import { Clock } from "../../common/ports/clock.port";
 import { HANDLE_TAKEN, isUniqueViolation, nameProblem, readContact, setHandle, sidesOf } from "./account-rules";
 import { dateOnlyOf, normaliseDateOnly, toWireInstant } from "../../common/time/time";
+import { brandName } from "../business/brand-name";
 import { SHOWN_TO_BUYER } from "../wishes/wish-shown";
 
 /** A date row as /v1/me shows it. */
@@ -145,8 +146,9 @@ export class AccountsService {
       this.prisma.wish.count({ where: { AND: [{ accountId: row.id }, SHOWN_TO_BUYER] } }),
     ]);
     const sides = this.sidesOf(row);
+    const businesses = await this.businessesOf(row);
     return {
-      businesses: await this.businessesOf(row),
+      businesses,
       id: row.id,
       name: row.name,
       email: row.contact,
@@ -154,7 +156,7 @@ export class AccountsService {
       phone: row.phone,
       bio: row.bio,
       handle: row.handle,
-      business: row.business,
+      business: businesses.find((b) => b.role === "owner")?.name || row.business,
       mode: row.mode,
       timeZone: row.timeZone,
       sides,
@@ -180,16 +182,16 @@ export class AccountsService {
 
   /** HR3: the owned business first, then each business the person's sign-in email is a login of (the login's state is the server's: invited, active or removed). */
   private async businessesOf(row: AccountRow): Promise<MeBusiness[]> {
-    const own = await this.prisma.business.findMany({ where: { accountId: row.id }, select: { id: true, name: true, business: true }, orderBy: { id: "asc" } });
-    const mine = own.map((b): MeBusiness => ({ id: b.id, name: b.name ?? b.business ?? "", role: "owner", state: "owner" }));
+    const own = await this.prisma.business.findMany({ where: { accountId: row.id }, select: { id: true, name: true, business: true, brand: true }, orderBy: { id: "asc" } });
+    const mine = own.map((b): MeBusiness => ({ id: b.id, name: brandName(b), role: "owner", state: "owner" }));
     if (!row.contact || row.erasedAt) return mine;
-    const logins = await this.prisma.$queryRaw<{ id: string; name: string | null; business: string | null; status: string | null }[]>`
-      SELECT b.id::text AS id, b.name, b.business, l.status
+    const logins = await this.prisma.$queryRaw<{ id: string; name: string | null; business: string | null; brand: unknown; status: string | null }[]>`
+      SELECT b.id::text AS id, b.name, b.business, b.brand, l.status
         FROM login l JOIN business b ON b.id = l."businessId"
        WHERE lower(trim(l.contact)) = lower(${row.contact}) AND b."accountId" <> ${row.id}::uuid AND coalesce(l.status, '') <> 'removed'
        ORDER BY l.id`;
     // HU5: a business the person was removed from is not listed
-    return [...mine, ...logins.map((l): MeBusiness => ({ id: l.id, name: l.name ?? l.business ?? "", role: "login", state: l.status === "active" ? "active" : "invited" }))];
+    return [...mine, ...logins.map((l): MeBusiness => ({ id: l.id, name: brandName(l), role: "login", state: l.status === "active" ? "active" : "invited" }))];
   }
 
   private sidesOf(row: AccountRow): Side[] {

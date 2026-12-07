@@ -12,6 +12,7 @@ import { linkProblem, normaliseLink } from "../../common/normalise/link";
 import { Clock } from "../../common/ports/clock.port";
 import { IdGenerator } from "../../common/ports/ids.port";
 import { toWireInstant } from "../../common/time/time";
+import { brandName } from "../business/brand-name";
 import { clientWishWire, WITH_WISH } from "../pro-business/client-wish-wire";
 import { ClientWishesService } from "../pro-business/client-wishes.service";
 import { NoticesService } from "../notices/notices.service";
@@ -334,7 +335,7 @@ export class RevealsService {
     const s = this.read(call.reveal, wish.client ?? "", now);
     const fileIds = await this.chosen(tx, businessId, shoot[set], call.named);
     if (!fileIds.length) throw AppError.validation({ set: `There are no ${set} in this shoot yet.` });
-    const biz = await tx.business.findUniqueOrThrow({ where: { id: businessId }, select: { business: true, name: true } });
+    const biz = await tx.business.findUniqueOrThrow({ where: { id: businessId }, select: { business: true, name: true, brand: true } });
     const passHash = s.passcode ? await hashPasscode(s.passcode) : null;
     if (s.email) await this.takeEmailRoom(tx, businessId, s.email);
 
@@ -370,7 +371,7 @@ export class RevealsService {
     if (s.email) {
       const out = await this.notices.send(tx, {
         template: "reveal", toEmail: s.email, wishId: undefined,
-        data: { name: s.words.client, business: biz.business ?? biz.name ?? "Your photographer", link: this.linkOf(code) },
+        data: { name: s.words.client, business: brandName(biz) || "Your photographer", link: this.linkOf(code) },
         key: `reveal:${wishId}:${key ?? this.ids.id()}`,
       });
       if (out.status === "queued") deliveryId = out.deliveryId;

@@ -55,6 +55,8 @@ export interface PlanOffer {
   /** G6: three months ahead, paid by transfer: three times the month's price, and where the plan then runs to */
   threeMonthsKobo: number;
   threeMonthsRunsUntil: string;
+  /** the same effect in words for the three-month payment: the amount is the month's price times three and the end is three months on */
+  threeMonthsWords: string;
 }
 
 /** G6: the card, the renewal, the kept price and the Vault bills, in words and kobo (the card number is never here: the last four digits only). */
@@ -222,6 +224,12 @@ export class PlanView {
           : effect === "adds_month"
             ? `You are on ${line.name} until ${day(u.renews as Date)}. Paying adds a month: it then runs to ${day(ends)}.`
             : `You are on ${nameOf(u.plan)} until ${day(u.renews as Date)}. Paying for ${line.name} swaps it in from today. The time you paid for is kept: ${line.name} runs to ${day(ends)}. This month's wishes already made stay counted.`;
+      const words3 =
+        effect === "starts"
+          ? `Paying starts ${line.name} today. Three months paid by transfer: it runs to ${day(ends3)}.`
+          : effect === "adds_month"
+            ? `You are on ${line.name} until ${day(u.renews as Date)}. Paying adds three months: it then runs to ${day(ends3)}.`
+            : `You are on ${nameOf(u.plan)} until ${day(u.renews as Date)}. Paying for ${line.name} swaps it in from today. The time you paid for is kept: ${line.name} runs to ${day(ends3)}. This month's wishes already made stay counted.`;
       return {
         plan,
         name: line.name,
@@ -237,6 +245,7 @@ export class PlanView {
         words,
         threeMonthsKobo: line.unitKobo * 3,
         threeMonthsRunsUntil: ends3.toISOString(),
+        threeMonthsWords: words3,
       };
     });
   }

@@ -14,6 +14,9 @@ import { PhotoCleaner } from "./photo-cleaner";
 /** HW5: a confirmed upload that nothing names is removed once it is this old. */
 export const UNATTACHED_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 
+/** PRO-02: a confirmed Vault upload that no shoot or reveal names is released (and removed) once it is this old: an abandoned Make the shoot must not keep eating space. */
+export const ORPHAN_VAULT_MAX_AGE_MS = 2 * 60 * 60 * 1000;
+
 /** The subject of an upload-cleanup job that removes every stored file of one account (X10). */
 export const ERASE_FILES_PREFIX = "erase-files:";
 
@@ -134,6 +137,37 @@ export class FileJobs {
   }
 
   /**
+   * PRO-02: Vault files that were confirmed but never put into a shoot (the business left or failed Make the shoot) are removed after
+   * ORPHAN_VAULT_MAX_AGE_MS, so they stop counting toward the space. A file a shoot or a reveal names is never touched; each row is
+   * checked again in the claim. Answers how many it removed.
+   */
+  async sweepOrphanVaultFiles(batch = 100): Promise<number> {
+    const before = new Date(this.clock.now().getTime() - ORPHAN_VAULT_MAX_AGE_MS);
+    const old = await this.db.$queryRaw<{ id: string }[]>`
+      SELECT f.id::text AS id FROM stored_file f
+       WHERE f.status IN ('ready', 'screening') AND f.purpose = 'vault-file' AND f."updatedAt" < ${before}
+         AND NOT EXISTS (SELECT 1 FROM shoot s WHERE s.proofs::text LIKE '%' || f.id::text || '%' OR s.finals::text LIKE '%' || f.id::text || '%' OR s.files::text LIKE '%' || f.id::text || '%')
+         AND NOT EXISTS (SELECT 1 FROM reveal_access a WHERE a."fileIds" @> to_jsonb(f.id::text))
+       ORDER BY f.id LIMIT ${batch}`;
+    let removed = 0;
+    for (const { id } of old) {
+      const gone = await this.db.$transaction(async (tx) => {
+        const rows = await tx.$queryRaw<{ id: string; objectKey: string; variants: Prisma.JsonValue }[]>`
+          SELECT f.id::text AS id, f."objectKey", f.variants FROM stored_file f
+           WHERE f.id = ${id}::uuid AND f.status IN ('ready', 'screening') AND f.purpose = 'vault-file' AND f."updatedAt" < ${before}
+             AND NOT EXISTS (SELECT 1 FROM shoot s WHERE s.proofs::text LIKE '%' || f.id::text || '%' OR s.finals::text LIKE '%' || f.id::text || '%' OR s.files::text LIKE '%' || f.id::text || '%')
+             AND NOT EXISTS (SELECT 1 FROM reveal_access a WHERE a."fileIds" @> to_jsonb(f.id::text))
+           FOR UPDATE SKIP LOCKED`;
+        return rows[0] ?? null;
+      });
+      if (!gone) continue;
+      await this.dropFile(gone);
+      removed++;
+    }
+    return removed;
+  }
+
+  /**
    * II4: a Studio file kept for an approved version (keptAt) is removed for good once no approved version that can still be played names it
    * (the newest approved version, or one a live wish was made under). A file one of those names is never touched. Answers how many it removed.
    */
@@ -222,6 +256,7 @@ export class FileJobs {
     const now = this.clock.now();
     let removed = await this.sweepUnconfirmed(batch);
     removed += await this.sweepUnattached(batch);
+    removed += await this.sweepOrphanVaultFiles(batch);
     removed += await this.sweepUnpaidOrderFiles(batch);
     // IM1: pictures stored before round 23 are made clean here (the first read cleans one too); not counted as removed
     await this.cleaner.sweep(batch);

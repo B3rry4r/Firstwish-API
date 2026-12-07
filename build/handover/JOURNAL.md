@@ -911,3 +911,4 @@ Owner (6 Dec): answered: OW7, OW8 (recorded). New from the owner's QA: (1) Studi
 - FB09 builder spawned (6750/6751) on the base with FB10.
 - FB10 LIVE: Railway SUCCESS + health ok; Vercel dpl_8gvQnkuW5kW2uGcXAmEkvfhqQbvv; /w/unknown 404, /w/house-noir 200, /showing hero link prefilled.
 - V-FB06 r2 MERGE (all four fixes hold; pictures in v06r2pics). Merged fb06 into both (API conflicts: TemplateKey union, template list spec, MessageTemplate erased+decision rows, email-layout why/pre from fb06 + receipt bodyText from HEAD; web test:client union). Checks running before push of web.
+- FB09 built (API ea80763, web 837c832): GET /v1/me/saved (E-308, registry reopened: DEC-353/354, new lock sha 691dd9fc), /app/saved, card Make one like this + Report, feed paging, follower count from server, 480px feed box. V-FB09 spawned (6750/6751). Merge note: SF1 and any other registry reopen will conflict on E-308/DEC-353/354/lock: re-run reconcile+freeze at merge.

@@ -952,3 +952,4 @@ Owner (6 Dec): answered: OW7, OW8 (recorded). New from the owner's QA: (1) Studi
 ## 2026-12-07 FB11 hand-back
 - FB11 builder done: web fb11 4c7b44c on 8239b4c, API unchanged. Fixed PW1 (name fit measured in capitals), PW2 (--fe-menu-clear corner), PLAY-DESK partly (16:9 landscape frame on desktop), PW4+5 (44px targets on aisle/milestone/screening, fe-turn not selectable). Known gaps: reel controls ~20px when a landscape style is watched in portrait (scaled strip); boarding-pass cuts a single very long first name.
 - V-FB11 lean verifier spawned (ports 6832/6833). No deploy (release rule).
+- V-FB11: MERGE. PW1, PW2, DESK fixed (measured against base); PW4+5 partly (reel control LOW). Pre-existing long single-word name cuts in boarding-pass, before-and-after, pinboard, tailored added to SWEEP as LOW-MED. Web merged locally (merge commit on 8239b4c, tree = fb11 4c7b44c, gates passed on that tree by the verifier). Web not pushed (release rule).

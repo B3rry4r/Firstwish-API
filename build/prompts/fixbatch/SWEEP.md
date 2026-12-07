@@ -25,3 +25,6 @@ Payout: F10 earnings row layout, F11 Looking flash, F12 handle shown twice in re
 | LOW | FB15 | A delivered reveal's wish page still shows "Finish this wish" beside DELIVERED (wishes/[id]/page.tsx checks wish.state, not delivered()). Hide it when delivered. |
 | LOW | FB15 | Table-cards list uses standOf and now includes sent reveals: check the screen reads right. |
 | LOW | FB15 | Dark pictures of the reveal bad-email form and Overview were not taken. |
+| LOW-MED | FB11 (pre-existing) | A long single-word name is cut: boarding-pass lead h3 (14 letters at 360/390/1440), before-and-after (35 letters at 360/390), pinboard opening (long name at 360/390), tailored by 3px. Fit or wrap every played-wish name. Do before release if time allows. |
+| LOW | FB11 | Reel play/pause is 19-20px when a landscape style is watched in portrait; the ::after tap room does not take taps. |
+| LOW | FB11 | check-played-layout flags milestone gift-strip text at 844x390 and 1440 (likely off-centre carousel slides); confirm by eye. |

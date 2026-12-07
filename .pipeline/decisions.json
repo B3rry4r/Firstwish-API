@@ -4647,6 +4647,26 @@
       "confidence": "high",
       "decidedAt": "2026-12-06T21:00:00Z",
       "source": "build/prompts/G8-GATHER.md"
+    },
+    {
+      "id": "DEC-353",
+      "topic": "FB09: a person reads the wishes they saved",
+      "decision": "FB09 (SOC-S2): GET /v1/me/saved (signed in, any side; query cursor and limit as GET /v1/showing) answers the wishes the account saved, newest save first, as a page of PublishedWish rows ({items, nextCursor}) with mine.saved true. A wish that has left Now showing is not listed. Additive; none already issued changes.",
+      "closes": [],
+      "approvedBy": "lead default, owner may override",
+      "confidence": "high",
+      "decidedAt": "2026-12-07T09:00:00Z",
+      "source": "build/fixbatch/FB09.md"
+    },
+    {
+      "id": "DEC-354",
+      "topic": "The registry is frozen again after DEC-353",
+      "decision": "The registry is re-frozen after DEC-353 by tools/pipeline/freeze.py.",
+      "closes": [],
+      "approvedBy": "lead default, owner may override",
+      "confidence": "high",
+      "decidedAt": "2026-12-07T09:00:00Z",
+      "source": "build/fixbatch/FB09.md"
     }
   ]
 }

@@ -2180,6 +2180,15 @@
         "public"
       ],
       "decision": "DEC-350"
+    },
+    {
+      "resource": "SavedWish",
+      "method": "GET",
+      "path": "/v1/me/saved",
+      "auth": [
+        "user"
+      ],
+      "decision": "DEC-353"
     }
   ],
   "fulfilment": {
@@ -3665,7 +3674,19 @@
           "key": "string (optional; G9: the same key twice answers the first wish, so a batch of greetings made again makes no second wish)"
         }
       }
-    ]
+    ],
+    "GET /v1/me/saved": {
+      "decision": "DEC-353",
+      "set": {
+        "cursor": "string (optional; the nextCursor of the page before)",
+        "limit": "integer (optional; 1 to 50)"
+      },
+      "response": {
+        "entity": "PublishedWish",
+        "cardinality": "list",
+        "note": "the wishes this account saved, newest save first, as {items, nextCursor}; a wish no longer on Now showing is left out (DEC-353)"
+      }
+    }
   },
   "extraFields": [
     {

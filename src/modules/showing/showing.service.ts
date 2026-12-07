@@ -346,6 +346,24 @@ export class ShowingService implements OnModuleInit {
     return { items, nextCursor: rows.length > limit && last ? encodeCursor({ key: last.at.getTime(), id: last.id }) : null };
   }
 
+  /** FB09 (E-308): the wishes this account saved that are on Now showing now, newest save first (a save's id is time-ordered). The rows carry mine.saved true. */
+  async savedList(accountId: string, q: { cursor?: string; limit?: number }): Promise<Page<PublishedWish>> {
+    const limit = q.limit ?? DEFAULT_LIMIT;
+    let after = Prisma.empty;
+    if (q.cursor) {
+      const c = decodeCursor(q.cursor);
+      if (!isUuidV7(c.id)) throw AppError.validation({ cursor: "Must be a cursor from a previous page." });
+      after = Prisma.sql`AND sw.id < ${c.id}::uuid`;
+    }
+    const rows = await this.db.$queryRaw<{ id: string; save: string }[]>`
+      SELECT pw.id::text AS id, sw.id::text AS save FROM saved_wish sw JOIN published_wish pw ON pw.id::text = sw.wish ${publicJoins()}
+       WHERE sw."accountId" = ${accountId}::uuid AND ${publicNow(this.clock.now())} ${after} ORDER BY sw.id DESC LIMIT ${limit + 1}`;
+    const page = rows.slice(0, limit);
+    const items = await this.wireRows(page.map((r) => r.id), "public", accountId);
+    const last = page[limit - 1];
+    return { items, nextCursor: rows.length > limit && last ? encodeCursor({ key: 0, id: last.save }) : null };
+  }
+
   /** QB2: how many wishes of one account are on Now showing now (the same test as the public list). */
   async publicCountOf(accountId: string): Promise<number> {
     const rows = await this.db.$queryRaw<{ n: bigint }[]>`SELECT count(*) AS n FROM published_wish pw ${publicJoins()} WHERE ${publicNow(this.clock.now())} AND a.id = ${accountId}::uuid`;

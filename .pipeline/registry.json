@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "frozenAt": "2026-12-06T19:48:59Z",
+  "frozenAt": "2026-12-07T10:07:17Z",
   "framework": "nestjs",
   "generatedBy": "tools/pipeline/reconcile.py",
   "resources": [
@@ -19988,6 +19988,47 @@
           ],
           "notes": [
             "route by conventions naming"
+          ]
+        },
+        {
+          "id": "E-308",
+          "method": "GET",
+          "path": "/v1/me/saved",
+          "auth": [
+            {
+              "kind": "user",
+              "scope": "signed in"
+            }
+          ],
+          "body": [
+            {
+              "name": "cursor",
+              "type": "string (optional; the nextCursor of the page before)",
+              "from": [
+                "DEC-353"
+              ]
+            },
+            {
+              "name": "limit",
+              "type": "integer (optional; 1 to 50)",
+              "from": [
+                "DEC-353"
+              ]
+            }
+          ],
+          "response": {
+            "entity": "PublishedWish",
+            "cardinality": "list",
+            "note": "the wishes this account saved, newest save first, as {items, nextCursor}; a wish no longer on Now showing is left out (DEC-353)"
+          },
+          "sources": [
+            {
+              "src": "DEC-353",
+              "via": "ruling:DEC-353"
+            }
+          ],
+          "notes": [
+            "body by DEC-353"
           ]
         }
       ]

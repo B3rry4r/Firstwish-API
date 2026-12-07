@@ -115,27 +115,49 @@ async function seedHouse(db) {
    person's), live, and linked at /w/house-<slug> (the styles read gives the link). Created once: a re-run makes no second one and never
    undoes a link staff switched off with the style. */
 const HOUSE_PICTURES = [1, 2, 3, 5, 6, 8];
+/* FB10: a house wish's kind and occasion are ones its style is made for (the maker opens "Make one like this" on the style it names, and a
+   style refuses an occasion it does not list). The occasion is the first the style names for the kind, else this kind's usual one; the
+   kind's own words read as a wish (never the style's description). */
+const HOUSE_USUAL = { love: "anniversary", celebration: "birthday", wedding: "save-the-date", group: "birthday", teams: "staff-birthday", photographers: "birthday-shoot" };
+const HOUSE_WORDS = {
+  love: ["Thank you for every ordinary day with you. They are the ones I would keep.", "Whatever comes next, I want it with you."],
+  celebration: ["Today is yours. I hope it is full of the people who love you.", "Thank you for being who you are. Have the best day."],
+  wedding: ["We are so happy to share this with you. Please save the date.", "It would mean the world to have you there."],
+  group: ["We all wanted to say it together. You matter to every one of us.", "Thank you for all of it."],
+  teams: ["Thank you for the work you put in and the way you show up for the team.", "We are glad you are here."],
+  photographers: ["Thank you for trusting us with your day. These are the pictures we kept.", "We hope they bring it all back."],
+};
+export const houseKindOccasion = (st) => {
+  const kinds = Array.isArray(st.kinds) ? st.kinds : [];
+  const kind = typeof kinds[0] === "string" ? kinds[0] : "celebration";
+  const named = st.occasions && typeof st.occasions === "object" && !Array.isArray(st.occasions) ? st.occasions[kind] : null;
+  const occasion = Array.isArray(named) && typeof named[0] === "string" ? named[0] : (HOUSE_USUAL[kind] ?? "birthday");
+  return { kind, occasion };
+};
 export async function seedHouseWishes(db) {
   const at = new Date(SEED_MS);
   const ends = new Date(Date.UTC(2099, 11, 31));
   const opened = new Date(Date.UTC(2020, 0, 1)); // a house wish is always showing: it opened before any clock a stack can run on
   const styles = await db.style.findMany({ where: { on: true, slug: { not: null }, packaged: true }, orderBy: { slug: "asc" } });
   for (const st of styles) {
-    const kinds = Array.isArray(st.kinds) ? st.kinds : [];
-    const kind = typeof kinds[0] === "string" ? kinds[0] : "celebration";
+    const { kind, occasion } = houseKindOccasion(st);
     const id = seedId(`HouseWish:${st.slug}`);
     const content = {
       house: true,
       from: "Firstwish",
-      letter: { paras: [st.say, st.feel].filter((x) => typeof x === "string" && x), line: st.line ?? undefined },
+      letter: { paras: HOUSE_WORDS[kind] ?? HOUSE_WORDS.celebration, line: typeof st.say === "string" && st.say ? st.say : undefined },
       note: { from: "Firstwish", text: `A sample of ${st.name ?? st.slug}, made by Firstwish.` },
     };
     const row = {
-      accountId: HOUSE_ACCOUNT_ID, status: "live", ticket: "premiere", kind, occasion: kind === "love" ? "anniversary" : "birthday", styleSlug: st.slug,
+      accountId: HOUSE_ACCOUNT_ID, status: "live", ticket: "premiere", kind, occasion, styleSlug: st.slug,
       timeZone: "Africa/Lagos", name: "You", no: `FW-HOUSE-${st.slug.toUpperCase()}`.slice(0, 40), content, step: 5,
       sealedAt: opened, opensAt: opened, openedAt: opened, endsAt: ends,
     };
     await db.wish.upsert({ where: { id }, create: { id, ...row, createdAt: at }, update: {} });
+    /* a house wish seeded before FB10 is brought to a supported kind and occasion and to wish words (what staff listed or unlisted stays) */
+    const before = await db.wish.findUniqueOrThrow({ where: { id }, select: { content: true } });
+    const held0 = before.content && typeof before.content === "object" && !Array.isArray(before.content) ? before.content : {};
+    await db.wish.update({ where: { id }, data: { kind, occasion, content: { ...held0, letter: content.letter, note: content.note } } });
     const lid = seedId(`HouseWishLink:${st.slug}`);
     await db.wishLink.upsert({ where: { slug: `house-${st.slug}`.slice(0, 32) }, create: { id: lid, slug: `house-${st.slug}`.slice(0, 32), wishId: id, active: true, createdAt: at }, update: {} });
     /* QB2: the house wish is also on Now Showing, so the app's feed always has cards that play (the house creator's page lists them too).
@@ -146,12 +168,13 @@ export async function seedHouseWishes(db) {
     const cover = `/img/aisha-${HOUSE_PICTURES[styles.indexOf(st) % HOUSE_PICTURES.length]}.webp`;
     const showing = {
       wishId: id, wish: id, no: row.no, at, date: at, listedAt: at, publishedAt: at, counts: { reactions: 0, saves: 0 },
-      creator: { name: "Firstwish", handle: HOUSE_HANDLE }, forName: "", from: "Firstwish", href: `/w/${`house-${st.slug}`.slice(0, 32)}`, img: cover, kind, occasion: row.occasion,
-      occasionName: row.occasion, pos: "50% 25%", scope: "public", screen: { result: "house" }, mine: {}, style: st.slug, styleName: st.name || st.slug,
+      creator: { name: "Firstwish", handle: HOUSE_HANDLE }, forName: "", from: "Firstwish", href: `/w/${`house-${st.slug}`.slice(0, 32)}`, img: cover, kind, occasion,
+      occasionName: occasion, pos: "50% 25%", scope: "public", screen: { result: "house" }, mine: {}, style: st.slug, styleName: st.name || st.slug,
       title: `${st.name || st.slug}, played by Firstwish`, featured: false, own: false, name: "Firstwish", decided: { at: at.toISOString() },
     };
     const held = await db.wish.findUniqueOrThrow({ where: { id }, select: { content: true } });
     const mark = held.content && typeof held.content === "object" && !Array.isArray(held.content) ? held.content : {};
+    await db.publishedWish.updateMany({ where: { id: pid }, data: { kind, occasion, occasionName: occasion } });
     await db.publishedWish.updateMany({ where: { id: pid, img: "" }, data: { img: cover, pos: "50% 25%" } }); // rows listed before QF3 get a picture too
     if (!mark.listed) {
       await db.publishedWish.upsert({ where: { id: pid }, create: { id: pid, ...showing }, update: {} });

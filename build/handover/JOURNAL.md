@@ -935,3 +935,4 @@ Owner (6 Dec): answered: OW7, OW8 (recorded). New from the owner's QA: (1) Studi
 - FB14 released: merged checks 266/266, gates, tsc, test:client, build all 0. Railway SUCCESS + health ok; Vercel dpl_7RLrEqtdr6jKgXzqSVewJEF5vsRD (web d07f0d0). FB17 built (web 5235f54); V-FB17 spawned (6768/6769) with lead rule: a preview never shows another person's name. FB15 builder spawned (6750/6751).
 - 2026-12-07T13:09:46Z FB14 LIVE: Vercel dpl_7RLrEqtdr6jKgXzqSVewJEF5vsRD READY (web d07f0d0). Status page v59. FB17 verifier r1: one MED (recorded previews show other names on love/celebration birthdays); fix round sent.
 - 2026-12-07T13:10:35Z FB15 builder done (API a917736, web e174bb4, 6/6). V-FB15 spawned (ports 6790/6791). Killed 5 orphan next-servers (deleted cwd).
+- 2026-12-07T13:12:49Z FB08 r3 fix (web 43be384, tokenFresh before open, 13 lines) accepted on lead diff read. Merged fb08 into both ccr branches (clean). Checks running (merge78).

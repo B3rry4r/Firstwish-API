@@ -868,3 +868,8 @@ Owner (6 Dec): answered: OW7, OW8 (recorded). New from the owner's QA: (1) Studi
 - SF1D (web sf1 30b4988, script only): both open rows were script causes (test wish had no photo; the tailored scene timer and an injected pointer-events rule). 390 and 1440 Free + Auto: all rows 0.00%, Ending Layers rows pass, EXIT 0. Table $S/build/sf1d-table.md. V-SF1 final check spawned (ports 6746/6747), including bars at 5 viewports and house styles base vs sf1.
 - qa8 (wf_9a39c6ba-d3c) complete: 16 areas, 89 confirmed (15 HIGH, 61 MED, 13 LOW), saved $S/build/qa8-result.json. HIGH spots: creator payout/bank/earnings (5), account (3), social (2). Triage agent cutting fix bundles into $S/build/fixbatch/ with audit7 and the lead's known items.
 - Web 146c88f READY on Vercel (dpl_6sG89SMUrqDTYvnoH51w3x3FrkxZ), site 200. Status page: wish actions to Retest; sweep item now Fixing with counts.
+
+## 7 Dec 2026: fix batch cut from qa8 + audit7 (21 bundles, 84 findings)
+- Triage: build/prompts/fixbatch/ (INDEX.md, FB01-FB21, SWEEP.md, DROPPED.md, BUILDER.md). T2 FB01-FB07 first. Merge order for shared files in INDEX. FB19/FB20 cut after SF1 merges.
+- Lead decisions (triage's 8): sample reveal is a seeded Firstwish shoot-reveal; date reminders copy says Pass; refused style keeps its review used and Submit says so; This is me hides at once, asker and sender told, staff can restore; opened-notice copy matches tickets; Pro on the public site and Studio scene add/delete/reorder out of this batch; refresh-cookie reuse ending the session stays.
+- Builders running: FB01 (6750/6751), FB02 (6752/6753), FB03 (6754/6755). V-SF1 final check running (6746/6747).

@@ -12,6 +12,8 @@ import { SavedWishesService } from "../saved-wishes/saved-wishes.service";
 import { JobsService } from "../jobs/jobs.service";
 import { readLimits } from "../price-book/book-limits";
 import { ERASE_WISH_FILE_PREFIX } from "../wishes/wish-lifecycle.service";
+import { NoticesService } from "../notices/notices.service";
+import { normaliseEmail } from "../../common/normalise/email";
 import { StudioErasure } from "../studio/studio-erasure";
 import { FileJobs } from "../stored-files/file-jobs";
 import { passBusinessWishesToOwner } from "../wishes/business-wishes";
@@ -105,14 +107,15 @@ export class AccountErasureService {
     private readonly showing: ShowingLink,
     private readonly jobs: JobsService,
     private readonly studio: StudioErasure,
+    private readonly notices: NoticesService,
   ) {}
 
   async erase(accountId: string, req: EraseRequest): Promise<void> {
-    await this.prisma.$transaction(async (tx) => {
+    const sent = await this.prisma.$transaction(async (tx) => {
       await lockAccount(tx, accountId, { allowErased: true });
       const account = await tx.account.findUnique({ where: { id: accountId } });
       if (!account) throw AppError.notFound();
-      if (account.erasedAt) return;
+      if (account.erasedAt) return null;
       if (req.freshFamilyId !== undefined) await this.requireFreshSignIn(tx, accountId, req.freshFamilyId);
       await this.blankAll(tx, accountId, account.contact, account.handle);
       await this.audit.write(tx, {
@@ -123,7 +126,16 @@ export class AccountErasureService {
         reason: req.reason,
         changedFields: ["name", "contact", "phone", "bio", "handle", "dates", "business", "erasedAt"],
       });
+      // ACC-A3: the person who erased is told by email, to the address read before it was blanked; saved with the erase, sent after it commits.
+      const to = req.actor.type === "account" ? normaliseEmail(account.contact ?? "") : null;
+      if (!to) return null;
+      return (await this.notices.send(tx, { template: "erased", toEmail: to, data: {}, key: `account-erased:${accountId}` })).deliveryId;
     });
+    if (sent) {
+      await this.notices.deliverNow(sent);
+      // the delivery log keeps no address once the mail has gone (an erased person leaves nothing behind)
+      await this.prisma.messageDelivery.updateMany({ where: { id: sent, status: "delivered" }, data: { to: "", vars: Prisma.DbNull } });
+    }
   }
 
   private async requireFreshSignIn(tx: Db, accountId: string, familyId: string): Promise<void> {

@@ -16,6 +16,15 @@ export function isUniqueViolation(e: unknown): boolean {
   return false;
 }
 
+/** One rule for a person's name, on every route that takes one: 1 to NAME_MAX characters and no tag (no < or >). Returns the words, or null. */
+export const NAME_MAX = 80;
+export function nameProblem(name: string, { allowEmpty = false }: { allowEmpty?: boolean } = {}): string | null {
+  if (name.length > NAME_MAX) return `Must be ${NAME_MAX} characters or fewer.`;
+  if (/[<>]/.test(name)) return "Use letters, numbers and plain marks. No < or >.";
+  if (!allowEmpty && name.length === 0) return `Must be 1 to ${NAME_MAX} characters.`;
+  return null;
+}
+
 export const HANDLE_TAKEN = () => AppError.conflict("handle_taken", "That handle is taken. Try another.");
 
 /**

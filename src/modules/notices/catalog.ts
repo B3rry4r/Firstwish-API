@@ -5,7 +5,7 @@ import { maskEmail } from "../../common/normalise/mask-email";
  */
 export type G5Key = "date-reminder" | "anniversary" | "pass-ends-soon" | "pass-ended" | "plan-renewal" | "plan-ended" | "resting-receiver";
 export type G9Key = "team-date" | "team-approve";
-export type TemplateKey = G5Key | G9Key | "sealed" | "opens" | "opened" | "resting" | "code" | "invite" | "login-invite" | "logins-over" | "bank-changed" | "support" | "concierge-delivered" | "reveal" | "receipt" | "refund" | "receiver-notice" | "receiver-refused" | "hidden-claim" | "relisted" | "gather-nudge" | "gather-opened";
+export type TemplateKey = G5Key | G9Key | "sealed" | "opens" | "opened" | "resting" | "code" | "invite" | "login-invite" | "logins-over" | "bank-changed" | "support" | "concierge-delivered" | "reveal" | "receipt" | "refund" | "receiver-notice" | "receiver-refused" | "hidden-claim" | "relisted" | "gather-nudge" | "gather-opened" | "erased";
 
 export interface TemplateSpec {
   key: TemplateKey;
@@ -139,6 +139,10 @@ export const TEMPLATES: Readonly<Record<TemplateKey, TemplateSpec>> = {
   "team-approve": {
     key: "team-approve", label: "A date needs approving", when: "The day before a person's birthday or work anniversary in a business's People, once for each date, to the owner who approves (G9).", audience: "The business owner",
     allowed: ["name", "for", "date", "business", "link"], needs: ["for", "link"], purpose: "date-reminder", noticeKind: null, mutable: false,
+  },
+  erased: {
+    key: "erased", label: "Your account is erased", when: "When a person erases their own account (the address is read before it is blanked).", audience: "The person who erased",
+    allowed: [], needs: [], purpose: "support", noticeKind: null, mutable: false,
   },
   refund: {
     key: "refund", label: "Your refund", when: "When the provider confirms a refund (HW1).", audience: "The account that was refunded, or the link holder who paid",

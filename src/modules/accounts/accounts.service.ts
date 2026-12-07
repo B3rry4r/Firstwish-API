@@ -8,7 +8,7 @@ import { PrismaService } from "../../common/db/prisma.service";
 import { AppError, ErrorFields } from "../../common/errors/app-error";
 import { IdGenerator } from "../../common/ports/ids.port";
 import { Clock } from "../../common/ports/clock.port";
-import { HANDLE_TAKEN, isUniqueViolation, readContact, setHandle, sidesOf } from "./account-rules";
+import { HANDLE_TAKEN, isUniqueViolation, nameProblem, readContact, setHandle, sidesOf } from "./account-rules";
 import { dateOnlyOf, normaliseDateOnly, toWireInstant } from "../../common/time/time";
 import { SHOWN_TO_BUYER } from "../wishes/wish-shown";
 
@@ -51,7 +51,6 @@ export interface MeBusiness {
 type Db = Prisma.TransactionClient | PrismaService;
 type Side = Account["sides"][number];
 
-const NAME_MAX = 80;
 const DATE_TEXT_MAX = 80;
 const DATES_PER_PATCH = 10;
 
@@ -97,7 +96,8 @@ export class AccountsService {
 
         if (body.name !== undefined) {
           const name = body.name.trim();
-          if (name.length > NAME_MAX) fields.name = `Must be ${NAME_MAX} characters or fewer.`;
+          const bad = nameProblem(name, { allowEmpty: true });
+          if (bad) fields.name = bad;
           else data.name = name;
         }
         if (body.mode !== undefined) data.mode = body.mode;

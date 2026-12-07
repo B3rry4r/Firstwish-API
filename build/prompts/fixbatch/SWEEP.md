@@ -12,3 +12,6 @@ Emails: E9 take-down code footer (in FB06), E10 date-reminder says no kind, E11 
 Maker: G0-10 no name limits, G0-12 SAVED on blank, G0-13 no photo reorder, G0-14 40% off said twice, G0-15 AI buttons under Continue, G0-17; audit7 W6 300 chars, W7 no share on gather, W12, W13, W14, W16, W17, W19 invitation not an occasion, MA-3 welcome back heading, MA-5 chips are anchors, PS-14.
 Gather/friend: F3 'The first 0 were added', F4 native email bubble, F5 phone nudge, F6 reaction free text, F7, F8 script-tag console error, F9 double 404, F10 expired receiver link no contact.
 Payout: F10 earnings row layout, F11 Looking flash, F12 handle shown twice in review header.
+- (V-FB01, LOW, same on base) API payments: a subjectId for a style the payer does not own is accepted (only widens the return path; nothing fulfils on it). Add an ownership check: refuse 422 unless the style belongs to the payer.
+- (V-FB01, LOW, same on base) API: a Creator plan bought again while active extends a month and adds 10 credits; the web never offers it then. Decide in sweep: refuse a second buy while active, or keep as a renewal.
+- (V-FB01, LOW) web: a late charge.success after a failed line leaves the open sheet showing the failed line until closed; re-read on the next payment poll.

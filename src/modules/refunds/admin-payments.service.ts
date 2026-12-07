@@ -184,7 +184,7 @@ export class AdminPaymentsService {
       personName: who?.name ?? "",
       payerContact: p.payerContact ? maskEmail(p.payerContact) : null,
       flags: p.flags,
-      refundDue: refundDueWords(p.flags),
+      refundDue: !refundStarted && p.status === "succeeded" ? refundDueWords(p.flags) : "", // FB05: only while the refund is due and not started
       record: v.amountKobo,
       ref: p.providerReference,
       reason: "",

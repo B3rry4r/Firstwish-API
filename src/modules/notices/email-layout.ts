@@ -254,7 +254,7 @@ function facts(t: TemplateKey, d: (k: string) => string | null, body: string): [
       case "support": return [["About", d("subject")]];
       case "concierge-delivered": return [["Made for you", d("count")]];
       case "reveal": return [["From", d("business")]];
-      case "receipt": return [["Wish", d("wish")], ["Paid for", d("items")], ["Reference", d("reference")], ["Date", d("when")], ["Paid with", d("method")]];
+      case "receipt": return [["Wish", d("wish")], ["Paid for", d("items")], ["Reference", d("reference")], ["Date", d("when")], ["Paid with", d("method")], ["Valid until", d("until")]];
       case "refund": return [["Reference", d("reference")], ["Date", d("when")]];
       case "date-reminder": return [["For", d("for")], ["Day", d("date")]];
       case "anniversary": return [["For", d("for")]];
@@ -274,6 +274,13 @@ function facts(t: TemplateKey, d: (k: string) => string | null, body: string): [
   // A receipt and a refund state every fact in their table, even when the letter mentions it.
   const keep = t === "receipt" || t === "refund";
   return rows.filter((r): r is [string, string] => !!r[1] && (keep || !said(r[1]))).map(([k, v]) => [k, siteMoney(v)]);
+}
+
+/** FB05: the receipt's facts as lines of the text part (the same facts as the table, each once), written here and not in the wording. */
+export function receiptTextLines(d: Record<string, unknown>): string {
+  const v = (k: string) => (typeof d[k] === "string" && (d[k] as string).trim() ? (d[k] as string).trim() : null);
+  const rows: [string, string | null][] = [["Wish", v("wish")], ["Date", v("when")], ["Paid with", v("method")], ["Valid until", v("until")], ["Open in the app", v("link")]];
+  return rows.filter((r): r is [string, string] => !!r[1]).map(([k, x]) => `${k}: ${x}`).join("\n");
 }
 
 /** The total line that closes a receipt or a refund table, from the notice's amount. */

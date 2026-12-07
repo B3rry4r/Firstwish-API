@@ -256,8 +256,17 @@ export class SettlementService {
    */
   private async receipt(tx: Prisma.TransactionClient, p: Payment, lines: PaidLineInfo[], vatKobo: bigint): Promise<void> {
     const name = p.accountId ? (await tx.account.findUnique({ where: { id: p.accountId }, select: { name: true } }))?.name ?? null : null;
-    const wish = p.subjectId && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(p.subjectId) ? await tx.wish.findUnique({ where: { id: p.subjectId }, select: { id: true, name: true } }) : null;
-    const data = receiptData(p, lines, vatKobo, name, { wish: wish?.name ?? null, wishId: wish?.id ?? null, site: this.env.PUBLIC_SITE_URL });
+    // FB05: the receipt names a wish only for a wish purpose, and only a wish of the payer's own (their account, or their business)
+    const mine = [...(p.accountId ? [{ accountId: p.accountId }] : []), ...(p.businessId ? [{ businessId: p.businessId }] : [])];
+    const wish = ["ticket", "extra", "keep"].includes(p.purpose) && p.subjectId && mine.length && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(p.subjectId)
+      ? await tx.wish.findFirst({ where: { id: p.subjectId, OR: mine }, select: { id: true, name: true } })
+      : null;
+    // FB05: for what lasts (the Pass, a plan, a keep), the real end date from the grant the handler wrote
+    const lasts = lines.some((l) => l.sku === "pass" || l.sku.startsWith("pass.") || l.sku === "creator.plan" || l.sku === "creator.signed" || l.sku.startsWith("keep.") || (l.sku.startsWith("pro.") && l.sku !== "pro.pack"));
+    const until = lasts
+      ? (await tx.purchaseGrant.findMany({ where: { paymentId: p.id, refusedReason: null, revokedAt: null, endsAt: { not: null } }, select: { endsAt: true } })).reduce<Date | null>((m, g) => (g.endsAt && (!m || g.endsAt > m) ? g.endsAt : m), null)
+      : null;
+    const data = receiptData(p, lines, vatKobo, name, { wish: wish?.name ?? null, wishId: wish?.id ?? null, until, site: this.env.PUBLIC_SITE_URL });
     const key = `receipt:${p.id}`;
     if (p.accountId) await this.notices.send(tx, { template: "receipt", toAccountId: p.accountId, data, key });
     else if (p.payerContact) await this.notices.send(tx, { template: "receipt", toEmail: p.payerContact, data, key });

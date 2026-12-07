@@ -81,6 +81,9 @@ export function refundDueWords(flags: readonly string[]): string {
   return "This payment gave nothing. It is marked to be refunded.";
 }
 
+const STUDIO_PURPOSES = new Set(["creator-plan", "signed", "credit-pack", "extra-review"]);
+const NO_SUBJECT = new Set(["pass", "pro-plan", "wish-pack", "vault-space"]);
+
 const wireState = (s: Payment["status"]): PaymentStart["state"] => s.replace("_", "-") as PaymentStart["state"];
 
 @Injectable()
@@ -139,6 +142,17 @@ export class PaymentsService {
       if (!holder) throw AppError.notFound();
       email = holder.email;
       businessId = null;
+    }
+
+    // FB05: the subject of a payment is the payer's own. A Studio purchase may name a style of the payer's; the other kinds that name nothing take none.
+    // (A wish for a ticket, extra or keep is judged by the fulfilment bundle's start check.)
+    const subject = req.info.subjectId;
+    if (subject && accountId) {
+      if (STUDIO_PURPOSES.has(req.wirePurpose)) {
+        if (!(await this.db.studioStyle.findFirst({ where: { id: subject, accountId }, select: { id: true } }))) throw AppError.validation({ subjectId: "Name one of your own styles." });
+      } else if (NO_SUBJECT.has(req.wirePurpose)) {
+        throw AppError.validation({ subjectId: "This payment is not for a wish or a style: leave the subject out." });
+      }
     }
 
     const created = await this.db.$transaction(async (tx) => {
@@ -387,7 +401,7 @@ export class PaymentsService {
       updatedAt: p.updatedAt.toISOString(),
       verifiedAt: p.verifiedAt ? p.verifiedAt.toISOString() : null,
       fulfilled: p.fulfilledAt !== null,
-      reason: p.status === "failed" ? (opts.server.reason ?? "The payment did not go through.") : refundDueWords(p.flags),
+      reason: p.status === "failed" ? (opts.server.reason ?? "The payment did not go through.") : p.status === "succeeded" ? refundDueWords(p.flags) : "", // FB05: not once a refund started or done
     };
   }
 }

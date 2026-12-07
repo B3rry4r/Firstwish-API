@@ -5,6 +5,7 @@ import { UuidV7Maker } from "../../../common/ids/uuidv7";
 import { createTestApp, TestApp } from "../../../../test/kit/app";
 import { makeStaff, seedRoleTable } from "../../staff-accounts/tests/staff-kit";
 import { SettlementService } from "../settlement.service";
+import { AdminPaymentsService } from "../../refunds/admin-payments.service";
 import { testWishNo, RUN } from "../../../../test/kit/unique";
 
 const ROOT = join(__dirname, "../../../..");
@@ -216,5 +217,57 @@ describe("HW1 receipts", () => {
     expect(r.status).toBe(200);
     const keys = (r.body.items as { key: string }[]).map((i) => i.key);
     expect(keys).toEqual(expect.arrayContaining(["receipt", "refund"]));
+  });
+
+  it("FB05: a payment row with another person's wish as its subject gives a receipt without that wish; the link is the app", async () => {
+    const a = await account();
+    const b = await account();
+    const theirs = await wish(b.id, { name: "Bolanle" });
+    const p = await pending({ accountId: a.id }, [{ sku: "creator.credit-pack" }], { subjectId: theirs }, "credit_pack");
+    expect((await settle.settle(answer(p))).outcome).toBe("fulfilled");
+    const mail = mailTo(a.contact)[0];
+    expect(mail.html ?? "").not.toContain("Bolanle");
+    expect(mail.text).not.toContain("Bolanle");
+    expect(mail.html ?? "").not.toContain(theirs);
+    expect(mail.html ?? "").toContain("http://localhost:3000/app");
+    // even for a wish purpose, a wish that is not the payer's is not named
+    const p2 = await pending({ accountId: a.id }, [{ sku: "extra.five-photos" }], { subjectId: theirs }, "extra");
+    await settle.settle(answer(p2));
+    const second = mailTo(a.contact).find((m) => m !== mail);
+    expect(second?.html ?? "").not.toContain("Bolanle");
+  });
+
+  it("FB05: the text part says the wish, date, way paid and app link once each; a plan says valid until, from its real end date", async () => {
+    const a = await account();
+    const w = await wish(a.id, { name: "Tola" });
+    const p = await pending({ accountId: a.id }, [{ sku: "ticket.signature" }], { subjectId: w });
+    await settle.settle(answer(p));
+    const text = mailTo(a.contact)[0].text;
+    for (const line of ["Wish: Tola", "Date: 10 March 2033", "Paid with: Card", `Open in the app: http://localhost:3000/app/wishes/${w}`]) expect(text.split(line).length - 1).toBe(1);
+    expect(text).not.toContain("Valid until");
+    const b = await account();
+    const plan = await pending({ accountId: b.id }, [{ sku: "creator.plan" }], {}, "creator_plan");
+    await settle.settle(answer(plan));
+    const grant = await db.purchaseGrant.findFirstOrThrow({ where: { paymentId: plan.id } });
+    const day = new Intl.DateTimeFormat("en-GB", { timeZone: "Africa/Lagos", day: "numeric", month: "long", year: "numeric" }).format(grant.endsAt as Date);
+    const mail = mailTo(b.contact)[0];
+    expect(mail.text).toContain(`Valid until: ${day}`);
+    expect(mail.html ?? "").toContain(day);
+  });
+
+  it("FB05: the refund-due sentence shows while the refund is due and not started, not after", async () => {
+    const a = await account();
+    const w = await wish(a.id);
+    const p = await pending({ accountId: a.id }, [{ sku: "ticket.keepsake" }], { subjectId: w });
+    await settle.settle(answer(p));
+    await db.payment.update({ where: { id: p.id }, data: { flags: ["refund_due", "refund_due:ticket_already_paid"] } });
+    const admin = t.app.get(AdminPaymentsService);
+    expect((await admin.byReference(p.reference)).refundDue).toMatch(/marked to be refunded/);
+    const f = await makeStaff(db, ["finance"]);
+    await db.refund.create({ data: { id: ids.next(), paymentId: p.id, amountKobo: p.total, status: "sent", reason: "staff_decision", requestedBy: f.id } as never });
+    expect((await admin.byReference(p.reference)).refundDue).toBe("");
+    await db.refund.updateMany({ where: { paymentId: p.id }, data: { status: "succeeded" as never } });
+    await db.payment.update({ where: { id: p.id }, data: { status: "refunded" } });
+    expect((await admin.byReference(p.reference)).refundDue).toBe("");
   });
 });

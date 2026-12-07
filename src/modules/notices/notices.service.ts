@@ -7,7 +7,7 @@ import type { Env } from "../../common/env/env";
 import { normaliseEmail } from "../../common/normalise/email";
 import { Clock } from "../../common/ports/clock.port";
 import { EmailPort } from "../../common/ports/email.port";
-import { renderEmailHtml, siteMoney, whyLine } from "./email-layout";
+import { receiptTextLines, renderEmailHtml, siteMoney, whyLine } from "./email-layout";
 import { codeMessage, isCodeKey } from "./code-email";
 import { IdGenerator } from "../../common/ports/ids.port";
 import { isPortTimeout } from "../../common/ports/time-limit";
@@ -274,6 +274,11 @@ export class NoticesService implements OnModuleInit {
       text = fill(t.body, vars.data);
       // G5: the resting message always carries the video offer, whatever wording is in force (staff may place {video} themselves).
       if (key === "resting" && typeof vars.data.video === "string" && !placeholdersOf(t.body).includes("video")) text = `${text.replace(/\s+Firstwish\s*$/, "")}\n\n${vars.data.video}\n\nFirstwish`;
+      // FB05: a receipt's text part says the wish, date, way paid, end date and app link, built here, before the sign-off.
+      if (key === "receipt") {
+        const lines = receiptTextLines(vars.data);
+        if (lines) text = /\s+Firstwish\s*$/.test(text) ? `${text.replace(/\s+Firstwish\s*$/, "")}\n\n${lines}\n\nFirstwish` : `${text.trimEnd()}\n\n${lines}`;
+      }
       // MAIL1: a code email's subject and words are written in code (code-email.ts): they name the address and what the code opens.
       if (isCodeKey(key)) ({ subject, text } = codeMessage(key, to, vars.data, this.env.PUBLIC_SITE_URL ?? "https://firstwish.moxnafrica.com", whyLine(key)));
     } catch (e) {

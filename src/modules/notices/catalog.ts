@@ -78,7 +78,7 @@ export const TEMPLATES: Readonly<Record<TemplateKey, TemplateSpec>> = {
   },
   receipt: {
     key: "receipt", label: "Your receipt", when: "When a payment settles (HW1): one email for each payment, whatever it paid for.", audience: "The account that paid, or the link holder who paid",
-    allowed: ["name", "amount", "items", "reference", "wish", "when", "method", "link"], needs: ["amount", "items", "reference"], purpose: "receipt", noticeKind: null, mutable: false,
+    allowed: ["name", "amount", "items", "reference", "wish", "when", "method", "until", "link"], needs: ["amount", "items", "reference"], purpose: "receipt", noticeKind: null, mutable: false,
   },
   "receiver-notice": {
     key: "receiver-notice", label: "A wish for you is being shown", when: "When a wish is approved for Now showing and the sender gave the receiver's email (G1).", audience: "The receiver of the wish",

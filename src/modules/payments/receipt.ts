@@ -1,6 +1,6 @@
 import type { Payment } from "@prisma/client";
 import type { PaidLineInfo } from "./fulfilment.registry";
-import { dayTimeText } from "../notices/zoned";
+import { dayText, dayTimeText } from "../notices/zoned";
 
 /** How it was paid, from the provider's channel; a channel not named here is left out rather than guessed. */
 const METHODS: Record<string, string> = { card: "Card", bank: "Bank", bank_transfer: "Bank transfer", ussd: "USSD", qr: "QR code", mobile_money: "Mobile money", eft: "Bank transfer (EFT)", apple_pay: "Apple Pay" };
@@ -24,7 +24,7 @@ export function shortReference(ref: string): string {
 }
 
 /** What the receipt says about the payment; `wish` is the wish's own name (when the payment was for one), `site` the app's address. */
-export interface ReceiptContext { wish?: string | null; site?: string | null; wishId?: string | null }
+export interface ReceiptContext { wish?: string | null; site?: string | null; wishId?: string | null; until?: Date | null }
 
 /** The values the receipt message fills (HW1): the wish, what was paid for, the amount, the VAT part, the date, the way paid, a short reference, a link to the app. */
 export function receiptData(p: Pick<Payment, "amountKobo" | "providerReference"> & Partial<Pick<Payment, "verifiedAt" | "channel">>, lines: PaidLineInfo[], vatKobo: bigint, name: string | null, ctx: ReceiptContext = {}): Record<string, string> {
@@ -39,6 +39,7 @@ export function receiptData(p: Pick<Payment, "amountKobo" | "providerReference">
     ...(ctx.wish?.trim() ? { wish: ctx.wish.trim() } : {}),
     ...(p.verifiedAt ? { when: lagosText(p.verifiedAt) } : {}),
     ...(methodText(p.channel) ? { method: methodText(p.channel) as string } : {}),
+    ...(ctx.until ? { until: dayText(ctx.until, "Africa/Lagos") } : {}),
     ...(site ? { link: ctx.wishId ? `${site}/app/wishes/${ctx.wishId}` : `${site}/app` } : {}),
   };
 }

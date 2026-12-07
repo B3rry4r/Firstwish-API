@@ -19,3 +19,4 @@ Payout: F10 earnings row layout, F11 Looking flash, F12 handle shown twice in re
 | V-FB16 | LOW | Renamed non-image .jpg gets "The file is not of the type asked." (confirm step) instead of naming the types; "?" fallback tile contrast 3.26:1 light; focus drops to body after keyboard Remove; Add tile still shows at 6 of 6; no e2e 'remove double tap'. |
 | V-FB09 | LOW | A /v1/showing cursor on /me/saved gives 200 empty instead of 422. |
 | PROCESS | MED | scripts/stack.sh sets no STANDIN_MAIL_OUTBOX (or an empty dir prefix: a v09 outbox landed at /v09.mail.jsonl, example.test only, safety check stops its removal). Fix stack.sh to write the outbox under the stack's own folder. |
+| V-FB14 | LOW | A download address made before downloads are turned off still works for its 10 minutes (same as plain photo addresses). |

@@ -213,6 +213,17 @@ export class ShowingService implements OnModuleInit {
       if (body.decision === "approve") {
         await this.list(tx, req.wishId, req, now);
         tell = await this.tellReceiver(tx, req, now);
+      } else {
+        // FB06 (MOD-A2): a declined ask is told to the sender, with the reason staff wrote
+        const w = await tx.wish.findUniqueOrThrow({ where: { id: req.wishId }, select: { name: true, accountId: true, account: { select: { name: true } } } });
+        const sent = await this.notices.send(tx, {
+          template: "decision", toAccountId: w.accountId, wishId: req.wishId, key: `showing-declined:${id}`,
+          data: {
+            name: (w.account.name ?? "").trim() || "there", subject: "Your wish was not put on Now showing",
+            text: `The team looked at your ask to show the wish for ${(w.name ?? "").trim() || "them"} on Now showing and said no this time.\n\nWhat the team wrote: ${reason}\n\nThe wish itself is not changed, and its link still works. You can change it and ask again.`,
+          },
+        });
+        tell = sent.status === "queued" ? sent.deliveryId : null;
       }
       await tx.publishRequest.update({
         where: { id }, data: { status: body.decision === "approve" ? "approved" : "refused", decision: body.decision, reviewedBy: actor.id },

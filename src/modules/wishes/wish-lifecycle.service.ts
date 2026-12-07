@@ -147,6 +147,8 @@ export class WishLifecycleService implements OnModuleInit {
       if (from === "taken_down") {
         data.removedAt = null;
         data.restorableUntil = null;
+        // MOD-A1: a take-down switched the link off, so every way back (staff restore, owner restore) switches it on again, or the public link stays 410.
+        await tx.wishLink.updateMany({ where: { wishId: wish.id }, data: { active: true } });
       }
     }
     await tx.wish.update({ where: { id: wish.id }, data });

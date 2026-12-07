@@ -5,7 +5,7 @@ import { maskEmail } from "../../common/normalise/mask-email";
  */
 export type G5Key = "date-reminder" | "anniversary" | "pass-ends-soon" | "pass-ended" | "plan-renewal" | "plan-ended" | "resting-receiver";
 export type G9Key = "team-date" | "team-approve";
-export type TemplateKey = G5Key | G9Key | "sealed" | "opens" | "opened" | "resting" | "code" | "invite" | "login-invite" | "logins-over" | "bank-changed" | "payout-sent" | "support" | "concierge-delivered" | "reveal" | "receipt" | "refund" | "receiver-notice" | "receiver-refused" | "hidden-claim" | "relisted" | "gather-nudge" | "gather-opened" | "erased";
+export type TemplateKey = G5Key | G9Key | "sealed" | "opens" | "opened" | "resting" | "code" | "invite" | "login-invite" | "logins-over" | "bank-changed" | "payout-sent" | "support" | "concierge-delivered" | "reveal" | "receipt" | "refund" | "receiver-notice" | "receiver-refused" | "hidden-claim" | "relisted" | "gather-nudge" | "gather-opened" | "erased" | "decision";
 
 export interface TemplateSpec {
   key: TemplateKey;
@@ -99,6 +99,10 @@ export const TEMPLATES: Readonly<Record<TemplateKey, TemplateSpec>> = {
   relisted: {
     key: "relisted", label: "Your wish is back on Now showing", when: "When staff decide a take-down ask was wrong and put the wish back (G1).", audience: "The sender",
     allowed: ["name", "for"], needs: ["for"], purpose: "support", noticeKind: null, mutable: false,
+  },
+  decision: {
+    key: "decision", label: "A decision on a wish", when: "When a report is decided (a wish taken down, a take-down ask answered) or a request for Now showing is declined (FB06). The words are written where it is sent.", audience: "The sender, or the person who asked for a take-down",
+    allowed: ["name", "subject", "text"], needs: ["subject", "text"], purpose: "support", noticeKind: null, mutable: false,
   },
   "gather-nudge": {
     key: "gather-nudge", label: "A friend is asked again to add to a wish", when: "When the sender of a group wish taps Nudge: one reminder to each friend they named who has not added yet, at most one a day (G8).", audience: "A friend of the sender (no account)",

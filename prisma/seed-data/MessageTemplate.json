@@ -280,6 +280,15 @@
    "locale": "en-NG",
    "subject": "Your Firstwish account is erased",
    "version": 1
+  },
+  {
+   "seedKey": "decision:en-NG:1",
+   "body": "Hi {name},\n\n{text}\n\nFirstwish",
+   "channel": "email",
+   "key": "decision",
+   "locale": "en-NG",
+   "subject": "{subject}",
+   "version": 1
   }
  ]
 }

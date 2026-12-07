@@ -115,7 +115,7 @@ export class SubmissionsService implements OnModuleInit {
       "auto-returned": { subject: "Your style was sent back by the checks", text: `The automatic checks found something to fix in ${name}, so no one has read it yet.\n\n${reason}\n\nChange it in the Studio and send it in again. This review is given back to you.` },
     };
     const m = lines[outcome];
-    const who = await tx.creator.findUnique({ where: { accountId }, select: { name: true } });
+    const who = await tx.account.findUnique({ where: { id: accountId }, select: { name: true } });
     const sent = await this.notices.send(tx, {
       template: "decision", toAccountId: accountId, key: `style-${outcome}:${submissionId}`,
       data: { name: (who?.name ?? "").trim() || "there", subject: m.subject, text: m.text }, notice: { kind: "publish_notice", subject: m.subject, body: m.text },

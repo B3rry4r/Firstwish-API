@@ -156,9 +156,9 @@ export class StylesService {
   private async creatorUnlessErased(c: StyleOut["creator"]): Promise<StyleOut["creator"]> {
     const ref = c as { creatorId?: string; handle?: string; name?: string } | null;
     if (!ref?.creatorId || !UUID.test(ref.creatorId)) return c;
-    const who = await this.db.creator.findUnique({ where: { id: ref.creatorId }, select: { name: true, account: { select: { erasedAt: true, handle: true } } } });
+    const who = await this.db.creator.findUnique({ where: { id: ref.creatorId }, select: { name: true, account: { select: { erasedAt: true, handle: true, name: true } } } });
     // STY-F5: the style stores {creatorId}; the public wire is {handle, name}, so a byline can name and link the creator
-    if (who?.account && !who.account.erasedAt) return { ...ref, handle: who.account.handle ?? ref.handle ?? "", name: (who.name ?? "").trim() || who.account.handle || ref.name || "" } as StyleOut["creator"];
+    if (who?.account && !who.account.erasedAt) return { ...ref, handle: who.account.handle ?? ref.handle ?? "", name: (who.name ?? "").trim() || (who.account.name ?? "").trim() || who.account.handle || ref.name || "" } as StyleOut["creator"];
     const { creatorId: _gone, ...rest } = ref;
     return (Object.keys(rest).length ? rest : null) as StyleOut["creator"];
   }

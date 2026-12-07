@@ -22,6 +22,16 @@ describe("FB21: the notice settings read (YOU-A4, YOU-E2)", () => {
     for (const k of r.body.kinds as { key: keyof typeof TEMPLATES; label: string }[]) expect(k.label).toBe(TEMPLATES[k.key].label);
   });
 
+  it("muted null or a non-list is 422 with words, never 500; an empty body is still the read", async () => {
+    const me = await account(t);
+    for (const bad of [null, "opened", 5, {}, [1]]) {
+      const r = await send(me.token, { muted: bad });
+      expect(r.status).toBe(422);
+      expect(r.body.error.fields.muted).toBeTruthy();
+    }
+    expect((await send(me.token, {})).status).toBe(200);
+  });
+
   it("turning one off persists and a read after shows it; reading again changes nothing; another account is untouched", async () => {
     const me = await account(t);
     const other = await account(t);

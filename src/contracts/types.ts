@@ -2505,6 +2505,8 @@ export interface PlanOffer {
   /** G6: three months ahead, paid by transfer: three times the month's price, and the day the plan then runs to */
   threeMonthsKobo: Kobo;
   threeMonthsRunsUntil: Instant;
+  /** the same effect in words for the three-month payment */
+  threeMonthsWords: string;
 }
 /** G6: the saved card (last four digits only), the renewal, the kept price and the Vault bills of the business. */
 export interface PlanBilling {

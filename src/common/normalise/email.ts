@@ -3,7 +3,8 @@ const EMAIL = /^[^\s@]+@[^\s@.]+(\.[^\s@.]+)+$/;
 /** Email canon: trimmed and lowercased. Returns null when it is not an email address. */
 export function normaliseEmail(input: string): string | null {
   const v = input.trim().toLowerCase();
-  return v.length <= 254 && EMAIL.test(v) ? v : null;
+  /* the local part is at most 64 characters (RFC 5321): a longer one is not an address anyone can have (SW3 A10) */
+  return v.length <= 254 && v.indexOf("@") <= 64 && EMAIL.test(v) ? v : null;
 }
 
 /**

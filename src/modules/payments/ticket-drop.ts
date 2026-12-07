@@ -15,9 +15,9 @@ export class TicketPaymentDrop {
     private readonly clock: Clock,
   ) {}
 
-  /** Answers the payment's id; false when it was already dropped or lapsed. A paid, failed or refunded payment is 409; another account's or another purpose's (not a ticket's or an extra's) is 404. */
+  /** Answers the payment's id; false when it was already dropped or lapsed. A paid, failed or refunded payment is 409; another account's or another purpose's (not a ticket's, an extra's or a Pass's) is 404. A Pass left at the pay sheet is dropped the same way (SW3 A15). */
   async drop(accountId: string, reference: string): Promise<{ id: string; dropped: boolean }> {
-    const row = await this.prisma.payment.findFirst({ where: { providerReference: reference, purpose: { in: ["ticket", "extra"] }, accountId }, select: { id: true, purpose: true } });
+    const row = await this.prisma.payment.findFirst({ where: { providerReference: reference, purpose: { in: ["ticket", "extra", "pass"] }, accountId }, select: { id: true, purpose: true } });
     if (!row) throw AppError.notFound("No such payment.");
     const now = this.clock.now();
     return this.prisma.$transaction(async (tx) => {

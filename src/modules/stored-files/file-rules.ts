@@ -37,6 +37,13 @@ const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
 /** IM2: the words for a HEIC or HEIF picture, at the start of an upload and at confirm. */
 export const HEIC_WORDS = "HEIC pictures are not taken. Send a JPEG or PNG.";
 export const isHeicType = (contentType: string | null) => contentType === "image/heic" || contentType === "image/heif" || contentType === "image/heic-sequence" || contentType === "image/heif-sequence";
+const TYPE_NAMES: Record<string, string> = { "image/jpeg": "JPEG", "image/png": "PNG", "image/webp": "WebP", "image/gif": "GIF", "audio/webm": "WebM", "audio/mpeg": "MP3", "audio/mp4": "M4A", "audio/x-m4a": "M4A", "audio/ogg": "Ogg", "audio/wav": "WAV", "video/mp4": "MP4", "video/quicktime": "MOV", "video/webm": "WebM", "model/gltf-binary": "GLB" };
+/** The plain words for a file type a purpose does not take, naming the types it does (never the purpose's slug). */
+export const typeWords = (rule: { types: string[] }): string => {
+  const names = [...new Set(rule.types.map((t) => TYPE_NAMES[t] ?? t))];
+  const list = names.length > 1 ? `${names.slice(0, -1).join(", ")} or ${names[names.length - 1]}` : names[0] ?? "";
+  return `This kind of file is not taken. Send a ${list} file.`;
+};
 const AUDIO_TYPES = ["audio/webm", "audio/mpeg", "audio/mp4", "audio/x-m4a", "audio/ogg", "audio/wav"];
 const VIDEO_TYPES = ["video/mp4", "video/quicktime", "video/webm"];
 const MODEL_TYPES = ["model/gltf-binary"];

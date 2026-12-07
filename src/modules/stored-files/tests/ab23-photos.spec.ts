@@ -227,6 +227,17 @@ describe("API-BASE-23: photos given to others are clean; HEIC is not taken", () 
     }
   });
 
+  it("upload refusal words: a PDF is refused in plain words naming the types taken, never the purpose slug", async () => {
+    const me = await makeAccount(db, t);
+    for (const purpose of ["photo", "voice"]) {
+      const r = await t.http().post("/v1/uploads").set(auth(me.token)).send({ purpose, contentType: "application/pdf", bytes: 1000 });
+      expect(r.status).toBe(422);
+      const words = String(r.body.error?.fields?.contentType);
+      expect(words).not.toMatch(/wish-photo|voice-note|Not a type taken/);
+      expect(words).toMatch(purpose === "photo" ? /JPEG, PNG, WebP or GIF/ : /WebM, MP3, M4A, Ogg or WAV/);
+    }
+  });
+
   it("4. HEIC and HEIF are not taken: an upload start is refused in words that say JPEG or PNG; a file that claims JPEG but is HEIC inside is refused at confirm; every rule lists the same kinds", async () => {
     const me = await makeAccount(db, t);
     for (const type of ["image/heic", "image/heif", "IMAGE/HEIC"]) {

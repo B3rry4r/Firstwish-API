@@ -103,6 +103,7 @@ export const ENDPOINTS: readonly EndpointRow[] = [
   { id: "E-75", method: "GET", path: "/v1/admin/messages/templates", resource: "Notice", operation: "GetAdminMessagesTemplates", request: "GetAdminMessagesTemplatesQueryDto", rawBody: false, noContent: false },
   { id: "E-76", method: "PUT", path: "/v1/admin/messages/templates/:key", resource: "Notice", operation: "PutAdminMessagesTemplatesByKey", request: "PutAdminMessagesTemplatesByKeyBodyDto", rawBody: false, noContent: false },
   { id: "E-77", method: "GET", path: "/v1/me/notices", resource: "Notice", operation: "GetMeNotices", request: "GetMeNoticesQueryDto", rawBody: false, noContent: false },
+  { id: "E-309", method: "GET", path: "/v1/me/notice-prefs", resource: "NoticePrefs", operation: "GetMeNoticePrefs", request: "GetMeNoticePrefsQueryDto", rawBody: false, noContent: false },
   { id: "E-78", method: "PATCH", path: "/v1/me/notice-prefs", resource: "NoticePrefs", operation: "PatchMeNoticePrefs", request: "PatchMeNoticePrefsBodyDto", rawBody: false, noContent: false },
   { id: "E-79", method: "GET", path: "/v1/admin/numbers", resource: "Numbers", operation: "GetAdminNumbers", request: "GetAdminNumbersQueryDto", rawBody: false, noContent: false },
   { id: "E-80", method: "PUT", path: "/v1/admin/numbers/targets", resource: "Numbers", operation: "PutAdminNumbersTargets", request: "PutAdminNumbersTargetsBodyDto", rawBody: false, noContent: false },

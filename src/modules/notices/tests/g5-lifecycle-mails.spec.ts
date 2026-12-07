@@ -69,7 +69,7 @@ describe("G5 lifecycle mails", () => {
       expect(await mails.dateReminders(NOW)).toBe(0); // a second run the same day sends nothing more
       let got = await flush(`date-reminder:${row.id}`, a.email);
       expect(got).toHaveLength(1);
-      expect(got[0].subject).toBe("Tunde's day is in 7 days");
+      expect(got[0].subject).toBe("Tunde's birthday is in 7 days");
       expect(got[0].text).toContain("Start the wish for Tunde here:");
       expect(got[0].text).toContain("/app/new?for=Tunde");
       expect(got[0].listUnsubscribe).toBeTruthy(); // a mutable message
@@ -84,7 +84,7 @@ describe("G5 lifecycle mails", () => {
       expect(await mails.dateReminders(t.clock.now())).toBe(0);
       got = await flush(`date-reminder:${row.id}`, a.email);
       expect(got).toHaveLength(2);
-      expect(got[1].subject).toBe("Tunde's day is in 1 day");
+      expect(got[1].subject).toBe("Tunde's birthday is in 1 day");
       expect((await db.notice.findMany({ where: { dateRowId: row.id }, orderBy: { id: "asc" } })).map((x) => x.kind)).toEqual(["date_reminder_7d", "date_reminder_1d"]);
     });
 

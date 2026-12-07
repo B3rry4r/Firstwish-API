@@ -65,6 +65,13 @@ export class NoticesController {
     return this.me.list(accountOf(p), q.limit ?? DEFAULT_LIMIT, q.cursor);
   }
 
+  /** E-309 (FB21): the choices are read with a GET; PATCH {} no longer stands in for it. */
+  @Roles("person", "creator", "business")
+  @Get("me/notice-prefs")
+  readPrefs(@CurrentPrincipal() p: Principal | undefined): Promise<NoticePrefs> {
+    return this.me.setMuted(accountOf(p), undefined);
+  }
+
   /** E-78 */
   @Roles("person", "creator", "business")
   @Patch("me/notice-prefs")

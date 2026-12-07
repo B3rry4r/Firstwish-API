@@ -2189,6 +2189,15 @@
         "user"
       ],
       "decision": "DEC-353"
+    },
+    {
+      "resource": "NoticePrefs",
+      "method": "GET",
+      "path": "/v1/me/notice-prefs",
+      "auth": [
+        "user"
+      ],
+      "decision": "DEC-355"
     }
   ],
   "fulfilment": {
@@ -2349,6 +2358,13 @@
       "set": {
         "contact": "string (email, trimmed and lowercased; /^\\S+@\\S+\\.\\S+$/; DEC-140)",
         "via": "'email' (DEC-140)"
+      }
+    },
+    "GET /v1/me/notice-prefs": {
+      "decision": "DEC-355",
+      "response": {
+        "entity": "NoticePrefs",
+        "cardinality": "single"
       }
     },
     "PATCH /v1/me/notice-prefs": {

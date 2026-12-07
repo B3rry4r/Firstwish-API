@@ -233,6 +233,23 @@ describe("STY-F3: a style that carries the rights tick can be approved", () => {
   });
 });
 
+describe("FB07: the server's own rules on a send-in and on the style line", () => {
+  it("a send-in without the rights tick is 422 and uses no review; a line over 120 letters is 422 with words, not cut", async () => {
+    const c = await creator();
+    const d = await draft(c, { rights: { confirmed: false } });
+    const r = await post(c, `/studio/styles/${d.id}/submissions`);
+    expect(r.status).toBe(422);
+    expect(r.body.error.fields["rights.confirmed"]).toMatch(/rights/);
+    const tick = await t.http().patch(`/v1/studio/styles/${d.id}`).set(c.h).send({ style: goodDoc({ version: d.version, rights: { confirmed: true } }) });
+    expect(tick.status).toBe(200);
+    expect((await post(c, `/studio/styles/${d.id}/submissions`)).status).toBe(201);
+    const long = await post(c, "/studio/styles", { style: goodDoc({ line: "x".repeat(121) }) });
+    expect(long.status).toBe(422);
+    expect(JSON.stringify(long.body.error.fields)).toMatch(/at most 120/);
+    expect((await post(c, "/studio/styles", { style: goodDoc({ line: "x".repeat(120) }) })).status).toBe(201);
+  });
+});
+
 describe("T2: no other creator can decide, read or see the brief of a style", () => {
   it("another creator cannot decide, cannot read the review queue, cannot read the style, and no public read has the brief", async () => {
     const owner = await creator();

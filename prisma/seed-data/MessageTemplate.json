@@ -121,11 +121,11 @@
   },
   {
    "seedKey": "receiver-notice:en-NG:1",
-   "body": "Hi {name},\n\n{from} made a wish for you, and asked to show it on Firstwish where anyone can see it. It is shown only if you are happy with that.\n\nSee the wish:\n{wish_link}\n\nKeep it showing:\n{link}\n\nOr take it down. It leaves Now showing at once:\n{take_down_link}\n\nFirstwish",
+   "body": "Hi {name},\n\n{from} made a wish for you, and asked to show it on Firstwish where anyone can see it. It is on Now showing now. It stays there only if you are happy with that.\n\nSee the wish:\n{wish_link}\n\nKeep it showing:\n{link}\n\nOr take it down. It leaves Now showing at once:\n{take_down_link}\n\nFirstwish",
    "channel": "email",
    "key": "receiver-notice",
    "locale": "en-NG",
-   "subject": "A wish for you is being shown",
+   "subject": "A wish for you is on Now showing",
    "version": 1
   },
   {
@@ -193,11 +193,11 @@
   },
   {
    "seedKey": "date-reminder:en-NG:1",
-   "body": "Hi {name},\n\n{for}'s day is in {days}. {lead}\n{link}\n\nFirstwish",
+   "body": "Hi {name},\n\n{for}'s {what} is in {days}. {lead}\n{link}\n\nFirstwish",
    "channel": "email",
    "key": "date-reminder",
    "locale": "en-NG",
-   "subject": "{for}'s day is in {days}",
+   "subject": "{for}'s {what} is in {days}",
    "version": 1
   },
   {

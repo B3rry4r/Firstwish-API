@@ -4667,6 +4667,26 @@
       "confidence": "high",
       "decidedAt": "2026-12-07T09:00:00Z",
       "source": "build/fixbatch/FB09.md"
+    },
+    {
+      "id": "DEC-355",
+      "topic": "FB21: a person reads their notice choices",
+      "decision": "FB21: GET /v1/me/notice-prefs (signed in, any side) answers the account's notice choices as NoticePrefs, the same answer PATCH /v1/me/notice-prefs gives; no body. The web reads with the GET and no longer sends PATCH {}. Additive; none already issued changes.",
+      "closes": [],
+      "approvedBy": "lead default, owner may override",
+      "confidence": "high",
+      "decidedAt": "2026-12-07T11:00:00Z",
+      "source": "build/prompts/fixbatch/SWEEP.md"
+    },
+    {
+      "id": "DEC-356",
+      "topic": "The registry is frozen again after DEC-355",
+      "decision": "The registry is re-frozen after DEC-355 by tools/pipeline/freeze.py.",
+      "closes": [],
+      "approvedBy": "lead default, owner may override",
+      "confidence": "high",
+      "decidedAt": "2026-12-07T11:00:00Z",
+      "source": "build/prompts/fixbatch/SWEEP.md"
     }
   ]
 }

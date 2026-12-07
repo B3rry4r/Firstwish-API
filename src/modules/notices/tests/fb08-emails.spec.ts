@@ -14,7 +14,7 @@ const SITE = "https://site.example";
 const rows = (JSON.parse(readFileSync(join(__dirname, "../../../../prisma/seed-data/MessageTemplate.json"), "utf8")) as { rows: { key: keyof typeof TEMPLATES; subject: string; body: string }[] }).rows;
 const SAMPLE: Record<string, string> = {
   name: "Ada", for: "Tunde", date: "14 March 2031", link: `${SITE}/w/abc`, code: "482915", business: "Studio", allowed: "3", used: "5", month: "December 2026", last4: "4821",
-  bank: "Bank", count: "4", subject: "Hello", text: "Thanks.", amount: "NGN 100", items: "A wish", reference: "R1", days: "7 days", lead: "Start:", years: "2 years", plan: "starter",
+  bank: "Bank", count: "4", subject: "Hello", text: "Thanks.", amount: "NGN 100", items: "A wish", reference: "R1", what: "birthday", days: "7 days", lead: "Start:", years: "2 years", plan: "starter",
   video: "A video file is ready.", ask: "A question", when: "Soon", from: "Ada", wish_link: `${SITE}/w/abc`, take_down_link: `${SITE}/receiver/t?choice=take-down`,
 };
 const html = (k: keyof typeof TEMPLATES, over: Record<string, string> = {}) => {

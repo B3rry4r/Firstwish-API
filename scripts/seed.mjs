@@ -154,10 +154,19 @@ export async function seedHouseWishes(db) {
       sealedAt: opened, opensAt: opened, openedAt: opened, endsAt: ends,
     };
     await db.wish.upsert({ where: { id }, create: { id, ...row, createdAt: at }, update: {} });
-    /* a house wish seeded before FB10 is brought to a supported kind and occasion and to wish words (what staff listed or unlisted stays) */
-    const before = await db.wish.findUniqueOrThrow({ where: { id }, select: { content: true } });
+    /* V-FB10: the seed runs on every deploy, so it writes a house wish's kind, occasion, letter and note only while the row is as the
+       seed last wrote it. content.seedHash is a hash of those four as written; a row whose four no longer hash to it was edited by staff
+       and is left alone. A row with no hash (seeded before this guard, or before FB10) is brought up to date once and takes the hash. */
+    const before = await db.wish.findUniqueOrThrow({ where: { id }, select: { content: true, kind: true, occasion: true } });
     const held0 = before.content && typeof before.content === "object" && !Array.isArray(before.content) ? before.content : {};
-    await db.wish.update({ where: { id }, data: { kind, occasion, content: { ...held0, letter: content.letter, note: content.note } } });
+    /* keys sorted, so the stored jsonb (which reorders keys) and the seed's own object hash alike; undefined keys drop out as they do in the database */
+    const canon = (v) => (Array.isArray(v) ? `[${v.map(canon).join(",")}]` : v && typeof v === "object" ? `{${Object.keys(v).filter((k) => v[k] !== undefined).sort().map((k) => `${JSON.stringify(k)}:${canon(v[k])}`).join(",")}}` : JSON.stringify(v ?? null));
+    const hashOf = (k, o, letter, note) => createHash("sha256").update(canon([k, o, letter ?? null, note ?? null])).digest("hex");
+    const stored = typeof held0.seedHash === "string" ? held0.seedHash : null;
+    const unedited = stored === null || stored === hashOf(before.kind, before.occasion, held0.letter, held0.note);
+    if (unedited) {
+      await db.wish.update({ where: { id }, data: { kind, occasion, content: { ...held0, letter: content.letter, note: content.note, seedHash: hashOf(kind, occasion, content.letter, content.note) } } });
+    }
     const lid = seedId(`HouseWishLink:${st.slug}`);
     await db.wishLink.upsert({ where: { slug: `house-${st.slug}`.slice(0, 32) }, create: { id: lid, slug: `house-${st.slug}`.slice(0, 32), wishId: id, active: true, createdAt: at }, update: {} });
     /* QB2: the house wish is also on Now Showing, so the app's feed always has cards that play (the house creator's page lists them too).

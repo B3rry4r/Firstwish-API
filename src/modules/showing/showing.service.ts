@@ -363,7 +363,7 @@ export class ShowingService implements OnModuleInit {
     let after = Prisma.empty;
     if (q.cursor) {
       const c = decodeCursor(q.cursor);
-      if (!isUuidV7(c.id)) throw AppError.validation({ cursor: "Must be a cursor from a previous page." });
+      if (c.key !== 0 || !isUuidV7(c.id)) throw AppError.validation({ cursor: "Must be a cursor from a previous page." });
       after = Prisma.sql`AND sw.id < ${c.id}::uuid`;
     }
     const rows = await this.db.$queryRaw<{ id: string; save: string }[]>`

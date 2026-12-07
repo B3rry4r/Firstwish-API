@@ -67,6 +67,8 @@ export class SubmissionsService implements OnModuleInit {
         if (!EDITABLE.includes(row.status ?? "")) throw AppError.conflict("not_allowed", "A live style is taken back before it is sent in again.");
         const doc = obj(row.document);
         const meta = metaOf(doc);
+        // FB07: the rights tick is the server's rule too, not only the Approve button's
+        if (obj(doc.rights).confirmed !== true) throw AppError.validation({ "rights.confirmed": "Tick that you have the rights to this style before you send it in." });
         const sent = isObj(body.style) ? body.style.version : undefined;
         if (sent !== undefined && sent !== meta.version) throw AppError.conflict("stale_version", "This style was saved somewhere else since you opened it. Open it again.");
         // II5: a style saved before the rule may still name a file that is not its own or not ready: it opens, and is not sent in until the name is removed

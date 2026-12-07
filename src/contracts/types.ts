@@ -3251,6 +3251,12 @@ export interface GetMeNoticesQuery {
 export type GetMeNoticesHeaders = Record<string, never>;
 export type GetMeNoticesResponse = PaginatedList<Notice>;
 
+/** E-309 GET /v1/me/notice-prefs. Auth: signed in. */
+export type GetMeNoticePrefsParams = Record<string, never>;
+export type GetMeNoticePrefsQuery = Record<string, never>;
+export type GetMeNoticePrefsHeaders = Record<string, never>;
+export type GetMeNoticePrefsResponse = NoticePrefs;
+
 /** E-78 PATCH /v1/me/notice-prefs. Auth: signed in. */
 export type PatchMeNoticePrefsParams = Record<string, never>;
 export interface PatchMeNoticePrefsBody {
@@ -5868,6 +5874,7 @@ export interface EndpointContracts {
   "E-75": { params: GetAdminMessagesTemplatesParams; query: GetAdminMessagesTemplatesQuery; headers: GetAdminMessagesTemplatesHeaders; response: GetAdminMessagesTemplatesResponse };
   "E-76": { params: PutAdminMessagesTemplatesByKeyParams; body: PutAdminMessagesTemplatesByKeyBody; headers: PutAdminMessagesTemplatesByKeyHeaders; response: PutAdminMessagesTemplatesByKeyResponse };
   "E-77": { params: GetMeNoticesParams; query: GetMeNoticesQuery; headers: GetMeNoticesHeaders; response: GetMeNoticesResponse };
+  "E-309": { params: GetMeNoticePrefsParams; query: GetMeNoticePrefsQuery; headers: GetMeNoticePrefsHeaders; response: GetMeNoticePrefsResponse };
   "E-78": { params: PatchMeNoticePrefsParams; body: PatchMeNoticePrefsBody; headers: PatchMeNoticePrefsHeaders; response: PatchMeNoticePrefsResponse };
   "E-79": { params: GetAdminNumbersParams; query: GetAdminNumbersQuery; headers: GetAdminNumbersHeaders; response: GetAdminNumbersResponse };
   "E-80": { params: PutAdminNumbersTargetsParams; body: PutAdminNumbersTargetsBody; headers: PutAdminNumbersTargetsHeaders; response: PutAdminNumbersTargetsResponse };

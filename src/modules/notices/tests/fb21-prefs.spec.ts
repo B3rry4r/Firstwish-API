@@ -22,6 +22,16 @@ describe("FB21: the notice settings read (YOU-A4, YOU-E2)", () => {
     for (const k of r.body.kinds as { key: keyof typeof TEMPLATES; label: string }[]) expect(k.label).toBe(TEMPLATES[k.key].label);
   });
 
+  it("GET /v1/me/notice-prefs reads the same choices (401 signed out) and changes nothing", async () => {
+    const me = await account(t);
+    expect((await t.http().get("/v1/me/notice-prefs")).status).toBe(401);
+    await send(me.token, { muted: ["opened"] });
+    const g = await t.http().get("/v1/me/notice-prefs").set(bearer(me.token));
+    expect(g.status).toBe(200);
+    expect(g.body).toEqual((await send(me.token, {})).body);
+    expect(g.body.muted).toEqual(["opened"]);
+  });
+
   it("muted null or a non-list is 422 with words, never 500; an empty body is still the read", async () => {
     const me = await account(t);
     for (const bad of [null, "opened", 5, {}, [1]]) {

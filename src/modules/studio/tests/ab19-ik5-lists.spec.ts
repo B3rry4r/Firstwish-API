@@ -15,7 +15,7 @@ type Body = Record<string, any>; // eslint-disable-line @typescript-eslint/no-ex
 const doc = (over: Body = {}): Body => ({
   name: "Gold hour", base: "noir", brief: "Warm light.", theme: {}, scenes: { letter: { layers: {} } }, art: [],
   made: { kinds: ["love"], occasions: {}, best: "portrait" }, tags: { mood: ["warm"], palette: "gold", family: "noir" }, still: "fade",
-  poster: { frame: "cover" }, holds: { portrait: "bars", landscape: "fills" }, ...over,
+  poster: { frame: "cover" }, holds: { portrait: "bars", landscape: "fills" }, rights: { confirmed: true }, ...over,
 });
 const ADDED = ["shape", "artwork", "effect", "text", "model", "photo", "element", "three"];
 

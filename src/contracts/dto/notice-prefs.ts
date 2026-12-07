@@ -2,6 +2,9 @@
 import { IsArray, IsString, ValidateIf } from "class-validator";
 import type { PatchMeNoticePrefsBody } from "../types";
 
+/** E-309 GET /v1/me/notice-prefs (no query). */
+export class GetMeNoticePrefsQueryDto {}
+
 /** E-78 PATCH /v1/me/notice-prefs (body). */
 export class PatchMeNoticePrefsBodyDto implements PatchMeNoticePrefsBody {
   @ValidateIf((o: PatchMeNoticePrefsBodyDto) => o.muted !== undefined) // left out reads; null or any non-array is a 422

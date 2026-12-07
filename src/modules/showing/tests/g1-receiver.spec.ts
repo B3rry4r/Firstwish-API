@@ -44,7 +44,7 @@ describe("G1: the receiver of a shown wish", () => {
 
   it("approve mails the receiver the wish link and two choices, and writes receiverNotifiedAt", async () => {
     const s = await shown();
-    expect(s.mail?.subject).toBe("A wish for you is being shown");
+    expect(s.mail?.subject).toBe("A wish for you is on Now showing");
     expect(s.mail?.text).toContain(`/w/${s.w.slug}`);
     expect(s.mail?.text).toMatch(/Keep it showing:\n\S+\/receiver\/\S+\n/);
     expect(s.mail?.text).toMatch(/take it down[^\n]*\n\S+\/receiver\/\S+\?choice=take-down/i);

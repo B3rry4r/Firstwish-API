@@ -942,3 +942,4 @@ Owner (6 Dec): answered: OW7, OW8 (recorded). New from the owner's QA: (1) Studi
 - 2026-12-07T13:32:09Z OWNER: stop deploying per fix. Rule added to PROTOCOL.md: one release when every open fix is merged. dpl_5FKLuwDeUB8WsZiFtsi1cc4Fhbu4 (FB17) was already started; left to finish, not checked.
 - 2026-12-07T13:33:06Z FB21 builder done (API 42ac0dd, web a74f3c7): Notices + Payments rows, footer link to /app/notices, Pass reminder copy. Prefs read via PATCH {} (no new GET; lead accepts for now, SWEEP row: add GET /me/notice-prefs at next registry pass). V-FB21 spawned (6810/6811).
 - 2026-12-07T13:39:15Z V-FB15: MERGE (all 6 fixed, real reveal send proven; 3 LOW to SWEEP). Merged fb15 into both (web 9a27712, package.json union). Checks running (m80). Not pushed web (release rule).
+- 2026-12-07T13:40:45Z V-FB21: FIX (MED muted:null gives 500; LOW switch loses focus while saving). Claims 1-9 true. Fix round 1 sent to builder.

@@ -945,3 +945,4 @@ Owner (6 Dec): answered: OW7, OW8 (recorded). New from the owner's QA: (1) Studi
 - 2026-12-07T13:40:45Z V-FB21: FIX (MED muted:null gives 500; LOW switch loses focus while saving). Claims 1-9 true. Fix round 1 sent to builder.
 - 2026-12-07T13:43:13Z FB15 merge checks all green (api tsc, gates, 20 people tests, web tsc, test:client, build). Web 9a27712 held local (release rule).
 - 2026-12-07T13:45:56Z FB21 r1 fix (API 8bef7bd, web 2cd037e; null muted 422, switch keeps focus) accepted on lead diff read. Merged fb21 into both (web 8239b4c). Checks running (m81). FB07/11/19/20 wait for SF1.
+- 2026-12-07T13:48:59Z FB21 merge checks green (api tsc, gates, contracts equal, 82 notices tests, web tsc, test:client, build).

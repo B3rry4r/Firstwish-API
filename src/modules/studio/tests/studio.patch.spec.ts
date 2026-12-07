@@ -188,6 +188,15 @@ describe("SA2 / XX1: the eight checks are the web's checks, rule for rule", () =
     expect(failed(run(webDoc({ holds: { portrait: true, landscape: true } })))).toEqual([]);
   });
 
+  it("holds detail names both", () => {
+    expect(run(webDoc({ holds: undefined }))[4].detail).toMatch(/Portrait and Landscape have not been looked at/);
+    expect(run(webDoc({ holds: { portrait: "bars" } }))[4].detail).toMatch(/^Landscape has not been looked at/);
+  });
+
+  it("made for empty: asks for a kind of wish", () => {
+    expect(run(webDoc({ made: { kinds: [] } }))[0].detail).toBe("Choose at least one kind of wish.");
+  });
+
   it("fallback: a scene set that is not flat needs a flat one", () => {
     const d = (o: Body = {}) => webDoc({ base: "aso-ebi", made: { kinds: ["celebration"], occasions: { celebration: ["birthday"] }, best: "portrait" }, ...o });
     expect(failed(run(d(), [], { base: drawn }))).toEqual(["fallback"]);

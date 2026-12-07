@@ -274,7 +274,7 @@ export function runChecks(doc: Obj, files: Map<string, UsedFile>, bases: Bases =
         else shown.push(`${kindName(k)}, ${r.name}`);
       }
     }
-    if (!kinds.length) out.push(no("chapters", "Choose at least one kind in Made for."));
+    if (!kinds.length) out.push(no("chapters", "Choose at least one kind of wish."));
     else if (missing.length) out.push(no("chapters", `Not shown: ${missing.slice(0, 2).join("; ")}${missing.length > 2 ? ` and ${missing.length - 2} more` : ""}.`));
     else if (!shown.length) out.push(no("chapters", "No occasion claimed."));
     else out.push(ok("chapters", `Every required chapter is shown for ${shown.length} occasion${shown.length === 1 ? "" : "s"}.`));
@@ -322,7 +322,10 @@ export function runChecks(doc: Obj, files: Map<string, UsedFile>, bases: Bases =
   const broke = (["portrait", "landscape"] as const).filter((b) => holds[b] === "breaks");
   const looked = !!holds.portrait && !!holds.landscape;
   if (broke.length) out.push(no("holds", `It breaks in ${broke.map((b) => (b === "portrait" ? "Portrait" : "Landscape")).join(" and ")}. Something runs off the screen.`));
-  else if (!looked) out.push(no("holds", "Open Checks once so both are looked at."));
+  else if (!looked) {
+    const unseen = (["portrait", "landscape"] as const).filter((b) => !holds[b]).map((b) => (b === "portrait" ? "Portrait" : "Landscape"));
+    out.push(no("holds", `${unseen.join(" and ")} ${unseen.length === 1 ? "has" : "have"} not been looked at. Open Checks and look at both Portrait and Landscape.`));
+  }
   else out.push(ok("holds", "Holds in Portrait and Landscape."));
 
   // 6 a flat fallback for a scene set that is not flat

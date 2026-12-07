@@ -25,6 +25,8 @@ export interface Caller {
   head?: boolean;
   token?: string;
   session?: string;
+  /** FB08: the signed-in person making the call, when the call carried a good bearer: the wish's own sender opening it is a preview. */
+  viewer?: string | null;
 }
 
 interface Row {
@@ -34,6 +36,7 @@ interface Row {
   tries: number;
   lockedUntil: Date | null;
   id: string;
+  accountId: string;
   status: string;
   erasedAt: Date | null;
   removedAt: Date | null;
@@ -189,7 +192,9 @@ export class PublicWishesService {
     const stored = plain(row.content) ? withoutSecrets(row.content) : {}; // IK1c: no read returns a code or an answer, whatever an older row holds
     if (c.head) return { ...base, state: "open", openable: true, openedAt: row.openedAt ? toWireInstant(row.openedAt) : null, endsAt: row.endsAt ? toWireInstant(row.endsAt) : null };
     const files = await this.fileLinks(row.id);
-    const done = await this.recordRead(row, this.clock.now(), c, kind);
+    // FB08: the sender opening their own wish is a preview: no open is recorded, no mail goes, no term starts
+    const preview = !!c.viewer && c.viewer === row.accountId;
+    const done = preview ? { times: { openedAt: row.openedAt ? toWireInstant(row.openedAt) : null, endsAt: row.endsAt ? toWireInstant(row.endsAt) : null } } : await this.recordRead(row, this.clock.now(), c, kind);
     if (done === "refused") return "refused";
     const friends = await friendGiftsOf(this.db, this.signed, row.id);
     const business = await this.businessOf(row.businessId);
@@ -253,7 +258,7 @@ export class PublicWishesService {
   private async rowOf(slug: string): Promise<Row> {
     const key = SLUG_LOOKS.test(slug) ? slug : "-";
     const rows = await this.db.$queryRaw<Row[]>`
-      SELECT l.id AS "linkId", l.slug, l.active, l.tries, l."lockedUntil", w.id, w.status::text AS status, w."erasedAt", w."removedAt",
+      SELECT l.id AS "linkId", l.slug, l.active, l.tries, l."lockedUntil", w.id, w."accountId"::text AS "accountId", w.status::text AS status, w."erasedAt", w."removedAt",
              a."erasedAt" AS "ownerErasedAt", w."businessId"::text AS "businessId", w.kind, w.occasion, w."styleSlug", w."opensAt", w."openedAt", w."endsAt",
              w."timeZone", w.name, w.no, w.content, w."passcodeHash", COALESCE(a.handle = ${HOUSE_HANDLE}, false) AS house
         FROM wish_link l JOIN wish w ON w.id = l."wishId" JOIN account a ON a.id = w."accountId"

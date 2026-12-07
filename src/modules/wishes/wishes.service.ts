@@ -907,6 +907,7 @@ export class WishesService {
       await this.issueSlug(tx, id, w.name ?? "");
       await this.lifecycle.move(tx, locked, "sealed", { cause: "owner.seal", data: { no, sealedAt: now, opensAt, timeZone: zone } });
       await this.scheduleOpening(tx, id, opensAt);
+      await this.lifecycle.mailSender(tx, id, "sealed"); // FB08 (E1)
       return tx.wish.findUniqueOrThrow({ where: { id } });
     });
     return this.wire(row, (await this.linksFor([id])).get(id));

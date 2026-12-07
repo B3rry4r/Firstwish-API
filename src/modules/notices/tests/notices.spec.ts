@@ -263,7 +263,8 @@ describe("notices (contract)", () => {
       await run(notice.deliveryId!);
       const sent = t.email.lastTo(a.email)!;
       expect(sent.subject).toBe("Tunde's wish rests on 13 March 2030");
-      expect(sent.text).toContain("/w/b11-");
+      expect(sent.text).toContain(`/app/wishes/${wish}`); // FB08 (E6): the first link is the app wish page
+      expect(sent.text).not.toContain("/w/b11-");
       expect((await db.notice.findUniqueOrThrow({ where: { id: notice.id } })).status).toBe("sent");
       expect((await db.job.findFirstOrThrow({ where: { subjectId: wish, type: "send_notice" } })).status).toBe("succeeded");
     });

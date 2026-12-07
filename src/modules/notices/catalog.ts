@@ -38,7 +38,7 @@ export const TEMPLATES: Readonly<Record<TemplateKey, TemplateSpec>> = {
   },
   opened: {
     key: "opened", label: "Your wish was opened", when: "When the receiver opens the wish.", audience: "The sender",
-    allowed: ["name", "for"], needs: ["name", "for"], purpose: "opened", noticeKind: "opened", mutable: true,
+    allowed: ["name", "for", "link"], needs: ["name", "for"], purpose: "opened", noticeKind: "opened", mutable: true,
   },
   resting: {
     key: "resting", label: "Your wish is resting soon", when: "3 days before the term ends, at 09:00 in the sender's time zone (the wish's until the sender sets one).", audience: "The sender",

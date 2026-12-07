@@ -348,12 +348,13 @@ export class NoticesService implements OnModuleInit {
       const link = await tx.wishLink.findFirst({ where: { wishId: w.id, active: true }, orderBy: { createdAt: "desc" }, select: { slug: true } });
       const data: Record<string, string> = { name: acct?.name?.trim() || "there", date: dayText(w.endsAt, zone) };
       if (w.name?.trim()) data.for = w.name.trim();
-      if (link) data.link = `${this.env.PUBLIC_SITE_URL.replace(/\/+$/, "")}/w/${link.slug}`;
       // G5: both people are offered the wish as a video file before it is erased. The owner's message links to the video in the app (made
       // already: download it; else: make it). The receiver (when the sender gave their address with a publish ask) gets the wish link.
       const site = this.env.PUBLIC_SITE_URL.replace(/\/+$/, "");
       const made = await tx.renderJob.findFirst({ where: { wishId: w.id, status: "done", outputFileId: { not: null } }, select: { id: true } });
       const appLink = `${site}/app/wishes/${w.id}`;
+      // FB08 (E6): the sender's first link opens the wish in the app, where the keep is bought; the public page is the receiver's.
+      data.link = appLink;
       data.video = made
         ? `The wish is ready as a video file. Download it before the wish is erased:\n${appLink}`
         : `You can also make the wish into a video file and keep it, before the wish is erased:\n${appLink}`;
@@ -363,7 +364,7 @@ export class NoticesService implements OnModuleInit {
       if (ask?.receiverEmail && link) {
         const out = await this.send(tx, {
           template: "resting-receiver", toEmail: ask.receiverEmail, wishId: w.id, key: `resting-receiver:${w.id}:${w.endsAt.toISOString()}`,
-          data: { name: "there", from: acct?.name?.trim() || "Someone", date: data.date, link: data.link },
+          data: { name: "there", from: acct?.name?.trim() || "Someone", date: data.date, link: `${site}/w/${link.slug}` },
         });
         receiver = out.status;
       }

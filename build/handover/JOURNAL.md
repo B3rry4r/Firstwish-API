@@ -898,3 +898,4 @@ Owner (6 Dec): answered: OW7, OW8 (recorded). New from the owner's QA: (1) Studi
 - Batch 4 (FB01-FB05) LIVE: Railway api+worker SUCCESS, health ok; Vercel dpl_Ro45N2C8au41GQd3St4geA7gHNNh READY at web 9476b12, site 200. batch4/fb01-05 branches and worktrees removed.
 - Container restart stopped all agents. SF1G resumed. V-FB06 re-spawned (6762/6763). FB12 (web fb12 9149f4a) and FB13 (web fb13 ead7231) builders re-spawned to finish from their commits.
 - FB13 builder r1 done (no new commit; ead7231 complete): nav closes, contact errors, opened copy Keepsake+, planner heading. V-FB13 spawned (6768/6769).
+- FB12 builder r1 done (9149f4a complete): /sample same-site from seeded SampleWish (live endpoint 200), price words helper, extras footnote, stacked table <=640 (360/390 no overflow). V-FB12 spawned (6750/6751).

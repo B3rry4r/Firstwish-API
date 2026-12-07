@@ -63,9 +63,13 @@ one process; use it only on a small test machine.)
 ## 4. Migrations
 
     cd /opt/firstwish/api && npm run migrate     # prisma migrate deploy; never db push
-    npm run seed                                  # reference rows, only the first time (safe to repeat)
+    npm run seed                                  # reference rows; runs on every deploy (safe to repeat)
 
 Run the migration before every start of a new version, from one host only, never from two at once.
+
+The seed runs on every deploy (Railway runs `npm run migrate && npm run seed` as the pre-deploy command). It is the way new message
+wording ships: a new template key (for example `payout-sent`) is created, and a template staff never edited takes the new subject and
+body from `prisma/seed-data/MessageTemplate.json` (its version goes up by one). A template staff edited in the admin is never touched.
 
 ## 5. Health addresses
 
@@ -76,7 +80,7 @@ Run the migration before every start of a new version, from one host only, never
 ## 6. Order to start
 
 1. PostgreSQL and Redis.
-2. `npm ci`, `npm run build`, `npm run migrate`, `npm run seed` (first time).
+2. `npm ci`, `npm run build`, `npm run migrate`, `npm run seed`.
 3. `systemctl enable --now firstwish-api` and check its health address.
 4. `systemctl enable --now firstwish-render-worker` and check its health address.
 5. Put the web (Vercel, built with `API_ORIGIN`) in front last.

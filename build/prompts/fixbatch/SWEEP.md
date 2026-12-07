@@ -22,3 +22,6 @@ Payout: F10 earnings row layout, F11 Looking flash, F12 handle shown twice in re
 | V-FB14 | LOW | A download address made before downloads are turned off still works for its 10 minutes (same as plain photo addresses). |
 | TOOLING | LOW | node scripts/emails-preview.mjs crashes on base (siteMoney reads .replace of undefined, email-layout.js:194). |
 | PROCESS | FB21 | Notice prefs are read with PATCH {} (no GET). Add GET /v1/me/notice-prefs at the next registry pass and switch the web to it. |
+| LOW | FB15 | A delivered reveal's wish page still shows "Finish this wish" beside DELIVERED (wishes/[id]/page.tsx checks wish.state, not delivered()). Hide it when delivered. |
+| LOW | FB15 | Table-cards list uses standOf and now includes sent reveals: check the screen reads right. |
+| LOW | FB15 | Dark pictures of the reveal bad-email form and Overview were not taken. |

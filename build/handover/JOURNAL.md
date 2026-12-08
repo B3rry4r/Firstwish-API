@@ -1044,3 +1044,10 @@ For the owner: the four "Needs you" jobs and the one QA pass of human-confirm.md
 - Lesson (lead): a rule with no exit code loses to a rule with one. Hygiene gates (no stand-ins, no dead controls) without a keep gate
   (designed parts still drawn) reward deletion. Every removal gate needs its keep gate.
 - Lesson (lead): a fix to a shared element is verified on EVERY consumer of that element, not on the screen the finding named.
+- 2026-12-08: Skills rework (R25): all eleven skills edited (each has a dated CHANGES.md entry), copied to build/handover/skills/, packaged to
+  build/handover/skills-packaged/*.skill and SENT to the owner in chat (not yet saved by the owner as far as the lead can see). Main changes:
+  contract-driven-backend law 18 + Phase 6 "structure lock"; frontend-surface-build laws 14-17; build-orchestration laws 21-29;
+  verification-harness "keep gate" and "a gate must be able to fail"; qa-audit "design first" and three-way task check; the "not drawn" rule
+  narrowed everywhere to one ledgered control. New skill design-lock: SKILL.md, references/briefs.md and scope_fence.py written by the lead
+  (fence check run on W3 5203eb4: 28 of 31 files outside a data-layer fence, exit 1); the other four tools are with DESIGN-LOCK-SCRIPTS.
+  No evals were run on the skills (owner asked for speed): say so, offer later.

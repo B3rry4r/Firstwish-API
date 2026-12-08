@@ -1,4 +1,4 @@
-# base 9da836684c41843028da396843066707efc3c947 (api, branch of ccr-91b3ed11-fx445c) task home-restore saved 2026-12-08T23:31:32Z head 9da8366
+# base 9da836684c41843028da396843066707efc3c947 (api, branch of ccr-91b3ed11-fx445c) task home-restore saved 2026-12-08T23:55:35Z head 163fcdd (builder done, verifier pending)
 diff --git a/.pipeline/decisions.json b/.pipeline/decisions.json
 index 8069c03..e50095f 100644
 --- a/.pipeline/decisions.json

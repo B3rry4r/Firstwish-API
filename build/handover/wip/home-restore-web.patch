@@ -1,4 +1,4 @@
-# base 6710b09bcb7d99f85d18e5a8c0aed66170cb9e09 (web, branch of ccr-91b3ed11-fx445c) task home-restore saved 2026-12-08T23:31:33Z head 6710b09
+# base 6710b09 (web, branch of ccr-91b3ed11-fx445c) task home-restore saved 2026-12-08T23:55:35Z head bd2540d (builder done, verifier pending)
 diff --git a/app/app/page.tsx b/app/app/page.tsx
 index 45004fe..44e72bb 100644
 --- a/app/app/page.tsx
@@ -1214,10 +1214,10 @@ index 7445b11..9373122 100644
  }
 diff --git a/lib/feed-api.ts b/lib/feed-api.ts
 new file mode 100644
-index 0000000..a435ccb
+index 0000000..b61973c
 --- /dev/null
 +++ b/lib/feed-api.ts
-@@ -0,0 +1,143 @@
+@@ -0,0 +1,146 @@
 +"use client";
 +
 +/* Home's one door to the server. Everything social the feed does goes through the functions here, and each one is a real call
@@ -1231,6 +1231,7 @@ index 0000000..a435ccb
 +  REACTIONS, followCreator, listCreators as readCreators, listCreatorWishes, listShowingPage, listStyles, reactTo, saveShowing, shareShowing,
 +  unfollowCreator, unreactTo, unsaveShowing, type ReactionName, type ShowingRow, type StyleRow,
 +} from "@/lib/person";
++import { occasionsOf } from "@/lib/occasions";
 +
 +export { REACTIONS };
 +export type Reaction = ReactionName;
@@ -1283,13 +1284,15 @@ index 0000000..a435ccb
 +export type FeedPage = { items: FeedItem[]; next: string | null };
 +
 +const HOUSE = "firstwish";
++/* the occasion as the maker names it (Anniversary), not the slug the row may carry (anniversary) */
++const occasionWords = (r: ShowingRow) => occasionsOf(r.kind).find((o) => o.slug === r.occasion || o.name === r.occasionName)?.name ?? r.occasionName.replace(/-/g, " ").replace(/^./, (c) => c.toUpperCase());
 +const num = (x: unknown): number | null => (typeof x === "number" && Number.isFinite(x) ? x : null);
 +
 +/* the server's row for a showing wish, as a card reads it; `me` is the viewer's own handle, so a creator's own wishes say Yours */
 +export function wishOf(r: ShowingRow, me: string): FeedWish {
 +  const handle = r.creator?.handle ?? "";
 +  return {
-+    id: r.id, no: r.no ?? undefined, title: r.title, kind: r.kind, occasion: r.occasion, occasionName: r.occasionName, style: r.style, styleName: r.styleName,
++    id: r.id, no: r.no && /^\d+$/.test(r.no) ? r.no : undefined, title: r.title, kind: r.kind, occasion: r.occasion, occasionName: occasionWords(r), style: r.style, styleName: r.styleName,
 +    img: r.img, pos: r.pos, creator: { handle, name: r.creator?.name ?? r.from, house: handle === HOUSE }, href: r.href,
 +    own: !!me && handle !== "" && handle.toLowerCase() === me.toLowerCase(),
 +    counts: { reactions: r.counts?.reactions ?? 0, saves: r.counts?.saves ?? 0 },

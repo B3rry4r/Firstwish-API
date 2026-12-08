@@ -1063,3 +1063,10 @@ For the owner: the four "Needs you" jobs and the one QA pass of human-confirm.md
   full-run-only failure); extra flake found and fixed (seed-templates spec restores the receipt template). Builder's full run: 2151 of 2154
   before the last fix (the 3 were that flake). V-CI-SUITE (T2 verifier, Sonnet, stack vcis, port 6960) started with extra privacy attacks.
   wip/ci-suite-api.patch refreshed from the branch (base 4ff309b).
+- 2026-12-08: HOME-RESTORE builder back: web home-restore bd2540d (16 files, +1019/-240: Feed, Stories, Rail, Cards, Live, Aside, yours ported
+  back from 71113ca and wired through a new lib/feed-api.ts to the real server; Home.tsx deleted), API home-restore 163fcdd (GET
+  /v1/showing?following=true, DEC-357/358, spec hr-following). Lead looked at two side-by-side pairs (phone normal, desktop creator): the
+  structure is the design's again (tabs, greeting, circles, one wish per screen with the rail, aside). Noted for the verifier: aside reads
+  "1 followers" and has lost "N on show"; "Yours" circle shows a calendar icon; number part of the meta line. Builder's own differences and
+  the stale live-flow scripts (scripts/live/flows/fb09.mjs, w3.mjs) passed to the verifier. V-HOME-RESTORE (Sonnet, stack vhr, ports
+  6950-6952) started: three-way comparison with 71113ca plus the design-lock tools. wip/home-restore-{web,api}.patch refreshed.

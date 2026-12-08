@@ -1,0 +1,16 @@
+# base 6710b09bcb7d99f85d18e5a8c0aed66170cb9e09 (web, branch of ccr-91b3ed11-fx445c) task studio-text saved 2026-12-08T23:31:33Z head 6710b09
+diff --git a/tsconfig.json b/tsconfig.json
+index db34141..877b07c 100644
+--- a/tsconfig.json
++++ b/tsconfig.json
+@@ -67,7 +67,9 @@
+     ".next-w3/types/**/*.ts",
+     ".next-w3/dev/types/**/*.ts",
+     ".next-wa6a/types/**/*.ts",
+-    ".next-wa6a/dev/types/**/*.ts"
++    ".next-wa6a/dev/types/**/*.ts",
++    ".next-st/types/**/*.ts",
++    ".next-st/dev/types/**/*.ts"
+   ],
+   "exclude": [
+     "node_modules"

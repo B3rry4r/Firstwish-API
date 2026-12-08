@@ -1028,3 +1028,19 @@ For the owner: the four "Needs you" jobs and the one QA pass of human-confirm.md
   server. DESIGN-DRIFT (audit, Sonnet, ports 6984-6986): every other screen design (71113ca) vs now, structure drift only, report to
   $S/build/design-drift.md. CI-SUITE still running. Release after all three are merged and checked (R23).
 - Lesson (lead): a verifier must compare a rebuilt or rewired screen with its DESIGN commit, not only with the previous head.
+- 2026-12-08: OWNER (R25): how did a builder break the layout with this workflow; update the skills, give new ones if needed. Cause written
+  down in notes/skills-rework/PLAN.md (the wiring rules said "not drawn" and "remove stand-ins", the design rules had no check, the W3 brief
+  paraphrased the screen and gave away the UI files, verifiers never saw the design, no undrawn list). Plan: new skill design-lock + updates.
+- 2026-12-08: OWNER (R26): Studio: raising a text size on pinboard snaps the heading small; letter spacing does nothing; "what else is broken".
+  Lead's read: SW-NAMES fit-words (web 57c47a8) and the Studio rig both write the title's font-size. STUDIO-TEXT (T1, Sonnet, branch
+  studio-text, ports 6970-6972) started: one writer, letter spacing cause, a matrix check of every text control on every style that fails on base.
+  REGRESSION-SWEEP (consumers of shared engine/style files touched since 6 Dec) queued for a free slot.
+- 2026-12-08: OWNER (R27): be thorough, keep the repo's documentation current, the chat will time out. Done now: briefs of the four running
+  tasks saved to build/prompts/ (HOME-RESTORE, DESIGN-DRIFT, CI-SUITE, STUDIO-TEXT); tools/save-wip.sh written and run (unfinished work of
+  home-restore, ci-suite, studio-text saved as patches in build/handover/wip/, since only ccr may be pushed); HANDOVER.md section 2 and 7
+  rewritten (design reference 71113ca, what went wrong, the in-flight table, how to pick up); rulings R24-R27.
+- 2026-12-08: DESIGN-LOCK-SCRIPTS (Sonnet) started: the four tools of the new skill (route_components.py, check_ledger.py,
+  capture_structure.mjs, compare_structure.py) in $S/skills-new/design-lock, tested on web 71113ca vs head and on fixtures.
+- Lesson (lead): a rule with no exit code loses to a rule with one. Hygiene gates (no stand-ins, no dead controls) without a keep gate
+  (designed parts still drawn) reward deletion. Every removal gate needs its keep gate.
+- Lesson (lead): a fix to a shared element is verified on EVERY consumer of that element, not on the screen the finding named.

@@ -1,4 +1,4 @@
-# Firstwish build: handover (rewritten 8 Dec 2026, after the single release)
+# Firstwish build: handover (8 Dec 2026, updated late that day: work in flight, see section 2)
 
 Read this first in a new chat. It is the map: what Firstwish is, what is live, how the build is run, the tools, what is next.
 The older map (24 Nov) is `HANDOVER-2026-11-24.md`; keep it only for history (the video maker, the first build phases).
@@ -7,7 +7,7 @@ Reading order, before spending anything:
 1. this file;
 2. `PROTOCOL.md` (how chats work together, what every chat must write down);
 3. `JOURNAL.md` from the LAST entry upward until the "Single release (2026-12-08)" entry;
-4. `../rulings.md` R18 to R23 (the owner's December words) and the END of `../rulings-phase3.md` (the lead's defaults);
+4. `../rulings.md` R18 to R27 (the owner's December words) and the END of `../rulings-phase3.md` (the lead's defaults);
 5. the owner's skills: load by name if the account has them (`build-orchestration`, `contract-driven-backend`,
    `frontend-surface-build`, `verification-harness`, `qa-audit`, `project-analysis`), else read the copies in `skills/`.
 
@@ -25,32 +25,58 @@ where creators design styles, a social feed ("Now Showing"), Pro tools for photo
 requests unless the owner asks. If your session is given a different push branch, create it from `ccr-91b3ed11-fx445c` and
 record it at the top of JOURNAL.md (PROTOCOL.md section 2).
 
-## 2. State right now (8 Dec 2026)
+## 2. State right now (8 Dec 2026, late: WORK IN FLIGHT, read this whole section)
 
-- LIVE: web https://firstwish.moxnafrica.com (Vercel production dpl_BvopTVLyMCpp49CwzcF1eKq2abEK, web commit eb95ceb);
-  server https://api-production-693c69f8.up.railway.app (`/v1/health` ok: db, redis) from API 3d75664; render worker live.
-- Everything from the owner's 6 Dec report and the full sweep (89 bugs in 21 fix groups, plus 6 clean-up groups) is merged,
-  checked by a separate verifier, released once and live-checked. Status page v61 says so.
-- Nothing is running: no agent, no local server, no unmerged branch, no saved patch. Heads: API = the commit that holds this
-  file (code 3d75664), web eb95ceb. Firstwish has NO scheduled tasks (the account's other scheduled tasks are a different project).
-- Last checks: API type check, gates, contracts, 222 affected specs; web type check, client tests, next build: all green.
-  The last FULL API suite was m77 on 6 Dec (1,977 of 1,977).
+- LIVE (unchanged since the single release): web https://firstwish.moxnafrica.com (Vercel dpl_BvopTVLyMCpp49CwzcF1eKq2abEK, web
+  eb95ceb); server https://api-production-693c69f8.up.railway.app from API 3d75664; render worker live.
+- Pushed heads: API = the commit holding this file; web 6710b09 (eb95ceb + CLAUDE.md + CI-green naming; nothing visible).
+- GitHub CI: web green. API: lint, types, gates, contracts, migrate, seed green; the FULL SUITE has 11 failures in 3 suites
+  (task CI-SUITE below). Read CI with `gh api "repos/B3rry4r/<repo>/actions/runs?head_sha=<sha>"`.
 
-### FIXED 8 Dec: GitHub CI was red on both repos (history below; check it stays green)
+### THE DESIGN REFERENCE (new, and the most important fact in this file)
 
-Not a live bug, but CI has been red for days and nobody looked, because the lead's merge check skipped two steps
-(fixed in `tools/mcheck.sh` on 8 Dec). Read with `gh api repos/B3rry4r/<repo>/actions/runs?branch=ccr-91b3ed11-fx445c`.
-- API, step Lint: 10 errors in `src/modules/notices/notices.service.ts` (useless assignment `htmlText`, line ~278),
-  `src/modules/styles/styles.service.ts`, and 4 specs (`plan-billing.spec.ts`, `studio/tests/fb07-style-pipeline.spec.ts`,
-  `vault/tests/fb03-orphan.spec.ts`, `vault/tests/fb14-download-disposition.spec.ts`): unsafe any, unneeded assertions, a
-  useless escape. Run `npm run lint` locally to see them. A T0 task.
-- Web, step Gates (`python3 scripts/gates/run.py`), 7 FAIL:
-  - `deferrals`: `lib/session.ts:40`, a comment ("what the device asks for now") reads as a deferral; reword it.
-  - `fake_data`: `SampleReveal`, `SamplePage`, `SAMPLE_REVEAL_URL` in `app/sample/page.tsx`, `components/site/SampleReveal.tsx`,
-    `components/site/CategoryPage.tsx:39`, `lib/config.ts:5`. The lead ruled the sample is a real, seeded Firstwish
-    shoot-reveal on our own site (not fake data). Either rename to what it is (e.g. house reveal) or let the LEAD add a
-    baseline entry with that reason. A builder never edits a gate or a baseline; a gate change is the owner's.
-- Push the fix; no deploy is needed for it (lint and naming only). Check CI goes green on both.
+The designed web app is web commit **71113ca** (16 Nov 2026, the last commit before the screens were wired to the server).
+Every screen's STRUCTURE must match that commit unless the owner changed it in words (rulings) since. See it with
+`git show 71113ca:<path>`, or build it in a detached worktree (`git worktree add --detach $S/build/wt/design 71113ca`; it runs
+on its own device data, no server). If the clone is shallow: `git fetch --unshallow`. A verifier of any screen task compares
+THREE ways: design (71113ca), base, branch. Never brief a screen from a sentence; name the design files.
+
+### What went wrong (owner rulings R24 to R27, 8 Dec; the owner is angry, with reason)
+
+1. HOME IS NOT THE DESIGN. The designed Home (/app: tabs For you / Following / Styles, story circles, one wish per screen
+   snapping with a social rail, promo cards, end card, desktop aside, overlays; `components/app/feed/{Feed,Stories,Rail,Cards,
+   Live,Aside,Player,Gallery}.tsx`) was deleted by wiring task W3 (web 5203eb4, 16 Nov) and replaced by `Home.tsx` (greeting,
+   a card, a list, "Your wishes"). QB2 (6 Dec) built on the wrong layout. No check compared screens with the design. Full
+   cause: `notes/skills-rework/PLAN.md` section 1.
+2. STUDIO TEXT. Raising a text's size on a style (pinboard) makes the heading snap small; letter spacing does nothing. Cause of
+   the first: SW-NAMES (web 57c47a8, 7 Dec) added `lib/engine/fit-words.ts`, which writes inline font-size on the same words
+   the Studio rig (`components/app/studio/rig.ts` ~380-490) sizes from the creator's setting. Last good: 5ab32be. Letter
+   spacing: cause not yet known.
+3. Also deleted since the design (the drift audit covers them): `components/wish/WishPlayer.tsx` (W7 46d2b21),
+   `components/app/Pay.tsx` (W6 9309ca1); `components/app/maker/Maker.tsx` heavily rewritten (partly owner-asked).
+
+### In flight when this was written (agents die with the chat; their work so far is saved as patches in `wip/`)
+
+| task | tier | branch (local only) | brief | saved so far | what is left |
+|---|---|---|---|---|---|
+| HOME-RESTORE | T1 | `home-restore` web + API | `../prompts/HOME-RESTORE.md` | `wip/home-restore-{web,api}.patch` | finish, then a verifier comparing with 71113ca (normal + creator, 360/390/1280/1440, light/dark, every tab), merge |
+| STUDIO-TEXT | T1 | `studio-text` web | `../prompts/STUDIO-TEXT.md` | `wip/studio-text-web.patch` | fix both bugs, the every-control matrix check (`scripts/check-studio-text.mjs`), verifier, merge |
+| CI-SUITE | T2 | `ci-suite` API | `../prompts/CI-SUITE.md` | `wip/ci-suite-api.patch` | 3 failing suites (ab23b-media needs ffmpeg on the runner; plan-billing #8 fails only in the full run; join4-erase J8 is a REAL privacy bug: a queued "opened" delivery keeps name and address after erase), T2 verifier, merge, CI green |
+| DESIGN-DRIFT | audit | none (read-only) | `../prompts/DESIGN-DRIFT.md` | report goes to `notes/design-drift/` when done | every other screen, design vs now; one rebuild task per HIGH/MED drift; show the owner side by side |
+| REGRESSION-SWEEP | audit | not started | (write from R26) | - | for every bundle merged since 6 Dec that touched `lib/engine/**`, `components/styles/**`, `components/engine/**`: check every consumer (played wish, maker preview, Studio canvas and Preview, render page, feed player) |
+| Skills rework | lead | - | `notes/skills-rework/PLAN.md` | see that note | new skill `design-lock`, updates to the others, `.skill` files sent to the owner, copies into `skills/` |
+
+To pick a task up in a new chat: create the branch from the base sha on the patch's first line, `git apply --index --binary
+<patch>`, read the brief, spawn a Sonnet builder with "continue from this state" (or start clean from the brief if the patch is
+small). Save again any time with `SCRATCH=$S tools/save-wip.sh <task>:<worktree folder>:<api|web>`. Delete a patch once its
+branch is merged. Ports in use by these tasks: 6970-6972 (studio-text), 6980-6982 (home-restore), 6984-6986 (drift), 6990-6991.
+
+### Then
+
+ONE release (R23, R24: "fix with immediate effect and deploy"): when HOME-RESTORE, STUDIO-TEXT and CI-SUITE are merged and the
+merge check is green: push web, `tools/release.sh`, one Vercel deployment, `tools/livecheck.cjs`, status page v62, journal.
+Drift rebuilds found by DESIGN-DRIFT ride the same release if ready, else the next one. The status page (v61) still says
+"everything live": v62 must tell the owner about Home, Studio text, the drift list and CI.
 
 ## 3. The owner's rules in force (exact words in `../rulings.md`)
 
@@ -111,6 +137,7 @@ Not a live bug, but CI has been red for days and nobody looked, because the lead
 | `SCRATCH=$S tools/mcheck.sh <tag> [api spec folders]` | the merge check after merging a branch into both clones: api tsc, lint, gates, contracts export and equal, specs; web tsc, gates, lint, test:client, next build (clean worktree). Every line EXIT 0 before you push. Run in background (~15 min). |
 | `python3 tools/union-pkg.py package.json` | resolves a `package.json` merge conflict by union (web scripts block; expect 2 "TZ=" occurrences after) |
 | `SCRATCH=$S tools/release.sh` | engine half of a release: `railway up` api + worker, waits, prints health. Needs `npm i --prefix $S/rwcli @railway/cli` |
+| `SCRATCH=$S tools/save-wip.sh <task>:<worktree>:<api\|web> ...` | saves unfinished agent work (committed or not, new files too) as `wip/<task>-<repo>.patch`; run before any stop and commit it |
 | `node tools/livecheck.cjs` | the one live check: main pages at 390 and 1280, status, sideways scroll, console errors |
 | `scripts/merge18.sh`, `scripts/webmerge.sh`, `scripts/lead-drive.sh` | older full-suite merge and whole-live-test scripts (paths inside point at an old scratch folder: change them) |
 
@@ -121,16 +148,17 @@ touches `lib/`, re-run `WEB_REPO=/home/user/Firstwish-web node scripts/export-se
 
 ## 7. What is next, in order
 
-1. Done 8 Dec: CI green (CI-GREEN). Keep it green: tools/mcheck.sh now runs the same lint and gate steps.
-2. The sweep: the open rows in `../prompts/fixbatch/SWEEP.md` (LOWs, including three from the last verifier: WATCH and "Tap to
-   open" both on the photographer gate; reaction length counted in UTF-16 by the API but in characters by the web; "Follow"
-   flashes for a signed-in person) and `../sweeps/web.md`, `api.md`. One T1 bundle per repo, then a verifier.
-3. New features, briefs ready (T1, API + web): `../prompts/G10-PLANNER.md` (wedding groups, change the venue once),
-   `G11-PREMIERE.md` (video clips in wishes, a video-first style), `G12-AI.md` (AI looks at the photos and crops around faces;
-   "change anything by saying so"). Their source list is `notes/doc-gap/REPORT.md`. Studio "add, delete and reorder scenes"
-   has no brief yet. Check each brief's ports, migration stamps and paths against today before spawning.
-4. A whole live test of the real web against the real server (not run as a whole since late Nov), before the next release.
-5. Release them together under R23.
+1. Finish what is in flight (section 2): HOME-RESTORE, STUDIO-TEXT, CI-SUITE, each with its verifier; DESIGN-DRIFT report
+   into `notes/design-drift/`, one rebuild task per HIGH/MED drift; REGRESSION-SWEEP.
+2. The skills rework (R25): `notes/skills-rework/PLAN.md`. Once the new `design-lock` gates exist, install them in the web
+   repo (pin 71113ca in `.pipeline-ui/design-ref.json`, ledger `design-changes.json` with the owner's own changes since 16 Nov)
+   and add them to `tools/mcheck.sh` and web CI, so this class cannot return.
+3. ONE release; status page v62; journal; refresh this file.
+4. The sweep: open rows in `../prompts/fixbatch/SWEEP.md` and `../sweeps/web.md`, `api.md` (one T1 bundle per repo + verifier).
+5. New features, briefs ready (T1, API + web): `../prompts/G10-PLANNER.md`, `G11-PREMIERE.md`, `G12-AI.md` (source list
+   `notes/doc-gap/REPORT.md`). Studio "add, delete and reorder scenes" has no brief yet. Check ports, migration stamps and paths
+   against today before spawning, and name the design source in every brief.
+6. A whole live test of the real web against the real server, then release under R23.
 
 ## 8. Only the owner (also in "Needs you" on the status page)
 
@@ -145,7 +173,7 @@ touches `lib/`, re-run `WEB_REPO=/home/user/Firstwish-web node scripts/export-se
 
 | what | where |
 |---|---|
-| The owner's words (R1 to R23) / the lead's rulings (newest at END) | `../rulings.md` / `../rulings-phase3.md` |
+| The owner's words (R1 to R27) / the lead's rulings (newest at END) | `../rulings.md` / `../rulings-phase3.md` |
 | The diary (newest LAST) | `JOURNAL.md` |
 | The QA team's one-pass confirmation list | `human-confirm.md` |
 | Status page source (artifact Snnx1819iKQG8ViUb5enmw) | `status-page.html` |
@@ -155,7 +183,9 @@ touches `lib/`, re-run `WEB_REPO=/home/user/Firstwish-web node scripts/export-se
 | Contract registry and decisions | `.pipeline/registry.json`, `.pipeline/declared/`, `.pipeline/env-manifest.json` (API root) |
 | Web gates and accepted list | web `scripts/gates/`, `scripts/gates/baseline.json` |
 | Seed data exported from the web | API `prisma/seed-data/` (`SOURCE.json` holds the web files' hashes) |
-| The owner's skills (exact copies) | `skills/` |
+| The owner's skills (copies; updated ones replace these when the rework lands) | `skills/` |
+| Unfinished work as patches / why the layout broke and the skills plan | `wip/` / `notes/skills-rework/PLAN.md` |
+| The design reference | web commit 71113ca (section 2) |
 
 ## 10. Refused by safety checks (never work around; tell the owner)
 

@@ -1,0 +1,1421 @@
+# base 6710b09bcb7d99f85d18e5a8c0aed66170cb9e09 (web, branch of ccr-91b3ed11-fx445c) task home-restore saved 2026-12-08T23:31:33Z head 6710b09
+diff --git a/app/app/page.tsx b/app/app/page.tsx
+index 45004fe..44e72bb 100644
+--- a/app/app/page.tsx
++++ b/app/app/page.tsx
+@@ -1,9 +1,11 @@
+ "use client";
+ 
+-import "../../styles/app-life.css";
+-import Home from "@/components/app/feed/Home";
++import Feed from "@/components/app/feed/Feed";
++import { useAccount } from "@/lib/account";
+ 
+-/* Home: what needs doing, your wishes, what is showing, what is new. See components/app/feed/Home.tsx. */
+-export default function HomePage() {
+-  return <Home />;
++/* Home: a feed. One card if something needs doing, then what is on: wishes playing, kinds, styles, creators, the offer. */
++export default function Home() {
++  const [account] = useAccount();
++  if (!account) return null;
++  return <Feed account={account} />;
+ }
+diff --git a/components/app/feed/Aside.tsx b/components/app/feed/Aside.tsx
+new file mode 100644
+index 0000000..c0ada45
+--- /dev/null
++++ b/components/app/feed/Aside.tsx
+@@ -0,0 +1,51 @@
++"use client";
++
++import Link from "next/link";
++import Icon from "@/components/app/Icon";
++import { Avatar, posterOf } from "@/components/app/feed/Live";
++import { FollowButton, countLine } from "@/components/app/feed/Cards";
++import { tagsOf } from "@/components/app/feed/Player";
++import type { Creator, FeedStyle } from "@/lib/feed-api";
++import { LEVEL_NAME } from "@/lib/person";
++
++/* On a desktop, beside the feed: creators to follow, and the newest styles. Quiet: small type, no boxes. */
++export default function Aside({ creators, styles, follows, onFollow, onCreator }: { creators: Creator[]; styles: FeedStyle[]; follows: Set<string>; onFollow: (h: string) => void; onCreator: (h: string) => void }) {
++  const people = creators.filter((c) => !c.own);
++  return (
++    <aside className="ff-aside" aria-label="Creators and new styles">
++      {people.length > 0 && (
++        <section>
++          <h3 className="fa-meta">Creators to follow</h3>
++          <ul className="ff-aside-list">
++            {people.map((c) => (
++              <li key={c.handle}>
++                <button type="button" className="ff-aside-who" onClick={() => onCreator(c.handle)} aria-label={`More from @${c.handle}`}>
++                  <Avatar who={c} img={c.img} size={40} />
++                  <span><b>{c.name}</b><em>@{c.handle}</em>{countLine(c) && <em>{countLine(c)}</em>}</span>
++                </button>
++                <FollowButton handle={c.handle} following={follows.has(c.handle)} onFollow={onFollow} quiet />
++              </li>
++            ))}
++          </ul>
++        </section>
++      )}
++      {styles.length > 0 && (
++        <section>
++          <h3 className="fa-meta">New styles</h3>
++          <ul className="ff-aside-styles">
++            {styles.slice(0, 4).map((s) => (
++              <li key={s.slug}>
++                <Link href={`/app/styles/${s.slug}`}>
++                  <i style={posterOf(s)}></i>
++                  <span><b>{s.name}</b><em>{LEVEL_NAME[s.level]} · {tagsOf(s).join(" · ")}</em></span>
++                </Link>
++              </li>
++            ))}
++          </ul>
++          <Link className="ff-more" href="/app/styles">Every style<Icon name="arrow-right" size={14} /></Link>
++        </section>
++      )}
++      <p className="ff-keys"><kbd>↑</kbd><kbd>↓</kbd> to move, <kbd>Enter</kbd> to watch</p>
++    </aside>
++  );
++}
+diff --git a/components/app/feed/Cards.tsx b/components/app/feed/Cards.tsx
+new file mode 100644
+index 0000000..3e535bd
+--- /dev/null
++++ b/components/app/feed/Cards.tsx
+@@ -0,0 +1,244 @@
++"use client";
++
++import { useRef, useState } from "react";
++import Link from "next/link";
++import Icon from "@/components/app/Icon";
++import { Avatar } from "@/components/app/feed/Live";
++import Preview from "@/components/engine/Preview";
++import { ReactButton, SaveButton, ShareButton, MakeLink, PlayButton, short } from "@/components/app/feed/Rail";
++import { Heart } from "@/components/app/feed/glyphs";
++import { category, concierge, kinds, tickets } from "@/lib/catalog";
++import { occasionsOf } from "@/lib/occasions";
++import { formatKobo } from "@/lib/api";
++import { LEVEL_NAME, kobo, wasKobo, type Book } from "@/lib/person";
++import { makeHref, tagsOf } from "@/components/app/feed/Player";
++import type { Creator, FeedStyle, FeedWish, Reaction } from "@/lib/feed-api";
++
++/* the photo each kind is shown with */
++export const KIND_PHOTO: Record<string, { img: string; pos: string }> = {
++  love: { img: "/img/aisha-1.webp", pos: "center 20%" },
++  celebration: { img: "/img/aisha-8.webp", pos: "center 28%" },
++  group: { img: "/img/aisha-6.webp", pos: "center 22%" },
++  wedding: { img: "/img/aisha-5.webp", pos: "center 20%" },
++  teams: { img: "/img/aisha-3.webp", pos: "center 18%" },
++  photographers: { img: "/img/aisha-7.webp", pos: "center 20%" },
++};
++
++export function FollowButton({ handle, following, onFollow, quiet }: { handle: string; following: boolean; onFollow: (handle: string) => void; quiet?: boolean }) {
++  return (
++    <button type="button" className={`ff-follow${following ? " on" : ""}${quiet ? " ff-follow-q" : ""}`} aria-pressed={following} aria-label={following ? `Following @${handle}. Tap to stop` : `Follow @${handle}`} onClick={() => onFollow(handle)}>
++      {following ? <><Icon name="check" size={14} />Following</> : "Follow"}
++    </button>
++  );
++}
++
++/* tap opens it, a quick second tap reacts with a heart where the finger is */
++function useTaps(open: () => void, heart: () => void) {
++  const last = useRef(0);
++  const t = useRef<ReturnType<typeof setTimeout> | null>(null);
++  const [bursts, setBursts] = useState<{ id: number; x: number; y: number }[]>([]);
++  const onClick = (e: React.MouseEvent<HTMLElement>) => {
++    if (e.detail === 0) { open(); return; }                 // the keyboard: open at once
++    const now = Date.now();
++    if (now - last.current < 300) {
++      if (t.current) clearTimeout(t.current);
++      last.current = 0;
++      const r = e.currentTarget.getBoundingClientRect();
++      const id = now;
++      setBursts((b) => [...b, { id, x: e.clientX - r.left, y: e.clientY - r.top }]);
++      setTimeout(() => setBursts((b) => b.filter((x) => x.id !== id)), 900);
++      heart();
++      return;
++    }
++    last.current = now;
++    t.current = setTimeout(() => { last.current = 0; open(); }, 300);
++  };
++  return { onClick, bursts };
++}
++
++export type WishActions = {
++  onOpen: (w: FeedWish) => void;
++  onReact: (w: FeedWish, r: Reaction | null) => void;
++  onSave: (w: FeedWish) => void;
++  onShare: (w: FeedWish) => void;
++  onFollow: (handle: string) => void;
++  onCreator: (handle: string) => void;
++  /** Report this wish: a person's own wish and a house wish have none */
++  onReport?: (w: FeedWish) => void;
++};
++
++/* A public wish, filling the screen: its cover moving slowly, its title in its style's own type, who made it, and the rail. */
++export function WishCard({ w, on, following, act, near }: { w: FeedWish; on: boolean; following: boolean; act: WishActions; near: boolean }) {
++  const taps = useTaps(() => act.onOpen(w), () => { if (!w.mine.reaction) act.onReact(w, "love"); });
++  const kind = category(w.kind)?.kind ?? "";
++  return (
++    <>
++      <div className={`ff-card s-${w.style}`}>
++        <i className="ff-ph" style={near ? { backgroundImage: `url(${w.img})`, backgroundPosition: w.pos } : undefined}></i>
++        <button type="button" className="ff-open" onClick={taps.onClick} aria-label={`Watch ${w.title} by @${w.creator.handle}`}></button>
++        {taps.bursts.map((b) => <span key={b.id} className="ff-burst" style={{ left: b.x, top: b.y }} aria-hidden="true"><Heart on size={96} /></span>)}
++        {w.own && <span className="ff-badge">Yours</span>}
++        <div className="ff-cap">
++          <div className="ff-by">
++            {w.creator.handle
++              ? <button type="button" className="ff-by-who" onClick={() => act.onCreator(w.creator.handle)} aria-label={`More from @${w.creator.handle}`}>
++                  <Avatar who={w.creator} size={34} /><b>@{w.creator.handle}</b>
++                </button>
++              : <span className="ff-by-who"><Avatar who={w.creator} size={34} /><b>{w.creator.name}</b></span>}
++            {!w.own && w.creator.handle && <FollowButton handle={w.creator.handle} following={following} onFollow={act.onFollow} />}
++          </div>
++          <h2 className="ff-title">{w.title}</h2>
++          <p className="ff-meta"><span>{kind} · {w.occasionName}</span><i></i><span>{w.styleName}</span>{w.no && <span className="ff-no">№ {w.no}</span>}</p>
++          {w.own && <p className="ff-own-n"><b>{w.counts.reactions.toLocaleString("en-GB")}</b> {w.counts.reactions === 1 ? "reaction" : "reactions"} <i></i> <b>{w.counts.saves.toLocaleString("en-GB")}</b> {w.counts.saves === 1 ? "save" : "saves"}</p>}
++        </div>
++      </div>
++      <div className="ff-rail" aria-label="Actions">
++        <ReactButton mine={w.mine.reaction} count={w.counts.reactions} onReact={(r) => act.onReact(w, r)} onReport={act.onReport && !w.own && !w.creator.house ? () => act.onReport?.(w) : undefined} />
++        <SaveButton saved={w.mine.saved} count={w.counts.saves} onSave={() => act.onSave(w)} />
++        <ShareButton onShare={() => act.onShare(w)} />
++        <MakeLink href={makeHref(w.kind, w.occasion, w.style)} />
++      </div>
++      {on && <span className="ff-sr" aria-live="polite">{w.title}, {kind} · {w.occasionName}, by {w.creator.handle ? `@${w.creator.handle}` : w.creator.name}</span>}
++    </>
++  );
++}
++
++/* A new style, playing its recorded loop while it is the card in view (the live style plays when it is opened) */
++export function StyleCard({ s, on, onOpen, onShare, near }: { s: FeedStyle; on: boolean; onOpen: (s: FeedStyle) => void; onShare: (s: FeedStyle) => void; near: boolean }) {
++  return (
++    <>
++      <div className={`ff-card ff-card-style s-${s.slug}${s.orientation === "landscape" ? " ff-card-wide" : ""}`}>
++        <i className="ff-ph" style={near ? { backgroundImage: `url(${s.img})`, backgroundPosition: s.pos } : undefined}></i>
++        {s.packaged && near && <div className="ff-live-rec"><Preview slug={s.slug} orientation={s.orientation === "landscape" ? "landscape" : "portrait"} fit={s.orientation === "landscape" ? "contain" : "cover"} hot={on} /></div>}
++        <button type="button" className="ff-open" onClick={() => onOpen(s)} aria-label={`Play ${s.name}`}></button>
++        <div className="ff-cap">
++          <p className="ff-eye">New style · {LEVEL_NAME[s.level]}</p>
++          <h2 className="ff-title ff-title-style">{s.name}</h2>
++          <p className="ff-tags">{tagsOf(s).map((t) => <span key={t}>{t}</span>)}</p>
++        </div>
++      </div>
++      <div className="ff-rail" aria-label="Actions">
++        <PlayButton onPlay={() => onOpen(s)} label={`Play ${s.name} full screen`} />
++        <ShareButton onShare={() => onShare(s)} />
++        <MakeLink href={makeHref(s.sample.kind, s.sample.occasion, s.slug)} label={`Use ${s.name}`} short="Use it" />
++      </div>
++    </>
++  );
++}
++
++/* ---------- the cards of another kind, between wishes ---------- */
++export type Promo = { type: "kind"; kind: string } | { type: "offer" } | { type: "pass" } | { type: "concierge" };
++
++const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
++/* "2027-01-31" is "31 January" (a calendar date, read as written) */
++const untilOf = (ymd?: string) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(ymd ?? ""); return m ? `${Number(m[3])} ${MONTHS[Number(m[2]) - 1]}` : ""; };
++
++export function PromoCard({ p, near, book }: { p: Promo; near: boolean; book: Book | null }) {
++  const bg = (img: string, pos: string) => (near ? { backgroundImage: `url(${img})`, backgroundPosition: pos } : undefined);
++  if (p.type === "kind") {
++    const k = kinds.find((x) => x.slug === p.kind) ?? kinds[0];
++    const ph = KIND_PHOTO[k.slug] ?? KIND_PHOTO.love;
++    const os = occasionsOf(k.slug).slice(0, 3);
++    return (
++      <div className="ff-card ff-promo">
++        <i className="ff-ph" style={bg(ph.img, ph.pos)}></i>
++        <div className="ff-cap ff-cap-promo">
++          <p className="ff-eye">Start here</p>
++          <h2 className="ff-title">Make a {k.kind} wish.</h2>
++          <p className="ff-line">{k.kindLine}</p>
++          <div className="ff-occs">{os.map((o) => <Link key={o.slug} href={makeHref(k.slug, o.slug)}>{o.name}</Link>)}</div>
++          <Link className="btn accent ff-go" href={makeHref(k.slug, os[0]?.slug ?? "")}>Make a {k.kind} wish</Link>
++        </div>
++      </div>
++    );
++  }
++  if (p.type === "offer") {
++    const promo = book?.promotion;
++    const rows = book ? tickets.flatMap((x) => { const price = kobo(book, `ticket.${x.slug}`); return price === null ? [] : [{ slug: x.slug, name: x.name, price: formatKobo(price), was: wasKobo(book, `ticket.${x.slug}`) }]; }) : [];
++    return (
++      <div className="ff-card ff-promo ff-offer2">
++        <div className="ff-cap ff-cap-promo">
++          <p className="ff-eye">Until {untilOf(promo?.endsOn)}</p>
++          <h2 className="ff-title"><b>{promo?.percentOff}% off</b> every ticket.</h2>
++          <p className="ff-line">Extras too. Keeping a wish stays at its price.</p>
++          <ul className="ff-prices2">
++            {rows.map((t) => <li key={t.slug}><span>{t.name}</span><b>{t.price}</b>{t.was !== null && <s>{formatKobo(t.was)}</s>}</li>)}
++          </ul>
++          <Link className="btn accent ff-go" href="/app/new">Make a wish</Link>
++        </div>
++      </div>
++    );
++  }
++  if (p.type === "pass") {
++    const price = book ? kobo(book, "pass.year") : null;
++    const was = book ? wasKobo(book, "pass.year") : null;
++    return (
++      <div className="ff-card ff-promo">
++        <i className="ff-ph" style={bg("/img/aisha-2.webp", "center 20%")}></i>
++        <div className="ff-cap ff-cap-promo">
++          <p className="ff-eye">Firstwish Pass</p>
++          <h2 className="ff-title">A year of wishes.</h2>
++          <p className="ff-line">Paid once, for a year. An email before each day you keep.</p>
++          {price !== null && <p className="ff-price1"><b>{formatKobo(price)}</b>{was !== null && <s>{formatKobo(was)}</s>}<span>A year</span></p>}
++          <Link className="btn accent ff-go" href="/app/pass">See the Pass</Link>
++        </div>
++      </div>
++    );
++  }
++  const one = book ? kobo(book, "concierge.single") : null;
++  const oneWas = book ? wasKobo(book, "concierge.single") : null;
++  return (
++    <div className="ff-card ff-promo">
++      <i className="ff-ph" style={bg("/img/aisha-4.webp", "center 18%")}></i>
++      <div className="ff-cap ff-cap-promo">
++        <p className="ff-eye">{concierge.name}</p>
++        <h2 className="ff-title">{concierge.title}</h2>
++        <p className="ff-line">A team, a guest list, a client list. Our makers do every one.</p>
++        {one !== null && <p className="ff-price1"><b>{formatKobo(one)}</b>{oneWas !== null && <s>{formatKobo(oneWas)}</s>}<span>One wish</span></p>}
++        <a className="btn accent ff-go" href="/contact">Talk to us</a>
++      </div>
++    </div>
++  );
++}
++
++/* the end of what there is */
++export function EndCard({ onStyles }: { onStyles: () => void }) {
++  return (
++    <div className="ff-card ff-plain">
++      <div className="ff-plain-in">
++        <Icon name="check" size={28} />
++        <h2>You are up to date.</h2>
++        <p>New wishes show here as they are published.</p>
++        <div className="ff-plain-acts">
++          <Link className="btn accent" href="/app/new">Make a wish</Link>
++          <button type="button" className="btn ghost" onClick={onStyles}>Watch the styles</button>
++        </div>
++      </div>
++    </div>
++  );
++}
++
++/* Following, before the person follows anyone */
++export function FollowEmpty({ creators, follows, onFollow, onBack }: { creators: Creator[]; follows: Set<string>; onFollow: (h: string) => void; onBack: () => void }) {
++  const list = creators.filter((c) => !c.own);
++  return (
++    <div className="ff-card ff-plain">
++      <div className="ff-plain-in">
++        <h2>Follow a creator.</h2>
++        <p>Their new wishes and styles show here first.</p>
++        <ul className="ff-who-list">
++          {list.map((c) => (
++            <li key={c.handle}>
++              <Avatar who={c} img={c.img} size={44} />
++              <span><b>{c.name}</b><em>@{c.handle} · {c.line}</em></span>
++              <FollowButton handle={c.handle} following={follows.has(c.handle)} onFollow={onFollow} quiet />
++            </li>
++          ))}
++        </ul>
++        <button type="button" className="ff-text-btn" onClick={onBack}>Back to For you</button>
++      </div>
++    </div>
++  );
++}
++
++export const countLine = (c: Creator) => [c.counts.followers !== null ? `${short(c.counts.followers)} followers` : "", c.counts.wishes !== null ? `${c.counts.wishes} on show` : ""].filter(Boolean).join(" · ");
+diff --git a/components/app/feed/Feed.tsx b/components/app/feed/Feed.tsx
+index 3b835ba..d9d566b 100644
+--- a/components/app/feed/Feed.tsx
++++ b/components/app/feed/Feed.tsx
+@@ -1,121 +1,313 @@
+ "use client";
+ 
+-import Link from "next/link";
+-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+-import Icon from "@/components/app/Icon";
+-import Preview from "@/components/engine/Preview";
+-import ShowCard, { makerOf, profileHref } from "@/components/app/feed/ShowCard";
+-import { StylePlayer, makeHref, tagsOf } from "@/components/app/feed/Player";
+-import { LEVEL_NAME, listShowingPage, type ShowingRow, type StyleRow } from "@/lib/person";
+-import { feedRoom } from "@/lib/feed-room";
++import { useCallback, useEffect, useMemo, useRef, useState } from "react";
++import { Toast } from "@/components/app/ui";
++import { spaceOf, type Account } from "@/lib/account";
++import {
++  follow, listCreators, listNewStyles, listWishPage, listWishesOf, react, save, shareStyle, shareWish, unfollow, unreact, unsave,
++  type Creator, type FeedItem, type FeedStyle, type FeedTab, type FeedWish, type Reaction, type ShareResult,
++} from "@/lib/feed-api";
++import { listDates, listWishes, readBook, readPass, type Book, type DateItem, type WishRow } from "@/lib/person";
++import { category } from "@/lib/catalog";
++import { WishCard, StyleCard, PromoCard, EndCard, FollowEmpty, type Promo, type WishActions } from "@/components/app/feed/Cards";
++import { StoryRow, StoryViewer, type Circle, type Slide } from "@/components/app/feed/Stories";
++import { StylePlayer } from "@/components/app/feed/Player";
++import { PlayShowing, ReportShowing } from "@/components/app/feed/ShowCard";
++import { useReduced } from "@/components/app/feed/Live";
++import Aside from "@/components/app/feed/Aside";
++import { yoursOf, hello } from "@/components/app/feed/yours";
+ 
+-/* The feed: one card at a time, each filling the window, scrolled or swiped one by one (a snap scroller). It is made of what the server
+-   shows: the wishes on Now Showing first (each plays, takes a reaction, a save, a share), then the styles that are on, each playing its
+-   recorded loop beside who made it. With no wish showing it is the styles alone, so the feed is never a bare list. */
+-type Item = { key: string; row: ShowingRow; look?: StyleRow } | { key: string; style: StyleRow };
+-const FEED_STYLES = 14;
++const TABS: { id: FeedTab; label: string }[] = [{ id: "for-you", label: "For you" }, { id: "following", label: "Following" }, { id: "styles", label: "Styles" }];
++type Page = { items: FeedItem[]; next: string | null; loaded: boolean; failed?: boolean };
++const empty: Page = { items: [], next: null, loaded: false };
++type Entry =
++  | { key: string; type: "wish"; w: FeedWish }
++  | { key: string; type: "style"; s: FeedStyle }
++  | { key: string; type: "promo"; p: Promo }
++  | { key: string; type: "end" }
++  | { key: string; type: "follow-empty" }
++  | { key: string; type: "failed" };
++type Overlay =
++  | { type: "wish"; id: string; title: string }
++  | { type: "style"; s: FeedStyle }
++  | { type: "story"; who: { ref: Creator | { handle: string; name: string }; img?: string; label: string }; slides: Slide[]; follow?: string };
+ 
+-export const feedItems = (showing: ShowingRow[], styles: StyleRow[]): Item[] => {
+-  const by = new Map(styles.map((s) => [s.slug, s]));
+-  const items: Item[] = showing.map((row) => ({ key: `w${row.id}`, row, look: by.get(row.style) }));
+-  const shown = new Set(showing.map((r) => r.style));
+-  const fresh = [...styles].filter((s) => s.on && !shown.has(s.slug)).sort((a, b) => String(b.addedAt ?? "").localeCompare(String(a.addedAt ?? "")));
+-  for (const s of fresh.slice(0, Math.max(FEED_STYLES - showing.length, 6))) items.push({ key: `s${s.slug}`, style: s });
+-  return items;
+-};
++/* Home: one public wish per screen, snapping as you scroll, with the social actions on a rail. Above it the tabs and a
++   row of circles, like stories. Every so often a card of another kind: a kind to start with, the offer, the Pass,
++   Concierge. Everything social comes from lib/feed-api. */
++export default function Feed({ account }: { account: Account }) {
++  const space = spaceOf(account);
++  const me = account.handle || "";
++  const who = space === "creator" && account.handle ? `@${account.handle}` : account.name || "you";
++  const reduced = useReduced();
+ 
+-function StyleCard({ s }: { s: StyleRow }) {
+-  const [open, setOpen] = useState(false);
+-  const wide = s.orientation === "landscape";
+-  const kind = s.kinds[0] ?? "";
+-  const occasion = (s.occasions as Record<string, string[]> | null)?.[kind]?.[0] ?? "";
+-  return (
+-    <article className="fl-show ff-fd-show">
+-      <div className={wide ? "fl-show-cover ff-fd-stage ff-fd-wide" : "fl-show-cover ff-fd-stage"} role="img" aria-label={s.name}>
+-        {s.packaged ? <Preview slug={s.slug} orientation={wide ? "landscape" : "portrait"} /> : <i className="ff-mini-ph" style={{ backgroundImage: `url(${s.img})`, backgroundPosition: s.pos }}></i>}
+-      </div>
+-      <div className="fl-show-top">
+-        <div className="fl-show-in"><b>{s.name}</b><p>{LEVEL_NAME[s.level]} · {tagsOf(s).join(" · ")}</p></div>
+-        {makerOf(s)
+-          ? <Link className="fl-text" href={profileHref(makerOf(s)!.handle)} aria-label={`Open ${makerOf(s)!.name}, @${makerOf(s)!.handle}`}>{makerOf(s)!.name} @{makerOf(s)!.handle}</Link>
+-          : <span className="fl-by">{s.by}</span>}
+-      </div>
+-      <p className="ff-fd-line">{s.line}</p>
+-      <div className="ff-fd-act">
+-        <button type="button" className="btn ghost fl-mini" onClick={() => setOpen(true)} aria-label={`Play ${s.name}`}>Play</button>
+-        <Link className="btn accent fl-mini" href={makeHref(kind, occasion, s.slug)}>Use this style</Link>
+-      </div>
+-      {open && <StylePlayer s={s} onClose={() => setOpen(false)} />}
+-    </article>
+-  );
+-}
++  const [tab, setTabState] = useState<FeedTab>("for-you");
++  const [pages, setPages] = useState<Record<FeedTab, Page>>({ "for-you": empty, following: empty, styles: empty });
++  const [patch, setPatch] = useState<Record<string, Pick<FeedWish, "mine" | "counts">>>({});
++  const [creators, setCreators] = useState<Creator[]>([]);
++  const [follows, setFollows] = useState<Set<string>>(new Set());
++  const [newStyles, setNewStyles] = useState<FeedStyle[]>([]);
++  /* what the server holds that Home turns into the first circle, and what the cards of another kind quote */
++  const [mineRows, setMineRows] = useState<{ wishes: WishRow[]; dates: DateItem[] }>({ wishes: [], dates: [] });
++  const [passLive, setPassLive] = useState(false);
++  const [book, setBook] = useState<Book | null>(null);
++  const [report, setReport] = useState<FeedWish | null>(null);
++  const [active, setActive] = useState(0);
++  const [over, setOver] = useState(false);
++  const [overlay, setOverlay] = useState<Overlay | null>(null);
++  const [toast, setToast] = useState("");
++  const scroller = useRef<HTMLDivElement>(null);
++  const head = useRef<HTMLDivElement>(null);
+ 
+-export default function Feed({ showing: first, next: firstNext = null, styles }: { showing: ShowingRow[]; next?: string | null; styles: StyleRow[] }) {
+-  /* the server pages Now Showing; the next page is asked for when the person is near the last wish loaded */
+-  const [showing, setShowing] = useState(first);
+-  const [next, setNext] = useState(firstNext);
+-  const asking = useRef(false);
+-  const items = useMemo(() => feedItems(showing, styles), [showing, styles]);
+-  const box = useRef<HTMLDivElement>(null);
+-  const [at, setAt] = useState(0);
+-  const go = useCallback((n: number) => {
+-    const el = box.current; if (!el) return;
+-    const to = Math.max(0, Math.min(items.length - 1, n));
+-    el.scrollTo({ top: to * el.clientHeight, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+-  }, [items.length]);
++  const say = useCallback((t: string) => { setToast(t); setTimeout(() => setToast((x) => (x === t ? "" : x)), 2400); }, []);
++
++  /* ---------- loading ---------- */
++  const load = useCallback(async (t: FeedTab, more = false) => {
++    if (t === "styles") return;
++    const cur = more ? pages[t].next : null;
++    if (more && !cur) return;
++    try {
++      const p = await listWishPage({ tab: t, cursor: cur, me });
++      setPages((x) => ({ ...x, [t]: { items: more ? [...x[t].items, ...p.items.filter((i) => i.type !== "wish" || !x[t].items.some((y) => y.type === "wish" && y.wish.id === i.wish.id))] : p.items, next: p.next, loaded: true } }));
++    } catch { say("The feed did not load. Try again."); }
++  }, [pages, say, me]);
++  /* who is asking: a different account or side reads everything again */
++  const shape = `${account.creator}|${account.handle}`;
++  const [again, setAgain] = useState(0);
+   useEffect(() => {
+-    const el = box.current; if (!el) return;
+-    const f = () => setAt(Math.round(el.scrollTop / Math.max(1, el.clientHeight)));
+-    el.addEventListener("scroll", f, { passive: true });
+-    return () => el.removeEventListener("scroll", f);
++    let on = true;
++    (async () => {
++      const failed: Page = { items: [], next: null, loaded: true, failed: true };
++      const [cs, ns, fy, fo, ws, ds, ps, bk] = await Promise.all([
++        listCreators().catch(() => [] as Creator[]), listNewStyles().catch(() => [] as FeedStyle[]),
++        listWishPage({ tab: "for-you", me }).catch(() => null), listWishPage({ tab: "following", me }).catch(() => null),
++        listWishes().catch(() => [] as WishRow[]), listDates().catch(() => [] as DateItem[]), readPass().catch(() => null), readBook().catch(() => null),
++      ]);
++      if (!on) return;
++      setCreators(cs); setFollows(new Set(cs.filter((c) => c.following).map((c) => c.handle))); setNewStyles(ns);
++      setMineRows({ wishes: ws, dates: ds }); setPassLive(!!ps?.live); setBook(bk);
++      setPages({
++        "for-you": fy ? { ...fy, loaded: true } : failed,
++        following: fo ? { ...fo, loaded: true } : failed,
++        styles: { items: ns.map((s) => ({ type: "style" as const, style: s })), next: null, loaded: true },
++      });
++      if (!fy) say("The feed did not load. Try again.");
++    })();
++    return () => { on = false; };
++  }, [shape, say, me, again]);
++
++  /* the tab is kept in the address */
++  useEffect(() => {
++    const t = new URLSearchParams(window.location.search).get("tab");
++    if (t === "following" || t === "styles") setTabState(t);
+   }, []);
++  const setTab = (t: FeedTab) => {
++    setTabState(t);
++    const u = new URL(window.location.href);
++    if (t === "for-you") u.searchParams.delete("tab"); else u.searchParams.set("tab", t);
++    window.history.replaceState(window.history.state, "", u.pathname + u.search);
++    const el = scroller.current, h = head.current;
++    if (el && h && over) el.scrollTo({ top: 0, behavior: "auto" });
++    setActive(0);
++  };
++
++  /* ---------- the cards ---------- */
++  const live = (w: FeedWish): FeedWish => (patch[w.id] ? { ...w, ...patch[w.id] } : w);
++  const entries: Entry[] = useMemo(() => {
++    const page = pages[tab];
++    if (page.failed) return [{ key: "failed", type: "failed" }];
++    if (tab === "styles") return [...page.items.filter((i): i is Extract<FeedItem, { type: "style" }> => i.type === "style").map((i) => ({ key: `s-${i.style.slug}`, type: "style" as const, s: i.style })), ...(page.loaded && !page.next ? [{ key: "end", type: "end" as const }] : [])];
++    const ws = page.items.filter((i): i is Extract<FeedItem, { type: "wish" }> => i.type === "wish").map((i) => i.wish);
++    if (tab === "following") {
++      if (page.loaded && ws.length === 0) return [{ key: "follow-empty", type: "follow-empty" }];
++      return [...ws.map((w) => ({ key: w.id, type: "wish" as const, w })), ...(page.loaded && !page.next ? [{ key: "end", type: "end" as const }] : [])];
++    }
++    /* For you: a card of another kind after every few wishes (every sixth card once there are enough) */
++    const promos: Promo[] = [{ type: "kind", kind: "love" }, ...(book?.promotion ? [{ type: "offer" } as Promo] : []), ...(passLive ? [] : [{ type: "pass" } as Promo]), { type: "concierge" }, { type: "kind", kind: "celebration" }, { type: "kind", kind: "wedding" }, { type: "kind", kind: "group" }];
++    const gap = ws.length < 24 ? 3 : 5;
++    const out: Entry[] = [];
++    let n = 0;
++    ws.forEach((w, i) => {
++      out.push({ key: w.id, type: "wish", w });
++      if ((i + 1) % gap === 0 && i < ws.length - 1) { const p = promos[n++ % promos.length]; out.push({ key: `p-${i}`, type: "promo", p }); }
++    });
++    if (page.loaded && !page.next) out.push({ key: "end", type: "end" });
++    return out;
++  }, [pages, tab, passLive, book]);
++
++  /* which card is in view: it moves, the others rest */
+   useEffect(() => {
+-    if (!next || asking.current || at < showing.length - 3) return;
+-    asking.current = true;
+-    listShowingPage(next).then((p) => {
+-      setShowing((s) => [...s, ...p.items.filter((x) => !s.some((y) => y.id === x.id))]);
+-      setNext(p.next);
+-    }, () => undefined).finally(() => { asking.current = false; });
+-  }, [at, next, showing.length]);
+-  /* SW2b: the card takes the height that is left between where the feed starts and the tab bar, less the arrows' row: a greeting of
+-     three lines or more moves the feed down, so a fixed guess put the arrows under the tab bar. Measured, never guessed. */
+-  const root = useRef<HTMLDivElement>(null);
+-  const has = items.length > 0;
+-  useLayoutEffect(() => {
+-    const el = root.current; if (!el || !has) return;
+-    const fit = () => {
+-      const tabs = document.querySelector<HTMLElement>(".fa-tabs"), nav = el.querySelector<HTMLElement>(".ff-fd-nav");
+-      const floor = tabs && getComputedStyle(tabs).display !== "none" ? tabs.getBoundingClientRect().top : window.innerHeight;
+-      const h = feedRoom({ top: el.getBoundingClientRect().top + window.scrollY, floor, nav: nav ? nav.offsetHeight : 44, gap: 8 });
+-      if (el.style.getPropertyValue("--ff-fd-h") !== `${h}px`) el.style.setProperty("--ff-fd-h", `${h}px`);
+-    };
+-    fit();
+-    const ro = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(fit);
+-    ro?.observe(document.body);
+-    window.addEventListener("resize", fit);
+-    void document.fonts?.ready.then(fit);
+-    return () => { ro?.disconnect(); window.removeEventListener("resize", fit); };
+-  }, [has]);
+-  if (items.length === 0) return null;
+-  const key = (e: React.KeyboardEvent) => {
+-    if (e.target !== e.currentTarget) return;
+-    if (e.key === "ArrowDown" || e.key === "PageDown") { e.preventDefault(); go(at + 1); }
+-    if (e.key === "ArrowUp" || e.key === "PageUp") { e.preventDefault(); go(at - 1); }
++    const root = scroller.current; if (!root) return;
++    const io = new IntersectionObserver((es) => {
++      for (const e of es) if (e.isIntersecting && e.intersectionRatio >= 0.6) setActive(Number((e.target as HTMLElement).dataset.i));
++    }, { root, threshold: [0.6] });
++    root.querySelectorAll<HTMLElement>(".ff-item").forEach((el) => io.observe(el));
++    return () => io.disconnect();
++  }, [entries]);
++  /* the next page, before the last card */
++  useEffect(() => { if (active >= entries.length - 3 && pages[tab].next) void load(tab, true); }, [active, entries.length, pages, tab, load]);
++  /* the tabs float over a card once the circles have scrolled away */
++  useEffect(() => {
++    const el = scroller.current; if (!el) return;
++    /* the first screen is the greeting, the circles and a first card that fits under them */
++    const f = () => setOver(el.scrollTop >= el.clientHeight - 24);
++    const size = () => { const h = head.current; if (h) el.style.setProperty("--ff-first", `${h.offsetTop + h.offsetHeight}px`); f(); };
++    size(); el.addEventListener("scroll", f, { passive: true });
++    const ro = new ResizeObserver(size); ro.observe(el); if (head.current) ro.observe(head.current);
++    return () => { el.removeEventListener("scroll", f); ro.disconnect(); };
++  }, []);
++
++  /* ---------- a full screen view, closed by Back too ---------- */
++  const pushed = useRef(false);
++  const open = useCallback((o: Overlay) => {
++    setOverlay(o);
++    if (!pushed.current) { window.history.pushState({ ffo: 1 }, "", window.location.pathname + window.location.search); pushed.current = true; }
++  }, []);
++  const close = useCallback(() => { if (pushed.current) window.history.back(); else setOverlay(null); }, []);
++  useEffect(() => {
++    const f = () => { if (pushed.current) { pushed.current = false; setOverlay(null); } };
++    window.addEventListener("popstate", f);
++    return () => window.removeEventListener("popstate", f);
++  }, []);
++
++  /* ---------- acting ---------- */
++  const act: WishActions = {
++    onOpen: (w) => open({ type: "wish", id: w.id, title: w.title }),
++    onReact: (w, r: Reaction | null) => {
++      const before = live(w);
++      setPatch((p) => ({ ...p, [w.id]: { mine: { ...before.mine, reaction: r }, counts: { ...before.counts, reactions: before.counts.reactions + (r && !before.mine.reaction ? 1 : !r && before.mine.reaction ? -1 : 0) } } }));
++      (r ? react({ wish: w.id, reaction: r }) : unreact({ wish: w.id })).then(
++        (res) => setPatch((p) => ({ ...p, [w.id]: { mine: { ...(p[w.id]?.mine ?? before.mine), reaction: res.reaction }, counts: res.counts } })),
++        () => { setPatch((p) => ({ ...p, [w.id]: { mine: before.mine, counts: before.counts } })); say("That did not go through. Try again."); },
++      );
++    },
++    onSave: (w) => {
++      const before = live(w);
++      const next = !before.mine.saved;
++      setPatch((p) => ({ ...p, [w.id]: { mine: { ...before.mine, saved: next }, counts: { ...before.counts, saves: before.counts.saves + (next ? 1 : -1) } } }));
++      (next ? save({ wish: w.id }) : unsave({ wish: w.id })).then(
++        (res) => { setPatch((p) => ({ ...p, [w.id]: { mine: { ...(p[w.id]?.mine ?? before.mine), saved: res.saved }, counts: { reactions: p[w.id]?.counts.reactions ?? before.counts.reactions, saves: res.saves ?? before.counts.saves } } })); say(res.saved ? "Saved." : "Taken out of your saved."); },
++        () => { setPatch((p) => ({ ...p, [w.id]: { mine: before.mine, counts: before.counts } })); say("That did not go through. Try again."); },
++      );
++    },
++    onShare: (w) => void shareIt(() => shareWish(w)),
++    onFollow: (h) => void toggleFollow(h),
++    onCreator: (h) => void openCreator(h),
++    onReport: (w) => setReport(w),
++  };
++  const shareIt = async (ask: () => Promise<ShareResult> | ShareResult) => {
++    try {
++      const r = await ask();
++      if (navigator.share) {
++        try { await navigator.share({ url: r.url, title: r.title, text: r.text }); return; } catch (e) { if ((e as Error).name === "AbortError") return; }
++      }
++      try { await navigator.clipboard.writeText(r.url); say("Link copied."); }
++      catch { say("The link could not be copied."); }
++    } catch { say("That did not go through. Try again."); }
++  };
++  const toggleFollow = async (h: string) => {
++    const was = follows.has(h);
++    const set = (on: boolean) => { setFollows((f) => { const n = new Set(f); if (on) n.add(h); else n.delete(h); return n; }); setCreators((cs) => cs.map((c) => (c.handle === h ? { ...c, following: on } : c))); };
++    set(!was);
++    try {
++      const r = await (was ? unfollow({ handle: h }) : follow({ handle: h }));
++      set(r.following);
++      const fo = await listWishPage({ tab: "following", me });
++      setPages((x) => ({ ...x, following: { ...fo, loaded: true } }));
++      say(r.following ? `Following @${h}.` : `You stopped following @${h}.`);
++    } catch { set(was); say("That did not go through. Try again."); }
++  };
++
++  /* ---------- stories ---------- */
++  const yours = yoursOf(mineRows.wishes, mineRows.dates, passLive);
++  const forYouWishes = pages["for-you"].items.flatMap((i) => (i.type === "wish" ? [live(i.wish)] : []));
++  const wishSlides = (ws: FeedWish[]): Slide[] => ws.slice(0, 6).map((w) => ({
++    id: w.id, eyebrow: `${category(w.kind)?.kind ?? ""} · ${w.occasionName}`, title: w.title, img: w.img, pos: w.pos, styleClass: `s-${w.style}`,
++    act: { label: "Watch it", run: () => setOverlay({ type: "wish", id: w.id, title: w.title }) },
++  }));
++  const openCreator = async (h: string) => {
++    const c = creators.find((x) => x.handle === h);
++    let ws = forYouWishes.filter((w) => w.creator.handle === h);
++    if (!ws.length) ws = (await listWishesOf(h, me).catch(() => [] as FeedWish[])).map(live);
++    if (!ws.length) { say(`Nothing from @${h} is on show yet.`); return; }
++    open({ type: "story", who: { ref: c ?? ws[0].creator, img: c?.img, label: c?.own ? "Your wishes" : `@${h}` }, slides: wishSlides(ws), follow: c && !c.own ? h : undefined });
+   };
++  const circles: Circle[] = [
++    yours.length ? { type: "yours", count: yours.length, img: yours.find((y) => y.img)?.img } : { type: "new" },
++    ...creators.filter((c) => !c.own || forYouWishes.some((w) => w.own)).sort((a, b) => Number(!!b.own) - Number(!!a.own)).slice(0, 10).map((c) => ({ type: "creator" as const, c })),
++    ...newStyles.slice(0, 4).map((s) => ({ type: "style" as const, s })),
++  ];
++  const openCircle = (c: Circle) => {
++    if (c.type === "yours") open({ type: "story", who: { ref: { handle: account.handle || "you", name: account.name || "You" }, label: "Yours" }, slides: yours.map((y) => ({ id: y.id, eyebrow: y.eyebrow, title: y.title, line: y.line, img: y.img, act: { label: y.act, href: y.href } })) });
++    if (c.type === "creator") void openCreator(c.c.handle);
++  };
++
++  /* ---------- the keyboard: arrows move between cards ---------- */
++  const go = useCallback((n: number) => {
++    const el = scroller.current; if (!el) return;
++    if (n <= 0) { el.scrollTo({ top: 0, behavior: reduced ? "auto" : "smooth" }); return; }
++    const card = el.querySelector<HTMLElement>(`.ff-item[data-i="${Math.min(n, entries.length - 1)}"]`);
++    if (card) el.scrollTo({ top: card.offsetTop, behavior: reduced ? "auto" : "smooth" });
++  }, [entries.length, reduced]);
++  useEffect(() => {
++    const key = (e: KeyboardEvent) => {
++      if (overlay || e.altKey || e.metaKey || e.ctrlKey) return;
++      const t = e.target as HTMLElement;
++      if (t.closest("input, textarea, select, [contenteditable], .ff-menu, .fa-sheet")) return;
++      const el = scroller.current; if (!el) return;
++      const atTop = !over;
++      if (e.key === "ArrowDown" || e.key === "PageDown" || e.key === "j") { e.preventDefault(); go(atTop ? 1 : active + 1); }
++      else if (e.key === "ArrowUp" || e.key === "PageUp" || e.key === "k") { e.preventDefault(); go(active - 1); }
++      else if (e.key === "Enter" && (t === document.body || t === el)) {
++        const x = entries[active];
++        if (x?.type === "wish") act.onOpen(x.w);
++        if (x?.type === "style") open({ type: "style", s: x.s });
++      }
++    };
++    window.addEventListener("keydown", key);
++    return () => window.removeEventListener("keydown", key);
++  });
++
++  const now = entries[active];
++  const plain = !!now && (now.type === "end" || now.type === "follow-empty" || now.type === "failed" || (now.type === "promo" && now.p.type === "offer"));
+   return (
+-    <div className="ff-fd" role="region" aria-label="Feed" ref={root}>
+-      <div className="ff-fd-box" ref={box} tabIndex={0} onKeyDown={key} aria-label="Wishes and styles, one at a time">
+-        {items.map((it, n) => (
+-          <div className="ff-fd-slide" key={it.key} data-slide={n} aria-label={`${n + 1} of ${items.length}`}>
+-            {"row" in it ? <ShowCard row={it.row} look={it.look} feed /> : <StyleCard s={it.style} />}
++    <div className={`ff-home${over ? " ff-over" : ""}${plain ? " ff-on-plain" : ""}`}>
++      <div className="ff-col">
++        <div className="ff-scroll" ref={scroller} tabIndex={-1}>
++          <nav className="ff-tabs" aria-label="Feeds">
++            {TABS.map((t) => <button key={t.id} type="button" className={tab === t.id ? "on" : ""} aria-pressed={tab === t.id} onClick={() => setTab(t.id)}>{t.label}</button>)}
++          </nav>
++          <div className="ff-head" ref={head}>
++            <p className="ff-hi">{hello(who)}</p>
++            <StoryRow circles={circles} onOpen={openCircle} />
+           </div>
+-        ))}
+-      </div>
+-      <div className="ff-fd-nav" role="group" aria-label="Move through the feed">
+-        <button type="button" className="fl-rb" onClick={() => go(at - 1)} disabled={at <= 0} aria-label="Previous"><span className="ff-fd-up"><Icon name="chevron-right" size={22} /></span></button>
+-        <span className="ff-fd-n" aria-live="polite">{Math.min(at + 1, items.length)} of {items.length}</span>
+-        <button type="button" className="fl-rb" onClick={() => go(at + 1)} disabled={at >= items.length - 1} aria-label="Next"><span className="ff-fd-down"><Icon name="chevron-right" size={22} /></span></button>
++          {entries.map((x, i) => {
++            const on = i === active && (over || i === 0);
++            const near = Math.abs(i - active) <= 2;
++            return (
++              <article key={`${tab}-${x.key}`} className={`ff-item${i === 0 ? " ff-first" : ""}${on ? " on" : ""}${x.type === "wish" || x.type === "style" ? " ff-item-rail" : ""}`} data-i={i} aria-label={x.type === "wish" ? x.w.title : x.type === "style" ? x.s.name : undefined}>
++                {x.type === "wish" && <WishCard w={live(x.w)} on={on} near={near} following={follows.has(x.w.creator.handle)} act={act} />}
++                {x.type === "style" && <StyleCard s={x.s} on={on} near={near} onOpen={(s) => open({ type: "style", s })} onShare={(s) => void shareIt(() => shareStyle(s))} />}
++                {x.type === "promo" && <PromoCard p={x.p} near={near} book={book} />}
++                {x.type === "failed" && <div className="ff-card ff-plain"><div className="ff-plain-in"><h2>The feed did not load.</h2><p>Check your connection, then try again.</p><div className="ff-plain-acts"><button type="button" className="btn accent" onClick={() => { setPages({ "for-you": empty, following: empty, styles: empty }); setAgain((n) => n + 1); }}>Try again</button></div></div></div>}
++                {x.type === "end" && <EndCard onStyles={() => setTab("styles")} />}
++                {x.type === "follow-empty" && <FollowEmpty creators={creators} follows={follows} onFollow={(h) => void toggleFollow(h)} onBack={() => setTab("for-you")} />}
++              </article>
++            );
++          })}
++          {!pages[tab].loaded && <article className="ff-item ff-first" data-i={0}><div className="ff-card ff-wait" aria-busy="true"></div></article>}
++        </div>
+       </div>
++      <Aside creators={creators} styles={newStyles} follows={follows} onFollow={(h) => void toggleFollow(h)} onCreator={openCreator} />
++
++      {overlay?.type === "wish" && <PlayShowing row={{ id: overlay.id, title: overlay.title }} onClose={close} />}
++      {overlay?.type === "style" && <StylePlayer s={overlay.s.row} onClose={close} />}
++      {report && <ReportShowing row={report} onClose={() => setReport(null)} />}
++      {overlay?.type === "story" && (
++        <StoryViewer who={overlay.who} slides={overlay.slides} onClose={close}
++          follow={overlay.follow ? { following: follows.has(overlay.follow), onFollow: (h) => void toggleFollow(h) } : undefined} />
++      )}
++      <Toast text={toast} />
+     </div>
+   );
+ }
+diff --git a/components/app/feed/Home.tsx b/components/app/feed/Home.tsx
+deleted file mode 100644
+index dbf4180..0000000
+--- a/components/app/feed/Home.tsx
++++ /dev/null
+@@ -1,122 +0,0 @@
+-"use client";
+-
+-import Link from "next/link";
+-import { Head, Empty } from "@/components/app/ui";
+-import WishCard from "@/components/app/life/WishCard";
+-import { CreatorRow } from "@/components/app/feed/ShowCard";
+-import Feed from "@/components/app/feed/Feed";
+-import { Gate } from "@/components/app/life/States";
+-import { PAID_LINE, when } from "@/components/app/life/wish";
+-import { formatKobo } from "@/lib/api";
+-import { LEVEL_NAME, kobo, listDates, listCreators, listShowingPage, listStyles, listWishes, readBook, readPass, standing, useLoad, wasKobo, type Book, type CreatorRead, type DateItem, type PassRead, type ShowingRow, type StyleRow, type WishRow } from "@/lib/person";
+-import { useSession } from "@/lib/session";
+-
+-const hourHello = () => { const h = new Date().getHours(); return h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening"; };
+-
+-type Data = { wishes: WishRow[]; dates: DateItem[]; pass: PassRead | null; book: Book | null; styles: StyleRow[]; showing: ShowingRow[]; showingNext: string | null; creators: CreatorRead[] };
+-const read = async (): Promise<Data> => {
+-  const [wishes, dates, pass, book, styles, showing, creators] = await Promise.all([
+-    listWishes(), listDates(), readPass().catch(() => null), readBook().catch(() => null), listStyles().catch(() => []), listShowingPage().catch(() => ({ items: [], next: null })), listCreators().catch(() => []),
+-  ]);
+-  return { wishes, dates, pass, book, styles, showing: showing.items, showingNext: showing.next, creators };
+-};
+-
+-/* M2: a draft the person has put something in (a name, an answer, a ticket); an empty one is no place to pick up from */
+-const started = (w: WishRow): boolean => {
+-  if (w.name.trim() || w.ticket) return true;
+-  const { cover, ...rest } = (w.content ?? {}) as Record<string, unknown> & { cover?: Record<string, unknown> };
+-  const filled = (v: unknown): boolean => (typeof v === "string" ? v.trim() !== "" : Array.isArray(v) ? v.some(filled) : v && typeof v === "object" ? Object.values(v).some(filled) : v !== null && v !== undefined && v !== false);
+-  return filled(rest) || Object.entries(cover ?? {}).some(([k, v]) => k !== "from" && filled(v));
+-};
+-
+-/* the one thing worth doing now, from what the server holds: a draft to finish, a day close by, a wish that is resting */
+-function nextUp(wishes: WishRow[], dates: DateItem[], passLive: boolean): { meta: string; head: string; line: string; href: string; act: string } | null {
+-  const mine = wishes.filter((w) => standing(w) !== "removed");
+-  const draft = mine.find((w) => standing(w) === "draft" && started(w));
+-  if (draft) return { meta: "Pick up where you stopped", head: draft.name.trim() ? `${draft.name.trim()}'s wish.` : "A wish you started.", line: draft.ticket ? PAID_LINE : `Step ${Math.min((draft.step ?? 0) + 1, 5)} of 5`, href: `/app/new?id=${draft.id}`, act: "Continue" };
+-  const close = dates.filter((d) => d.days >= 0 && d.days <= 14).sort((a, b) => a.days - b.days)[0];
+-  if (close) return { meta: `${close.what} · ${when(close.days)}`, head: `${close.name}'s day is close.`, line: "Make it now and seal it until the day.", href: `/app/new?for=${encodeURIComponent(close.name)}&what=${encodeURIComponent(close.what)}`, act: "Make a wish" };
+-  const rest = mine.find((w) => standing(w) === "resting");
+-  if (rest) return { meta: "Resting", head: `${rest.name.trim() || "A"} wish is resting.`, line: passLive ? "Your Pass wakes it for nothing." : "Wake it for a month, six months or a year.", href: `/app/wishes/${rest.id}`, act: "Wake it" };
+-  return null;
+-}
+-
+-/* Home: what needs doing, then the feed (the wishes showing and the styles that are on, one card at a time: components/app/feed/Feed.tsx), your wishes with where each one stands, and what is new. Every line is the server's. */
+-export default function Home() {
+-  const session = useSession();
+-  const [load, retry] = useLoad(read, [session.status === "signed-in"]);
+-  if (session.status !== "signed-in") return null;
+-  const who = session.me.name || "you";
+-  return (
+-    <Gate load={load} retry={() => void retry()}>
+-      {({ wishes, dates, pass, book, styles, showing, showingNext, creators }) => {
+-        const mine = wishes.filter((w) => standing(w) !== "removed");
+-        const up = nextUp(wishes, dates, !!pass?.live);
+-        const newest = [...styles].sort((a, b) => String(b.addedAt ?? "").localeCompare(String(a.addedAt ?? ""))).slice(0, 4);
+-        const price = book ? kobo(book, "pass.year") : null;
+-        const was = book ? wasKobo(book, "pass.year") : null;
+-        return (
+-          <div className="fl-home">
+-            <Head eyebrow="Home" title={`${hourHello()}, ${who}.`}>
+-              {mine.length > 0 && <a className="btn accent fa-desk" href="/app/new">New wish</a>}
+-            </Head>
+-
+-            {up && (
+-              <div className="fa-card lead-card fl-now">
+-                <p className="fa-meta">{up.meta}</p>
+-                <h2>{up.head}</h2>
+-                <p>{up.line}</p>
+-                <div className="fl-go"><Link className="btn accent" href={up.href}>{up.act}</Link></div>
+-              </div>
+-            )}
+-
+-            <Feed showing={showing} next={showingNext} styles={styles} />
+-
+-            <section className="fl-block" aria-label="Your wishes">
+-              <h2 className="fa-meta">Your wishes</h2>
+-              {mine.length === 0 ? (
+-                <Empty title="No wishes yet.">
+-                  <p>Say who it is for, add their photos and a voice note. You see the whole wish before you pay.</p>
+-                  <a className="btn accent" href="/app/new">Make a wish</a>
+-                </Empty>
+-              ) : (
+-                <>
+-                  <div className="fa-grid two">
+-                    {mine.slice(0, 6).map((w) => <WishCard wish={w} book={book} passLive={!!pass?.live} key={w.id} onStale={() => void retry()} />)}
+-                  </div>
+-                  {mine.length > 6 && <Link className="btn ghost fl-more" href="/app/wishes">All {mine.length} wishes</Link>}
+-                </>
+-              )}
+-            </section>
+-
+-            {creators.filter((c) => !c.own).length > 0 && (
+-              <section className="fl-block" aria-label="Creators to follow">
+-                <h2 className="fa-meta">Creators to follow</h2>
+-                <div>{creators.filter((c) => !c.own).map((c) => <CreatorRow c={c} key={c.handle} />)}</div>
+-              </section>
+-            )}
+-
+-            {newest.length > 0 && (
+-              <section className="fl-block" aria-label="New styles">
+-                <h2 className="fa-meta">New styles</h2>
+-                <div className="fa-list">
+-                  {newest.map((s) => (
+-                    <Link className="fa-item" key={s.slug} href={`/app/styles/${s.slug}`}><div><b>{s.name}</b><p>{LEVEL_NAME[s.level]} · {s.line}</p></div></Link>
+-                  ))}
+-                </div>
+-              </section>
+-            )}
+-
+-            {!pass?.live && price !== null && (
+-              <Link className="fa-card fl-block" href="/app/pass">
+-                <p className="fa-meta">Firstwish Pass</p>
+-                <h3>A year of wishes, paid once.</h3>
+-                <p>{formatKobo(price)}{was !== null ? ` instead of ${formatKobo(was)}` : ""}{book?.promotion ? `. ${book.promotion.label}.` : "."}</p>
+-              </Link>
+-            )}
+-          </div>
+-        );
+-      }}
+-    </Gate>
+-  );
+-}
+diff --git a/components/app/feed/Live.tsx b/components/app/feed/Live.tsx
+new file mode 100644
+index 0000000..d1cfe12
+--- /dev/null
++++ b/components/app/feed/Live.tsx
+@@ -0,0 +1,32 @@
++"use client";
++
++import { useEffect, useState } from "react";
++import { recordingOf } from "@/lib/previews";
++import Icon from "@/components/app/Icon";
++import type { CreatorRef } from "@/lib/feed-api";
++
++/* does this person ask for less motion? Then nothing plays on its own. */
++export function useReduced() {
++  const [r, setR] = useState(false);
++  useEffect(() => {
++    const m = window.matchMedia("(prefers-reduced-motion: reduce)");
++    const f = () => setR(m.matches); f();
++    m.addEventListener("change", f);
++    return () => m.removeEventListener("change", f);
++  }, []);
++  return r;
++}
++
++/* a style as a still picture (a ring, a thumbnail): its recorded poster, the cover at rest; its photo until it has one */
++export const posterOf = (s: { slug: string; img: string; pos: string }): React.CSSProperties => {
++  const r = recordingOf(s.slug, "portrait");
++  return r ? { backgroundImage: `url(${r.poster})`, backgroundPosition: "center 30%" } : { backgroundImage: `url(${s.img})`, backgroundPosition: s.pos };
++};
++
++/* a creator's picture: the house mark, their photo, or their initial */
++export function Avatar({ who, img, size = 36 }: { who: CreatorRef; img?: string; size?: number }) {
++  const st = { width: size, height: size, fontSize: Math.round(size * 0.52) } as React.CSSProperties;
++  if (who.house) return <span className="ff-av-c ff-av-house" style={st} aria-hidden="true"><Icon name="mark" size={Math.round(size * 0.58)} /></span>;
++  if (img) return <span className="ff-av-c" style={{ ...st, backgroundImage: `url(${img})` }} aria-hidden="true"></span>;
++  return <span className="ff-av-c ff-av-initial" style={st} aria-hidden="true">{(who.name || who.handle).slice(0, 1).toUpperCase()}</span>;
++}
+diff --git a/components/app/feed/Rail.tsx b/components/app/feed/Rail.tsx
+new file mode 100644
+index 0000000..03c0b40
+--- /dev/null
++++ b/components/app/feed/Rail.tsx
+@@ -0,0 +1,87 @@
++"use client";
++
++import { useEffect, useRef, useState } from "react";
++import Link from "next/link";
++import { REACTIONS, type Reaction } from "@/lib/feed-api";
++import { Bookmark, FlagMark, Heart, MakeMark, ReactionMark, ShareMark, PlayMark } from "@/components/app/feed/glyphs";
++
++/* a count as a rail writes it: 1284 → 1.2K */
++export const short = (n: number) => (n >= 1e6 ? `${(n / 1e6).toFixed(n >= 1e7 ? 0 : 1)}M` : n >= 1e4 ? `${Math.round(n / 1e3)}K` : n >= 1e3 ? `${(n / 1e3).toFixed(1)}K` : String(n)).replace(".0", "");
++const nameOf = (r: Reaction) => REACTIONS.find((x) => x.id === r)!.name;
++
++/* React: a tap gives a heart, or takes the reaction back; a press and hold (or a right click) opens the four */
++export function ReactButton({ mine, count, onReact, onReport }: { mine: Reaction | null; count: number; onReact: (r: Reaction | null) => void; onReport?: () => void }) {
++  const [open, setOpen] = useState(false);
++  const held = useRef(false);
++  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
++  const box = useRef<HTMLDivElement>(null);
++  const stop = () => { if (timer.current) clearTimeout(timer.current); timer.current = null; };
++
++  useEffect(() => {
++    if (!open) return;
++    const away = (e: PointerEvent) => { if (box.current && !box.current.contains(e.target as Node)) setOpen(false); };
++    const key = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
++    document.addEventListener("pointerdown", away);
++    document.addEventListener("keydown", key);
++    return () => { document.removeEventListener("pointerdown", away); document.removeEventListener("keydown", key); };
++  }, [open]);
++  useEffect(() => stop, []);
++
++  const pick = (r: Reaction) => { setOpen(false); onReact(mine === r ? null : r); };
++  return (
++    <div className="ff-react" ref={box}>
++      <button type="button" className={mine ? "ff-r on" : "ff-r"} aria-haspopup="true" aria-expanded={open}
++        aria-label={mine ? `${nameOf(mine)}. Tap to take it back, hold for more` : "React with a heart. Hold for more"}
++        onPointerDown={() => { held.current = false; stop(); timer.current = setTimeout(() => { held.current = true; setOpen(true); }, 420); }}
++        onPointerUp={stop} onPointerLeave={stop} onPointerCancel={stop}
++        onContextMenu={(e) => { e.preventDefault(); stop(); held.current = true; setOpen(true); }}
++        onClick={() => { if (held.current) { held.current = false; return; } onReact(mine ? null : "love"); }}>
++        <span className="ff-r-i">{mine && mine !== "love" ? <ReactionMark id={mine} size={28} /> : <Heart on={!!mine} size={28} />}</span>
++        <span className="ff-r-n">{count > 0 ? short(count) : "React"}</span>
++      </button>
++      {open && (
++        <div className={onReport ? "ff-picks ff-picks-5" : "ff-picks"} role="menu" aria-label="Reactions">
++          {REACTIONS.map((r) => (
++            <button key={r.id} type="button" role="menuitemradio" aria-checked={mine === r.id} className={mine === r.id ? "on" : ""} onClick={() => pick(r.id)}>
++              <ReactionMark id={r.id} size={26} on={r.id === "love"} /><span>{r.name}</span>
++            </button>
++          ))}
++          {onReport && <button type="button" role="menuitem" className="ff-pick-report" onClick={() => { setOpen(false); onReport(); }}><FlagMark size={26} /><span>Report</span></button>}
++        </div>
++      )}
++    </div>
++  );
++}
++
++export function SaveButton({ saved, count, onSave }: { saved: boolean; count: number; onSave: () => void }) {
++  return (
++    <button type="button" className={saved ? "ff-r on" : "ff-r"} aria-pressed={saved} aria-label={saved ? "Saved. Tap to remove" : "Save"} onClick={onSave}>
++      <span className="ff-r-i"><Bookmark on={saved} size={27} /></span>
++      <span className="ff-r-n">{count > 1 || (count === 1 && !saved) ? short(count) : saved ? "Saved" : "Save"}</span>
++    </button>
++  );
++}
++
++export function ShareButton({ onShare }: { onShare: () => void }) {
++  return (
++    <button type="button" className="ff-r" onClick={onShare}>
++      <span className="ff-r-i"><ShareMark size={27} /></span><span className="ff-r-n">Share</span>
++    </button>
++  );
++}
++
++export function MakeLink({ href, label = "Make one like this", short: s = "Make one" }: { href: string; label?: string; short?: string }) {
++  return (
++    <Link className="ff-r" href={href} aria-label={label}>
++      <span className="ff-r-i"><MakeMark size={27} /></span><span className="ff-r-n">{s}</span>
++    </Link>
++  );
++}
++
++export function PlayButton({ onPlay, label }: { onPlay: () => void; label: string }) {
++  return (
++    <button type="button" className="ff-r" onClick={onPlay} aria-label={label}>
++      <span className="ff-r-i"><PlayMark size={24} /></span><span className="ff-r-n">Play</span>
++    </button>
++  );
++}
+diff --git a/components/app/feed/ShowCard.tsx b/components/app/feed/ShowCard.tsx
+index 8c26d4a..1cedd20 100644
+--- a/components/app/feed/ShowCard.tsx
++++ b/components/app/feed/ShowCard.tsx
+@@ -51,7 +51,7 @@ function ShareShowing({ row, onClose }: { row: ShowingRow; onClose: () => void }
+ }
+ 
+ /* a showing wish, played by the host from what the server gives: its content and its signed picture urls */
+-function PlayShowing({ row, onClose }: { row: ShowingRow; onClose: () => void }) {
++export function PlayShowing({ row, onClose }: { row: Pick<ShowingRow, "id" | "title">; onClose: () => void }) {
+   const [p, setP] = useState<PlayWish | null>(null);
+   const [words, setWords] = useState("");
+   useEffect(() => { let on = true; playShowing(row.id).then((x) => { if (on) setP(x); }, (e: unknown) => { if (on) setWords(errorWords(e)); }); return () => { on = false; }; }, [row.id]);
+@@ -106,7 +106,7 @@ export const isHouseWish = (row: Pick<ShowingRow, "creator">) => row.creator?.ha
+ const slugOf = (href: string) => decodeURIComponent(href.replace(/[?#].*$/, "").split("/").filter(Boolean).pop() ?? "");
+ 
+ /* Report a showing wish: the reason, then POST /v1/reports; the sheet says it was received */
+-function ReportShowing({ row, onClose }: { row: ShowingRow; onClose: () => void }) {
++export function ReportShowing({ row, onClose }: { row: Pick<ShowingRow, "href">; onClose: () => void }) {
+   const [reason, setReason] = useState<Reason | "">("");
+   const [sent, setSent] = useState(false);
+   const [words, setWords] = useState("");
+diff --git a/components/app/feed/Stories.tsx b/components/app/feed/Stories.tsx
+new file mode 100644
+index 0000000..15c80a6
+--- /dev/null
++++ b/components/app/feed/Stories.tsx
+@@ -0,0 +1,102 @@
++"use client";
++
++import { useCallback, useEffect, useRef, useState } from "react";
++import Link from "next/link";
++import Icon from "@/components/app/Icon";
++import { Avatar, posterOf, useReduced } from "@/components/app/feed/Live";
++import { FollowButton } from "@/components/app/feed/Cards";
++import type { Creator, CreatorRef, FeedStyle } from "@/lib/feed-api";
++
++/* ---------- the row of circles above the feed ---------- */
++export type Circle =
++  | { type: "yours"; count: number; img?: string }
++  | { type: "new" }
++  | { type: "creator"; c: Creator }
++  | { type: "style"; s: FeedStyle };
++
++export function StoryRow({ circles, onOpen }: { circles: Circle[]; onOpen: (c: Circle) => void }) {
++  return (
++    <ul className="ff-circles" aria-label="Stories">
++      {circles.map((c) => {
++        if (c.type === "new") return (
++          <li key="new"><Link className="ff-circle" href="/app/new"><span className="ff-ring ff-ring-add"><span className="ff-ring-in"><Icon name="plus" size={26} /></span></span><span className="ff-circle-l">New wish</span></Link></li>
++        );
++        if (c.type === "yours") return (
++          <li key="yours"><button type="button" className="ff-circle" onClick={() => onOpen(c)} aria-label={`Yours: ${c.count} to look at`}>
++            <span className="ff-ring ff-ring-on"><span className="ff-ring-in" style={c.img ? { backgroundImage: `url(${c.img})` } : undefined}>{!c.img && <Icon name="calendar" size={24} />}</span><span className="ff-ring-n">{c.count}</span></span>
++            <span className="ff-circle-l">Yours</span>
++          </button></li>
++        );
++        if (c.type === "creator") return (
++          <li key={`c-${c.c.handle}`}><button type="button" className="ff-circle" onClick={() => onOpen(c)} aria-label={`@${c.c.handle}`}>
++            <span className={c.c.own ? "ff-ring" : "ff-ring ff-ring-on"}><Avatar who={c.c} img={c.c.img} size={58} /></span>
++            <span className="ff-circle-l">{c.c.own ? "You" : c.c.name}</span>
++          </button></li>
++        );
++        return (
++          <li key={`s-${c.s.slug}`}><Link className="ff-circle" href={`/app/styles/${c.s.slug}`} aria-label={`New style: ${c.s.name}`}>
++            <span className="ff-ring ff-ring-style"><span className={`ff-ring-in s-${c.s.slug}`} style={posterOf(c.s)}></span><em>New</em></span>
++            <span className="ff-circle-l">{c.s.name}</span>
++          </Link></li>
++        );
++      })}
++    </ul>
++  );
++}
++
++/* ---------- a short sequence, played like stories ---------- */
++export type Slide = {
++  id: string; eyebrow: string; title: string; line?: string; img?: string; pos?: string; styleClass?: string;
++  act: { label: string; href: string } | { label: string; run: () => void };
++};
++const DUR = 5200;
++
++export function StoryViewer({ who, slides, onClose, follow }: { who: { ref: CreatorRef; img?: string; label: string }; slides: Slide[]; onClose: () => void; follow?: { following: boolean; onFollow: (h: string) => void } }) {
++  const [i, setI] = useState(0);
++  const [held, setHeld] = useState(false);
++  const reduced = useReduced();
++  const s = slides[i];
++  const next = useCallback(() => setI((n) => { if (n + 1 >= slides.length) { onClose(); return n; } return n + 1; }), [slides.length, onClose]);
++  const back = useCallback(() => setI((n) => Math.max(0, n - 1)), []);
++  useEffect(() => {
++    if (reduced || held) return;
++    const t = setTimeout(next, DUR);
++    return () => clearTimeout(t);
++  }, [i, reduced, held, next]);
++  useEffect(() => {
++    const key = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); if (e.key === "ArrowRight") next(); if (e.key === "ArrowLeft") back(); };
++    document.addEventListener("keydown", key);
++    const was = document.body.style.overflow; document.body.style.overflow = "hidden";
++    return () => { document.removeEventListener("keydown", key); document.body.style.overflow = was; };
++  }, [onClose, next, back]);
++  const closeBtn = useRef<HTMLButtonElement>(null);
++  useEffect(() => { closeBtn.current?.focus(); }, []);
++  if (!s) return null;
++
++  return (
++    <div className="ff-story" role="dialog" aria-modal="true" aria-label={who.label}>
++      <div className={`ff-story-in ${s.styleClass ?? ""}`}>
++        {s.img ? <i className="ff-story-ph" key={s.id} style={{ backgroundImage: `url(${s.img})`, backgroundPosition: s.pos ?? "center 20%" }}></i> : <i className="ff-story-ph ff-story-plain" key={s.id}></i>}
++        <div className="ff-bars2" aria-hidden="true">
++          {slides.map((x, n) => <span key={x.id} className={n < i ? "done" : n === i ? "on" : ""}><i key={n === i ? `run-${i}-${held}` : "x"} className={n === i && !reduced ? (held ? "run held" : "run") : ""} style={{ animationDuration: `${DUR}ms` }}></i></span>)}
++        </div>
++        <div className="ff-story-top">
++          <Avatar who={who.ref} img={who.img} size={34} />
++          <b>{who.label}</b>
++          {follow && <FollowButton handle={who.ref.handle} following={follow.following} onFollow={follow.onFollow} />}
++          <button type="button" ref={closeBtn} className="ff-x" onClick={onClose} aria-label="Close"><Icon name="close" size={22} /></button>
++        </div>
++        <button type="button" className="ff-story-tap ff-story-back" onClick={back} aria-label="Back"
++          onPointerDown={() => setHeld(true)} onPointerUp={() => setHeld(false)} onPointerLeave={() => setHeld(false)}></button>
++        <button type="button" className="ff-story-tap ff-story-next" onClick={next} aria-label="Next"
++          onPointerDown={() => setHeld(true)} onPointerUp={() => setHeld(false)} onPointerLeave={() => setHeld(false)}></button>
++        <div className="ff-story-cap" key={`c-${s.id}`}>
++          <p className="ff-eye">{s.eyebrow}</p>
++          <h2 className="ff-title">{s.title}</h2>
++          {s.line && <p className="ff-line">{s.line}</p>}
++          {"href" in s.act ? <Link className="btn accent ff-go" href={s.act.href}>{s.act.label}</Link> : <button type="button" className="btn accent ff-go" onClick={s.act.run}>{s.act.label}</button>}
++        </div>
++      </div>
++    </div>
++  );
++}
+diff --git a/components/app/feed/glyphs.tsx b/components/app/feed/glyphs.tsx
+index c44489a..fc5c961 100644
+--- a/components/app/feed/glyphs.tsx
++++ b/components/app/feed/glyphs.tsx
+@@ -66,3 +66,8 @@ export function MakeMark({ size }: { size?: number }) {
+ export function PlayMark({ size }: { size?: number }) {
+   return svg(<path d="M8 5.5v13l10.5-6.5z" />, size, true);
+ }
++
++/* report: a flag on a pole */
++export function FlagMark({ size }: { size?: number }) {
++  return svg(<><path d="M5.5 21V4" /><path d="M5.5 5h12.2l-2.7 4.2 2.7 4.3H5.5" /></>, size);
++}
+diff --git a/components/app/feed/yours.ts b/components/app/feed/yours.ts
+new file mode 100644
+index 0000000..ac7afec
+--- /dev/null
++++ b/components/app/feed/yours.ts
+@@ -0,0 +1,34 @@
++import { pictureOf } from "@/components/app/life/WishCard";
++import { PAID_LINE, occasionName } from "@/components/app/life/wish";
++import { standing, type DateItem, type WishRow } from "@/lib/person";
++
++/* What is worth doing now, from what the server holds: drafts to finish, a day within two weeks, a wish that is resting.
++   Home shows them as the first circle, "Yours", and plays them like stories. */
++export type YoursItem = { id: string; eyebrow: string; title: string; line: string; href: string; act: string; img?: string };
++
++const until = (n: number) => (n <= 0 ? "Today" : n === 1 ? "Tomorrow" : `In ${n} days`);
++
++/* a draft the person has put something in (a name, an answer, a ticket); an empty one is no place to pick up from */
++const started = (w: WishRow): boolean => {
++  if (w.name.trim() || w.ticket) return true;
++  const { cover, ...rest } = (w.content ?? {}) as Record<string, unknown> & { cover?: Record<string, unknown> };
++  const filled = (v: unknown): boolean => (typeof v === "string" ? v.trim() !== "" : Array.isArray(v) ? v.some(filled) : v && typeof v === "object" ? Object.values(v).some(filled) : v !== null && v !== undefined && v !== false);
++  return filled(rest) || Object.entries(cover ?? {}).some(([k, v]) => k !== "from" && filled(v));
++};
++
++export function yoursOf(wishes: WishRow[], dates: DateItem[], passLive: boolean): YoursItem[] {
++  const mine = wishes.filter((w) => standing(w) !== "removed");
++  const out: YoursItem[] = [];
++  for (const d of mine.filter((w) => standing(w) === "draft" && started(w)).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt))).slice(0, 2)) {
++    out.push({ id: `draft-${d.id}`, eyebrow: "Pick up where you stopped", title: d.name.trim() ? `${d.name.trim()}'s wish.` : "A wish you started.", line: d.ticket ? PAID_LINE : `${occasionName(d)} · step ${Math.min((d.step ?? 0) + 1, 5)} of 5`, href: `/app/new?id=${d.id}`, act: "Continue", img: pictureOf(d) ?? undefined });
++  }
++  for (const d of dates.filter((x) => x.days >= 0 && x.days <= 14).sort((a, b) => a.days - b.days).slice(0, 2)) {
++    out.push({ id: `day-${d.id}`, eyebrow: `${d.what} · ${until(d.days)}`, title: `${d.name}'s day is close.`, line: "Make it now and seal it until the day.", href: `/app/new?for=${encodeURIComponent(d.name)}&what=${encodeURIComponent(d.what)}`, act: "Make a wish" });
++  }
++  const rest = mine.find((w) => standing(w) === "resting");
++  if (rest) out.push({ id: `rest-${rest.id}`, eyebrow: "Resting", title: rest.name.trim() ? `${rest.name.trim()}'s wish is resting.` : "A wish is resting.", line: passLive ? "Your Pass wakes it for nothing." : "Wake it for a month, six months or a year.", href: `/app/wishes/${rest.id}`, act: "Wake it", img: pictureOf(rest) ?? undefined });
++  return out;
++}
++
++const hourHello = () => { const h = new Date().getHours(); return h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening"; };
++export const hello = (who: string) => `${hourHello()}, ${who}.`;
+diff --git a/lib/contracts/firstwish-contracts.d.ts b/lib/contracts/firstwish-contracts.d.ts
+index 7445b11..9373122 100644
+--- a/lib/contracts/firstwish-contracts.d.ts
++++ b/lib/contracts/firstwish-contracts.d.ts
+@@ -1,5 +1,5 @@
+ // Firstwish API contracts for the web app. Generated by `npm run contracts:export`; do not edit.
+-// Registry sha256 fa2099cff2246b08c8c771807de6eaee4c5562280000cae9d6060b6f971d4a78.
++// Registry sha256 3120663b1222827f5a9df21443db84bbb1f1434a41b7da29c338d405c7d195cf.
+ /** A UUIDv7 id issued by the server. */
+ export type Id = string;
+ /** An instant on the wire: ISO-8601 UTC ("2026-11-15T14:30:00.000Z"). */
+@@ -3940,6 +3940,8 @@ export type GetShowingParams = Record<string, never>;
+ export interface GetShowingQuery {
+     /** string (optional: only wishes shown in this style; a slug) */
+     style?: string;
++    /** boolean (optional: true answers only the wishes of the creators the signed-in account follows; an empty page when signed out) */
++    following?: boolean;
+     cursor?: string;
+     limit?: number;
+ }
+diff --git a/lib/feed-api.ts b/lib/feed-api.ts
+new file mode 100644
+index 0000000..a435ccb
+--- /dev/null
++++ b/lib/feed-api.ts
+@@ -0,0 +1,143 @@
++"use client";
++
++/* Home's one door to the server. Everything social the feed does goes through the functions here, and each one is a real call
++   (lib/person.ts, then lib/api.ts): the feed (GET /v1/showing, and with following=true for the Following tab), the styles tab
++   (GET /v1/styles), the circles and the creators beside the feed (GET /v1/creators), a wish to play (GET /v1/play-wishes/:id),
++   reactions (PUT and DELETE /v1/feed/wishes/:id/reaction), saves (PUT and DELETE .../save), shares (POST .../shares) and follows
++   (PUT and DELETE /v1/creators/:handle/follow). Nothing is kept in the browser (R10): a count and a mark shown are what the
++   server last answered. */
++
++import {
++  REACTIONS, followCreator, listCreators as readCreators, listCreatorWishes, listShowingPage, listStyles, reactTo, saveShowing, shareShowing,
++  unfollowCreator, unreactTo, unsaveShowing, type ReactionName, type ShowingRow, type StyleRow,
++} from "@/lib/person";
++
++export { REACTIONS };
++export type Reaction = ReactionName;
++export type FeedTab = "for-you" | "following" | "styles";
++
++/* who made a wish, as a card shows them */
++export type CreatorRef = { handle: string; name: string; house?: boolean };
++export type Creator = CreatorRef & {
++  line: string;
++  img?: string;
++  own?: boolean;
++  following: boolean;
++  counts: { followers: number | null; wishes: number | null; styles: number | null };
++};
++
++/* a public wish, as a card in the feed shows it */
++export type FeedWish = {
++  id: string;
++  no?: string;
++  title: string;
++  kind: string;
++  occasion: string;
++  occasionName: string;
++  style: string;
++  styleName: string;
++  img: string; pos: string;
++  creator: CreatorRef;
++  href: string;
++  own?: boolean;
++  counts: { reactions: number; saves: number };
++  mine: { reaction: Reaction | null; saved: boolean };
++};
++
++/* a style, as a card in the feed shows it */
++export type FeedStyle = {
++  slug: string; name: string;
++  level: StyleRow["level"];
++  creator: CreatorRef;
++  pace: string; orientation: string; dimension: string;
++  kinds: string[];
++  line: string;
++  packaged: boolean;
++  sample: { kind: string; occasion: string };
++  img: string; pos: string;
++  addedAt: string | null;
++  row: StyleRow;
++};
++
++export type FeedItem = { type: "wish"; wish: FeedWish } | { type: "style"; style: FeedStyle };
++export type FeedPage = { items: FeedItem[]; next: string | null };
++
++const HOUSE = "firstwish";
++const num = (x: unknown): number | null => (typeof x === "number" && Number.isFinite(x) ? x : null);
++
++/* the server's row for a showing wish, as a card reads it; `me` is the viewer's own handle, so a creator's own wishes say Yours */
++export function wishOf(r: ShowingRow, me: string): FeedWish {
++  const handle = r.creator?.handle ?? "";
++  return {
++    id: r.id, no: r.no ?? undefined, title: r.title, kind: r.kind, occasion: r.occasion, occasionName: r.occasionName, style: r.style, styleName: r.styleName,
++    img: r.img, pos: r.pos, creator: { handle, name: r.creator?.name ?? r.from, house: handle === HOUSE }, href: r.href,
++    own: !!me && handle !== "" && handle.toLowerCase() === me.toLowerCase(),
++    counts: { reactions: r.counts?.reactions ?? 0, saves: r.counts?.saves ?? 0 },
++    mine: { reaction: r.mine?.reaction ?? null, saved: r.mine?.saved === true },
++  };
++}
++
++export function styleOf(s: StyleRow): FeedStyle {
++  const kind = s.kinds[0] ?? "";
++  const occasion = (s.occasions as Record<string, string[]> | null)?.[kind]?.[0] ?? "";
++  return {
++    slug: s.slug, name: s.name, level: s.level, creator: s.creator ? { handle: s.creator.handle, name: s.creator.name } : { handle: s.house ? HOUSE : "", name: s.by, house: s.house },
++    pace: s.pace, orientation: s.orientation, dimension: s.dimension, kinds: s.kinds, line: s.line, packaged: s.packaged, sample: { kind, occasion },
++    img: s.img, pos: s.pos, addedAt: s.addedAt ?? null, row: s,
++  };
++}
++
++export function creatorOf(c: Awaited<ReturnType<typeof readCreators>>[number]): Creator {
++  const k = (c.counts ?? {}) as Record<string, unknown>;
++  return {
++    handle: c.handle, name: c.name, line: c.line, img: c.img ?? undefined, own: c.own === true, following: c.following, house: c.house === true || c.handle === HOUSE,
++    counts: { followers: num(k.followers), wishes: num(k.wishes), styles: num(k.styles) },
++  };
++}
++
++/** GET /v1/showing, a page of wishes: "for-you" is every wish on show, "following" only those of the creators this person follows */
++export async function listWishPage({ tab, cursor, me }: { tab: "for-you" | "following"; cursor?: string | null; me: string }): Promise<FeedPage> {
++  const p = await listShowingPage(cursor ?? undefined, tab === "following");
++  return { items: p.items.map((r) => ({ type: "wish" as const, wish: wishOf(r, me) })), next: p.next };
++}
++
++/** GET /v1/styles, the styles that are on, newest first */
++export async function listNewStyles(): Promise<FeedStyle[]> {
++  const all = await listStyles();
++  return all.filter((s) => s.on).sort((a, b) => String(b.addedAt ?? "").localeCompare(String(a.addedAt ?? "")) || a.name.localeCompare(b.name)).map(styleOf);
++}
++
++/** GET /v1/creators, creators to follow, the house first */
++export async function listCreators(): Promise<Creator[]> { return (await readCreators(50)).map(creatorOf); }
++
++/** GET /v1/creators/:handle/wishes, the wishes of one creator that are showing */
++export async function listWishesOf(handle: string, me: string): Promise<FeedWish[]> { return (await listCreatorWishes(handle)).map((r) => wishOf(r, me)); }
++
++export type ReactResult = { reaction: Reaction | null; counts: FeedWish["counts"] };
++/** PUT /v1/feed/wishes/:id/reaction */
++export async function react({ wish, reaction }: { wish: string; reaction: Reaction }): Promise<ReactResult> {
++  const a = await reactTo(wish, reaction);
++  return { reaction: a.reaction ? a.reaction.reaction : null, counts: { reactions: a.counts.reactions, saves: a.counts.saves } };
++}
++/** DELETE /v1/feed/wishes/:id/reaction */
++export async function unreact({ wish }: { wish: string }): Promise<ReactResult> {
++  const a = await unreactTo(wish);
++  return { reaction: a.reaction ? a.reaction.reaction : null, counts: { reactions: a.counts.reactions, saves: a.counts.saves } };
++}
++export type SaveResult = { saved: boolean; saves: number | null };
++/** PUT /v1/feed/wishes/:id/save */
++export async function save({ wish }: { wish: string }): Promise<SaveResult> { const a = await saveShowing(wish); return { saved: a.saved, saves: num(a.counts?.saves) }; }
++/** DELETE /v1/feed/wishes/:id/save */
++export async function unsave({ wish }: { wish: string }): Promise<SaveResult> { const a = await unsaveShowing(wish); return { saved: a.saved, saves: num(a.counts?.saves) }; }
++/** PUT /v1/creators/:handle/follow */
++export const follow = ({ handle }: { handle: string }) => followCreator(handle);
++/** DELETE /v1/creators/:handle/follow */
++export const unfollow = ({ handle }: { handle: string }) => unfollowCreator(handle);
++
++export type ShareResult = { url: string; title: string; text: string };
++/** POST /v1/feed/wishes/:id/shares: the server records the share and answers the link to send */
++export async function shareWish(w: Pick<FeedWish, "id" | "style">): Promise<ShareResult> { return shareShowing(w.id, w.style); }
++/** a style shares its own public page (a style is not a wish, so the server has no share to record) */
++export function shareStyle(s: Pick<FeedStyle, "slug" | "name" | "line">): ShareResult {
++  return { url: `${window.location.origin}/styles/${encodeURIComponent(s.slug)}`, title: `${s.name} on Firstwish`, text: `${s.name}: ${s.line}` };
++}
+diff --git a/lib/person.ts b/lib/person.ts
+index 59fe4c5..f4b72f8 100644
+--- a/lib/person.ts
++++ b/lib/person.ts
+@@ -151,7 +151,8 @@ export const LEVEL_NAME = { starter: "Starter", standard: "Standard", premium: "
+ export type ShowingRow = PublishedWish;
+ export type ShowingPage = { items: ShowingRow[]; next: string | null };
+ const pageOf = (p: PaginatedList<ShowingRow>): ShowingPage => ({ items: p.items.map((r) => { registerPicture(r.img, r.imgVariants); return r; }), next: p.nextCursor });
+-export const listShowingPage = async (cursor?: string): Promise<ShowingPage> => pageOf(await api<PaginatedList<ShowingRow>>("/showing", { query: { limit: 12, cursor } }));
++/* `following`: only the wishes of the creators this person follows (GET /v1/showing?following=true, the Following tab) */
++export const listShowingPage = async (cursor?: string, following = false): Promise<ShowingPage> => pageOf(await api<PaginatedList<ShowingRow>>("/showing", { query: { limit: 12, cursor, ...(following ? { following: true } : {}) } }));
+ /* the wishes this person saved, newest save first (GET /v1/me/saved) */
+ export const listSaved = async (cursor?: string): Promise<ShowingPage> => pageOf(await api<PaginatedList<ShowingRow>>("/me/saved", { query: { limit: 24, cursor } }));
+ export const listShowing = async (): Promise<ShowingRow[]> => (await listShowingPage()).items; /* signed in, so each row carries the viewer's own `mine` (a heart and a save survive a reload) */
+@@ -171,7 +172,7 @@ export const playShowing = async (id: string): Promise<PlayWish> => {
+   for (const f of ((p.data as { files?: { role?: string; url?: string; variants?: PictureSize[] }[] } | null)?.files ?? [])) if (f.role === "photo") registerPicture(f.url, f.variants);   // IM4
+   return p;
+ };
+-export type CreatorRead = Pick<Creator, "handle" | "name" | "line" | "following" | "own" | "img" | "imgVariants">;
++export type CreatorRead = Pick<Creator, "handle" | "name" | "line" | "following" | "own" | "img" | "imgVariants" | "counts" | "house">;
+ const sizedCreator = (c: CreatorRead): CreatorRead => { registerPicture(c.img, c.imgVariants); return c; };   // IM4
+ export const readCreator = async (handle: string) => sizedCreator(await api<CreatorRead>(`/creators/${encodeURIComponent(handle)}`));
+ export const followCreator = (handle: string) => api<FollowResponse>(`/creators/${encodeURIComponent(handle)}/follow`, { method: "PUT", body: {} });
+@@ -181,4 +182,4 @@ export type CreatorProfile = CreatorRead & { counts?: { followers: number | null
+ export const readCreatorProfile = async (handle: string) => sizedCreator(await api<CreatorProfile>(`/creators/${encodeURIComponent(handle)}`)) as CreatorProfile;
+ export const listCreatorStyles = async (handle: string): Promise<StyleRow[]> => (await api<PaginatedList<StyleRow>>(`/creators/${encodeURIComponent(handle)}/styles`, { query: { limit: 50 }, auth: false })).items;
+ export const listCreatorWishes = async (handle: string): Promise<ShowingRow[]> => (await api<PaginatedList<ShowingRow>>(`/creators/${encodeURIComponent(handle)}/wishes`, { query: { limit: 50 }, auth: false })).items.map((r) => { registerPicture(r.img, r.imgVariants); return r; });
+-export const listCreators = async (): Promise<CreatorRead[]> => (await api<PaginatedList<CreatorRead>>("/creators", { query: { limit: 6 } })).items.map(sizedCreator);
++export const listCreators = async (limit = 6): Promise<CreatorRead[]> => (await api<PaginatedList<CreatorRead>>("/creators", { query: { limit } })).items.map(sizedCreator);
+diff --git a/scripts/test-feed-fb09.mjs b/scripts/test-feed-fb09.mjs
+index b7bcaac..3e84f84 100644
+--- a/scripts/test-feed-fb09.mjs
++++ b/scripts/test-feed-fb09.mjs
+@@ -24,8 +24,9 @@ test("saved reads GET /me/saved and sits behind a link on You", () => {
+ });
+ test("the feed follows nextCursor instead of reading one page", () => {
+   const f = read("components/app/feed/Feed.tsx");
+-  assert.match(f, /listShowingPage\(next\)/);
+-  assert.match(read("components/app/feed/Home.tsx"), /showingNext/);
++  assert.match(f, /cursor: cur/);
++  assert.match(f, /next: p\.next/);
++  assert.match(read("lib/feed-api.ts"), /listShowingPage\(cursor \?\? undefined, tab === "following"\)/);
+ });
+ test("follow reads the count back from the server after the tap", () => {
+   assert.match(read("components/app/feed/Profile.tsx"), /const now = await readCreatorProfile\(c\.handle\)/);
+diff --git a/styles/app-feed.css b/styles/app-feed.css
+index 9221345..eb2579b 100644
+--- a/styles/app-feed.css
++++ b/styles/app-feed.css
+@@ -162,6 +162,8 @@
+ .ff-picks button:hover{background:rgba(255,255,255,.1)}
+ .ff-picks button.on{color:var(--accent);background:rgba(255,255,255,.08)}
+ .ff-picks button:first-child{color:var(--accent)}
++.ff-picks.ff-picks-5 button{width:52px}
++.ff-picks.ff-picks-5 span{white-space:normal;text-align:center}
+ .ff-picks span{font-size:9.5px;font-weight:600;letter-spacing:.02em;line-height:1.1;white-space:nowrap;color:rgba(255,255,255,.86)}
+ @keyframes ffPop{from{opacity:0;transform:translateY(-50%) scale(.85)}to{opacity:1;transform:translateY(-50%) scale(1)}}
+ .ff-burst{position:absolute;z-index:6;color:var(--accent);pointer-events:none;transform:translate(-50%,-50%);animation:ffBurst .9s cubic-bezier(.2,.8,.2,1) forwards;filter:drop-shadow(0 6px 18px rgba(0,0,0,.35))}

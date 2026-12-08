@@ -71,3 +71,18 @@ R23 (owner, 7 Dec 2026, 13:32 UTC): "Please stop deploying, stop pushing to Verc
    approve Vercel and deployment. Don't be a fool." Covers: no deploy per fix; merge and check each fix locally; the web branch is not pushed
    until every open fix is merged and checked; then ONE release (push, one Railway upload of api + worker, one Vercel deploy, one live
    check, one status page update). Keep calls that need the owner's approval (Vercel, Railway, artifact publishes) to a minimum.
+R24 (owner, 8 Dec 2026): the Home tab is not the design ("There was a social media structure for home screen ... for normal accounts and
+   creators ... go back, check the Git history and check what the home page actually looks like"). "Fix all this with immediate effect and
+   deploy!" Covers: Home goes back to the designed social feed (web 71113ca) for every account kind; every other screen that drifted from
+   its design is found by agents and rebuilt; released as soon as checked.
+R25 (owner, 8 Dec 2026): "How is it even possible that with my workflow ... a builder literally messed up my layouts? ... I need my
+   workflow, my skills files, the necessary ones to be updated ... check them, search for flaws based on everything we have learned ...
+   optimize them, and give me the new skills, and give me the updated skills. And if there is a need for new skills ... share that."
+   Covers: the lead analyses the owner's authored skills against this build's mistakes and hands back updated skills and any new ones.
+R26 (owner, 8 Dec 2026): Studio text: "we try to increase the size ... a pinboard something ... then the heading just snaps and shrinks,
+   becomes very small ... this was not happening before ... What else is broken? I realized letter spacing was not even working. I thought
+   you tested every single thing." Covers: fix the size snap and letter spacing at their cause; a check that drives EVERY text control on
+   every style; a sweep of everything that shares code with a recent fix (what else broke).
+R27 (owner, 8 Dec 2026): "Be thorough about everything... documentation status on the repo because this [chat] would timeout soon."
+   Covers: the repo always carries the current state, unfinished work included (build/handover/wip patches, briefs, notes), so the next
+   chat loses nothing.

@@ -45,3 +45,7 @@ Payout: F10 earnings row layout, F11 Looking flash, F12 handle shown twice in re
 | LOW | SW1 | sh-11: when the draft limit is full, the starter row and its arrows go dead (inside the fs-off hero). Keep the starters browsable. SW2b. |
 | LOW | SW1 | Creator page header repeats the name and handle. SW2b. |
 | LOW | SW1 | editor 9 (preview shrinks with ADD open) and c6 (undo not kept across reload): left by lead as design/acceptable. |
+| LOW | V-SW2b | The photographer title-card gate shows both WATCH and the "Tap to open" pill. Keep one. |
+| LOW | V-SW2b | Reaction cap: the API counts UTF-16 units, the web counts characters, so 31+ emoji get a 422. Count the same way on both sides. |
+| LOW | V-SW2b | Creator page: "Follow" shows to a signed-in person until the session resolves. |
+| DONE | V-SW2b | reference-data "seed equals web files": SOURCE.json hashes refreshed by the lead after the sw2b merge (no seed rows changed). |

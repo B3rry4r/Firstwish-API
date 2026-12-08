@@ -13,8 +13,12 @@
    "sha256": "227b007adae5c71a678573023950686f135d15b1ddbb41d598c1443e55ac6a2e"
   },
   {
+   "path": "components/app/studio/limits.ts",
+   "sha256": "fe6ed01438395032c749387044f84e4ef98c7102c3ac62620a0e4dae77205e6a"
+  },
+  {
    "path": "components/app/studio/nodes.tsx",
-   "sha256": "8b8be78fa62188817a28133d5ee00c9ea937ae34f17b2c131602d63a722e9352"
+   "sha256": "63fad9076f0983a5bdd5446ca669e783d7f8c9da29da3f4ca72c7f3d2dd8dc42"
   },
   {
    "path": "components/app/studio/paint.ts",
@@ -526,7 +530,7 @@
   },
   {
    "path": "lib/api.ts",
-   "sha256": "db974ea5199a0c17801eb78844ffcf4fdffa472878ea122ab37d25816acddd04"
+   "sha256": "83c5c92480bcbc5e8470e8162dd11af0092ab0fa55e89449184b6dc8b1026139"
   },
   {
    "path": "lib/catalog.ts",
@@ -561,8 +565,12 @@
    "sha256": "47c6d28b4265763d87c3e8cfd5aa6e96237920f1c1d0864acd04c21a19c2018f"
   },
   {
+   "path": "lib/studio-read.ts",
+   "sha256": "379cf10abfa769838a4c367ca6d37bf976bd260b7dd4aa7452d712369491a027"
+  },
+  {
    "path": "lib/studio.ts",
-   "sha256": "7a5a80c8883679e5b038da129c05c2694cf0ae05434d92007c33b476fda04dc5"
+   "sha256": "5848a76b4bf3cec9c0f388ec808f71d2a98af4228b6659c00c9cde25ad3034b8"
   },
   {
    "path": "lib/styles.ts",

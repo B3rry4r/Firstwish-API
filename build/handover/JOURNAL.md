@@ -990,3 +990,9 @@ Owner (6 Dec): answered: OW7, OW8 (recorded). New from the owner's QA: (1) Studi
 - SW2b (last sweep group) spawned on web 57c47a8 (6930/6931).
 - SW-NAMES merge check: all EXIT 0.
 - SW2b builder done: web 7f6a317, API ac1277c. 12/13 fixed, S-11 not reproduced. Risks sent to V-SW2b: new proxy.ts on every request; B&A gate hidden until fonts load (must not stay blank); Tap to open contrast on banter (1.6) and unscanned styles. V-SW2b spawned (6932/6933).
+
+## SW2b merged (2026-12-08)
+- V-SW2b: MERGE, no blocker/high/med. Proxy 404 for malformed paths: statuses same as base on every normal route, latency noise. Before-and-after gate never blank (2.0s worst with fonts hanging). "Tap to open" lowest contrast 7.7 on the 11 gated styles.
+- Merged sw2b into ccr in both repos. mcheck sw2b: api tsc, gates, contracts, 222 specs, web tsc, test:client, next build all EXIT 0.
+- Lead: re-ran export-seed-data against the merged web head; only SOURCE.json hashes changed (3 stale, 2 added). 3 LOWs to SWEEP.md.
+- Every open fix is now merged and checked. Next: the single release.

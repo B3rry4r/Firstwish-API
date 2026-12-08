@@ -41,3 +41,7 @@ Payout: F10 earnings row layout, F11 Looking flash, F12 handle shown twice in re
 | LOW | SW2 (pre-existing) | A malformed % escape in a path (/t/%E0%A4%A, /styles/%E0%A4%A) gives a Next 500 instead of the 404 page. SW2b. |
 | LOW | SW2 | PW9: house status shows 3 bars while the letter chapter counts 1/2, 2/2. SW2b (status is sw-names). |
 | LOW | SW2 | S-11: /app/styles/aso-ebi shows the whole list instead of the style. SW2b. |
+| LOW | SW1 | SE-8: a style name is cut ("TAILORED RE...") in the editor title at 390; a phone cannot see the tooltip. Let the title wrap or shrink. SW2b. |
+| LOW | SW1 | sh-11: when the draft limit is full, the starter row and its arrows go dead (inside the fs-off hero). Keep the starters browsable. SW2b. |
+| LOW | SW1 | Creator page header repeats the name and handle. SW2b. |
+| LOW | SW1 | editor 9 (preview shrinks with ADD open) and c6 (undo not kept across reload): left by lead as design/acceptable. |

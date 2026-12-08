@@ -984,3 +984,4 @@ Owner (6 Dec): answered: OW7, OW8 (recorded). New from the owner's QA: (1) Studi
 - Left for SW2b (after sw-names merges), with lead rulings: PW-9 status counters; PW-6 gate first screen (a short "Tap to open" hint on every style's gate, same words); F5 phone nudge (maker Gather.tsx); F6 reactions stay free text, capped at 60 characters and shown as text; S11 case: "Now Showing" everywhere (web, emails and specs; SW5 email wording follows); S11 signed-out Follow goes to sign-in with next back to the creator page; S-12 stays (lead).
 - Container restart: V-SWNAMES, V-SW1, V-SW2 stopped mid-run; repos and scratchpad intact; all three resumed (stack.sh restarts Postgres).
 - V-SW2: MERGE (10/10 claims; LOWs to SW2b). SW2 merged into web.
+- V-SW1: MERGE (8/8 claims; LOWs SE-8, sh-11 dead starters, creator header repeat -> SW2b; editor 9 and c6 left). SW1 merged into web 5ab32be (package.json union). Merge check (SW2+SW1) running.

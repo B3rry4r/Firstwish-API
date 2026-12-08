@@ -996,3 +996,10 @@ Owner (6 Dec): answered: OW7, OW8 (recorded). New from the owner's QA: (1) Studi
 - Merged sw2b into ccr in both repos. mcheck sw2b: api tsc, gates, contracts, 222 specs, web tsc, test:client, next build all EXIT 0.
 - Lead: re-ran export-seed-data against the merged web head; only SOURCE.json hashes changed (3 stale, 2 added). 3 LOWs to SWEEP.md.
 - Every open fix is now merged and checked. Next: the single release.
+
+## Single release (2026-12-08)
+- Pushed API 3d75664 and web eb95ceb (ccr-91b3ed11-fx445c). No new env vars or migrations since the last deploy (b547595); NEXT_PUBLIC_SITE_URL falls back to Vercel's production URL, so the env check was skipped.
+- Railway up: api d6d5739e, worker e4387066, both SUCCESS; /v1/health ok (db, redis).
+- Vercel dpl_BvopTVLyMCpp49CwzcF1eKq2abEK at eb95ceb: READY, aliased to firstwish.moxnafrica.com (includes FB17 and every later merge).
+- Live check: /, /app, /styles, /creators, /pricing, /sign-in, /w/house-status, robots, sitemap 200; /studio, /business/plans, /love 307 to the right pages; unknown path 404. Chromium at 390 and 1280: overflow 0, console errors 0 (bar the 404 page's own status line).
+- Status page v61 published: every report item and the sweep moved to "Live now".

@@ -38,7 +38,6 @@ small{color:var(--muted)}
 <body>
 <nav aria-label="Sections"><div>
 <a href="#needs">Needs you</a>
-<a href="#report">Your report</a>
 <a href="#live">Live: retest</a>
 <a href="#checking">Being checked</a>
 <a href="#next">Next</a>
@@ -48,7 +47,7 @@ small{color:var(--muted)}
 <main>
 <header>
 <h1>Firstwish build status</h1>
-<p class="sub">Updated 7 Dec 2026, midday. Each item has one status. Start at "Needs you".</p>
+<p class="sub">Updated 8 Dec 2026. Everything from your 6 Dec report and the full sweep is live. Each item has one status. Start at "Needs you".</p>
 </header>
 
 <section id="needs" class="needs">
@@ -60,26 +59,18 @@ small{color:var(--muted)}
 <li><span>After Pro billing goes live: one Pro card renewal in Paystack test mode.</span><span class="pill muted">Later</span></li>
 <li><span>After the QR card goes live: print one and scan it with a phone.</span><span class="pill muted">Later</span></li>
 </ul>
-<p class="settle">This is what you need to settle: nothing to decide. The four jobs above, when you have time.</p>
-</section>
-
-<section id="report">
-<h2>Your latest report (6 Dec, evening)</h2>
-<p class="lead">Each part is being fixed now. Nothing here is live yet.</p>
-<ul>
-
-<li><span>Studio: shapes and pictures can't be moved, only resized. Cause: in "Auto" scenes a drag only reordered, and the style's own words and photo had no position. Fix: everything moves where you drop it, stays inside the frame, and keeps its place in Preview. The check found the style's own title lands lower on the finished wish than in the editor. Now the editor draws each scene exactly as the wish does. Proved on the cover scene (exact match, phone and desktop). Being finished: the auto-arranged scenes, plus a full test run.</span><span class="pill run">Fixing</span></li>
-<li><span>Studio: an added picture shows its handles but is invisible or behind everything. Cause: a new picture was given the bottom layer by mistake. Fix: it lands on top; Bring to front, Send to back and the Layers list all work and match. Passed its check on 6 scene types; goes live with the Studio move fix.</span><span class="pill ok">Passed</span></li>
-<li><span>Full sweep of the whole app (16 parts, each bug repeated by a second checker): 89 real bugs confirmed, 15 of them serious, most in creator payouts and bank details, account, and the feed. Grouped into 21 fixes, money and sign-in first, each with a test that keeps it fixed. 14 are live (see "Live now"). Being built or checked now: wedding steps in the wish maker (passed, final checks), Pro forms and people, Studio pictures and layering (final check), the You page (Notices, Payments and receipts).</span><span class="pill run">Fixing</span></li>
-<li><span>Studio: "2.3:1 should be 4.5:1" stays after pressing Fix. Cause: the check looked at a different colour than the one on screen, and Fix changed nothing. Fix: one measure for both; Fix picks a colour that passes and the warning clears. The check found the server's submit check still measured the old way, so a style could pass in the editor and be refused on submit. Now both use the exact same measure, and Fix can add a soft backing behind words when no colour works. Passed its check: 23 tricky designs, editor and submit always agree. Goes live with the Studio move fix.</span><span class="pill ok">Passed</span></li>
-
-</ul>
+<p class="settle">This is what you need to settle: nothing to decide. The four jobs above, when you have time, and one retest pass of "Live now".</p>
 </section>
 
 <section id="live">
 <h2>Live now: please retest</h2>
 <p class="lead">Each passed a separate checker and the full test run. Newest first.</p>
 <ul>
+<li><span>Studio: everything moves where you drop it, stays inside the frame and keeps its place in Preview; the editor draws each scene exactly as the finished wish. An added picture lands on top; Bring to front, Send to back and Layers all match. Contrast Fix picks a colour that passes and the warning clears; editor and submit use the same measure.</span><span class="pill ok">Retest</span></li>
+<li><span>Full sweep done: all 89 confirmed bugs fixed in 21 groups, each checked by a second agent and kept fixed by a test. Includes wedding steps in the wish maker, Pro forms and people, the You page (Notices, Payments, receipts), creator payouts and bank details, account, and the feed.</span><span class="pill ok">Retest</span></li>
+<li><span>Long names and headlines fit on every played wish (they shrink, then break onto two lines).</span><span class="pill ok">Retest</span></li>
+<li><span>Old links: /studio, /love, /wedding, /teams, /business/plans and the like go to the right page. A broken address shows the "not here" page instead of an error.</span><span class="pill ok">Retest</span></li>
+<li><span>Small items: "Tap to open" on every photographer style's opening; a reaction is up to 60 characters; "Now Showing" spelt the same everywhere; signed-out Follow signs you in and brings you back to the creator; feed arrows clear the tab bar; starters stay browsable at the draft limit; the creator header shows the name once.</span><span class="pill ok">Retest</span></li>
 <li><span>Emails to the sender: one when the wish is sealed, one when it opens, one when it is first opened, each with a button that goes to that wish. Your own open of your own wish is a preview: it never counts as opened and sends no email, even after the page sat idle a long time.</span><span class="pill ok">Retest</span></li>
 <li><span>Client shoot reveal (Pro): a wedding reads as a couple ("Ada &amp; Tunde"), the city shows on the cover, no made-up camera caption, the studio's own name on the reveal, header and email. Download all and Save frame save real files, and a double tap saves once.</span><span class="pill ok">Retest</span></li>
 <li><span>Wish page and Sealed screen: the picture is the wish's cover photo; every date and time is in the wish's own time zone, with the zone named ("midnight, Sunday 13 December, Lagos time"), on your phone and on the receiver's page; the Sealed screen has Preview, and Card when the wish comes with the card; a sealed or live wish says plainly that it cannot be changed instead of bouncing you away.</span><span class="pill ok">Retest</span></li>
@@ -114,7 +105,7 @@ small{color:var(--muted)}
 <h2>Built, being checked</h2>
 <p class="lead">A separate checker tests each one. They go live together in the next release.</p>
 <ul>
-<li><span>Nothing waiting right now. The fixes from your latest report and the full sweep land here next.</span><span class="pill muted">Empty</span></li>
+<li><span>Nothing waiting. Three tiny notes are on the tidy-up list (a doubled WATCH button on one opening, emoji counting in reactions, a brief "Follow" flash while signing in).</span><span class="pill muted">Empty</span></li>
 </ul>
 </section>
 
@@ -131,6 +122,7 @@ small{color:var(--muted)}
 <section id="decided">
 <h2>Decided for you</h2>
 <ul>
+<li class="plain">A draft takes friends' voice notes even after its open date; a sealed or sent wish does not. Tick the rights box on Submit (the server checks it too). No invoices yet shows a one-line note. Reactions stay plain text.</li>
 <li class="plain">When the sender opens their own wish, it is a preview: it does not count as the receiver opening it, sends no "opened" email and starts no clock. The Sealed screen's Preview shows the wish as the receiver will see it.</li>
 <li class="plain">From the sweep: the "see a sample" link opens a real Firstwish sample, not an outside page. Date reminders say they come with Pass. A style a reviewer refuses still counts as one review, and the Submit sheet says so before you send. "This is me" still hides a wish at once; the asker and the sender are told, and staff can restore it. The "know when it's opened" line on the site will match what each ticket really includes.</li>
 <li class="plain">Studio-made wishes keep the exact shape they were made in, so nothing moves. On a phone of a different shape, the gap around the wish is filled with the scene's own background, not plain bars.</li>

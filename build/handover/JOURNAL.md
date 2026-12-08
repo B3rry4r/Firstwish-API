@@ -985,3 +985,4 @@ Owner (6 Dec): answered: OW7, OW8 (recorded). New from the owner's QA: (1) Studi
 - Container restart: V-SWNAMES, V-SW1, V-SW2 stopped mid-run; repos and scratchpad intact; all three resumed (stack.sh restarts Postgres).
 - V-SW2: MERGE (10/10 claims; LOWs to SW2b). SW2 merged into web.
 - V-SW1: MERGE (8/8 claims; LOWs SE-8, sh-11 dead starters, creator header repeat -> SW2b; editor 9 and c6 left). SW1 merged into web 5ab32be (package.json union). Merge check (SW2+SW1) running.
+- SW2+SW1 merge check: all EXIT 0 (web 5ab32be).

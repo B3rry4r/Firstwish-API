@@ -1,6 +1,6 @@
 ---
 name: "design-lock"
-description: Lock an app's screens to their design so no build, wiring or fix task can quietly remove, replace or restructure a designed screen. Pins the design reference (a commit, a tag or a rendered canvas), captures a per-screen baseline, and installs gates with exit codes - a static check that every component a designed route reaches is still reached, a browser check that each screen's outline still equals its design, a ledger that is the only way to differ (the owner's exact words, or an "undrawn" part with a restoring task), and a fence check that a branch's diff stayed inside its brief. Also the drift audit for an app already built, and the steps for when the owner says a screen is wrong. Use it before wiring a mock-data frontend to a backend, before any redesign or sweep, at every merge of a UI change, and whenever someone says "this is not the design", "who changed my layout", "the home page looks different", "protect the design", "design drift", "compare the app with the design", "the builder messed up my layout", "lock the UI". Use it alongside contract-driven-backend, frontend-surface-build, design-canvas-port, design-change-adoption and build-orchestration; it does not build screens, it keeps them.
+description: Lock an app's screens to their design so no build, wiring or fix task can quietly remove, replace or restructure a designed screen. Pins the design reference (a commit, tag or rendered canvas) and installs gates with exit codes - every component a designed route renders is still rendered, each screen's outline still equals its design, a ledger is the only way to differ (the owner's exact words, or an "undrawn" part with a restoring task), and a branch's diff stays inside its brief. Also the drift audit for an app already built, and the steps for when the owner says a screen is wrong. Use it before wiring a mock-data frontend to a backend, before any redesign or sweep, at every merge of a UI change, and whenever someone says "this is not the design", "who changed my layout", "the home page looks different", "design drift", "compare the app with the design", "the builder messed up my layout", "lock the UI". It keeps screens; it does not build them.
 ---
 
 # Design lock
@@ -72,7 +72,7 @@ scripts/design-lock/       # the five tools, copied from this skill's scripts/
 
 | tool | what it answers | needs |
 |---|---|---|
-| `route_components.py` | Does each route still reach every component its design reached? Was a designed route removed? | git only; seconds |
+| `route_components.py` | Does each route still render every component its design rendered (followed through component and barrel files; `--through-lib` follows data files too)? Was a designed route removed? | git only; seconds |
 | `capture_structure.mjs` | What is each screen's outline (blocks, order, scrollers, sticky parts) and picture? | Playwright, the app running |
 | `compare_structure.py` | Does the head's outline equal the design's? Writes a side-by-side board | the two captures |
 | `check_ledger.py` | Is the ledger valid? Is any `undrawn` entry stale (its blocker gone)? How many stand? | nothing |
@@ -99,6 +99,8 @@ exits 0 clean, 1 with findings, 2 on broken input. Examples of both config files
    `design-baseline/`, commit the outlines (pictures too if the repo can carry them).
 6. **Run all gates on the current head.** On a new project they pass. On a project already
    built, expect failures: that list is the drift audit (below), not noise to baseline away.
+   (Measured on the build this skill came from: the static gate took 7 seconds over 90 routes and
+   failed 23, the deleted home feed first among them; nobody had run anything like it in three weeks.)
 
 ## Phase 1: gate every change
 
@@ -185,7 +187,8 @@ Do not fix it from the sentence. In this order, and write each down:
 
 ## Limits (say these in reports; do not imply more)
 
-- The static gate sees files, not pixels: a component rewritten in place passes it. The browser
+- The static gate sees files, not pixels: a component rewritten in place passes it. It reads imports by pattern, so a
+  component chosen at run time from a registry or a built string is invisible to it; such screens rely on the browser gate. The browser
   gate sees outlines, not polish: colour, spacing and type are `frontend-surface-build`'s
   measurements and a person's eyes on the board.
 - A commit-based reference contains its own mistakes; the owner's later words outrank it, which

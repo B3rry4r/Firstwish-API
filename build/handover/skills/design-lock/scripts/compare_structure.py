@@ -237,6 +237,12 @@ def main():
     ap.add_argument('--ledger', help='design-changes.json')
     ap.add_argument('--board', help='write board.html (design PNG beside head PNG, findings)')
     ap.add_argument('--tolerance', type=float, default=12, help='moved/resized tolerance, %% of viewport (default 12)')
+    def _err(m):
+        ap.print_usage(sys.stderr)
+        print('ERROR: ' + m)
+        print('RESULT fail usage=1')
+        sys.exit(2)
+    ap.error = _err
     a = ap.parse_args()
     ledger = []
     if a.ledger:

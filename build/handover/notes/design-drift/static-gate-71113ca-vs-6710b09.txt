@@ -1,0 +1,146 @@
+route_components  repo=.  ref=71113ca  head=HEAD  graph=render chain
+ROUTE                              STATUS   ROOTS  DROP  VIALIB ADDED MOVED  NOTE
+/                                  changed      0     0       0    20     0  
+/admin                             changed      0     0     273     5     0  
+/admin/audit                       changed      0     0     273     6     0  
+/admin/businesses                  changed      0     0     273     6     0  
+/admin/businesses/[id]             changed      0     0     273     6     0  
+/admin/concierge                   FAIL         1     1     273    13     0  
+    CUT ROOT components/admin/Wishes.tsx (unreachable now (file still exists at head))  <- components/admin/c/Concierge.tsx
+    via lib (info): 273 component(s) were reachable only through lib/data files (never fail; --verbose lists them)
+/admin/concierge/[id]              FAIL         1     1     273    13     0  
+    CUT ROOT components/admin/Wishes.tsx (unreachable now (file still exists at head))  <- components/admin/c/Concierge.tsx
+    via lib (info): 273 component(s) were reachable only through lib/data files (never fail; --verbose lists them)
+/admin/creators                    FAIL         1     2     273    13     0  
+    CUT ROOT components/admin/b/parts.tsx (unreachable now (file still exists at head)) (+1 components behind it)  <- components/admin/b/Creators.tsx
+    behind   components/admin/Wishes.tsx (unreachable now (file still exists at head))
+    via lib (info): 273 component(s) were reachable only through lib/data files (never fail; --verbose lists them)
+/admin/messages                    changed      0     0     273    12     0  
+/admin/moderation                  FAIL         1     1     273    15     0  
+    CUT ROOT components/admin/Wishes.tsx (unreachable now (file still exists at head))  <- components/admin/b/parts.tsx
+    via lib (info): 273 component(s) were reachable only through lib/data files (never fail; --verbose lists them)
+/admin/numbers                     changed      0     0     273    14     0  
+/admin/payments                    changed      0     0     273    17     0  
+/admin/people                      changed      0     0     273     5     0  
+/admin/people/[id]                 changed      0     0     273    12     0  
+/admin/prices                      changed      0     0     273    12     0  
+/admin/settings                    changed      0     0     273    11     0  
+/admin/showing                     FAIL         1     1     273    12     0  
+    CUT ROOT components/admin/b/parts.tsx (unreachable now (file still exists at head))  <- components/admin/b/Showing.tsx
+    via lib (info): 273 component(s) were reachable only through lib/data files (never fail; --verbose lists them)
+/admin/sign-in                     changed      0     0     273     1     0  
+/admin/styles                      FAIL         1     2     273    12     0  
+    CUT ROOT components/admin/b/parts.tsx (unreachable now (file still exists at head)) (+1 components behind it)  <- components/admin/b/Styles.tsx
+    behind   components/admin/Wishes.tsx (unreachable now (file still exists at head))
+    via lib (info): 273 component(s) were reachable only through lib/data files (never fail; --verbose lists them)
+/admin/styles/review               FAIL         1     2       0    72     0  
+    CUT ROOT components/admin/b/parts.tsx (unreachable now (file still exists at head)) (+1 components behind it)  <- components/admin/b/Review.tsx, components/admin/b/Styles.tsx
+    behind   components/admin/Wishes.tsx (unreachable now (file still exists at head))
+/admin/support                     changed      0     0     273     6     0  
+/admin/support/[id]                FAIL         1     1     273    13     0  
+    CUT ROOT components/admin/Wishes.tsx (unreachable now (file still exists at head))  <- components/admin/d/Thread.tsx
+    via lib (info): 273 component(s) were reachable only through lib/data files (never fail; --verbose lists them)
+/admin/team                        changed      0     0     273    12     0  
+/admin/wishes                      changed      0     0     273     5     0  
+/admin/wishes/[no]                 changed      0     0     273    12     0  
+/app                               FAIL         4     5       0    28     0  ROOT CHANGED
+    CUT ROOT components/app/feed/Aside.tsx (file deleted) (+3 components behind it)  <- components/app/feed/Feed.tsx
+    CUT ROOT components/app/feed/Cards.tsx (file deleted) (+2 components behind it)  <- components/app/feed/Feed.tsx, components/app/feed/Player.tsx
+    CUT ROOT components/app/feed/Live.tsx (file deleted)  <- components/app/feed/Feed.tsx
+    CUT ROOT components/app/feed/Stories.tsx (file deleted) (+3 components behind it)  <- components/app/feed/Feed.tsx
+    behind   components/app/feed/Rail.tsx (file deleted)
+    ROOT CHANGED components/app/feed/Feed.tsx -> components/app/feed/Home.tsx
+/app/concierge                     NEW          0     0       0     0     0  ROUTE NEW
+/app/concierge/[id]                NEW          0     0       0     0     0  ROUTE NEW
+/app/concierge/new                 NEW          0     0       0     0     0  ROUTE NEW
+/app/creator                       changed      0     0       0    19     0  ROOT CHANGED
+/app/creator/published             changed      0     0       0    15     0  ROOT CHANGED
+/app/creator/studio                FAIL         1     1       0    32     0  
+    CUT ROOT components/app/Pay.tsx (file deleted)  <- components/app/studio/Sheets.tsx
+/app/creator/studio/[id]           FAIL         1     1       0    30     0  
+    CUT ROOT components/app/Pay.tsx (file deleted)  <- components/app/studio/Sheets.tsx
+/app/creator/studio/new            changed      0     0       0    44     0  
+/app/creators/[handle]             NEW          0     0       0     0     0  ROUTE NEW
+/app/dates                         changed      0     0       0     6     0  ROOT CHANGED
+/app/new                           FAIL         1     1       0    38     0  
+    CUT ROOT components/app/Pay.tsx (file deleted)  <- components/app/maker/Maker.tsx
+/app/notices                       NEW          0     0       0     0     0  ROUTE NEW
+/app/pass                          FAIL         1     1       0     9     0  
+    CUT ROOT components/app/Pay.tsx (file deleted)  <- app/app/pass/page.tsx
+/app/payments                      NEW          0     0       0     0     0  ROUTE NEW
+/app/pro                           FAIL         1     1       0     6     0  
+    CUT ROOT components/app/pro/vault.tsx (unreachable now (file still exists at head))  <- app/app/pro/page.tsx
+/app/pro/brand                     changed      0     0       0     9     0  ROOT CHANGED
+/app/pro/favourites                changed      0     0       0     9     0  
+/app/pro/people                    changed      0     0       0    10     0  ROOT CHANGED
+/app/pro/plan                      FAIL         2     2       0     9     0  ROOT CHANGED
+    CUT ROOT components/app/Pay.tsx (file deleted)  <- app/app/pro/plan/page.tsx
+    CUT ROOT components/app/pro/vault.tsx (unreachable now (file still exists at head))  <- app/app/pro/plan/page.tsx
+    ROOT CHANGED components/app/ui.tsx -> components/app/pro/ui.tsx
+/app/pro/reveal/new                changed      0     0       0    20     0  ROOT CHANGED
+/app/pro/table-cards               NEW          0     0       0     0     0  ROUTE NEW
+/app/pro/vault                     changed      0     0       0    14     0  ROOT CHANGED
+/app/pro/vault/[id]                changed      0     0       0     9     0  
+/app/pro/vault/[id]/reveal         changed      0     0       0    20     0  
+/app/pro/wishes                    changed      0     0       0     7     0  ROOT CHANGED
+/app/pro/wishes/[id]               changed      0     0       0     6     0  
+/app/saved                         NEW          0     0       0     0     0  ROUTE NEW
+/app/styles                        FAIL         1     3       0    24     0  
+    CUT ROOT components/app/feed/Cards.tsx (file deleted) (+2 components behind it)  <- components/app/feed/Gallery.tsx, components/app/feed/Player.tsx
+    behind   components/app/feed/Live.tsx (file deleted)
+    behind   components/app/feed/Rail.tsx (file deleted)
+/app/styles/[slug]                 FAIL         1     3       0    23     0  
+    CUT ROOT components/app/feed/Cards.tsx (file deleted) (+2 components behind it)  <- components/app/feed/Gallery.tsx, components/app/feed/Player.tsx
+    behind   components/app/feed/Live.tsx (file deleted)
+    behind   components/app/feed/Rail.tsx (file deleted)
+/app/wishes                        changed      0     0       0     6     0  ROOT CHANGED
+/app/wishes/[id]                   FAIL         1     1       0    19     0  
+    CUT ROOT components/app/Pay.tsx (file deleted)  <- app/app/wishes/[id]/page.tsx
+/app/wishes/[id]/card              NEW          0     0       0     0     0  ROUTE NEW
+/app/wishes/return                 NEW          0     0       0     0     0  ROUTE NEW
+/app/you                           changed      0     0       0    10     0  
+/auth/google                       NEW          0     0       0     0     0  ROUTE NEW
+/business                          changed      0     0       0     6     0  
+/business/[cat]                    changed      0     0       0    20     0  ROOT CHANGED
+/contact                           changed      0     0       0    10     0  
+/creators                          changed      0     0       0     8     0  
+/creators/[handle]                 NEW          0     0       0     0     0  ROUTE NEW
+/g/[slug]                          NEW          0     0       0     0     0  ROUTE NEW
+/how                               changed      0     0       0     5     0  
+/lab                               ok           0     0       0     0     0  
+/lab/[slug]                        changed      0     0       0    12     0  
+/lab/motion                        changed      0     0       0    19     0  
+/make                              changed      0     0       0     4     0  
+/pricing                           changed      0     0       0     6     0  
+/privacy                           changed      0     0       0     4     0  
+/r/[code]                          NEW          0     0       0     0     0  ROUTE NEW
+/receiver/[token]                  NEW          0     0       0     0     0  ROUTE NEW
+/render/[token]                    NEW          0     0       0     0     0  ROUTE NEW
+/sample                            NEW          0     0       0     0     0  ROUTE NEW
+/showing                           FAIL         1    23      30    11     0  
+    CUT ROOT components/site/LivePoster.tsx (unreachable now (file still exists at head)) (+22 components behind it)  <- components/site/ShowingGallery.tsx
+    via lib (info): 30 component(s) were reachable only through lib/data files (never fail; --verbose lists them)
+/sign-in                           FAIL         1     2       0     5     0  
+    CUT ROOT components/app/pick.tsx (unreachable now (file still exists at head)) (+1 components behind it)  <- components/app/AuthFlow.tsx
+    behind   components/app/Icon.tsx (unreachable now (file still exists at head))
+/sign-up                           FAIL         1     2       0     5     0  
+    CUT ROOT components/app/pick.tsx (unreachable now (file still exists at head)) (+1 components behind it)  <- components/app/AuthFlow.tsx
+    behind   components/app/Icon.tsx (unreachable now (file still exists at head))
+/styles                            FAIL         1     1       0    19     0  
+    CUT ROOT components/site/LivePoster.tsx (unreachable now (file still exists at head))  <- components/site/StyleCatalog.tsx
+/styles/[slug]                     FAIL         1     1       0    24     0  
+    CUT ROOT components/site/WishFrames.tsx (unreachable now (file still exists at head))  <- app/styles/[slug]/page.tsx
+/t/[slug]                          NEW          0     0       0     0     0  ROUTE NEW
+/terms                             changed      0     0       0     4     0  
+/w/[slug]                          changed      0     0       0    24     0  
+/w/mine                            changed      0     0       0    17     0  
+/welcome                           changed      0     0       0     8     0  
+/wishes                            changed      0     0       0     4     0  
+/wishes/[kind]                     changed      0     0       0    20     0  ROOT CHANGED
+unresolved imports (warnings): 0 in 0 routes
+FAIL ROUTES: /admin/concierge(1) /admin/concierge/[id](1) /admin/creators(1) /admin/moderation(1) /admin/showing(1) /admin/styles(1) /admin/styles/review(1) /admin/support/[id](1) /app(4) /app/creator/studio(1) /app/creator/studio/[id](1) /app/new(1) /app/pass(1) /app/pro(1) /app/pro/plan(2) /app/styles(1) /app/styles/[slug](1) /app/wishes/[id](1) /showing(1) /sign-in(1) /sign-up(1) /styles(1) /styles/[slug](1)
+RESULT fail routes_failed=23 of 90 cut_roots=27 dropped_components=59 allowed=0 removed=0 new=18 via_lib_info=6309
+
+real	0m6.881s
+user	0m4.949s
+sys	0m0.175s

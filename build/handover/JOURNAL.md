@@ -1051,3 +1051,9 @@ For the owner: the four "Needs you" jobs and the one QA pass of human-confirm.md
   narrowed everywhere to one ledgered control. New skill design-lock: SKILL.md, references/briefs.md and scope_fence.py written by the lead
   (fence check run on W3 5203eb4: 28 of 31 files outside a data-layer fence, exit 1); the other four tools are with DESIGN-LOCK-SCRIPTS.
   No evals were run on the skills (owner asked for speed): say so, offer later.
+- 2026-12-08: DESIGN-LOCK-SCRIPTS back (2 rounds): route_components.py (render chain by default, --through-lib for the full graph),
+  check_ledger.py, capture_structure.mjs, compare_structure.py; tests a-d pass with exit codes shown. Round 1 cut false alarms (39 -> 23
+  failing routes; 6363 -> 59 dropped components). Lead ran it on web 71113ca vs 6710b09: exit 1, 23 of 90 routes, 6.9 s; output saved to
+  notes/design-drift/static-gate-71113ca-vs-6710b09.txt. design-lock skill finished, packaged and SENT to the owner (12 skills in all).
+  Verifier briefs written ahead: prompts/V-HOME-RESTORE.md, V-STUDIO-TEXT.md, V-CI-SUITE.md; REGRESSION-SWEEP.md ready, not spawned (no slot).
+  Status page v62 text drafted in status-page.html ("Wrong now" section), NOT published (goes out with the release, R23).

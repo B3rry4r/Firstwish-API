@@ -64,7 +64,7 @@ THREE ways: design (71113ca), base, branch. Never brief a screen from a sentence
 | CI-SUITE | T2 | `ci-suite` API | `../prompts/CI-SUITE.md` | `wip/ci-suite-api.patch` | 3 failing suites (ab23b-media needs ffmpeg on the runner; plan-billing #8 fails only in the full run; join4-erase J8 is a REAL privacy bug: a queued "opened" delivery keeps name and address after erase), T2 verifier, merge, CI green |
 | DESIGN-DRIFT | audit | none (read-only) | `../prompts/DESIGN-DRIFT.md` | report goes to `notes/design-drift/` when done | every other screen, design vs now; one rebuild task per HIGH/MED drift; show the owner side by side |
 | REGRESSION-SWEEP | audit | not started | (write from R26) | - | for every bundle merged since 6 Dec that touched `lib/engine/**`, `components/styles/**`, `components/engine/**`: check every consumer (played wish, maker preview, Studio canvas and Preview, render page, feed player) |
-| Skills rework | lead | - | `notes/skills-rework/PLAN.md` | see that note | new skill `design-lock`, updates to the others, `.skill` files sent to the owner, copies into `skills/` |
+| Skills rework | lead | - | `notes/skills-rework/PLAN.md` | DONE: `skills/` (12 folders), `skills-packaged/*.skill`, all sent to the owner | install the design-lock gates in the web repo (pin 71113ca, ledger from the rulings, add to `tools/mcheck.sh` and web CI) after the drift rebuilds are cut |
 
 To pick a task up in a new chat: create the branch from the base sha on the patch's first line, `git apply --index --binary
 <patch>`, read the brief, spawn a Sonnet builder with "continue from this state" (or start clean from the brief if the patch is
@@ -75,8 +75,12 @@ branch is merged. Ports in use by these tasks: 6970-6972 (studio-text), 6980-698
 
 ONE release (R23, R24: "fix with immediate effect and deploy"): when HOME-RESTORE, STUDIO-TEXT and CI-SUITE are merged and the
 merge check is green: push web, `tools/release.sh`, one Vercel deployment, `tools/livecheck.cjs`, status page v62, journal.
-Drift rebuilds found by DESIGN-DRIFT ride the same release if ready, else the next one. The status page (v61) still says
-"everything live": v62 must tell the owner about Home, Studio text, the drift list and CI.
+Drift rebuilds found by DESIGN-DRIFT ride the same release if ready, else the next one. The static design gate already ran:
+`notes/design-drift/static-gate-71113ca-vs-6710b09.txt` lists 23 routes whose designed components are no longer rendered (/app feed parts;
+`app/Pay` on six routes; `pro/vault`; `admin/Wishes`, `admin/b/parts`; `site/LivePoster` on /showing and /styles; `site/WishFrames`;
+`app/pick` on sign-in and sign-up). Each is a candidate: owner-change (quote the ruling), regression (rebuild), or undrawn (ledger). The published status page (v61) still says
+"everything live". The v62 text is already in `status-page.html` (a "Wrong now" section) but is NOT published: publish it with the release
+(one publish, R23), after updating it with the drift list.
 
 ## 3. The owner's rules in force (exact words in `../rulings.md`)
 

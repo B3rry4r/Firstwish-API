@@ -1,6 +1,10 @@
 # Skills rework (owner ruling R25, 8 Dec 2026): why the layout broke, and what changes in the skills
 
-Status at the time of writing: analysis done; tools for the new skill being written by an agent; skill text edits not yet made.
+Status (8 Dec, late): DONE and sent. All eleven skills edited, the new `design-lock` skill written and its five tools tested; folders in
+`build/handover/skills/`, packages in `build/handover/skills-packaged/*.skill`, all twelve sent to the owner in chat (the owner saves them).
+Not done: evals of the skill texts (owner asked for speed; offer later); installing the design-lock gates in the web repo (next step 2 in HANDOVER.md).
+First evidence from the static gate: `../design-drift/static-gate-71113ca-vs-6710b09.txt` (23 of 90 routes fail).
+Older status line:
 Working copies (scratch, will not survive): `$S/skills-old/` (as they were) and `$S/skills-new/` (edited). Finished skills are
 copied to `build/handover/skills/` and sent to the owner as `.skill` files. If this note is all a new chat has, redo from here.
 

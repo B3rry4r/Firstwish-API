@@ -1,0 +1,9 @@
+{
+  "entries": [
+    { "id": "C1", "route": "/app", "part": "stories", "kind": "owner-change",
+      "owner_words": "take the story circles off the home screen", "date": "2026-05-02" },
+    { "id": "C2", "route": "/app", "part": "live", "kind": "undrawn",
+      "restoring_task": "T-71", "reason": "live video needs the media service, not built yet",
+      "unblock_check": "test -f server/media/ready.flag" }
+  ]
+}

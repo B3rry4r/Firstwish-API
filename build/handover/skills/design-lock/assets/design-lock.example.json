@@ -1,0 +1,14 @@
+{
+  "baseURL": "http://localhost:3000",
+  "viewports": [{ "w": 390, "h": 844 }, { "w": 1280, "h": 800 }],
+  "themes": ["light", "dark"],
+  "storageState": "auth-state.json",
+  "initScript": "sign-in-init.js",
+  "aliases": { "@/*": ["./*"] },
+  "routes": [
+    { "route": "/app", "name": "home", "waitFor": "main" },
+    { "route": "/app/styles", "name": "styles", "waitFor": 800 },
+    { "route": "/app/new", "name": "new-open-sheet", "steps": [{ "click": "[data-part=add]" }, { "wait": "[role=dialog]" }] },
+    { "route": "/legacy", "entry": "src/pages/Legacy.jsx" }
+  ]
+}

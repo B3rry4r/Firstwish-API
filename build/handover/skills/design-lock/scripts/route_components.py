@@ -232,10 +232,21 @@ def routes_of(src, cfg):
     return routes
 
 
-def reach(res, entry):
-    """BFS over static imports. -> (project files {path}, css {path}, unresolved [(from, spec)])"""
-    seen, css, unres = {entry}, set(), []
-    res.importers = getattr(res, 'importers', {})
+BARREL_STMT = re.compile(r'''(?:^|[;}\n])\s*(?:import\s+(?:type\s+)?(?:[^'";]*?\s+from\s*)?['"][^'"\n]+['"]|export\s+(?:type\s+)?(?:\*(?:\s*as\s+[\w$]+)?|\{[^}]*\})\s*from\s*['"][^'"\n]+['"])\s*;?''')
+
+
+def is_barrel(text):
+    """a file whose only statements are imports / re-exports"""
+    rest = BARREL_STMT.sub(' ', clean(text))
+    rest = re.sub(r'(["\'])use (?:client|server)\1;?', '', rest)
+    return not rest.strip(' \t\r\n;')
+
+
+def reach(res, entry, through_lib=False):
+    """BFS over static imports. Default = render chain: only the entry, component files (JSX) and barrel files
+    are followed; a lib/data file is listed but not followed. through_lib=True follows everything.
+    -> (project files {path}, css {path}, unresolved [(from, spec)], importers {path: {from}})"""
+    seen, css, unres, imps = {entry}, set(), [], {}
     q = deque([entry])
     while q:
         cur = q.popleft()
@@ -244,11 +255,13 @@ def reach(res, entry):
         except Fail as e:
             unres.append((cur, 'UNREADABLE: %s' % e))
             continue
+        if not (through_lib or cur == entry or is_component(cur, text) or is_barrel(text)):
+            continue
         specs, _ = parse_imports(text)
         for s in specs:
             kind, path = res.resolve(s, cur)
             if kind == 'file':
-                res.importers.setdefault(path, set()).add(cur)
+                imps.setdefault(path, set()).add(cur)
             if kind == 'file' and path not in seen:
                 seen.add(path)
                 q.append(path)
@@ -256,7 +269,7 @@ def reach(res, entry):
                 css.add(path)
             elif kind == 'unresolved':
                 unres.append((cur, s))
-    return seen, css, unres
+    return seen, css, unres, imps
 
 
 def first_component(res, entry):
@@ -369,7 +382,15 @@ def main():
     ap.add_argument('--config', help='design-lock.json (routes:[{route,entry}], aliases)')
     ap.add_argument('--ledger', help='design-changes.json: entries {id, route, part, kind...} that allow a difference')
     ap.add_argument('--out', help='write the full report as JSON')
+    ap.add_argument('--through-lib', action='store_true', help='follow imports through lib/data files too (default: render chain only: entry, JSX components, barrel files)')
+    ap.add_argument('--verbose', action='store_true', help='print every route and every dropped/added/moved file')
     ap.add_argument('--with-layouts', action='store_true', help='also treat layout/template files up the folder chain as entries (Next)')
+    def _err(m):
+        ap.print_usage(sys.stderr)
+        print('ERROR: ' + m)
+        print('RESULT fail usage=1')
+        sys.exit(2)
+    ap.error = _err
     a = ap.parse_args()
     try:
         return run(a)
@@ -418,11 +439,13 @@ def run(a):
             return es
 
         def reach_all(res, route, entry):
-            s, c, u = set(), set(), []
+            s, c, u, im = set(), set(), [], {}
             for e in entries_for(res.src, route, entry):
-                a1, b1, c1 = reach(res, e)
+                a1, b1, c1, d1 = reach(res, e, a.through_lib)
                 s |= a1; c |= b1; u += c1
-            return s, c, u
+                for k, v in d1.items():
+                    im.setdefault(k, set()).update(v)
+            return s, c, u, im
 
         report, rows = [], []
         for route in sorted(set(routes_old) | set(routes_new)):
@@ -447,8 +470,8 @@ def run(a):
                 rec['status'] = 'FAIL'
                 rec['notes'].append('entry missing at head: ' + rec['entry_head'])
                 continue
-            so, co, uo = reach_all(ro, route, routes_old[route])
-            sn, cn, un = reach_all(rn, route, routes_new[route])
+            so, co, uo, imo = reach_all(ro, route, routes_old[route])
+            sn, cn, un, imn = reach_all(rn, route, routes_new[route])
             rec['unresolved'] = ['%s imports %s' % (f, s) for f, s in un]
             moved_targets = set()
             fail_items = []
@@ -478,13 +501,49 @@ def run(a):
                     item['why'] = 'file deleted'
                     if p in new.files:
                         item['why'] = 'unreachable now (file still exists at head)'
-                item['cut_by'] = sorted(x for x in ro.importers.get(p, ()) if x in sn)
+                item['cut_by'] = sorted(x for x in imo.get(p, ()) if x in sn)
                 rec['dropped'].append(item)
                 if comp:
                     ents = [e.get('id') for e in ledger if covers(e, route, p)]
                     item['covered_by'] = ents
                     if not ents:
                         fail_items.append(p)
+            have = set(i['file'] for i in rec['dropped'])
+            for f, sp in un:
+                if sp.startswith('UNREADABLE'):
+                    continue
+                kd, pth = ro.resolve(sp, f)
+                if kd == 'file' and pth not in new.files and pth not in sn and pth not in have:
+                    t0 = old.read(pth)
+                    it = {'file': pth, 'component': is_component(pth, t0), 'why': 'file deleted (still imported by %s)' % f, 'cut_by': [f]}
+                    it['covered_by'] = [e.get('id') for e in ledger if covers(e, route, pth)] if it['component'] else []
+                    rec['dropped'].append(it)
+                    have.add(pth)
+                    if it['component'] and not it['covered_by']:
+                        fail_items.append(pth)
+            if not a.through_lib:
+                fo2 = set(); fn2 = set()
+                for e in entries_for(old, route, routes_old[route]):
+                    fo2 |= reach(ro, e, True)[0]
+                for e in entries_for(new, route, routes_new[route]):
+                    fn2 |= reach(rn, e, True)[0]
+                rec['via_lib'] = sorted(p for p in (fo2 - fn2) if p not in so and p not in sn and p not in have and is_component(p, old.read(p)))
+            # cut roots: dropped components that a still-reachable file used to import (or nobody imported)
+            dcomp = {i['file']: i for i in rec['dropped'] if i['component']}
+            kids = {}
+            for ch, parents in imo.items():
+                for pa in parents:
+                    kids.setdefault(pa, set()).add(ch)
+            for f, it in sorted(dcomp.items()):
+                if it.get('cut_by') or not imo.get(f):
+                    seen_b, q2 = set(), [f]
+                    while q2:
+                        x = q2.pop()
+                        for y in kids.get(x, ()):
+                            if y in dcomp and y not in seen_b and y != f:
+                                seen_b.add(y); q2.append(y)
+                    rec.setdefault('cut_roots', []).append({'file': f, 'why': it['why'], 'cut_by': it.get('cut_by', []),
+                                                           'behind': len(seen_b), 'covered_by': it.get('covered_by', [])})
             rec['added'] = sorted(p for p in sn - so if p not in moved_targets)
             rec['css_dropped'] = sorted(co - cn)
             fo, fnw = first_component(ro, routes_old[route]), first_component(rn, routes_new[route])
@@ -501,39 +560,55 @@ def run(a):
     finally:
         old.close(); new.close()
 
-    print('route_components  repo=%s  ref=%s  head=%s' % (a.repo, a.ref, a.head))
-    print('%-34s %-9s %7s %6s %5s  %s' % ('ROUTE', 'STATUS', 'DROPPED', 'ADDED', 'MOVED', 'NOTE'))
-    cnt = {'fail': 0, 'allowed': 0, 'removed': 0, 'new': 0, 'dropped_components': 0}
+    print('route_components  repo=%s  ref=%s  head=%s  graph=%s' % (a.repo, a.ref, a.head, 'full (--through-lib)' if a.through_lib else 'render chain'))
+    print('%-34s %-8s %5s %5s %7s %5s %5s  %s' % ('ROUTE', 'STATUS', 'ROOTS', 'DROP', 'VIALIB', 'ADDED', 'MOVED', 'NOTE'))
+    cnt = {'fail': 0, 'allowed': 0, 'removed': 0, 'new': 0, 'dropped_components': 0, 'cut_roots': 0, 'via_lib_info': 0}
+    failed = []
     for r in report:
         nd = sum(1 for i in r['dropped'] if i['component'])
+        roots = r.get('cut_roots', [])
+        unc = [x for x in roots if not x['covered_by']]
         note = r.get('kind', '')
         if r['root_changed']:
             note = (note + ' ROOT CHANGED').strip()
-        print('%-34s %-9s %7d %6d %5d  %s' % (r['route'][:34], r['status'], nd, len(r['added']), len(r['moved']), note))
-        if r['status'] in ('FAIL', 'REMOVED', 'ALLOWED') or r['dropped'] or r['root_changed']:
-            shown = sorted(r['dropped'], key=lambda i: (not i['component'], i['file']))
-            for i in shown[:25]:
-                print('    %s %s%s (%s)%s' % ('FAIL' if i['component'] and r['status'] == 'FAIL' and not i.get('covered_by') else 'DROPPED',
-                      '' if i['component'] else '[lib] ', i['file'], i['why'], ' ALLOWED by ' + ','.join(map(str, i['covered_by'])) if i.get('covered_by') else ''))
-            if len(shown) > 25:
-                print('    ... +%d more dropped file(s) (full list: --out)' % (len(shown) - 25))
-            cuts = sorted(set('%s -> %s' % (c, i['file']) for i in r['dropped'] if i['component'] for c in i.get('cut_by', [])))
-            for c in cuts[:6]:
-                print('    CUT    ' + c + '  (a still-reachable file no longer imports it)')
-            for m in r['moved'][:5]:
-                print('    MOVED   %s -> %s' % (m['from'], m['to']))
-            if r['root_changed']:
-                print('    ROOT CHANGED %s -> %s' % (r['root_changed']['from'], r['root_changed']['to']))
+        print('%-34s %-8s %5d %5d %7d %5d %5d  %s' % (r['route'][:34], r['status'], len(roots), nd, len(r.get('via_lib', [])), len(r['added']), len(r['moved']), note))
+        bad_route = r['status'] in ('FAIL', 'REMOVED')
+        if bad_route or a.verbose:
+            comps = sorted((i for i in r['dropped'] if i['component']), key=lambda i: i['file'])
+            for x in roots[:40]:
+                print('    %s %s (%s)%s%s  <- %s' % ('ALLOWED' if x['covered_by'] else 'CUT ROOT', x['file'], x['why'],
+                      ' (+%d components behind it)' % x['behind'] if x['behind'] else '',
+                      ' by ' + ','.join(map(str, x['covered_by'])) if x['covered_by'] else '', ', '.join(x['cut_by'][:2]) or 'no importer'))
+            if len(roots) > 40:
+                print('    ... +%d more cut roots (full list: --out)' % (len(roots) - 40))
+            rootset = set(x['file'] for x in roots)
+            if len(comps) <= 12 or a.verbose:
+                for i in comps:
+                    if i['file'] not in rootset:
+                        print('    behind   %s (%s)' % (i['file'], i['why']))
             if r['status'] == 'REMOVED':
                 print('    FAIL ROUTE REMOVED (entry %s)' % r['entry_ref'])
-            if r['status'] == 'ALLOWED' and r.get('kind'):
-                print('    ALLOWED by ' + ','.join(map(str, r['covered_by'])))
+            if r['root_changed']:
+                print('    ROOT CHANGED %s -> %s' % (r['root_changed']['from'], r['root_changed']['to']))
+        if a.verbose:
+            for i in r['dropped']:
+                if not i['component']:
+                    print('    DROPPED [lib] %s (%s)' % (i['file'], i['why']))
+            for m in r['moved']:
+                print('    MOVED    %s -> %s' % (m['from'], m['to']))
+            for p in r['added']:
+                print('    ADDED    ' + p)
+            for p in r.get('via_lib', [])[:30]:
+                print('    via lib (info) ' + p)
+        elif r.get('via_lib') and bad_route:
+            print('    via lib (info): %d component(s) were reachable only through lib/data files (never fail; --verbose lists them)' % len(r['via_lib']))
         for n in r['notes']:
             print('    FAIL ' + n)
-        if r['unresolved']:
+        if r['unresolved'] and (a.verbose or bad_route):
             print('    WARN %d unresolved import(s), e.g. %s' % (len(r['unresolved']), r['unresolved'][0]))
-        if r['status'] == 'FAIL' or r['status'] == 'REMOVED':
+        if bad_route:
             cnt['fail'] += 1
+            failed.append('%s(%s)' % (r['route'], 'removed' if r['status'] == 'REMOVED' else (len(unc) or max(1, len([i for i in r['dropped'] if i['component'] and not i.get('covered_by')])))))
             if r['status'] == 'REMOVED':
                 cnt['removed'] += 1
         elif r['status'] == 'ALLOWED':
@@ -541,12 +616,16 @@ def run(a):
         elif r['status'] == 'NEW':
             cnt['new'] += 1
         cnt['dropped_components'] += nd
+        cnt['cut_roots'] += len(unc) if bad_route else 0
+        cnt['via_lib_info'] += len(r.get('via_lib', []))
+    print('unresolved imports (warnings): %d in %d routes' % (sum(len(r['unresolved']) for r in report), sum(1 for r in report if r['unresolved'])))
+    print('FAIL ROUTES: ' + (' '.join(failed) if failed else 'none'))
     if a.out:
         with open(a.out, 'w') as f:
             json.dump({'repo': a.repo, 'ref': a.ref, 'head': a.head, 'counts': cnt, 'routes': report}, f, indent=1)
     ok = cnt['fail'] == 0
-    print('RESULT %s routes=%d fail=%d allowed=%d removed=%d new=%d dropped_components=%d' % (
-        'ok' if ok else 'fail', len(report), cnt['fail'], cnt['allowed'], cnt['removed'], cnt['new'], cnt['dropped_components']))
+    print('RESULT %s routes_failed=%d of %d cut_roots=%d dropped_components=%d allowed=%d removed=%d new=%d via_lib_info=%d' % (
+        'ok' if ok else 'fail', cnt['fail'], len(report), cnt['cut_roots'], cnt['dropped_components'], cnt['allowed'], cnt['removed'], cnt['new'], cnt['via_lib_info']))
     return 0 if ok else 1
 
 

@@ -18,6 +18,12 @@ def main():
     ap.add_argument('--ledger', required=True, help='design-changes.json (a list, or {"entries": [...]})')
     ap.add_argument('--repo', default='.', help='directory where unblock_check commands run (default: current)')
     ap.add_argument('--timeout', type=int, default=120, help='seconds allowed per unblock_check (default 120)')
+    def _err(m):
+        ap.print_usage(sys.stderr)
+        print('ERROR: ' + m)
+        print('RESULT fail usage=1')
+        sys.exit(2)
+    ap.error = _err
     a = ap.parse_args()
     try:
         with open(a.ledger) as f:

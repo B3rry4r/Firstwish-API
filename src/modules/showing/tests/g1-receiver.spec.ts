@@ -44,7 +44,7 @@ describe("G1: the receiver of a shown wish", () => {
 
   it("approve mails the receiver the wish link and two choices, and writes receiverNotifiedAt", async () => {
     const s = await shown();
-    expect(s.mail?.subject).toBe("A wish for you is on Now showing");
+    expect(s.mail?.subject).toBe("A wish for you is on Now Showing");
     expect(s.mail?.text).toContain(`/w/${s.w.slug}`);
     expect(s.mail?.text).toMatch(/Keep it showing:\n\S+\/receiver\/\S+\n/);
     expect(s.mail?.text).toMatch(/take it down[^\n]*\n\S+\/receiver\/\S+\?choice=take-down/i);
@@ -187,7 +187,7 @@ describe("G1: the receiver of a shown wish", () => {
   });
 
   describe("This is me, take it down", () => {
-    it("with the mailed code, hides the wish from Now showing at once and the staff queue shows the ask with its reason", async () => {
+    it("with the mailed code, hides the wish from Now Showing at once and the staff queue shows the ask with its reason", async () => {
       const s = await shown();
       const contact = receiverAddress();
       const ip = uniqueAddress();
@@ -206,7 +206,7 @@ describe("G1: the receiver of a shown wish", () => {
       const q = await t.http().get("/v1/admin/moderation?limit=50").set(bearer(mod.token));
       const item = (q.body.items as { id: string; queue: string; note: string; slug: string; contact: string }[]).find((i) => i.id === done.body.id);
       expect(item).toMatchObject({ queue: "takedown", slug: s.w.slug });
-      expect(item?.note).toMatch(/hidden from Now showing at once/);
+      expect(item?.note).toMatch(/hidden from Now Showing at once/);
     });
 
     it("a wrong code on a wish that is not public, or an unknown link, is the same 404 and nothing is hidden", async () => {

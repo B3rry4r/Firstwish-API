@@ -85,7 +85,7 @@ export const TEMPLATES: Readonly<Record<TemplateKey, TemplateSpec>> = {
     allowed: ["name", "amount", "items", "reference", "wish", "when", "method", "until", "link"], needs: ["amount", "items", "reference"], purpose: "receipt", noticeKind: null, mutable: false,
   },
   "receiver-notice": {
-    key: "receiver-notice", label: "A wish for you is on Now showing", when: "When a wish is approved for Now showing and the sender gave the receiver's email (G1).", audience: "The receiver of the wish",
+    key: "receiver-notice", label: "A wish for you is on Now Showing", when: "When a wish is approved for Now Showing and the sender gave the receiver's email (G1).", audience: "The receiver of the wish",
     allowed: ["name", "from", "wish_link", "link", "take_down_link"], needs: ["wish_link", "link", "take_down_link"], purpose: "wish-delivery", noticeKind: null, mutable: false,
   },
   "receiver-refused": {
@@ -93,15 +93,15 @@ export const TEMPLATES: Readonly<Record<TemplateKey, TemplateSpec>> = {
     allowed: ["name", "for"], needs: ["for"], purpose: "support", noticeKind: null, mutable: false,
   },
   "hidden-claim": {
-    key: "hidden-claim", label: "Your wish was hidden from Now showing", when: "When someone says a shown wish shows them and asks to take it down (G1). Once for each ask.", audience: "The sender",
+    key: "hidden-claim", label: "Your wish was hidden from Now Showing", when: "When someone says a shown wish shows them and asks to take it down (G1). Once for each ask.", audience: "The sender",
     allowed: ["name", "for", "link"], needs: ["for", "link"], purpose: "support", noticeKind: null, mutable: false,
   },
   relisted: {
-    key: "relisted", label: "Your wish is back on Now showing", when: "When staff decide a take-down ask was wrong and put the wish back (G1).", audience: "The sender",
+    key: "relisted", label: "Your wish is back on Now Showing", when: "When staff decide a take-down ask was wrong and put the wish back (G1).", audience: "The sender",
     allowed: ["name", "for"], needs: ["for"], purpose: "support", noticeKind: null, mutable: false,
   },
   decision: {
-    key: "decision", label: "A decision on a wish", when: "When a report is decided (a wish taken down, a take-down ask answered), a request for Now showing is declined (FB06), or a creator's style is approved, sent back or refused (STY-sh03). The words are written where it is sent.", audience: "The sender, the person who asked for a take-down, or a creator",
+    key: "decision", label: "A decision on a wish", when: "When a report is decided (a wish taken down, a take-down ask answered), a request for Now Showing is declined (FB06), or a creator's style is approved, sent back or refused (STY-sh03). The words are written where it is sent.", audience: "The sender, the person who asked for a take-down, or a creator",
     allowed: ["name", "subject", "text"], needs: ["subject", "text"], purpose: "support", noticeKind: null, mutable: false,
   },
   "gather-nudge": {

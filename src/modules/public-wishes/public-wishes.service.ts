@@ -226,7 +226,7 @@ export class PublicWishesService {
   /** E-132: one reaction per opening session, changeable; the counts come from the rows. */
   async react(slug: string, c: Caller, input: { reaction: string; wishId: string }): Promise<ReactionResult> {
     const reaction = input.reaction.trim();
-    if (!reaction || reaction.length > 40 || [...reaction].some((ch) => ch.charCodeAt(0) < 32)) throw AppError.validation({ reaction: "Use 1 to 40 characters." });
+    if (!reaction || reaction.length > 60 || [...reaction].some((ch) => ch.charCodeAt(0) < 32)) throw AppError.validation({ reaction: "Use 1 to 60 characters." });
     // NN5: no direction-override, zero-width or other invisible (format) character, and no line or paragraph separator
     if (INVISIBLE.test(input.reaction.replace(EMOJI_JOINER, ""))) throw AppError.validation({ reaction: "Use ordinary text, with no hidden characters." });
     const row = await this.showing(slug, c);

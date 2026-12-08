@@ -32,7 +32,7 @@ const TITLES: Record<TemplateKey, string> = {
   reveal: "Your photos are ready",
   receipt: "Your receipt",
   refund: "Your refund",
-  "receiver-notice": "Your wish is on Now showing",
+  "receiver-notice": "Your wish is on Now Showing",
   "receiver-refused": "The receiver said no",
   decision: "A decision on a wish",
   "hidden-claim": "Your wish was hidden",
@@ -77,8 +77,8 @@ const WHY: Record<TemplateKey, string> = {
   "receiver-notice": "You are getting this because someone made a wish for you and asked to show it on Firstwish.",
   decision: "You are getting this because of a decision about a wish on Firstwish that you made or asked about.",
   "receiver-refused": "You are getting this because the receiver of a wish you made chose to take it down.",
-  "hidden-claim": "You are getting this because a wish you made was hidden from Now showing.",
-  relisted: "You are getting this because a wish you made is back on Now showing.",
+  "hidden-claim": "You are getting this because a wish you made was hidden from Now Showing.",
+  relisted: "You are getting this because a wish you made is back on Now Showing.",
   "gather-nudge": "You are getting this because a friend named you as someone who can add to their wish.",
   "gather-opened": "You are getting this because you asked to be told when the wish was opened.",
   erased: "You are getting this because the Firstwish account for this address was erased.",
@@ -198,7 +198,7 @@ const HERO_LINES: Partial<Record<TemplateKey, string>> = {
   receipt: "Keep this for your records.",
   refund: "Nothing more for you to do.",
   "receiver-notice": "It stays yours to decide.",
-  "receiver-refused": "It was taken off Now showing at once.",
+  "receiver-refused": "It was taken off Now Showing at once.",
   decision: "Here is what was decided and what you can do.",
   "hidden-claim": "Nothing is lost. The team will look.",
   relisted: "Nothing more for you to do.",
@@ -260,12 +260,12 @@ function preheader(t: TemplateKey, d: (k: string) => string | null): string {
     case "concierge-delivered": return `Your Concierge order is ready: ${v("count", "your items")} made for you.`;
     case "reveal": return `${v("business", "A business")} has sent you your photos.`;
     case "receipt": return `We received your payment${d("amount") ? ` of ${siteMoney(d("amount") as string)}` : ""}.`;
-    case "receiver-notice": return `${v("from", "Someone")} made a wish for you. You choose if it stays on Now showing.`;
-    case "hidden-claim": return `The wish for ${v("for", "them")} was hidden from Now showing.`;
+    case "receiver-notice": return `${v("from", "Someone")} made a wish for you. You choose if it stays on Now Showing.`;
+    case "hidden-claim": return `The wish for ${v("for", "them")} was hidden from Now Showing.`;
     case "gather-nudge": return `${v("from", "A friend")} is waiting for your part of a wish for ${v("for", "someone")}.`;
     case "erased": return "Your account, wishes and dates are removed.";
     case "gather-opened": return `${v("for", "Someone")} just opened the wish ${v("from", "a friend")} made.`;
-    case "relisted": return `The wish for ${v("for", "them")} is on Now showing again.`;
+    case "relisted": return `The wish for ${v("for", "them")} is on Now Showing again.`;
     case "decision": return v("subject", "A decision on a wish");
     case "receiver-refused": return `The wish for ${v("for", "them")} is no longer shown.`;
     case "date-reminder": return `${v("for", "Someone")}'s ${v("what", "day")} is in ${v("days", "a few days")}.`;
@@ -375,7 +375,7 @@ export function renderEmailHtml(input: EmailLayoutInput): string {
   const imgStyle = `border:0;outline:none;text-decoration:none;width:${LOCKUP.width}px;height:${LOCKUP.height}px;font-family:Georgia,'Times New Roman',serif;font-size:26px;line-height:30px;color:${C.ink};`;
   const lockup = `<img class="fw-lt" src="${escapeHtml(site + LOCKUP.path)}" width="${LOCKUP.width}" height="${LOCKUP.height}" alt="firstwish" style="display:block;${imgStyle}"><!--[if !mso]><!--><img class="fw-dk" src="${escapeHtml(site + LOCKUP.darkPath)}" width="${LOCKUP.width}" height="${LOCKUP.height}" alt="" style="display:none;max-height:0;overflow:hidden;${imgStyle}"><!--<![endif]-->`;
   const title = takedownCode ? "Your take-down code" : spec && input.template !== "decision" ? TITLES[input.template] : input.subject;
-  const heroLine = takedownCode ? (input.data.showing === "yes" ? "One step, and the wish comes off Now showing." : "One step, and the team looks at your ask.") : spec ? (HERO_LINES[input.template] ?? "") : "";
+  const heroLine = takedownCode ? (input.data.showing === "yes" ? "One step, and the wish comes off Now Showing." : "One step, and the team looks at your ask.") : spec ? (HERO_LINES[input.template] ?? "") : "";
   const label = BUTTONS[input.template] ?? "Open it";
   const hero = spec && !quiet && HERO_KEYS.includes(input.template)
     ? `<tr><td class="fw-card" bgcolor="${C.card}" style="background-color:${C.card};border-left:1px solid ${C.line};border-right:1px solid ${C.line};padding:0;line-height:0;font-size:0;"><img src="${escapeHtml(`${site}/email/hero-${input.template}.png`)}" width="${HERO.width}" height="${HERO.height}" alt="A portrait from a Firstwish wish" style="display:block;border:0;width:100%;max-width:${HERO.width}px;height:auto;"></td></tr>`

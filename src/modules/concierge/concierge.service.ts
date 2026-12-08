@@ -501,7 +501,7 @@ export class ConciergeService implements OnModuleInit {
         }
         throw e;
       }
-      // IE1: a wish delivered is the buyer's to publish themselves: no Now showing row of it (or ask for one) goes public at delivery
+      // IE1: a wish delivered is the buyer's to publish themselves: no Now Showing row of it (or ask for one) goes public at delivery
       await this.showing.showing.dropForWishes(tx, wishIds);
       await tx.conciergeOrder.update({ where: { id }, data: { status: "delivered" } });
       await tx.$executeRaw`UPDATE concierge_order_ext SET "deliveredAt" = ${now} WHERE "orderId" = ${id}::uuid`;

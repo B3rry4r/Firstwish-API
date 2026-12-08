@@ -118,7 +118,7 @@ export class ShowingService implements OnModuleInit {
     return this.withPublish(await this.wishes.get(accountId, wishId), wishId);
   }
 
-  /** E-136: the owner takes their wish off Now showing, or withdraws a waiting ask. Removed at once, saves of it forgotten. */
+  /** E-136: the owner takes their wish off Now Showing, or withdraws a waiting ask. Removed at once, saves of it forgotten. */
   async withdraw(accountId: string, wishId: string, body: { wishId?: string }): Promise<Obj> {
     if (body.wishId !== undefined && body.wishId !== wishId) throw AppError.validation({ wishId: "That is not this wish." });
     if (!isUuidV7(wishId)) throw AppError.notFound("No such wish.");
@@ -168,7 +168,7 @@ export class ShowingService implements OnModuleInit {
       if (await tx.report.findFirst({ where: { wishId, status: "open", note: { startsWith: "Appeal:" } }, select: { id: true } })) return;
       const slug = (await tx.wishLink.findFirst({ where: { wishId, active: true }, orderBy: { createdAt: "desc" }, select: { slug: true } }))?.slug ?? null;
       await tx.report.create({
-        data: { id: this.ids.id(), wishId, accountId, reason: "other", status: "open", slug, note: "Appeal: the sender says hiding this wish from Now showing was a mistake.", createdAt: this.clock.now() },
+        data: { id: this.ids.id(), wishId, accountId, reason: "other", status: "open", slug, note: "Appeal: the sender says hiding this wish from Now Showing was a mistake.", createdAt: this.clock.now() },
       });
     });
     return this.withPublish(await this.wishes.get(accountId, wishId), wishId);
@@ -219,8 +219,8 @@ export class ShowingService implements OnModuleInit {
         const sent = await this.notices.send(tx, {
           template: "decision", toAccountId: w.accountId, wishId: req.wishId, key: `showing-declined:${id}`,
           data: {
-            name: (w.account.name ?? "").trim() || "there", subject: "Your wish was not put on Now showing",
-            text: `The team looked at your ask to show the wish for ${(w.name ?? "").trim() || "them"} on Now showing and said no this time.\n\nWhat the team wrote: ${reason}\n\nThe wish itself is not changed, and its link still works. You can change it and ask again.`,
+            name: (w.account.name ?? "").trim() || "there", subject: "Your wish was not put on Now Showing",
+            text: `The team looked at your ask to show the wish for ${(w.name ?? "").trim() || "them"} on Now Showing and said no this time.\n\nWhat the team wrote: ${reason}\n\nThe wish itself is not changed, and its link still works. You can change it and ask again.`,
           },
         });
         tell = sent.status === "queued" ? sent.deliveryId : null;
@@ -239,7 +239,7 @@ export class ShowingService implements OnModuleInit {
   }
 
   /**
-   * G1: when a wish goes on Now showing the receiver is told, with two choices: keep it showing, or take it down. Runs in the decision's
+   * G1: when a wish goes on Now Showing the receiver is told, with two choices: keep it showing, or take it down. Runs in the decision's
    * transaction, so the notice and receiverNotifiedAt commit with the listing. No address kept with the ask means nobody can be told, and
    * receiverNotifiedAt stays empty for staff to see. Returns the delivery to send now.
    */
@@ -291,7 +291,7 @@ export class ShowingService implements OnModuleInit {
   // ---- listing, unlisting, saves ----------------------------------------------------------------------------------------
 
   /**
-   * Takes wishes off Now showing: their saves are forgotten first, then the rows go, with their asks (a wish listed again needs
+   * Takes wishes off Now Showing: their saves are forgotten first, then the rows go, with their asks (a wish listed again needs
    * a new ask and a new approval), then their wish-of-the-day picks from today on. Runs in the caller's transaction. A ban, an unlist, an owner's withdrawal and the wish lifecycle (rests, taken down, removed, erased: SS1) call it.
    */
   async dropForWishes(tx: Tx, wishIds: string[], opt: { keepAsks?: boolean } = {}): Promise<number> {
@@ -311,7 +311,7 @@ export class ShowingService implements OnModuleInit {
     return this.dropForWishes(tx, ids);
   }
 
-  /** E-139: staff take a listed wish off Now showing at once. The wish itself stays as it is. Answers the staff list. */
+  /** E-139: staff take a listed wish off Now Showing at once. The wish itself stays as it is. Answers the staff list. */
   async unlist(no: string, body: { reason: string }, actor: AuditActor): Promise<Page<PublishedWish>> {
     const reason = requireReason(body.reason);
     await this.db.$transaction(async (tx) => {
@@ -357,7 +357,7 @@ export class ShowingService implements OnModuleInit {
     return { items, nextCursor: rows.length > limit && last ? encodeCursor({ key: last.at.getTime(), id: last.id }) : null };
   }
 
-  /** FB09 (E-308): the wishes this account saved that are on Now showing now, newest save first (a save's id is time-ordered). The rows carry mine.saved true. */
+  /** FB09 (E-308): the wishes this account saved that are on Now Showing now, newest save first (a save's id is time-ordered). The rows carry mine.saved true. */
   async savedList(accountId: string, q: { cursor?: string; limit?: number }): Promise<Page<PublishedWish>> {
     const limit = q.limit ?? DEFAULT_LIMIT;
     let after = Prisma.empty;
@@ -375,7 +375,7 @@ export class ShowingService implements OnModuleInit {
     return { items, nextCursor: rows.length > limit && last ? encodeCursor({ key: 0, id: last.save }) : null };
   }
 
-  /** QB2: how many wishes of one account are on Now showing now (the same test as the public list). */
+  /** QB2: how many wishes of one account are on Now Showing now (the same test as the public list). */
   async publicCountOf(accountId: string): Promise<number> {
     const rows = await this.db.$queryRaw<{ n: bigint }[]>`SELECT count(*) AS n FROM published_wish pw ${publicJoins()} WHERE ${publicNow(this.clock.now())} AND a.id = ${accountId}::uuid`;
     return Number(rows[0]?.n ?? 0);

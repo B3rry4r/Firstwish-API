@@ -53,7 +53,7 @@ describe("the lows of the twelfth round", () => {
     const saved = await http().patch(`/v1/wishes/${wish}`).set("Authorization", m.auth).send({ version: got.body.version, name: "Ada Obi", content: { letter: { paras: ["Happy birthday, Ada."] } } });
     expect(saved.status).toBe(200);
     expect((await http().post(`/v1/wishes/${wish}/seal`).set("Authorization", m.auth).send({ version: saved.body.version, openNow: true })).status).toBe(200);
-    // a row on Now showing and its ask, as an older build could have left them; and one of the buyer's own wishes, which must stay
+    // a row on Now Showing and its ask, as an older build could have left them; and one of the buyer's own wishes, which must stay
     const stray = ids.next();
     await db.publishedWish.create({ data: { id: stray, wishId: wish, title: "A birthday wish", listedAt: NOW, publishedAt: NOW, scope: "public" } as never });
     await db.publishRequest.create({ data: { id: ids.next(), wishId: wish, level: "now_showing", consentConfirmed: true, screening: "pass", status: "approved" } as never });

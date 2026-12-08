@@ -206,6 +206,17 @@ describe("B10 rulings NN1 NN2 NN3 NN4 NN5 and the proofs that stay (real databas
     });
   });
 
+  describe("SW2b a reaction is free text of 1 to 60 characters", () => {
+    it("SW2b: 60 characters pass, 61 are 422, and a style's own answer still works", async () => {
+      const w = await wish({ opensAt: new Date(NOW.getTime() - 1000) });
+      await open(w.slug);
+      const post = (reaction: string) => http().post(`/v1/w/${w.slug}/reaction`).send({ reaction, wishId: w.id });
+      expect((await post("a".repeat(61))).status).toBe(422);
+      expect((await post("a".repeat(60))).status).toBe(200);
+      expect((await post("Yes.")).status).toBe(200);
+    });
+  });
+
   describe("NN5 a reaction with a hidden character is 422", () => {
     it("NN5: direction override, zero-width, joiner, BOM and separators are refused; plain text and an accent pass", async () => {
       const w = await wish({ opensAt: new Date(NOW.getTime() - 1000) });

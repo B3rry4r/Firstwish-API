@@ -7,7 +7,7 @@ import { account, B12App, b13App, bearer, liveWish, staffOf, type Who } from "./
 
 const DAY = 86_400_000;
 
-/** API-BASE-11B case 4 (IF6): Now showing by style, the wishes in a style, a creator's styles and wishes, through the real routes. */
+/** API-BASE-11B case 4 (IF6): Now Showing by style, the wishes in a style, a creator's styles and wishes, through the real routes. */
 describe("IF6 the public reads the designed pages draw", () => {
   let t: B12App;
   let db: PrismaService;

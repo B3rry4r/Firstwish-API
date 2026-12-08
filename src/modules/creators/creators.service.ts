@@ -75,7 +75,7 @@ export class CreatorsService {
     return this.styleBook.publicListByCreator(who.creatorId, q, who.house); // QB2: the house creator's page lists the styles Firstwish made
   }
 
-  /** E-283 (IF6): the wishes of a creator with a public page that are on Now showing now, paged, as the public list gives them (no viewer's marks). */
+  /** E-283 (IF6): the wishes of a creator with a public page that are on Now Showing now, paged, as the public list gives them (no viewer's marks). */
   async wishes(raw: string, q: { cursor?: string; limit?: number }): Promise<Page<PublishedWish>> {
     return this.showing.publicList(q, null, { accountId: (await this.visible(raw)).accountId });
   }

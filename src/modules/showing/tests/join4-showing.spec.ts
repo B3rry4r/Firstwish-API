@@ -3,7 +3,7 @@ import { AccountErasureService } from "../../accounts/account-erasure.service";
 import { WishLifecycleService } from "../../wishes/wish-lifecycle.service";
 import { account, B12App, b13App, bearer, liveWish, NOW, staffOf } from "./b13-kit";
 
-describe("Wave 4 join: Now showing with the wish lifecycle (J2, J3)", () => {
+describe("Wave 4 join: Now Showing with the wish lifecycle (J2, J3)", () => {
   let t: B12App;
   let db: PrismaService;
   let mod: { id: string; token: string };

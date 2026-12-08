@@ -181,7 +181,7 @@ describe("Wave 4 join: invoices with payments and refunds (J1), a refund of a li
     expect(last.counter).toBe(last.top);
   });
 
-  /** A paid ticket on a wish that is now live and listed on Now showing. */
+  /** A paid ticket on a wish that is now live and listed on Now Showing. */
   async function listedTicket(sku = "ticket.keepsake") {
     const a = await account();
     await db.account.update({ where: { id: a }, data: { sides: ["person", "creator"] } });

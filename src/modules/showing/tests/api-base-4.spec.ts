@@ -3,7 +3,7 @@ import { account, B12App, b13App, bearer, liveWish, staffOf } from "./b13-kit";
 import { RUN } from "../../../../test/kit/unique";
 
 /** API-BASE-4: HP9 (the viewer's own mark on each row) and HP13 (a published row carries the creator's handle and the cover). */
-describe("API-BASE-4 Now showing (HP9, HP13) through the real routes", () => {
+describe("API-BASE-4 Now Showing (HP9, HP13) through the real routes", () => {
   let t: B12App;
   let db: PrismaService;
   let mod: { id: string; token: string };

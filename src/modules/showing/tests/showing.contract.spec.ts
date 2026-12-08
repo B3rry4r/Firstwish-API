@@ -3,7 +3,7 @@ import { ShowingService } from "../showing.service";
 import { WishLifecycleService } from "../../wishes/wish-lifecycle.service";
 import { account, B12App, b13App, bearer, liveWish, staffOf } from "./b13-kit";
 
-describe("Now showing: requests, the public list, unlist, wish of the day (B13)", () => {
+describe("Now Showing: requests, the public list, unlist, wish of the day (B13)", () => {
   let t: B12App;
   let db: PrismaService;
   let mod: { id: string; token: string };

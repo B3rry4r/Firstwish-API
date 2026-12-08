@@ -121,16 +121,16 @@
   },
   {
    "seedKey": "receiver-notice:en-NG:1",
-   "body": "Hi {name},\n\n{from} made a wish for you, and asked to show it on Firstwish where anyone can see it. It is on Now showing now. It stays there only if you are happy with that.\n\nSee the wish:\n{wish_link}\n\nKeep it showing:\n{link}\n\nOr take it down. It leaves Now showing at once:\n{take_down_link}\n\nFirstwish",
+   "body": "Hi {name},\n\n{from} made a wish for you, and asked to show it on Firstwish where anyone can see it. It is on Now Showing now. It stays there only if you are happy with that.\n\nSee the wish:\n{wish_link}\n\nKeep it showing:\n{link}\n\nOr take it down. It leaves Now Showing at once:\n{take_down_link}\n\nFirstwish",
    "channel": "email",
    "key": "receiver-notice",
    "locale": "en-NG",
-   "subject": "A wish for you is on Now showing",
+   "subject": "A wish for you is on Now Showing",
    "version": 1
   },
   {
    "seedKey": "receiver-refused:en-NG:1",
-   "body": "Hi {name},\n\nThe receiver of your wish for {for} chose to take it down. It is no longer on Now showing. The wish itself is still yours, and the link you shared still works.\n\nFirstwish",
+   "body": "Hi {name},\n\nThe receiver of your wish for {for} chose to take it down. It is no longer on Now Showing. The wish itself is still yours, and the link you shared still works.\n\nFirstwish",
    "channel": "email",
    "key": "receiver-refused",
    "locale": "en-NG",
@@ -139,11 +139,11 @@
   },
   {
    "seedKey": "hidden-claim:en-NG:1",
-   "body": "Hi {name},\n\nYour wish for {for} was hidden from Now showing. Someone said the wish shows them and asked for it to come down. The wish itself is still yours, and the link you shared still works.\n\nIf this is a mistake, tell us here and the team will look at it:\n{link}\n\nFirstwish",
+   "body": "Hi {name},\n\nYour wish for {for} was hidden from Now Showing. Someone said the wish shows them and asked for it to come down. The wish itself is still yours, and the link you shared still works.\n\nIf this is a mistake, tell us here and the team will look at it:\n{link}\n\nFirstwish",
    "channel": "email",
    "key": "hidden-claim",
    "locale": "en-NG",
-   "subject": "Your wish for {for} was hidden from Now showing",
+   "subject": "Your wish for {for} was hidden from Now Showing",
    "version": 1
   },
   {
@@ -166,11 +166,11 @@
   },
   {
    "seedKey": "relisted:en-NG:1",
-   "body": "Hi {name},\n\nThe team looked again. Your wish for {for} is back on Now showing.\n\nFirstwish",
+   "body": "Hi {name},\n\nThe team looked again. Your wish for {for} is back on Now Showing.\n\nFirstwish",
    "channel": "email",
    "key": "relisted",
    "locale": "en-NG",
-   "subject": "Your wish for {for} is back on Now showing",
+   "subject": "Your wish for {for} is back on Now Showing",
    "version": 1
   },
   {

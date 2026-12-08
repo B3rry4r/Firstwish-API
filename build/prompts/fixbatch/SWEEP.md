@@ -37,3 +37,7 @@ Payout: F10 earnings row layout, F11 Looking flash, F12 handle shown twice in re
 | LOW | FB19 | g-s grip on pictures, photos and shapes is not capped at the frame (drag +500: bottom 933 on a 693 frame). SW1. |
 | LOW | FB19 | Pasting text over the cap rejects the whole paste; trim to what fits instead. SW1. |
 | LOW | SW5 | Studio Submit sheet stays light in dark mode. SW1. |
+| LOW | SW2 | A 3+ line feed greeting puts .ff-fd-nav 16px over .fa-tabs at 360/390. SW2b. |
+| LOW | SW2 (pre-existing) | A malformed % escape in a path (/t/%E0%A4%A, /styles/%E0%A4%A) gives a Next 500 instead of the 404 page. SW2b. |
+| LOW | SW2 | PW9: house status shows 3 bars while the letter chapter counts 1/2, 2/2. SW2b (status is sw-names). |
+| LOW | SW2 | S-11: /app/styles/aso-ebi shows the whole list instead of the style. SW2b. |

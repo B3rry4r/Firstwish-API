@@ -988,3 +988,4 @@ Owner (6 Dec): answered: OW7, OW8 (recorded). New from the owner's QA: (1) Studi
 - SW2+SW1 merge check: all EXIT 0 (web 5ab32be).
 - V-SWNAMES re-verify: MERGE (a-d true; LOW: before-and-after cold-start flash at 360, checker mask tolerance 6px). SW-NAMES merged into web 57c47a8 (package.json union); merge check running.
 - SW2b (last sweep group) spawned on web 57c47a8 (6930/6931).
+- SW-NAMES merge check: all EXIT 0.

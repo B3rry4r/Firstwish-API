@@ -27,3 +27,14 @@ Things only a real device, real store or real provider can confirm. QA confirms 
 - With a style sent back, the home chips add up to All and the card says "Sent back".
 - Turn off every "Made for" kind: a warning shows; Submit's checks say to choose one.
 - As a new creator, open Studio, set a handle: you land in Studio.
+
+## Long names (SW-NAMES)
+- Make a wish for "Oluwaseyifunmi Adebayo-Williams" and play it in Boarding pass, Before-and-after, Pinboard and Lookbook on a phone: the whole name shows.
+
+## Clean-up groups (SW1-SW5)
+- Sign in, close the browser, come back next day: still signed in.
+- Public pages: link previews show a picture when shared; /teams and /studio go somewhere sensible.
+- Pro: the plan sheet shows price and VAT neatly on a phone; the locked Logo row says it comes with Pro Studio.
+- Wish maker: move a photo up or down; "Write my letter" is not hidden behind Continue.
+- Studio: type a bad colour code and see a message; a long paste keeps what fits.
+- Emails: buttons read clearly; the date reminder names the occasion.

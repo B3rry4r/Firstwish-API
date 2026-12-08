@@ -34,7 +34,7 @@ One task is one reviewable change. The plan assumes the tiered workflow (build-o
 - **Bundle**: 2 to 5 tasks of one area and repo pair that share a pattern or screen group get one bundle id. One builder and one verifier take the bundle; a bundled task costs 80%. Never put T0 work in a T1 or T2 bundle.
 - **Kind**: design, backend, app, web, admin, qa, ops, release.
 - **Dependencies**: list what must exist first (schema before endpoint, endpoint before screen, provider sandbox before money flows). Keep the chains short; a chain is the one thing more plans cannot speed up.
-- **Always include**: repo and CI on every push, gates (a verification harness), a local test stack, the provider sandboxes, design QA passes, checkpoint audits by agents that built nothing, sweeps for the low findings, store builds and submissions, and a records pass. The 20% found work is added by the model; do not pad tasks.
+- **Always include**: repo and CI on every push (every step runs, the lead's merge check mirrors it), gates (a verification harness), **the design lock** (pin the design reference before any wiring; structure gates in the merge check; a drift audit before each release), **an always-run invariant suite** (erase and privacy, money totals, access by role), one release train per batch, not a deploy per fix, a local test stack, the provider sandboxes, design QA passes, checkpoint audits by agents that built nothing, sweeps for the low findings, store builds and submissions, and a records pass. The 20% found work is added by the model; do not pad tasks.
 - Order money and identity core first (they carry the most rounds), then the screens that depend on them.
 - Write `tasks.csv` (template in assets/templates/tasks.csv): `id,area,title,size,kind,tier,bundle,depends_on,source,wait_days`.
 - Owner items go in the same CSV with kind `owner`, size empty, and a `wait_days` estimate; they are not costed.
@@ -69,6 +69,8 @@ Publish it as an artifact and give the link; attach the CSV and JSON.
 Measure real spend per task from the build's transcripts (build-orchestration's spend script), the first-round pass rate and the runs per task; update the params and re-run the estimate. Tell the owner the new numbers on the same page.
 
 ## Pitfalls (from the WAWU build)
+- Wiring is not a UI task: cost it as a data-source swap per screen PLUS the backend reads the design needs. A plan that has "wire screen X" with no task for a read the design draws will get the screen redrawn around the missing read (Firstwish: a designed feed replaced by a list). Check coverage both ways for reads too: every designed part maps to a built or planned resource.
+- Count "designed parts still drawn" beside "screens wired" on the owner page.
 - Rounds drive cost: 41% of tasks needed 2 or more rounds and took 78% of task tokens; the first-round pass rate was 58%. Keep tasks small, give builders exact briefs, cap rounds at 2.
 - Steps drive spend: every step re-reads the whole context. Polling CI, broad searches and full test suites inside agents burn the plan; the tiered workflow keeps them in CI and the batch merge.
 - Costing every task at the heavy rate is the old mistake: a copy change with a builder, a full app check, a verifier and its own merge cost as much as a screen. Tier and bundle first, then cost.

@@ -20,6 +20,12 @@ name: Gates
 # (it needs `fetch-depth: 0` on checkout): the check is "same FAIL lines as
 # main", not zero.
 
+# Every check gets its own step with `if: always()` (or its own job): a workflow
+# that stops at its first red step hides every later one. The local merge check
+# runs this same list in this same order. If the design-lock skill is installed,
+# add its three commands as steps here (static gate, ledger check, and the
+# structure compare where CI can boot the app).
+
 on:
   push:
     branches: [ '**' ]      # every work branch, so the suite runs BEFORE merge

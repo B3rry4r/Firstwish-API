@@ -1,0 +1,9 @@
+# Migration stamp registry. One line per migration that is not yet deployed.
+# Format: STAMP  BRANCH  STATUS   (status: in-flight | merged | deployed)
+# Rules: a stamp is claimed here BEFORE the migration folder is created.
+#        A stamp must sort after the last stamp on main and after every other
+#        in-flight stamp. At merge, the lead renames the folder if main moved,
+#        and edits this line in the same commit. A deployed line may be deleted.
+# Check it: python3 scripts/migration_stamps.py --base origin/main --head HEAD --registry <this file> --branch <branch>
+20261021250000  wmt/EMAIL-01  deployed
+20261021260000  wmt/REF-01    in-flight

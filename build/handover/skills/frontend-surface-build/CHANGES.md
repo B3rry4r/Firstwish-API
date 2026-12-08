@@ -1,3 +1,14 @@
+# Changes (8 Dec 2026, from the Firstwish build: a designed screen was replaced during wiring and nobody compared with the design)
+
+- NEW law 14 (the design is locked; structure gate; ledger is the only way to differ), law 15 (a brief points at the design, never describes it; verifier compares design, base, branch), law 16 (a shared element's fix is checked on every consumer; one writer per property), law 17 (a check is shown red on the base; a fix is proven on the rendered route).
+- Phase 0: pin the design reference with `design-lock` before any build or wiring; artifacts gain design-ref.json and design-changes.json.
+- Phase 4: briefs name the design source of every screen; data-only tasks have no UI file in the file map; every branch is fence-checked.
+- Phase 6 exit checklist: structure gate on the merged head, consumer check for shared files, review board shows design beside build.
+- Verify: three-way comparison; a designed part not drawn is a blocker unless ledgered.
+- Autonomous table: "do not draw" narrowed to a single control, ledgered; sections, tabs, lists and layouts are never removed; a missing read is a backend task or a HALT.
+- Halt conditions: no pinned design reference; a layout complaint is never fixed from the sentence (owner-complaint steps).
+- references/briefs.md: design source line, shared-file consumer line, three-way verify line.
+
 # Changes (review A, 16 Oct 2026). SKILL.md 322 -> 328 lines.
 
 - FS-1 (must): measurement.md "Cleaning up": pkill block and `ps` check replaced by kill-by-PID and an `ss -ltnp` check on your ports; law 11 says the same.

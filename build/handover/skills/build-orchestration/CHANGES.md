@@ -1,3 +1,9 @@
+# CHANGES (8 Dec 2026, from the Firstwish build)
+- NEW laws 21 to 29: the lead's check mirrors CI and CI is read to its last step, green before a release (21); always-run invariant specs (22); the design is locked and a brief never describes a screen, removal gates are paired with a keep gate (23); shared-file blast radius (24); a check is shown red on the base, a fix is shown on the rendered route, triage claims are re-observed (25); one release train (26); the escaped-defect steps (27); records live in the repo, unfinished work is saved before a stop, handover refreshed (28); hand back once with nothing running, stagger sign-ins (29).
+- Mechanics 0, 6, 8, 12, 13 and the halt conditions updated to match.
+- Templates: BUILDER-BRIEF (design source line, shared-file consumers, always-run list, "not drawn" narrowed to a ledgered control), VERIFIER-BRIEF (three-way comparison, consumers, always-run list, red-on-base), COMMON-RULES (design lock line).
+- Considered as separate skills and folded in here instead: release train (law 26), escaped-defect loop (law 27).
+
 # CHANGES (checker round 2)
 - SKILL.md law 5 / section 7 and VERIFIER-BRIEF.md: deleted the round-3 exception; the severity rule is the same at every round.
 - SKILL.md law 13, references/machine.md section 0, references/costs.md A9: cap = min(CPUs + 1, available GB / 2.5), measured at the start; WMT 9 heavy agents on 4 CPUs and 15 GB caused kills; start at the formula, drop one after any kill; the old "held" range removed as a measured fact.

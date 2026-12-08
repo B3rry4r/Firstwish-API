@@ -1,5 +1,5 @@
 ---
-name: build-orchestration
+name: "build-orchestration"
 description: 'Run a multi-agent software build as a cost-controlled orchestrator: one lead session orchestrates, rules and merges and writes no task code; cheaper-model agents build; a separate verifier checks everything above the lean tier. Work is cut into effort tiers (T0 lean, T1 plain, T2 money and identity) and bundles of 2 to 5 tasks, with lean briefs, step budgets, quiet logs, a machine budget with housekeeping, affected tests only (full suites in CI), batch merges by PR, a migration stamp registry, spend from transcripts, visual owner pages. Use for "run this build with agents", "orchestrate the builders", "dispatch the tasks", "the agents are burning my plan", "merge the agent branches". Not for what to build, how to check it, or what it will cost and how long: contract-driven-backend, admin-surface-extension, design-change-adoption, design-canvas-port, frontend-surface-build, legacy-app-repair, verification-harness, qa-audit, project-analysis. For a live system with paying users use live-system-change.'
 ---
 
@@ -63,7 +63,7 @@ Each law carries its measurement or incident; the ids (A1, B2 ...) are used in `
    (or a watcher script) reads the run once and sends the agent back only if it is red; a verifier PASS needs the head's
    run green, and the lead checks that. Full suites per agent were 45% of spend (A3); three deploys were stopped by a
    suite that only ran after merge (B3).
-10. **Briefs are lean**: from templates, 25 lines or fewer, no rule text, no history; the shared rules file 40 lines or
+10. **Briefs are lean**: from templates, 30 lines or fewer, no rule text, no history; the shared rules file 40 lines or
     fewer; hand-backs 10 lines (builder) and 20 (verifier), severities not full reports. A brief is never appended to;
     findings go in a separate small file. A lean payment-path task cost $28 against $93 to $201 for comparable ones
     (A7). Task files that grew to 50 to 73k tokens cost 9% of spend (A5); the fixed start context was 14% (A8).
@@ -92,7 +92,8 @@ Each law carries its measurement or incident; the ids (A1, B2 ...) are used in `
     PROVISIONAL with an owner (B8). Rulings are recorded with who and when and outrank code comments (E3).
 17. **Owner pages are visual and show only what is built** (steppers, boards, bars, timelines; short labels; the
     brand's design; no paragraphs). A part of a screen whose task is not complete is not drawn: no do-nothing button, no
-    placeholder row (E1, E2). Generated from `status.json`, never hand-edited.
+    placeholder row (E1, E2); in the product this means one control, ledgered with its restoring task, never a
+    designed section or screen (law 23). Generated from `status.json`, never hand-edited.
 18. **Agents never call a live provider or a production host.** They use the repo's stand-ins or the provider's sandbox.
     The lead alone makes one read-only live check after deploy. What was not run against the real thing is reported
     "NOT RUN against the real provider: why" (C9, E5).
@@ -107,6 +108,49 @@ Each law carries its measurement or incident; the ids (A1, B2 ...) are used in `
     WMT: clearing 108 stale folders took free disk from 3.9 GB to 9.5 GB. A task found obsolete mid-build is stopped at
     once. Details: `references/machine.md` section 11.
 
+21. **The lead's check is CI's check, and CI is read.** The lead's local merge check runs the same steps as CI, in
+    the same order, from one list (generate one from the other; never keep two by hand). CI runs every step to the
+    end (`if: always()` or `continue-on-error` with a final failing step): a workflow that stops at its first red step
+    hides everything behind it. The lead reads the CI run of every pushed head, and a release needs the released
+    head's run green; "red, but not from this change" is a task, not a reason to go on. (Observed: the lead's merge
+    check skipped lint and the web gates; CI was red on both repos for days; a release went out on red; once lint was
+    fixed, 11 failing tests appeared behind it, one a real privacy bug: an erased wish kept a name and address in a queue.)
+22. **Affected tests are not enough for invariants.** Keep a short always-run list (`invariants.txt`): the specs for
+    erase and privacy, money totals, access by role, and any rule that spans modules. Every builder, verifier and
+    merge check runs it whatever the diff touched. A change in one module breaks an invariant owned by another, and
+    "affected specs" cannot see that.
+23. **The design is locked, and a brief never describes a screen.** Before wave 1 the design reference is pinned in
+    the repo (`design-lock`). Every brief that touches a screen names its design source; the lead's own sentence about
+    a screen is never the specification. The structure gates run in the merge check. Removal gates (no stand-ins, no
+    fake data, no dead controls) are always paired with the keep gate, or deletion becomes the cheapest way to pass.
+    (Observed: one wrong sentence in a brief, plus "a part the server cannot serve is not drawn", deleted a designed
+    screen; every check passed; the owner found it three weeks later.)
+24. **A shared file has a blast radius.** When a task changes a shared component, helper, style or engine file, the
+    brief lists its consumers (grep, not memory), the verifier checks each, and the merge check runs every consumer's
+    check script. (Observed: a text-fit helper fixed long names on played pages and broke the size control in the
+    editor, which wrote the same property.)
+25. **A check is proven able to fail; a fix is proven where people see it.** A new or changed check is run on the
+    base and shown red before its green means anything, and it fails, never skips, on what it cannot reach. A fix is
+    shown on the route a person opens. A triage claim copied into a brief is re-observed first.
+26. **One release train.** Fixes are merged and checked locally as they land; nothing is deployed per fix. A release
+    is one push, one deploy per host, one live check, one status update, made when every open fix is merged and the
+    released head's CI is green. Wait for a deploy by polling a public address or build id with a no-model script,
+    never by repeated tool calls the owner must approve. (Observed: the owner approved deploy calls again and again
+    for single fixes, and said stop.)
+27. **An escaped defect changes the system, not only the screen.** When the owner or a user finds a defect, in this
+    order: (1) find the source of truth (design reference, ruling, contract), not the sentence of the complaint;
+    (2) find the commit that caused it; (3) name the check that should have caught it and why it did not; (4) sweep
+    for the same class everywhere; (5) add or repair the check, shown red on the base; (6) only then brief the fix.
+    Record all six in the journal. A complaint fixed from its sentence is fixed on top of its cause.
+28. **Records live in the repo.** Briefs, tools, notes, verifier files, the journal and the handover are committed as
+    they are made; scratch holds only what can be thrown away. Unfinished work is saved to the repo before any stop
+    (pushed branches where allowed, else patches). The handover file is refreshed at every release and every stop,
+    and a pointer file the next session loads by itself (e.g. `CLAUDE.md`) names it. Test addresses and secrets are
+    never written to any of them.
+29. **An agent hands back once, with nothing running.** No background job, server or watcher of its own survives its
+    hand-back; work continued after the hand-back is invisible to the lead. Agents that sign in share rate limits:
+    stagger them, or give each its own account.
+
 ## The mechanics, end to end
 
 ### 0. Set up once, before wave 1
@@ -119,8 +163,11 @@ Each law carries its measurement or incident; the ids (A1, B2 ...) are used in `
    suite, gates, baseline, protected routes, contract build. Where CI cannot run, say so in the brief and let the merge
    agent run the full check once per batch with two workers.
 5. Record main's gate FAIL lines (`main-fails.txt`, keys without line numbers). The baseline is the lead's alone.
+   Write the merge check from the CI workflow, step for step (law 21), and add `invariants.txt` (law 22).
+   Pin the design reference and capture the baseline (`design-lock`, law 23); fetch full history (a shallow clone
+   cannot reach an old design commit).
 6. Look up the plan windows and the dear/cheap model prices; put them in `spend/plan.md` (law 19).
-7. Task files live in the repo, not only in scratch: owner's words, cases, file map, out of scope, how to verify,
+7. Briefs, tools, notes and the journal live in the repo from the first day (law 28). Task files live in the repo, not only in scratch: owner's words, cases, file map, out of scope, how to verify,
    and a Current state of at most 30 lines. History goes to a log nobody is told to read.
 
 ### 1. Cut tasks into tiers and bundles
@@ -158,8 +205,10 @@ run once. Red CI caused by the change goes back as a small patch; gate FAIL line
 the diff and the test line, then on to the next batch. Otherwise the claims go to the verifier unedited.
 
 ### 6. Verify
-Fill `VERIFIER-BRIEF.md`: claims one per line, the base ref, the attacks for the tier, the budget. T1 lean: claims,
-affected tests, pictures beside the design, every drawn state, nothing drawn that is not built. T2 full: parallel
+Fill `VERIFIER-BRIEF.md`: claims one per line, the base ref, **the design reference for every screen touched**, the
+consumers of every shared file touched, the attacks for the tier, the budget. T1 lean: claims, affected tests plus the
+always-run list, design, base and branch compared (structure gate and side-by-side pictures), every drawn state,
+nothing designed missing, nothing drawn that is not built. T2 full: parallel
 requests, double submit, replay and forged webhooks, wrong role, old-shape input, erase paths, ledger equals provider,
 on the stack. The verifier writes one file of 40 lines or fewer and hands back in at most 20: the lead reads the
 severities, never the transcript.
@@ -182,9 +231,11 @@ the full app check once on the batch head (`--maxWorkers=2`). The lead alone the
 1. Opens the PR: task ids, claims, verifier files.
 2. `wait_ci.sh` for the head, `wait_pr.sh <repo> <pr> "<protected suite name>"` for the protected suite.
 3. Gate comparison: run the gates on the head, compare the FAIL keys with `main-fails.txt`. Any new key blocks.
+   The structure gates (law 23) and the always-run list (law 22) are part of this check, and the head's CI run is
+   read to its last step (law 21).
    Comment: "gates: same N FAIL as main; protected suite green; CI run <id>; verdict merge (<files>)".
 4. Merge commit. No squash, rebase or force-push.
-5. `wait_deploy.sh <repo> <sha> "<deploy workflow>" <health url>`; then, for a live system, the lead's single read-only
+5. Release as one train (law 26), only on a green head. `wait_deploy.sh <repo> <sha> "<deploy workflow>" <health url>`; then, for a live system, the lead's single read-only
    check (a public GET, a page render, never a write or a payment). Server first, clients after. A failed deploy stops
    all other merges until a small hotfix task fixes it (B3).
 6. Free the slots in `ALLOC.md`, remove the worktrees, regenerate the board, run housekeeping (law 20).
@@ -211,11 +262,12 @@ against the plan window, a timeline. Short labels, the brand's design system, da
 it from `status.json` by script after each batch.
 
 ### 12. The owner's words
-Record every ruling in the repo's rulings file: the exact words, who, when, what it covers, what it does not. The brief
+Record every ruling in the repo's rulings file: the exact words, who, when, what it covers, what it does not. A
+complaint about something built is handled by law 27, never by a quick fix from its wording. The brief
 quotes it; law 16 says which phrases are asked. Standing owner rules go in `common-rules.md` under "Owner rules".
 
 ### 13. After a restart
-Scratch, worktrees and databases may be gone; origin branches are the truth. Restart the database server, rebuild the
+Scratch, worktrees and databases may be gone; origin branches, and the patches and records saved in the repo (law 28), are the truth. Restart the database server, rebuild the
 dependency copy, rewrite `ALLOC.md`, and brief continuing work with "start from the branch on origin"
 (`references/machine.md` section 10).
 
@@ -231,6 +283,10 @@ dependency copy, rewrite `ALLOC.md`, and brief continuing work with "start from 
 - Disk nearly full (the WMT box once had about 600 MB free) or memory under 5 GB: stop spawning heavy agents and run
   housekeeping first (law 20, `references/machine.md` section 11).
 - A fee, price, limit or legal figure appears that nobody with authority supplied (cases 1 and 2).
+- The released head's CI is red, or CI has not been read since the last push (law 21). No release.
+- No design reference is pinned, or a brief describes a screen instead of naming its design source (law 23).
+- A branch removes or replaces a designed part with no ledger entry: reject it; never accept the builder's reason.
+- The owner reports a defect: stop new work in that area and run law 27 before any fix is briefed.
 
 ## Structure
 

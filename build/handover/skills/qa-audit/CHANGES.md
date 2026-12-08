@@ -1,3 +1,10 @@
+# Changes to qa-audit (8 Dec 2026, from the Firstwish build)
+
+- NEW "Design first, in both modes": the design reference is the first input; none pinned is blocker finding number one; a design that is an earlier commit is built and captured like the head.
+- Mode B step 2 is now a three-way comparison (design, base, branch); a designed part not drawn is a blocker unless ledgered; a pre-existing difference from the design is still a finding. New steps 2a (consumers of shared files) and 2b (a new check fails on the base; a fix shows on the rendered route).
+- Mode B tier table, T1 row: three-way comparison and consumers.
+- Halt conditions: no design reference.
+
 # Changes to qa-audit (16 Oct 2026, from skills-review-A)
 
 - QA-1 (must): SKILL.md new "Mode B: check one task" (claims to test, compare with base, exact cases, run touched specs and read CI, small UI gets a verifier, about 120 steps and quiet logs, one verdict file of 40 lines or fewer, no Artifact). Description and a "Pick the mode" section added; short-form cost rules (quiet logs, 4 minute idle, stop servers by PID, cheaper model tier) live in Mode B.

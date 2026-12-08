@@ -7,7 +7,9 @@ Owner's words: > {{OWNER_QUOTE}} ({{DATE}}). Cases: {{CASES}}
 Claims (test, do not trust), pasted one per line from the builder's hand-back:
   {{CLAIMS}}
 
-How: compare with `{{BASE_REF}}`. A failure also there is pre-existing: report it apart, and say whether users hit it. Gates: the same
+How: compare THREE ways for screens: design `{{DESIGN_REF}}` ({{DESIGN_PATHS}}), base, branch; run the fence check and the structure
+compare; a designed part the branch does not draw is a blocker unless the ledger names it; a builder's reason is a claim. Shared files
+changed: check every consumer ({{CONSUMERS}}). Run the always-run list. A new check must be shown red on the base. Compare with `{{BASE_REF}}`. A failure also there is pre-existing: report it apart, and say whether users hit it. Gates: the same
 FAIL lines as main ({{N_FAIL_ON_MAIN}}), not zero. Spend steps on attacks, not on re-running the builder's tests. Run only the affected
 tests; the full suite is CI's and the lead reads the head's run (a PASS needs it green); you never wait on it.
   T1 lean: the claims list, affected tests, pictures beside the board (390 px, light and dark), every state the task draws, nothing drawn

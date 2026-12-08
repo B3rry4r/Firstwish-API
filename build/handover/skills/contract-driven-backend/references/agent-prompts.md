@@ -1,5 +1,7 @@
 # Agent prompt templates
 
+**Use the Wire templates verbatim.** A dispatcher who rewrites a wiring brief in their own words (a one-line description of the screen, UI files in SCOPE, "a part the server cannot serve is not drawn") has removed the fence: that exact rewrite deleted a designed screen in one build. If a template does not fit, HALT and ask; do not paraphrase.
+
 Build every sub-agent prompt from these templates. The scope fences (SCOPE / FORBIDDEN / HALT) are the load-bearing parts; never soften them. Replace `{{...}}` placeholders. Always attach `conventions.md` content inline.
 
 The dispatcher sets the model (the cheaper one) on every spawn and writes no task code. **Paste this block into EVERY agent prompt, with a step budget and the agent's own worktree, DB prefix, ports, cache dir and branch:**
@@ -188,6 +190,7 @@ Builder's claims, read as one list (test them, do not trust them): {{claims}}.
 Compare with {{base_ref}}: a failure also there is pre-existing; report it apart.
 T1 lean (~35 steps, +10 per extra task): the claims, the affected specs, one wrong-format input, wrong role.
 T2 full (~90, +20): also attack, do not re-run the builder's suite: parallel requests on every limited counter, double submit, replayed and forged webhook, old-shape input, wrong role, delete/erase paths, ledger equals provider, on a local stack.
+Screens (Phase 6): compare THREE ways, design reference {{design_ref}}, base, branch: run design-lock's fence check and structure compare, open the screen at the design reference and at the branch side by side at the narrowest width, and list every part the design draws that the branch does not (each is a blocker unless the ledger names it). A builder's sentence about why a part was removed is a claim, not a reason.
 Never wait on CI; the lead reads that run. Verdict `merge` or `fix`: blocker/high/medium need a round, low goes to the sweep. A re-check covers named finding ids only (~15 steps).
 Hand back in 20 lines or fewer: severities, not a report.
 ```
@@ -211,6 +214,7 @@ TASK:
 
 DONE = a fresh store, populated from the backend, rendering. Not "the pull function exists".
 HALT AND REPORT if the registry has no endpoint that can populate this store, or if the Runtime contract names no trigger.
+DESIGN LOCK (law 18): the screen's design is {{design_ref}} : {{design_files}}. You change where its data comes from, never what it is: no section, tab, list, control, layout or CSS is removed, added, reordered or redrawn. If the registry cannot feed a part the design draws, HALT AND REPORT the part and the missing read; do not remove the part, do not hide it, do not replace it with something simpler. Your diff is checked by a script against the SCOPE line above: one file outside it fails the task.
 ```
 
 ## § Wire: standard (Phase 6, one agent per `repository-direct` screen)
@@ -224,6 +228,7 @@ FORBIDDEN: touching UI/widget/component files; changing other screens; altering 
 TASK: Replace mock data with real API calls per the frozen registry ({{relevant_registry_excerpt}}). Keep the data-layer interface the UI consumes IDENTICAL. Honor every supersede annotation on your registry fields (e.g. wire format is kobo integers, convert to the display format the UI currently expects; the display change is a separate align task, not yours). Map registry error envelopes into the same error states the mocks produced.
 
 HALT AND REPORT if the registry lacks an endpoint this screen's mocks imply; that is an extraction/reconciliation gap for the human.
+DESIGN LOCK (law 18): the screen's design is {{design_ref}} : {{design_files}}. You change where its data comes from, never what it is: no section, tab, list, control, layout or CSS is removed, added, reordered or redrawn. If the registry cannot feed a part the design draws, HALT AND REPORT the part and the missing read; do not remove the part, do not hide it, do not replace it with something simpler. Your diff is checked by a script against the SCOPE line above: one file outside it fails the task.
 ```
 
 ## § Wire: seam introduction (Phase 6, one agent per `inline`/`mixed` screen)
@@ -239,6 +244,7 @@ TASK, two steps in order:
 2. WIRE: connect the seam to the API per the frozen registry ({{relevant_registry_excerpt}}), same rules as standard wiring (identical interface to UI, supersede annotations honored, error envelope mapped to sane UI states, add loading/error handling at the seam level if the hardcoded original had none, without altering layout).
 
 HALT AND REPORT if a literal's shape doesn't match the registry (extraction gap) or if lifting would force UI changes beyond literal replacement.
+DESIGN LOCK (law 18): the screen's design is {{design_ref}} : {{design_files}}. You change where its data comes from, never what it is: no section, tab, list, control, layout or CSS is removed, added, reordered or redrawn. If the registry cannot feed a part the design draws, HALT AND REPORT the part and the missing read; do not remove the part, do not hide it, do not replace it with something simpler. Your diff is checked by a script against the SCOPE line above: one file outside it fails the task.
 ```
 
 ## § UI alignment (Phase 6, one agent per task in ui-align-tasks.json)

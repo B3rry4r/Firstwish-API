@@ -32,3 +32,5 @@ scratch). Never hand-build a server, stand-in or web build. `down` before hand-b
 {{STANDING_OWNER_RULES: one line each, dated}}
 - No questions to the owner: pick the default the design, rulings or safest behaviour give, write "Default (lead), owner may override"
   in the task's Current state, go on.
+- Design lock: the design reference is {{DESIGN_REF}}. No task removes, replaces or reorders a designed part; a part that cannot be built or fed is a HALT, never a deletion. Only the lead writes the ledger.
+- Always run {{INVARIANTS}} with your affected tests. A new check is shown red on the base. Hand back once, with nothing of yours running.

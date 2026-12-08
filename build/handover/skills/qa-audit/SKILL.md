@@ -1,5 +1,5 @@
 ---
-name: qa-audit
+name: "qa-audit"
 description: Independent QA of a built application, in two modes. Full audit - enumerate coverage from a source outside the code, walk flow scenarios (every actor x entry-state x branch), drive states behind interaction (modals, tabs, error paths), and produce rendered evidence a human can review. Task check - a verifier for ONE builder task or bundle (lean at T1, full with the money attacks at T2, none at T0) that tests the builder's claims against the brief and the base branch and ends in a severity-ranked merge or fix verdict. Use for an audit, a QA pass, a conformance check against a design, a pre-ship review, or a verifier for a task or branch. Triggers on "audit the app", "QA pass", "find defects", "independent review", "verify this task", "check the builder's claims", "walk the flows", "check against the design canvas", "is this actually done". Do NOT use this to build or fix anything, it produces findings only. Do NOT invoke the agent that built a screen to audit that same screen.
 ---
 
@@ -73,8 +73,23 @@ Both obey the laws. Every T1 or T2 bundle gets its own verifier; T0 work has non
 14. **A number or a promise with no writer is a finding.** Before accepting an on-screen
     figure or guarantee, name what writes it. The reverse is also a finding: **show only
     what is built.** A control or section drawn for a task that is not built (a do-nothing
-    button, a placeholder row, "coming soon") is a defect. Its absence is correct; record
-    it as `blocked` with the task id.
+    button, a placeholder row, "coming soon") is a defect. Its absence is correct only for
+    a single element that the ledger (`design-changes.json`) names with a restoring task;
+    record it as `blocked` with the task id. A designed section, tab, list or screen that is
+    absent with no ledger entry is `unbuilt`, a blocker, never `blocked`.
+
+**Design first, in both modes (added Dec 2026).** The first input of any audit or task check
+is the **design reference**: the pinned commit, tag or canvas that says what each screen is
+(`design-lock`'s `design-ref.json`, or the repo's own record). Find it before anything else.
+If none is pinned, that is finding number one, severity blocker: "no design reference;
+conformance cannot be established", and the audit says so at the top instead of quietly
+auditing the app against itself. When the design is an earlier commit of the app (a design
+build made before the screens were wired), build that commit in a detached worktree and
+capture it exactly as you capture the head; a shallow clone must be deepened first. An audit
+with no design in hand finds broken things; it cannot find a screen that works perfectly and
+is the wrong screen. (Observed: two full audits and thirty verifiers passed a home screen
+that had been replaced by a different layout three weeks earlier; none of them had been
+given the design.)
 
 ## Mode B: check one task or bundle
 
@@ -84,16 +99,27 @@ checking it gets:
 | tier | verifier |
 |---|---|
 | T0 lean (copy, records, config, test-only, generated files) | none: the lead reads the diff and the test line; no rounds |
-| T1 plain (screens and endpoints with no money or identity, removals, sweeps) | lean, about 35 steps (+10 per extra task): the claims list, affected tests, pictures beside the board (one 390 px light/dark pair, screens only), every drawn state, nothing drawn that is not built |
+| T1 plain (screens and endpoints with no money or identity, removals, sweeps) | lean, about 35 steps (+10 per extra task): the claims list, affected tests, design, base and branch compared (structure compare, pictures side by side, one 390 px light/dark pair, screens only), every drawn state, nothing designed missing, nothing drawn that is not built, every consumer of a shared file touched |
 | T2 money and identity (money paths, auth, KYC, deletes, migrations on money tables, third parties) | full, about 90 steps (+20): the Phase 2 money attacks (twice, double tap, wrong PIN, short balance, webhook replay and forge, reversal, ledger equals provider), one wrong-format input, every drawn state of a pay screen, on a local stack |
 
 Work in this order and keep it lean (a check costs about $1 to $5).
 
 1. **Claims.** List the builder's hand-back claims one per line (a bundle is one list). Each
    is a claim to test, not a fact; test, do not trust.
-2. **Base.** Run the same check on the base branch (a detached worktree). Same on base =
-   pre-existing; report it apart. A pre-existing defect that users hit still gets its own
-   small task.
+2. **Design, base, branch: three ways.** For any screen the task touches, compare the branch
+   with the DESIGN reference first (run the structure compare and the fence check if
+   `design-lock` is installed; always look at design and branch side by side at the narrowest
+   width) and list every part the design draws that the branch does not: each is a blocker
+   unless the ledger names it, whatever reason the builder gives. Then run the same check on
+   the base branch (a detached worktree). Same on base = pre-existing; report it apart. A
+   pre-existing defect that users hit still gets its own small task; a pre-existing
+   difference from the design is reported as its own finding, never waved through as "also
+   on base".
+2a. **Consumers.** If the diff touches a shared component, helper, style or engine file, list
+   every route and surface that renders it (grep the imports) and check each one, not only
+   the screen the finding named. Two writers of one property on one element is a finding.
+2b. **The checks themselves.** A new or changed check or test in the diff must fail on the
+   base; run it there. A fix must show on the route a person opens, not only in a component.
 3. **The exact cases in the brief**, as a user does them. Run only the specs for the touched
    files; the full suite is CI's. Do not rerun what CI ran or wait for it.
 4. **Pictures for screens.** A payment page merged without a check ran 13 px past every phone
@@ -175,8 +201,8 @@ Reconcile into one table, one row per screen, with **two independent status colu
 Every row starts `unverified`; only a completed comparison moves it, and `conforms` names the
 capture compared. There is deliberately no status meaning "paired, therefore fine".
 `unbuilt` (designed, ruled, its task done, and absent) outranks every cosmetic finding.
-`blocked` (its task is not built, so it is correctly not drawn) names the task and is not a
-defect. Modal sheets, tabs and anything not in the route table are enumerated separately as
+`blocked` (one element, in the ledger with its restoring task) names the task and is not a
+defect; a missing designed part with no ledger entry is never `blocked`. Modal sheets, tabs and anything not in the route table are enumerated separately as
 `UNROUTED` rows: a screen absent from the route table is not absent from the product. A
 mismatch between the sources goes at the top of the report, ranked by what it hides.
 
@@ -300,6 +326,9 @@ labels, the product's own design system, no paragraphs). Contents, in order:
 ## Halt conditions
 
 - The launching context authored any in-scope screen (law 1): halt before Phase 1.
+- No design reference can be found: report it as the first blocker finding and say plainly
+  that conformance was NOT checked; never present an audit of the app against itself as a
+  conformance audit.
 - No independent coverage source exists at all: say plainly that coverage cannot be
   independently established, still run Phases 2 to 6 with that caveat at the top.
 - A finding's severity cannot be settled from the render or the code: classify `unclear` and

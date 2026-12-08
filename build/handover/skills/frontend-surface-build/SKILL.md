@@ -1,5 +1,5 @@
 ---
-name: frontend-surface-build
+name: "frontend-surface-build"
 description: Build or repair a frontend surface (web app, admin dashboard, marketing site) against a known API contract, using strictly-scoped sub-agents and MEASURED evidence rather than visual self-assessment. Use this skill whenever the user wants screens built or wired from designs, a UI audited against its design system, product-copy or brand rules enforced, desktop/responsive layout problems fixed, interaction states (hover/focus/disabled) audited, or a dashboard/app frontend brought to shippable quality. Trigger on phrases like "build the dashboard UI", "wire these screens", "the desktop layout is broken", "buttons do nothing on hover", "it looks like a stretched mobile view", "audit the frontend", "match the design". Do NOT use for backend/API generation; use contract-driven-backend or admin-surface-extension for that. Do NOT let an agent declare a screen done by looking at the code.
 ---
 
@@ -86,6 +86,43 @@ exists, the gate is what holds.
     as "reshaping risks the FittedBox-cover math", which was untrue.) Treat
     rationale text like any unmeasured claim under law 2.
 
+14. **The design is locked: a screen's structure is its design's structure.**
+    Its sections, their order, its navigation, tabs, controls and states come
+    from the design reference, pinned in the repo before any build or wiring
+    (`design-lock`). No task removes, replaces, reorders or simplifies a
+    designed part: not a build task, not a wiring task, not a bug fix. The
+    only differences allowed are entries in the ledger (`design-changes.json`):
+    the owner's exact words, or an `undrawn` part with its restoring task. The
+    gates that enforce this run at every merge, because the hygiene gates (no
+    stand-ins, no fake data, no dead controls) all go green when designed UI
+    is deleted, and with no keep gate that is the cheapest way to pass.
+    (Observed: a designed social feed replaced by a greeting and a list during
+    "wire this screen to the server"; typecheck, lint, tests, gates and the
+    verifier all passed; live for three weeks; found by the owner.)
+15. **A brief points at the design, it never describes it.** The lead's one
+    sentence about a screen is not the screen. Every brief names the design
+    source for each screen it touches (reference commit or canvas, file paths
+    or artboard ids) and the builder opens it. Every verifier compares three
+    things: the design, the base, the branch. (Observed: the brief said "Home
+    lists the person's own wishes"; the design was a feed; the builder built
+    the sentence. Three weeks later the owner's complaint was also fixed from
+    its sentence, on top of the wrong layout.)
+16. **A shared element has consumers; a fix to it is checked on all of them.**
+    Before editing a shared component, helper or style, list every route and
+    surface that renders it (grep the imports, do not recall them); the
+    verifier checks each one, not only the screen the finding named. Two
+    writers of one property on one element is a defect by construction: one
+    owner per property. (Observed: a "long names must fit" helper wrote the
+    title's font-size; the editor wrote the same font-size from the creator's
+    size control; raising the size made the title snap small. The verifier
+    had checked the played wish, where the finding was, and not the editor.)
+17. **A check that cannot fail is not a check, and a fix that is not rendered
+    is not a fix.** A new or changed check is shown RED on the base before it
+    is trusted green on the branch, and it fails (never skips) on anything it
+    cannot reach. A fix is proven on the route a person opens, not on the
+    component file. (Observed: a layout checker that skipped an off-screen
+    headline and reported green; a hint added to a component no route used.)
+
 ## Pipeline artifacts (`.pipeline-ui/` at the frontend repo root)
 
 ```
@@ -97,6 +134,8 @@ exists, the gate is what holds.
 ├── measurements/         # Phase 5: raw measured output per route per viewport
 │   └── <route>@<width>.json
 ├── defects.json          # Any phase: observed, classified, owner (this pipeline or upstream)
+├── design-ref.json       # Phase 0: the pinned design reference (design-lock)
+├── design-changes.json   # The ledger: owner-change and undrawn entries, the only allowed differences
 ├── decisions.json        # Autonomous rulings with confidence (see Autonomous mode)
 └── REVIEW.md             # Final, for the owner: a visual board (low-confidence calls first, screenshots), short labels
 ```
@@ -114,6 +153,13 @@ script (law 5).
 
 Also record: the **reference design** location, the **breakpoint table**, the
 **primary device**, and the **narrowest supported width** (law 8).
+
+**Pin the design reference (law 14), before anything else is built or wired.**
+Run `design-lock` Phase 0: the reference is a commit or tag of the designed app,
+or a rendered canvas; it is written to `design-ref.json`, the repo's history is
+fetched in full (a shallow clone cannot reach it), and the per-screen baseline
+(component reach, structure outline, picture) is captured once. From then on
+"the design" means that reference, to every agent, in every brief.
 
 ## Phase 1: Surface map (1 agent)
 
@@ -169,7 +215,7 @@ the rest consume it (law 1). Run agents under "Parallel agents" below.
 - **Rounds**: blocker, high and medium get a round; low goes to the area's sweep list. At most 2, then the lead rules (accept with a sweep row) or re-cuts; a fix of 30 lines or fewer closing named findings may be accepted on the lead's diff read. **Batches**: merge at 6 checked tasks or 6 hours, money first, one PR at a time.
 - The lead stops: hand-editing boards (generate them), polling CI (a no-model watcher reads the run), reading full verifier reports, mid-run messages.
 
-**Briefs and records.** A brief comes from the template (`references/briefs.md`), 25 lines or fewer: tier, bundle, file map, exact cases to test, step budget, no rule text or history; the shared rules file is 40 lines or fewer. Hand-backs: builder 10 lines, verifier 20 (severities, not full reports). Task files hold open findings only; round history goes to a log nobody is told to read (task files that grew to 50-73k tokens were 9% of one build's spend).
+**Briefs and records.** A brief comes from the template (`references/briefs.md`), 30 lines or fewer: tier, bundle, file map, **the design source of every screen it touches** (law 15), exact cases to test, step budget, no rule text or history; a task that changes only data sources has no UI file in its file map, and every branch's diff is fence-checked against its file map by script; the shared rules file is 40 lines or fewer. Hand-backs: builder 10 lines, verifier 20 (severities, not full reports). Task files hold open findings only; round history goes to a log nobody is told to read (task files that grew to 50-73k tokens were 9% of one build's spend).
 
 ## Phase 5: Measure (browser) - MANDATORY
 
@@ -217,8 +263,15 @@ covered must confess what it could not reach (Phase 1).
 5. Every built state reachable, with its entering condition recorded.
 6. Zero console errors on every route.
 7. No do-nothing control and no placeholder row drawn; unbuilt parts are
-   listed as blocked with the task that builds them.
-8. Screenshots captured for human review.
+   ledger entries (`undrawn`) with the task that builds them, never deletions.
+8. **Structure gate green on the merged head** (`design-lock`): every
+   component the design's routes reach is still reached, each screen's
+   outline equals its design baseline, the ledger is valid with no stale
+   entry. The count of `undrawn` parts is on the owner's page.
+9. Every shared file changed in this batch has its consumer list and each
+   consumer was checked (law 16).
+10. Screenshots captured for human review, **beside the design's**: a board
+    of design and build side by side, not build alone.
 
 ## Ownership of cross-cutting rulings
 
@@ -278,7 +331,7 @@ one build's spend, plus setup mistakes).
 
 ### Verify: a separate agent per T1 or T2 bundle
 
-The builder never verifies, and its hand-back lists its claims one per line, each testable. A verifier is a different agent: it tests those claims ("test, do not trust"), compares with the base branch (a failure also on base is pre-existing and reported apart; one users hit gets its own small fix), and attacks instead of re-running the builder's suite. T1 is lean (claims, affected specs, measurements at 360 and 390, one light/dark pair per screen, every built state); T2 is full (also the money attacks, every drawn state of a pay screen, a local stack). T0 has no verifier: the lead reads the diff. The verifier never waits on CI; the lead reads the pushed head's run for the full suite. Template: `references/briefs.md`.
+The builder never verifies, and its hand-back lists its claims one per line, each testable. A verifier is a different agent: it tests those claims ("test, do not trust"), **compares three ways: the design reference, the base, the branch** (it runs the structure compare and looks at design and branch side by side at the narrowest width; a designed part the branch does not draw is a blocker unless the ledger names it; for a change to a shared file it checks every consumer, law 16), compares with the base branch (a failure also on base is pre-existing and reported apart; one users hit gets its own small fix), and attacks instead of re-running the builder's suite. T1 is lean (claims, affected specs, measurements at 360 and 390, one light/dark pair per screen, every built state); T2 is full (also the money attacks, every drawn state of a pay screen, a local stack). T0 has no verifier: the lead reads the diff. The verifier never waits on CI; the lead reads the pushed head's run for the full suite. Template: `references/briefs.md`.
 
 ## Reporting
 
@@ -302,12 +355,15 @@ never paragraphs.
 | Design shows a feature the product forbids | Do not build it; record it | high |
 | Ambiguous copy rewrite for a banned word | Pick the clearest replacement; list all changes in REVIEW.md | medium |
 | Shared component needs a variant | Add a prop; never fork | high |
-| A control or section whose task is not built | Do not draw it (no do-nothing button, no placeholder row); record it as blocked with the task id. A built section stays drawn with its designed empty state | high |
+| A control whose task is not built | Hide that one control behind an `undrawn` ledger entry (the lead adds it) naming the task that restores it. A designed section, tab, list or layout is never removed: it stays drawn in its designed empty state | high |
+| The server cannot feed a designed part | The part stays; the missing read is a backend task or a HALT. Never redraw the screen around what the server has today | high |
 | Screen exceeds its design's scope | Build the design; list the extra as a default the owner may override | medium |
 | Measurement tooling unavailable | Do every static check, and report Phase 5 as NOT RUN | high |
 
-Never auto-decided: deleting a screen or a feature, changing brand colours or
-the token layer's meanings, or reporting Phase 5 as passed when it did not run.
+Never auto-decided, and never decided by a builder at all: deleting,
+replacing or restructuring a screen, a section or a feature (the structure
+gate fails it, law 14), changing brand colours or the token layer's meanings,
+or reporting Phase 5 as passed when it did not run.
 
 ## Halt conditions (in autonomous mode, apply the default and record)
 
@@ -316,6 +372,12 @@ the token layer's meanings, or reporting Phase 5 as passed when it did not run.
 - The invariant script fails on code the pipeline did not write (pre-existing
   violation: record and continue; do not silently fix outside scope).
 - Phase 5 cannot run at all. Say so plainly; never imply it passed.
+- No design reference is pinned, or the structure gate cannot run. Stop
+  screen work; pin it first. Building without it is how a design is lost.
+- A complaint arrives about how a screen looks or is laid out. Do not fix
+  it from the sentence: open the design reference, find the commit that
+  changed the screen, name the check that should have caught it, sweep for
+  the same class, add the check, then brief the fix against the design.
 - A measured defect recurs after a fix: the fix was verified by reasoning, not
   measurement. Re-measure before claiming it again.
 

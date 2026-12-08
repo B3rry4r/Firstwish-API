@@ -1,3 +1,10 @@
+# Changes to verification-harness (8 Dec 2026, from the Firstwish build)
+
+- NEW section "The keep gate: every removal gate needs one": the removal gates all go green on deletion; the `design_lock` gates and the fence check (shipped by the new `design-lock` skill) are the pair; rule for every future gate (say which way it pushes).
+- NEW section "A gate must be able to fail": red on the base, FAIL never skip, print the denominator, CI runs every step and the local check mirrors it.
+- "Two gates that were themselves wrong" is now three: a layout checker that skipped off-screen headlines.
+- assets/ci/gates.yml: note on running every step and on the design-lock job.
+
 # Changes to verification-harness (16 Oct 2026, from skills-review-A)
 
 - VH-1 (must): SKILL.md "The baseline": a builder never adds, edits or deletes a baseline entry or a gate to get green; an entry is the lead's or owner's act in its own commit with owner and reason. Description, Install `--accept` comment, UNSET paragraph and gates.yml header made consistent.

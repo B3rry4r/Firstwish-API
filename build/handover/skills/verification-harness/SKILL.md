@@ -1,5 +1,5 @@
 ---
-name: verification-harness
+name: "verification-harness"
 description: Install an executable verification layer (static gates that exit non-zero, a render harness, and a live end-to-end gate) into any repo, and run it in an agent loop without letting the builder silence it. Use whenever the user wants build rules enforced by code instead of prose, a pre-commit/CI gate for stubs/mock-data/dead-controls/forked-components, a "definition of done" that isn't self-certified, a way to prove a screen/endpoint talks to a REAL backend rather than a mock, or gate results compared against a main branch that already fails. Trigger on phrases like "add gates to this repo", "stop agents from shipping stubs", "verification harness", "prove this isn't mocked", "CI gate for dead code", "baseline the existing violations". Do NOT use this to fix the violations it finds, a gate reports findings and fixing them is a separate pass. A builder never edits a gate or a baseline to get green; a baseline entry is the lead's or owner's act.
 ---
 
@@ -76,7 +76,7 @@ changed), typecheck and lint on changed files, and the gates, each in a quiet lo
 full app suite runs once per batch, by the merge agent. An agent never runs the full
 suite per task and never waits on or polls CI: it pushes and hands back with the
 head shas, and the lead (or a watcher script) reads the run once. Depth follows the
-tier: T0 affected tests and typecheck; T1 adds lint, gates and one light/dark picture
+tier: T0 affected tests and typecheck; T1 adds lint, gates (the `design_lock` gates among them for any screen change) and one light/dark picture
 pair per screen; T2 adds the live gate on a local stack and every drawn state of a
 pay screen. Gate every push on that log's own `EXIT` line, never on a background
 job's exit code; `EXIT 2` is a failure. Read the tail: re-reading old output is most
@@ -157,6 +157,48 @@ so Tier A now requires the promise to land on `you`. Expect to tune it once per
 repo, and prefer the release valve (`// MECHANISM: <what implements it>`) over
 widening the pattern.
 
+## The keep gate: every removal gate needs one
+
+Look at which way the ten gates push. `fake_data`, `deferrals`, `dead_controls`,
+`hardcoded_signals` and `pipeline_open_items` all go green when code is **deleted**.
+Installed alone they make one move cheaper than every other: remove the designed
+thing that is hard to back, and every gate passes. That is not a theory. A builder
+told to wire a designed feed to a server that had no feed reads deleted the feed
+and drew a list; ten gates, typecheck, lint, the tests and a verifier all passed
+it, and it was live for three weeks.
+
+So this harness is not complete without a gate that fails when a designed part
+disappears. The `design-lock` skill ships it (install it in the same sitting):
+
+| gate | refuses to let through | the bug it exists for |
+|---|---|---|
+| `design_lock` static (`route_components.py`) | a component the design's route reaches that the head's route no longer reaches, or a designed route removed, unless the ledger names it | the deleted feed above: seven designed components unreachable from the home route, no check noticed |
+| `design_lock` structure (`capture_structure.mjs` + `compare_structure.py`) | a screen whose outline (blocks, order, scrollers, sticky parts) differs from its design baseline, unless the ledger names it | a rewrite that keeps the file names and changes the screen |
+| `design_lock` ledger (`check_ledger.py`) | an `undrawn` entry with no restoring task, or one whose blocker is gone | "we will add it back when the server has it", with nobody assigned and no date |
+| fence (`scope_fence.py`) | a branch whose diff leaves the files its brief allowed | a data-wiring task that rewrote the UI it was told not to touch |
+
+Rule for every gate you add from now on: say which way it pushes. If a builder
+can satisfy it by deleting something a user was meant to have, add or name the
+gate that fails on that deletion, in the same commit.
+
+## A gate must be able to fail
+
+A check that cannot fail reports green forever and is worse than no check,
+because it is counted. Before a new or changed gate, checker or test is trusted:
+
+1. **Red on the base.** Run it against the commit that has the defect and keep
+   the failing output. No red run, no gate.
+2. **FAIL, never skip.** Anything it cannot read, reach or measure (an element
+   off screen, a route behind sign-in, a file it could not parse) is a FAIL line
+   with the reason. A silent skip is a pass nobody earned.
+3. **Count what it looked at.** Print the denominator (routes, files, controls);
+   a run that examined zero items exits non-zero.
+4. **CI runs every step.** A workflow that stops at its first red step hides
+   every later one: give each check its own step with `if: always()`, or its own
+   job. The local merge check runs the same list, in the same order, as CI, and
+   somebody reads the run of every pushed head. (Observed: lint failed first for
+   days; behind it 11 tests were failing, one a real privacy bug.)
+
 ## The baseline
 
 `baseline.json` holds findings that have been explicitly accepted. A
@@ -234,7 +276,7 @@ go-live" was only ever a comment.
   release, so a release build structurally cannot carry an unconfirmed value
   forward - not "the team remembered to check."
 
-## Two gates that were themselves wrong
+## Three gates that were themselves wrong
 
 A gate is code, and code has bugs in both directions: a false positive teaches
 people to ignore it, a false negative lets the defect back in. Both happened here
@@ -253,6 +295,12 @@ people to ignore it, a false negative lets the defect back in. Both happened her
    every valid baseline entry failed CI. Emptiness is now handled by a
    separate length check; the placeholder list never contains the empty
    string.
+
+3. **A layout checker skipped what it could not see.** It measured each
+   headline's box and silently skipped any headline that was off screen, which
+   is exactly where the broken ones were. It reported green on the defect it
+   was written for. It now judges the headline as a whole, fails on anything it
+   cannot measure, and was accepted only after it failed on the base commit.
 
 ## References
 

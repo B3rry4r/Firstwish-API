@@ -1,3 +1,12 @@
+# Changes (8 Dec 2026, from the Firstwish build: a wiring task deleted a designed screen)
+
+- NEW law 18: wiring changes where the data comes from, never what the screen is; a missing read is a backend gap to build or a HALT, never a reason to delete or redraw; the law has an exit code (design-lock gates, fence check).
+- Phase 6 rewritten head: "The structure lock" (design reference pinned before wiring; coverage check that every designed part has a built resource, a build task or a ledger entry; missing read is built; the undrawn ledger with owner-change and undrawn entries; stand-ins removed by replacement, not amputation; briefs from the templates, verbatim).
+- The 16 Oct owner rule "a part of a screen whose backing is not built is not drawn" is narrowed: only a control that would do nothing may be hidden, with a ledger entry and a restoring task; a section, tab, list or layout is never removed. (Read literally with "remove every stand-in", the old wording told a builder to delete a feed.)
+- Phase 6 exit checklist: items 5 to 7 (structure gate on the merged head, fence check on every wiring branch, ledger valid; progress reported as screens wired AND designed parts still drawn).
+- references/agent-prompts.md: DESIGN LOCK block in all three Wire templates; the Verify template compares design, base and branch for screens; a warning at the top to use the Wire templates verbatim.
+- Depends on the new skill `design-lock` if installed; the law states the minimum without it.
+
 # Changes (16 Oct 2026, from the WMT build review)
 
 Ids: S = stale item, M = must, SH = should (review B, section 1); letters in brackets are lesson ids.

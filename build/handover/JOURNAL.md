@@ -1018,3 +1018,4 @@ Running: nothing. Unmerged: nothing. Firstwish scheduled tasks: none.
 Next: (1) CI green (T0); (2) sweep bundle; (3) G10, G11, G12; (4) whole live test; (5) one release.
 For the owner: the four "Needs you" jobs and the one QA pass of human-confirm.md.
 - 2026-12-08: owner: fix the red CI. CI-GREEN (T0, Sonnet) started on ci-green in both repos (API e679e50, web 7fc3232): API lint 10 errors at cause; web deferrals comment reword; fake_data rename Sample* -> HouseReveal/HOUSE_REVEAL_URL (lead ruling FX12: the reveal is real seeded house data; URL /sample and all copy unchanged; no gate file touched).
+- 2026-12-08: CI-GREEN back (API d700f6c +11/-11, web 22d45ec +12/-12); lead diff read OK (types only; names and one comment). Merged ci-green both repos. mcheck cig (now with api lint, web gates, web lint): all EXIT 0, 232 specs. Pushed both; no deploy (nothing live changes). Branches ci-green deleted.

@@ -36,7 +36,7 @@ record it at the top of JOURNAL.md (PROTOCOL.md section 2).
 - Last checks: API type check, gates, contracts, 222 affected specs; web type check, client tests, next build: all green.
   The last FULL API suite was m77 on 6 Dec (1,977 of 1,977).
 
-### RED: GitHub CI is failing on both repos (fix this first)
+### FIXED 8 Dec: GitHub CI was red on both repos (history below; check it stays green)
 
 Not a live bug, but CI has been red for days and nobody looked, because the lead's merge check skipped two steps
 (fixed in `tools/mcheck.sh` on 8 Dec). Read with `gh api repos/B3rry4r/<repo>/actions/runs?branch=ccr-91b3ed11-fx445c`.
@@ -121,7 +121,7 @@ touches `lib/`, re-run `WEB_REPO=/home/user/Firstwish-web node scripts/export-se
 
 ## 7. What is next, in order
 
-1. Make CI green on both repos (section 2). T0, no deploy.
+1. Done 8 Dec: CI green (CI-GREEN). Keep it green: tools/mcheck.sh now runs the same lint and gate steps.
 2. The sweep: the open rows in `../prompts/fixbatch/SWEEP.md` (LOWs, including three from the last verifier: WATCH and "Tap to
    open" both on the photographer gate; reaction length counted in UTF-16 by the API but in characters by the web; "Follow"
    flashes for a signed-in person) and `../sweeps/web.md`, `api.md`. One T1 bundle per repo, then a verifier.

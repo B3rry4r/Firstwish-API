@@ -1,5 +1,5 @@
 TASK G11-PREMIERE (launch: pricing Premiere card and extras rows) | TIER T1 | API + web | Budget 180 steps.
-S=/tmp/claude-0/-home-user/eafa830a-41bc-56b4-853f-17665575469b/scratchpad. Read build/common-rules.md, row 20 of $S/build/doc-gap/REPORT.md,
+S=/tmp/claude-0/-home-user/eafa830a-41bc-56b4-853f-17665575469b/scratchpad. Read build/common-rules.md, row 20 of build/handover/notes/doc-gap/REPORT.md (API repo),
 the live pricing Premiere card and extras rows; API wish-extras/wish-clips.ts (rules exist); web maker Photos.tsx, lib/files.ts; the engine
 (lib/engine) and one existing style. Worktrees g11-api, g11-web (`git worktree add -b g11 ...`). Stack g11, ports 6260-6279, TEST_DB_PREFIX=g11.
 Migration stamp 20261222090000 or later.

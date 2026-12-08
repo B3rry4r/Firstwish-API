@@ -2,7 +2,7 @@
 
 ## Branches in use
 - `claude/sleepy-mayer-f0hkb8` in both repos: the work branch (first chat). Everything merged up to 24 Nov is here.
-- `ccr-91b3ed11-fx445c` in both repos: the second chat's push branch, made from `claude/sleepy-mayer-f0hkb8` (2e861d1 server, 2f45b9d web). Newer merges land here.
+- `ccr-91b3ed11-fx445c` in both repos: the second chat's push branch, made from `claude/sleepy-mayer-f0hkb8` (2e861d1 server, 2f45b9d web). Newer merges land here. As of 8 Dec it holds EVERYTHING and is what is live; start from it.
 
 ---
 
@@ -1003,3 +1003,17 @@ Owner (6 Dec): answered: OW7, OW8 (recorded). New from the owner's QA: (1) Studi
 - Vercel dpl_BvopTVLyMCpp49CwzcF1eKq2abEK at eb95ceb: READY, aliased to firstwish.moxnafrica.com (includes FB17 and every later merge).
 - Live check: /, /app, /styles, /creators, /pricing, /sign-in, /w/house-status, robots, sitemap 200; /studio, /business/plans, /love 307 to the right pages; unknown path 404. Chromium at 390 and 1280: overflow 0, console errors 0 (bar the 404 page's own status line).
 - Status page v61 published: every report item and the sweep moved to "Live now".
+
+### 2026-12-08 · second chat (session_01VNvA3zNK8bJENArUhDXHfa) · ccr-91b3ed11-fx445c · State at the stop (handover written)
+Heads: server = the commit holding this entry (code 3d75664, live); web 7fc3232 (eb95ceb live + CLAUDE.md only).
+Did: owner asked for the repo to carry everything a new chat needs. Rewrote HANDOVER.md (old one kept as HANDOVER-2026-11-24.md);
+PROTOCOL.md now names ccr-91b3ed11-fx445c (claude/sleepy-mayer-f0hkb8 confirmed fully merged into it in both repos); rulings.md R18-R23
+(the owner's December words); rulings-phase3.md FX1-FX11 (lead, 7-8 Dec); CLAUDE.md in both repos (auto-loaded pointer).
+Saved from the temporary scratch folder into build/handover/: tools/ (mcheck.sh now also runs api lint, web gates and web lint;
+union-pkg.py; release.sh; livecheck.cjs), notes/audit7, notes/qa8, notes/doc-gap/REPORT.md (test-account addresses redacted);
+G10-G12 briefs now point at notes/doc-gap/REPORT.md.
+Found: GitHub CI red on both repos for days (API lint 10 errors; web gates 7 FAIL: deferrals session.ts:40, fake_data Sample*). The lead's
+merge check skipped those steps. Not a live bug. First job for the next chat (HANDOVER.md section 2).
+Running: nothing. Unmerged: nothing. Firstwish scheduled tasks: none.
+Next: (1) CI green (T0); (2) sweep bundle; (3) G10, G11, G12; (4) whole live test; (5) one release.
+For the owner: the four "Needs you" jobs and the one QA pass of human-confirm.md.

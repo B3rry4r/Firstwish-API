@@ -1,6 +1,6 @@
 TASK G12-AI (launch: home and how Act II "See"; how "What you change") | TIER T1 | API + web | Budget 170 steps.
 S=/tmp/claude-0/-home-user/eafa830a-41bc-56b4-853f-17665575469b/scratchpad. Read build/common-rules.md, rows 21 and 22 of
-$S/build/doc-gap/REPORT.md, build/rulings-phase3.md OW4 and OW7 (real AI calls allowed on checks; count them), the live home and /how pages;
+build/handover/notes/doc-gap/REPORT.md (API repo), build/rulings-phase3.md OW4 and OW7 (real AI calls allowed on checks; count them), the live home and /how pages;
 API ai-writing/ai-writing.service.ts (pickPhotos at ~154 works from captions only), src/common/ports/adapters/anthropic.adapter.ts.
 Worktrees g12-api, g12-web. Stack g12, ports 6280-6299, TEST_DB_PREFIX=g12. Use the stand-in AI port in tests; at most 5 real AI calls in
 total for a final live-shaped check through the adapter (report the count). Credits and limits as the price book says.

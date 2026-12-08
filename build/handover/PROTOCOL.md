@@ -17,8 +17,9 @@ The owner works on and off. They come back to check progress and test; they do N
 ## 1. At the start of every chat (before spending anything)
 
 1. Attach BOTH repos: `B3rry4r/Firstwish-API` (server) and `B3rry4r/Firstwish-web` (web).
-2. In each repo: fetch, then check out the work branch `claude/sleepy-mayer-f0hkb8` and pull it. Also fetch every
-   branch named at the top of `build/handover/JOURNAL.md` ("Branches in use") and merge what is finished there.
+2. In each repo: fetch, then check out the work branch `ccr-91b3ed11-fx445c` and pull it (it holds everything; the
+   first chat's `claude/sleepy-mayer-f0hkb8` is older and fully merged). Also fetch any branch named under "Branches in
+   use" at the top of `build/handover/JOURNAL.md` and merge what is finished there.
 3. Read, in this order: `build/handover/HANDOVER.md` (what is built, where things are, what is next);
    `build/handover/JOURNAL.md` from its LAST entry upward until you reach an entry you already know;
    `build/rulings.md` (the owner's words) and the END of `build/rulings-phase3.md` (the lead's defaults).
@@ -30,8 +31,8 @@ The owner works on and off. They come back to check progress and test; they do N
 
 ## 2. Which branch
 
-- If your chat is allowed to push `claude/sleepy-mayer-f0hkb8`: work there, as before.
-- If your chat is given a different branch to push: create it FROM `claude/sleepy-mayer-f0hkb8` in each repo,
+- If your chat is allowed to push `ccr-91b3ed11-fx445c`: work there.
+- If your chat is given a different branch to push: create it FROM `ccr-91b3ed11-fx445c` in each repo,
   push only that, and write its name under "Branches in use" at the top of JOURNAL.md (in your own branch: the
   next chat finds it by fetching `claude/*`). Never force-push, rebase or rewrite a branch another chat made.
 - No pull request unless the owner asks.
@@ -45,7 +46,7 @@ The owner works on and off. They come back to check progress and test; they do N
   file: MERGE or FIX FIRST. At most 2 fix rounds, then the lead rules (a ruling in `build/rulings-phase3.md`) or
   re-cuts the task. Low findings go to `build/sweeps/`.
 - Agents never push. The lead merges with the full check (HANDOVER.md section 7) and pushes.
-- On the build machine: at most TWO browser or stack jobs and ONE other heavy job at once.
+- On the build machine (4 CPUs, 15 GB): at most about four heavy agents (browser, stack, build) at once.
 - Never edit a gate, a gate's settings or a baseline entry to get green. Never work around a refused command;
   say NOT RUN and tell the owner.
 - Messages to the owner: short, plain words. Questions to the owner only where the skills allow; otherwise pick

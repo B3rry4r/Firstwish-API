@@ -53,3 +53,21 @@ R17 (owner, 15 Nov 2026): "Did the workflow not tell you to use sonnet as builde
    Covers: EVERY agent (builders, checkers, patches, integration) runs on Sonnet, set on every spawn, as the build-orchestration
    skill says (law 2; costs.md A10: one lead, Sonnet agents). No Opus agents, no Fable agents. An Opus agent is never resumed:
    a fresh Sonnet agent picks up its branch. This replaces the "Opus or Sonnet" wording of R7.
+
+## December 2026 (recorded 8 Dec from the journal; the exact words where the journal kept them)
+R18 (owner, 27 Nov 2026): deploy the server on Railway and the web on Vercel from ccr-91b3ed11-fx445c, real providers with TEST keys; keep
+   Railway's bill low. Done 1 Dec (HANDOVER.md section 5).
+R19 (owner, 5 Dec 2026): every open item that needs the owner goes on ONE status page (the artifact in PROTOCOL.md section 0); every update
+   ends with "This is what you need to settle: ...". The owner does not scroll back through the chat.
+R20 (owner, 6 Dec 2026): "all these should be errors picked up by you and the walk agents not me or my QA team anymore ... run a thorough
+   workflow ... QA now should not be to pick up issues but rather confirm humanly that everything is good, once." Also: "QA should only
+   confirm, not find"; "spawn lots of checkers per section". Covers: agents find the bugs; the owner's QA team walks
+   build/handover/human-confirm.md once.
+R21 (owner, 6 to 7 Dec 2026): "don't change the design"; "I never want to see any bug again". Covers: a fix changes only what the finding
+   names; no visible defect is left for the owner to find.
+R22 (owner, 6 Dec 2026): wish actions must not be hidden behind the three dots; Studio elements must move and layer; the contrast Fix must
+   clear the warning. Done and live 8 Dec.
+R23 (owner, 7 Dec 2026, 13:32 UTC): "Please stop deploying, stop pushing to Vercel until everything is live. You have made so much calls to
+   approve Vercel and deployment. Don't be a fool." Covers: no deploy per fix; merge and check each fix locally; the web branch is not pushed
+   until every open fix is merged and checked; then ONE release (push, one Railway upload of api + worker, one Vercel deploy, one live
+   check, one status page update). Keep calls that need the owner's approval (Vercel, Railway, artifact publishes) to a minimum.

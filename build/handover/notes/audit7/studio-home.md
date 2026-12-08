@@ -1,0 +1,10 @@
+# AUDIT7 studio-home: INCOMPLETE (blocked at sign-in)
+
+Sign-in was never completed, so Studio home, describe-a-style, AI drafts (0 of 2 used), drafts, plans, credits, submit flow, public creator page and earnings screens were NOT audited.
+
+ID | severity | where | steps | expected | actual | picture
+SH-1 | HIGH (process; blocks the audit, may block real users too) | /sign-in "Email me a code" | Enter test account, tap Email me a code, repeat over ~10 minutes | Code screen, or a clear wait time that ends | "Too many codes asked for. Try again in 1 minute." came back on every retry for ~8 minutes. Many auditors share the IP and the Gmail inbox shows 57 sign-in code mails in 30 min. A 1-minute message is misleading when the real limit is per IP and shared. Real users on shared networks (office, campus, mobile carrier NAT) could hit the same wall. | studio-home-signin.png
+SH-2 | LOW | /sign-in code screen | Request code | Plus-address shown in "Sent to ..." | Works. Gmail delivers all +aliases to one inbox, so codes cannot be told apart per auditor except by time. Not an app bug. | none
+SH-3 | MED | /creators (signed out) | Open on phone 390 | Readable page text for screen readers | Page text is "Stylebyyou." repeated 7 times in the DOM, then ticker words (TIMELINE KEYFRAMES LAYERS ...) duplicated. Looks like decorative repeats not hidden from assistive tech. Not visually verified in a screenshot review. | studio-home-pub-creators.png
+SH-4 | LOW | /studio (signed out) | Open /studio | Redirect to sign-in or the creator entry | Generic "NOT FOUND" page. The Studio's real URL is unknown to a visitor; /creators CTA "Start building" was not followed. | studio-home-pub-studio.png
+SH-5 | MED (promise check, partial) | /pricing | Read page | Pricing mentions styles, creator earnings if promised | Public pricing shows only one ticket (Moment, 3,000 naira, struck 5,000, 40% off until 31 January, 7 days, 6 photos, one starter style). No mention of creator plans, credits or AI drafts, so those cannot be compared. "Firstwish Pro plans" is in the footer only. | studio-home-pub-pricing.png

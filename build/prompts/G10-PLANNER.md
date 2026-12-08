@@ -1,5 +1,5 @@
 TASK G10-PLANNER (launch: planners page Acts I, II; wedding page) | TIER T1 | API + web | Budget 170 steps.
-S=/tmp/claude-0/-home-user/eafa830a-41bc-56b4-853f-17665575469b/scratchpad. Read build/common-rules.md, row 12 of $S/build/doc-gap/REPORT.md,
+S=/tmp/claude-0/-home-user/eafa830a-41bc-56b4-853f-17665575469b/scratchpad. Read build/common-rules.md, row 12 of build/handover/notes/doc-gap/REPORT.md (API repo),
 the live planners and wedding pages. Worktrees: `git worktree add -b g10 $S/build/wt/g10-api <api head>` and g10-web. Stack g10, ports
 6240-6259 (not 6000), TEST_DB_PREFIX=g10. Migration stamp 20261221090000 or later; say which E- ids the registry gave new routes.
  1. A wedding group: one wedding keeps its three wishes together (save-the-date, invitation, thank-you, as the wedding page lists), made

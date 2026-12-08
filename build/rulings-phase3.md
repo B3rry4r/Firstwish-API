@@ -1478,3 +1478,16 @@ OW8 lead defaults (6 Dec, owner said "obvious"): a take-down hides at once; at m
 - OW8a (6 Dec, lead, Vault overage reading): the first 10% over the plan's space is free; only the part above it is billed, rounded up to whole blocks for the month. The pricing footnote says so.
 
 OW8b (6 Dec, lead, from V-G6r 1d): a one-off card payment saves the card but never switches monthly charging back on. If the owner stopped renewal or removed the card, autoRenew stays false until they turn it on in the Plan screen ("Charge this card each month"). Only the first Pro subscription by card starts with monthly charging on, and its checkout says so.
+
+## Lead rulings, 7 to 8 Dec 2026 (fix batch and sweep; Default (lead), owner may override)
+- FX1: a style refused by a reviewer keeps its review used; the Submit sheet says so before sending.
+- FX2: the rights tick is required on Submit, and the server refuses a submit without it (SW5).
+- FX3: a draft takes friends' voice notes even after its open date; only sealed or sent wishes refuse them.
+- FX4: Pro with no invoices shows a one-line note. A locked logo row goes to plan?change=1&for=logo with Pro Studio picked.
+- FX5: "Not now" on the handle form stays on /app.
+- FX6: reactions stay free text, 1 to 60 characters, always drawn as text (never HTML).
+- FX7: "Now Showing" is written with both capitals everywhere a person reads it.
+- FX8: every style's tap gate shows "Tap to open".
+- FX9: a signed-out Follow goes to sign-in with next= back to the creator page.
+- FX10: a signed-in sender opening their own wish is a preview: no open recorded, no "opened" email, no clock started.
+- FX11: c6 (Studio undo not kept across a reload) and editor 9 (preview shrinks with ADD open) are left as design/acceptable.

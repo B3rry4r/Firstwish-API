@@ -7,7 +7,7 @@ describe("FB14 REV-pro07: a reveal's download address saves the file", () => {
   const k = useKit();
   const read = (code: string, token?: string) => k.t.http().get(`/v1/r/${code}`).set(token ? { "x-unlock-token": token } : {});
   /* the shoot files have no bytes in the stand-in store: give each some, as an upload would */
-  const bytes = async (files: string[]) => { for (const id of files) { const f = await k.db.storedFile.findUniqueOrThrow({ where: { id } }); (k.t.app.get(StoragePort) as unknown as StandinStorage).put(f.objectKey, Buffer.from("jpegbytes"), f.contentType); } };
+  const bytes = async (files: string[]) => { for (const id of files) { const f = await k.db.storedFile.findUniqueOrThrow({ where: { id } }); k.t.app.get<StandinStorage>(StoragePort).put(f.objectKey, Buffer.from("jpegbytes"), f.contentType); } };
   const path = (url: string) => { const u = new URL(url); return `/v1/standin-storage${u.pathname}${u.search}`; };
 
   it("signed download disposition: the address answers with attachment and a safe name that ends in the right extension", async () => {
@@ -60,7 +60,7 @@ describe("FB14 REV-pro07: a reveal's download address saves the file", () => {
   });
 
   it("safe names: no quotes, slashes, line breaks or odd marks; the type's extension is kept or added", () => {
-    expect(safeDownloadName('x"/\;\r\n.png', "image/jpeg")).toMatch(/^[A-Za-z0-9._ -]+\.jpg$/);
+    expect(safeDownloadName('x"/;\r\n.png', "image/jpeg")).toMatch(/^[A-Za-z0-9._ -]+\.jpg$/);
     expect(safeDownloadName("IMG 1.JPG", "image/jpeg")).toBe("IMG 1.jpg");
     expect(safeDownloadName("", "image/png")).toBe("photo.png");
     expect(safeDownloadName("..", "image/webp")).toBe("photo.webp");

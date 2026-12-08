@@ -198,7 +198,7 @@ describe("G6 Pro billing", () => {
     const read = await t.http().get("/v1/business/plan").set(bearer(o.token));
     expect(read.body.offers[0].threeMonthsKobo).toBe(read.body.offers[0].priceKobo * 3);
     // offers three-month words: they name the three-month end, not the one-month end
-    const o0 = read.body.offers[0];
+    const o0 = read.body.offers[0] as { threeMonthsWords: string; threeMonthsRunsUntil: string; words: string };
     expect(o0.threeMonthsWords.toLowerCase()).toContain("three months");
     const end3 = new Date(o0.threeMonthsRunsUntil).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
     expect(o0.threeMonthsWords).toContain(end3);

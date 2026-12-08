@@ -1,4 +1,4 @@
-# base 4ff309b93c47a6e2563fa7375aa402e6be897884 (api, branch of ccr-91b3ed11-fx445c) task ci-suite saved 2026-12-08T23:31:32Z head 4ff309b
+# base 4ff309b (api, branch of ccr-91b3ed11-fx445c) task ci-suite saved 2026-12-08T23:51:07Z head d6b904f (builder done, verifier pending)
 diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
 index 4290e61..f5df8f0 100644
 --- a/.github/workflows/ci.yml
@@ -184,3 +184,24 @@ index 6a674e6..aedc38d 100644
          await forgetAiWords(tx, [wish.id]);
          await this.releaseFiles(tx, wish.id, now);
          // HU1 (AA2): what a link holder's keep payment kept about the payer (the email, on the payment only) goes with the wish
+diff --git a/test/int7/seed-templates.spec.ts b/test/int7/seed-templates.spec.ts
+index 8f5bda3..c942f7f 100644
+--- a/test/int7/seed-templates.spec.ts
++++ b/test/int7/seed-templates.spec.ts
+@@ -21,7 +21,15 @@ describe("seed: message templates", () => {
+     db = t.app.get(PrismaService);
+     runSeed();
+   });
+-  afterAll(async () => { await t.app.close(); });
++  let kept: Awaited<ReturnType<PrismaService["messageTemplate"]["findMany"]>> = [];
++  beforeAll(async () => {
++    kept = await db.messageTemplate.findMany({ where: { id: { in: [unedited, edited] } } });
++  });
++  // the run's database is shared: the two rows this file changes go back as they were, or a spec that sends the receipt later reads "staff wording"
++  afterAll(async () => {
++    for (const r of kept) await db.messageTemplate.update({ where: { id: r.id }, data: { body: r.body, subject: r.subject, editedAt: r.editedAt, version: r.version } });
++    await t.app.close();
++  });
+ 
+   it("updates an unedited template to the seed wording, keeps a staff-edited one, and a second seed changes nothing", async () => {
+     const seeded = await db.messageTemplate.findUniqueOrThrow({ where: { id: unedited } });

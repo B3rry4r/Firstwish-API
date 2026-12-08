@@ -1057,3 +1057,9 @@ For the owner: the four "Needs you" jobs and the one QA pass of human-confirm.md
   notes/design-drift/static-gate-71113ca-vs-6710b09.txt. design-lock skill finished, packaged and SENT to the owner (12 skills in all).
   Verifier briefs written ahead: prompts/V-HOME-RESTORE.md, V-STUDIO-TEXT.md, V-CI-SUITE.md; REGRESSION-SWEEP.md ready, not spawned (no slot).
   Status page v62 text drafted in status-page.html ("Wrong now" section), NOT published (goes out with the release, R23).
+- 2026-12-08: CI-SUITE builder back: branch ci-suite d6b904f (7 files, +86/-4; not merged). ffmpeg step added to ci.yml; erase now scrubs
+  every message_delivery tied to the wish (scrubWishDeliveries in wish-lifecycle.service.ts, called from the wish erase and from account
+  blankAll; J8 spec case); price-book.contract spec restores the book it changes and plan-billing takes the shared setting lock (cause of the
+  full-run-only failure); extra flake found and fixed (seed-templates spec restores the receipt template). Builder's full run: 2151 of 2154
+  before the last fix (the 3 were that flake). V-CI-SUITE (T2 verifier, Sonnet, stack vcis, port 6960) started with extra privacy attacks.
+  wip/ci-suite-api.patch refreshed from the branch (base 4ff309b).

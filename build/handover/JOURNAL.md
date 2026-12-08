@@ -977,3 +977,4 @@ Owner (6 Dec): answered: OW7, OW8 (recorded). New from the owner's QA: (1) Studi
 - V-SW4: FIX (P9 hint on the wrong component; pro-14 leftovers and P12/P13 measured). Lead rulings: P12 empty invoices -> one-line note; P13 locked logo row -> plan?change=1&for=logo with Pro Studio pre-picked. Sent back round 1 with all LOWs.
 - SW4 round 1: web 3d3316e (P9 on SetUp.tsx, pro-14 leftovers, P12/P13, maker hint). Accepted on lead diff read (38 lines of layout with tests). Merged: API 0925475, web 2545ce9 (next.config.ts redirects union with SW3, package.json union; lead fix-up: photo count scrolls on change only, not on open). Merge checks running.
 - SW4 merge check: all EXIT 0 (345 specs).
+- SW-NAMES round 1: web e111095 (pinboard cover h1 fixed, checker judges headline as a whole and now fails pinboard on base, more styles fitted, lookbook/status sizes restored). Re-verify sent to the same verifier.

@@ -1020,3 +1020,11 @@ For the owner: the four "Needs you" jobs and the one QA pass of human-confirm.md
 - 2026-12-08: owner: fix the red CI. CI-GREEN (T0, Sonnet) started on ci-green in both repos (API e679e50, web 7fc3232): API lint 10 errors at cause; web deferrals comment reword; fake_data rename Sample* -> HouseReveal/HOUSE_REVEAL_URL (lead ruling FX12: the reveal is real seeded house data; URL /sample and all copy unchanged; no gate file touched).
 - 2026-12-08: CI-GREEN back (API d700f6c +11/-11, web 22d45ec +12/-12); lead diff read OK (types only; names and one comment). Merged ci-green both repos. mcheck cig (now with api lint, web gates, web lint): all EXIT 0, 232 specs. Pushed both; no deploy (nothing live changes). Branches ci-green deleted.
 - 2026-12-08: GitHub CI after CI-GREEN: web green; API lint/tsc/gates/contracts/migrate/seed green, full suite 11 of 2,153 fail in 3 suites (hidden while lint failed): ab23b-media (no ffmpeg on the runner), plan-billing #8 price lock (passes alone, fails in the full run), join4-erase J8 (REAL privacy bug: after a wish erase a queued 'opened' delivery still holds the name and address). CI-SUITE (T2, Sonnet) started on ci-suite; verifier after.
+- 2026-12-08: OWNER (angry): the Home tab is not the design (greeting, a card, odd feed block, "Your wishes" below; same for creators); "check the Git history".
+  Found: the designed Home (web 71113ca, 16 Nov: For you / Following / Styles tabs, story circles, one wish per screen snapping with a social
+  rail, promo cards, end card, desktop aside, overlays) was DELETED by W3 (5203eb4, 16 Nov wiring) and replaced by Home.tsx; QB2 (6 Dec) built
+  on the wrong layout. No verifier compared screens with the design. (The web clone was shallow; unshallowed to see it.)
+  Started: HOME-RESTORE (T1, Sonnet, branch home-restore both repos, ports 6980-6982): rebuild Home to 71113ca exactly, wired to the real
+  server. DESIGN-DRIFT (audit, Sonnet, ports 6984-6986): every other screen design (71113ca) vs now, structure drift only, report to
+  $S/build/design-drift.md. CI-SUITE still running. Release after all three are merged and checked (R23).
+- Lesson (lead): a verifier must compare a rebuilt or rewired screen with its DESIGN commit, not only with the previous head.

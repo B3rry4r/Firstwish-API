@@ -989,3 +989,4 @@ Owner (6 Dec): answered: OW7, OW8 (recorded). New from the owner's QA: (1) Studi
 - V-SWNAMES re-verify: MERGE (a-d true; LOW: before-and-after cold-start flash at 360, checker mask tolerance 6px). SW-NAMES merged into web 57c47a8 (package.json union); merge check running.
 - SW2b (last sweep group) spawned on web 57c47a8 (6930/6931).
 - SW-NAMES merge check: all EXIT 0.
+- SW2b builder done: web 7f6a317, API ac1277c. 12/13 fixed, S-11 not reproduced. Risks sent to V-SW2b: new proxy.ts on every request; B&A gate hidden until fonts load (must not stay blank); Tap to open contrast on banter (1.6) and unscanned styles. V-SW2b spawned (6932/6933).

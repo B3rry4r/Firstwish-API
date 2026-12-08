@@ -4687,6 +4687,26 @@
       "confidence": "high",
       "decidedAt": "2026-12-07T11:00:00Z",
       "source": "build/prompts/fixbatch/SWEEP.md"
+    },
+    {
+      "id": "DEC-357",
+      "topic": "HOME-RESTORE: the Following tab reads the wishes of the creators a person follows",
+      "decision": "HOME-RESTORE: GET /v1/showing takes an optional query following=true. Signed in, it answers only the wishes (as the same page of PublishedWish rows, cursor and limit as before) whose creator is a handle the signed-in account follows; signed out it answers an empty page. Without the query nothing changes. Additive.",
+      "closes": [],
+      "approvedBy": "lead default, owner may override",
+      "confidence": "high",
+      "decidedAt": "2026-12-08T09:00:00Z",
+      "source": "build/handover/HANDOVER.md"
+    },
+    {
+      "id": "DEC-358",
+      "topic": "The registry is frozen again after DEC-357",
+      "decision": "The registry is re-frozen after DEC-357 by tools/pipeline/freeze.py.",
+      "closes": [],
+      "approvedBy": "lead default, owner may override",
+      "confidence": "high",
+      "decidedAt": "2026-12-08T09:00:00Z",
+      "source": "build/handover/HANDOVER.md"
     }
   ]
 }

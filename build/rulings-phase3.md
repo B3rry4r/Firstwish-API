@@ -1491,3 +1491,4 @@ OW8b (6 Dec, lead, from V-G6r 1d): a one-off card payment saves the card but nev
 - FX9: a signed-out Follow goes to sign-in with next= back to the creator page.
 - FX10: a signed-in sender opening their own wish is a preview: no open recorded, no "opened" email, no clock started.
 - FX11: c6 (Studio undo not kept across a reload) and editor 9 (preview shrinks with ADD open) are left as design/acceptable.
+- FX12 (8 Dec, lead): the /sample shoot reveal is real seeded house data; its code names become HouseReveal / HOUSE_REVEAL_URL so the fake_data gate reads true. URL and copy unchanged; no gate or baseline edit.

@@ -1017,3 +1017,4 @@ merge check skipped those steps. Not a live bug. First job for the next chat (HA
 Running: nothing. Unmerged: nothing. Firstwish scheduled tasks: none.
 Next: (1) CI green (T0); (2) sweep bundle; (3) G10, G11, G12; (4) whole live test; (5) one release.
 For the owner: the four "Needs you" jobs and the one QA pass of human-confirm.md.
+- 2026-12-08: owner: fix the red CI. CI-GREEN (T0, Sonnet) started on ci-green in both repos (API e679e50, web 7fc3232): API lint 10 errors at cause; web deferrals comment reword; fake_data rename Sample* -> HouseReveal/HOUSE_REVEAL_URL (lead ruling FX12: the reveal is real seeded house data; URL /sample and all copy unchanged; no gate file touched).

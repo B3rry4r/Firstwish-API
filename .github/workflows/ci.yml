@@ -62,5 +62,7 @@ jobs:
         run: node scripts/seed.mjs && node scripts/seed.mjs
         env:
           DATABASE_URL: postgresql://firstwish:firstwish@localhost:5432/firstwish
+      - name: Install ffmpeg
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
       - name: Test (full suite)
         run: npm test

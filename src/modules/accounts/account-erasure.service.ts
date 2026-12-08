@@ -11,7 +11,7 @@ import { ShowingLink } from "../showing/showing-link";
 import { SavedWishesService } from "../saved-wishes/saved-wishes.service";
 import { JobsService } from "../jobs/jobs.service";
 import { readLimits } from "../price-book/book-limits";
-import { ERASE_WISH_FILE_PREFIX } from "../wishes/wish-lifecycle.service";
+import { ERASE_WISH_FILE_PREFIX, scrubWishDeliveries } from "../wishes/wish-lifecycle.service";
 import { NoticesService } from "../notices/notices.service";
 import { normaliseEmail } from "../../common/normalise/email";
 import { StudioErasure } from "../studio/studio-erasure";
@@ -223,6 +223,7 @@ export class AccountErasureService {
     await tx.notice.updateMany({ where: { accountId }, data: { body: null, subject: null } });
     await tx.payment.updateMany({ where: { OR: [{ accountId }, inBusiness] }, data: { payerContact: null } });
     // HU1 (AA2): a link holder's keep payment for an erased wish keeps no email either
+    await scrubWishDeliveries(tx, wishIds);
     if (wishIds.length) await tx.payment.updateMany({ where: { accountId: null, purpose: "keep", subjectId: { in: wishIds } }, data: { payerContact: null } });
     await tx.report.updateMany({ where: { accountId }, data: { reporterContact: null, contact: null, note: null, addressKey: null } });
     if (threadIds.length) await tx.supportMessage.updateMany({ where: { threadId: { in: threadIds } }, data: { body: "" } });

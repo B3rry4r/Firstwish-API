@@ -111,7 +111,7 @@ describe("HS3 house wishes", () => {
     await db.wish.update({ where: { id: w.id }, data: { occasion: w.occasion, content: c as never } }); // put it back for the cases after
   });
 
-  it("QB2. every house wish is on Now showing, played by the house creator, listed once however often the seed runs", async () => {
+  it("QB2. every house wish is on Now Showing, played by the house creator, listed once however often the seed runs", async () => {
     const list = await t.http().get("/v1/showing").query({ limit: 50 });
     expect(list.status).toBe(200);
     const mine = (list.body.items as { style: string; creator: { handle?: string; name: string }; href: string; img: string }[]).filter((i) => i.creator.handle === "firstwish");

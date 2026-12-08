@@ -107,7 +107,7 @@ export class ReportsService {
         return { kind: "wrong" as const, left: CODE_TRIES - c.tries - 1 };
       }
       await tx.$executeRaw`DELETE FROM take_down_code WHERE "wishId" = ${w.id}::uuid AND email = ${email}`;
-      // G1 (OW8 default): a take-down hides the wish from Now showing at once, and keeps the listing so staff can put it back.
+      // G1 (OW8 default): a take-down hides the wish from Now Showing at once, and keeps the listing so staff can put it back.
       const open = await tx.report.findFirst({ where: { wishId: w.id, reason: "this_is_me", reporterContact: email, status: "open" }, select: { id: true, createdAt: true } });
       let id = open?.id;
       if (!id) {
@@ -115,7 +115,7 @@ export class ReportsService {
         await tx.report.create({
           data: {
             id, wishId: w.id, accountId: w.accountId, reason: "this_is_me", reporterContact: email, contact: email, status: "open", slug, createdAt: now,
-            note: "Said \"This is me, take it down\". The wish was hidden from Now showing at once.", addressKey: this.limits.keyOf(address),
+            note: "Said \"This is me, take it down\". The wish was hidden from Now Showing at once.", addressKey: this.limits.keyOf(address),
           },
         });
       }
@@ -135,10 +135,10 @@ export class ReportsService {
       const told = await this.notices.send(tx, {
         template: "decision", toEmail: email, wishId: w.id, key: `this-is-me-asker:${id}`,
         data: {
-          name: "there", subject: hidden ? "The wish is off Now showing" : "The team will look at your ask",
+          name: "there", subject: hidden ? "The wish is off Now Showing" : "The team will look at your ask",
           text: hidden
-            ? `You said the wish for ${forName} shows you and asked for it to come down. It is off Now showing now, and the person who made it has been told. The wish itself is not deleted. If this was a mistake, or the team finds the ask was wrong, the team can put it back and we will tell you.`
-            : `You said the wish for ${forName} shows you and asked for it to come down. It was not on Now showing, so nothing was taken off it, and the person who made it has not been told. The team will look at your ask and we will tell you what they decide.`,
+            ? `You said the wish for ${forName} shows you and asked for it to come down. It is off Now Showing now, and the person who made it has been told. The wish itself is not deleted. If this was a mistake, or the team finds the ask was wrong, the team can put it back and we will tell you.`
+            : `You said the wish for ${forName} shows you and asked for it to come down. It was not on Now Showing, so nothing was taken off it, and the person who made it has not been told. The team will look at your ask and we will tell you what they decide.`,
         },
       });
       tellAsker = told.status === "queued" ? told.deliveryId : null;
@@ -172,7 +172,7 @@ export class ReportsService {
       await tx.$executeRaw`
         INSERT INTO take_down_code (id, "wishId", email, "codeHash", tries, "expiresAt", "createdAt")
         VALUES (${id}::uuid, ${w.id}::uuid, ${email}, ${this.hash(w.id, email, code)}, 0, ${expiresAt}, ${now})`;
-      // FB06 r1: the code email says "comes off Now showing" only when the wish is on Now showing right now
+      // FB06 r1: the code email says "comes off Now Showing" only when the wish is on Now Showing right now
       const showing = (await tx.publishedWish.count({ where: { wishId: w.id, hiddenAt: null } })) > 0;
       return this.notices.send(tx, { template: "code", toEmail: email, data: { code, audience: "takedown", showing: showing ? "yes" : "no" }, key: `take-down-code:${id}` });
     });
@@ -294,9 +294,9 @@ export class ReportsService {
         const sent = await this.notices.send(tx, {
           template: "decision", toEmail: r.reporterContact, wishId: r.wishId ?? undefined, key: `this-is-me-decided:${r.id}`,
           data: {
-            name: "there", subject: put ? "The wish is back on Now showing" : "The wish stays down",
+            name: "there", subject: put ? "The wish is back on Now Showing" : "The wish stays down",
             text: put
-              ? `The team looked at your ask to take down the wish for ${forName}. They decided it was not right to keep it down, and the wish is back on Now showing. The person who made it has been told.`
+              ? `The team looked at your ask to take down the wish for ${forName}. They decided it was not right to keep it down, and the wish is back on Now Showing. The person who made it has been told.`
               : `The team looked at your ask to take down the wish for ${forName} and agreed. The wish stays off Firstwish.`,
           },
         });
@@ -307,7 +307,7 @@ export class ReportsService {
         const info = await tx.wish.findUniqueOrThrow({ where: { id: r.wishId }, select: { name: true } });
         const sent = await this.notices.send(tx, {
           template: "support", toAccountId: r.accountId, wishId: r.wishId, key: `appeal-rejected:${r.id}`,
-          data: { subject: "Your appeal", text: `We looked again at the wish for ${(info.name ?? "").trim() || "them"} and it stays off Now showing. The wish itself is not changed.` },
+          data: { subject: "Your appeal", text: `We looked again at the wish for ${(info.name ?? "").trim() || "them"} and it stays off Now Showing. The wish itself is not changed.` },
         });
         tellRejected = sent.deliveryId;
       }

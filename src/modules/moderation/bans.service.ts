@@ -41,7 +41,7 @@ export class BansService {
 
   /**
    * Writes a Ban row inside the caller's transaction: locks the account, refuses a repeat, ends the account's sessions for scope
-   * account, and takes every listing of the account off Now showing for good (a lifted ban does not bring them back).
+   * account, and takes every listing of the account off Now Showing for good (a lifted ban does not bring them back).
    */
   async apply(tx: Tx, accountId: string, scope: "publishing" | "account", by: string, reason: string): Promise<Prisma.BanGetPayload<object>> {
     if ((await lockAccount(tx, accountId, { allowErased: true })).erasedAt) throw AppError.conflict("not_allowed", "This account was erased.");

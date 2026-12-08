@@ -97,13 +97,13 @@ describe("G1 round 1: the receiver's no, and reversible hides", () => {
       expect(await inList(s.w.id)).toBe(false);
       expect(await db.publishedWish.count({ where: { wishId: s.w.id, hiddenAt: { not: null }, hiddenReport: r.id } })).toBe(1);
       expect(await db.publishRequest.count({ where: { wishId: s.w.id } })).toBe(1);
-      const mails = told(s.owner.email, /was hidden from Now showing/);
+      const mails = told(s.owner.email, /was hidden from Now Showing/);
       expect(mails).toHaveLength(1);
       expect(mails[0].text).toContain(`/app/wishes/${s.w.id}`);
       expect(mails[0].text).toMatch(/someone said the wish shows them/i);
       expect((await t.http().get(`/v1/wishes/${s.w.id}`).set(bearer(s.owner.token))).body.publish).toMatchObject({ listed: false, hidden: true, appealed: false });
       // the same asker finishing again does not tell the sender again
-      expect(told(s.owner.email, /was hidden from Now showing/)).toHaveLength(1);
+      expect(told(s.owner.email, /was hidden from Now Showing/)).toHaveLength(1);
     });
 
     it("This is a mistake puts one appeal in the staff queue; nobody else may; a wish that is not hidden is 409", async () => {
@@ -128,7 +128,7 @@ describe("G1 round 1: the receiver's no, and reversible hides", () => {
       expect(await inList(s.w.id)).toBe(false);
       expect((await decideReport(r.id, "keep")).status).toBe(200);
       expect(await inList(s.w.id)).toBe(true);
-      expect(told(s.owner.email, /is back on Now showing/)).toHaveLength(1);
+      expect(told(s.owner.email, /is back on Now Showing/)).toHaveLength(1);
       expect((await t.http().get(`/v1/wishes/${s.w.id}`).set(bearer(s.owner.token))).body.publish).toMatchObject({ listed: true });
       expect((await decideReport(r.id, "keep")).status).toBe(409);
     });
@@ -153,7 +153,7 @@ describe("G1 round 1: the receiver's no, and reversible hides", () => {
       expect(r.body).toMatchObject({ status: "dismissed", decision: "reject_appeal" });
       expect(await inList(s.w.id)).toBe(false);
       expect(told(s.owner.email, /appeal/i)).toHaveLength(1);
-      expect(told(s.owner.email, /is back on Now showing/)).toHaveLength(0);
+      expect(told(s.owner.email, /is back on Now Showing/)).toHaveLength(0);
       expect((await db.wish.findUniqueOrThrow({ where: { id: s.w.id } })).status).not.toBe("removed");
       expect((await decideReport(appeal.id, "reject_appeal")).status).toBe(409);
     });
@@ -163,7 +163,7 @@ describe("G1 round 1: the receiver's no, and reversible hides", () => {
       const r = await thisIsMe(s.w.slug);
       expect((await decideReport(r.id, "take_down")).status).toBe(200);
       expect(await inList(s.w.id)).toBe(false);
-      expect(told(s.owner.email, /is back on Now showing/)).toHaveLength(0);
+      expect(told(s.owner.email, /is back on Now Showing/)).toHaveLength(0);
     });
 
     it("a receiver's own no is not restorable: dismissing a This is me ask afterwards leaves the wish out and the marker on", async () => {
@@ -172,7 +172,7 @@ describe("G1 round 1: the receiver's no, and reversible hides", () => {
       expect((await refuse(s.token)).status).toBe(200);
       expect((await decideReport(r.id, "keep")).status).toBe(200);
       expect(await inList(s.w.id)).toBe(false);
-      expect(told(s.owner.email, /is back on Now showing/)).toHaveLength(0);
+      expect(told(s.owner.email, /is back on Now Showing/)).toHaveLength(0);
       expect((await db.wish.findUniqueOrThrow({ where: { id: s.w.id } })).receiverRefusedAt).not.toBeNull();
       expect((await ask(s.owner.token, s.w.id, mail())).status).toBe(409);
     });

@@ -266,7 +266,7 @@ describe("API-BASE-16 case 4: a sample is never a real wish", () => {
     expect(await db.wish.count()).toBe(wishesBefore);
   });
 
-  it("is in no wish list, no Now showing, and the only routes are the two reads: a write of any kind stores nothing", async () => {
+  it("is in no wish list, no Now Showing, and the only routes are the two reads: a write of any kind stores nothing", async () => {
     const snap = async (): Promise<string> => JSON.stringify((await db.sampleWish.findMany({ orderBy: { id: "asc" } })).map((r) => ({ ...r })));
     const before = await snap();
     const showing = await t.http().get("/v1/showing");

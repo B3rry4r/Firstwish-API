@@ -61,7 +61,7 @@ describe("FB06: moderation take-down, restore, receiver trust", () => {
     const req = await db.publishRequest.findFirstOrThrow({ where: { wishId: w.id } });
     const r = await t.http().post(`/v1/admin/showing/requests/${req.id}/decide`).set(bearer(ops.token)).send({ decision: "decline", reason: "The photo is not clear" });
     expect(r.status).toBe(200);
-    const m = sentTo(owner.email, /not put on Now showing/);
+    const m = sentTo(owner.email, /not put on Now Showing/);
     expect(m).toHaveLength(1);
     expect(m[0].text).toContain("The photo is not clear");
   });
@@ -72,12 +72,12 @@ describe("FB06: moderation take-down, restore, receiver trust", () => {
     return t.email.sent.filter((e) => e.to === contact).at(-1)!;
   };
 
-  it("this-is-me code email footer: says take-down, not sign-in, in text and html; on Now showing it says the wish comes off", async () => {
+  it("this-is-me code email footer: says take-down, not sign-in, in text and html; on Now Showing it says the wish comes off", async () => {
     const owner = await account(t, ["creator"]);
     const w = await liveWish(t, owner);
     await list(w.id);
     const m = await codeMail(w.slug, mail());
-    expect(m.text).toContain("comes off Now showing at once");
+    expect(m.text).toContain("comes off Now Showing at once");
     expect(m.text).toContain("asked to take a wish down");
     expect(m.text).not.toContain("sign-in code");
     expect(m.html ?? "").not.toContain("sign-in code");
@@ -95,21 +95,21 @@ describe("FB06: moderation take-down, restore, receiver trust", () => {
     expect(t.email.sent.filter((e) => e.to === to)).toHaveLength(0);
   });
 
-  it("this-is-me not on Now showing: the code email and the confirm mail do not say it came off or that the maker was told", async () => {
+  it("this-is-me not on Now Showing: the code email and the confirm mail do not say it came off or that the maker was told", async () => {
     const owner = await account(t, ["creator"]);
     const w = await liveWish(t, owner);
     const contact = mail();
     const m = await codeMail(w.slug, contact);
-    expect(m.text).not.toContain("comes off Now showing at once");
-    expect(m.text).toContain("not on Now showing");
-    expect(m.html ?? "").not.toContain("comes off Now showing");
+    expect(m.text).not.toContain("comes off Now Showing at once");
+    expect(m.text).toContain("not on Now Showing");
+    expect(m.html ?? "").not.toContain("comes off Now Showing");
     const a = await thisIsMe(w.slug, contact);
     const told = sentTo(contact, /look at your ask/);
     expect(told).toHaveLength(1);
     expect(told[0].text).toContain("has not been told");
-    expect(told[0].text).not.toContain("It is off Now showing now");
-    expect(sentTo(contact, /off Now showing/)).toHaveLength(0);
-    expect(sentTo(owner.email, /hidden from Now showing|hidden/i)).toHaveLength(0);
+    expect(told[0].text).not.toContain("It is off Now Showing now");
+    expect(sentTo(contact, /off Now Showing/)).toHaveLength(0);
+    expect(sentTo(owner.email, /hidden from Now Showing|hidden/i)).toHaveLength(0);
     expect(a.id).toBeTruthy();
   });
 
@@ -118,13 +118,13 @@ describe("FB06: moderation take-down, restore, receiver trust", () => {
     const w = await liveWish(t, owner);
     await list(w.id);
     const a = await thisIsMe(w.slug);
-    const first = sentTo(a.contact, /off Now showing/);
+    const first = sentTo(a.contact, /off Now Showing/);
     expect(first).toHaveLength(1);
     expect(first[0].text).toContain("the person who made it has been told");
     expect(sentTo(owner.email, /hidden/i)).toHaveLength(1);
     expect(await db.report.count({ where: { id: a.id, status: "open" } })).toBe(1);
     expect((await decide(a.id, { decision: "keep" })).status).toBe(200);
-    expect(sentTo(a.contact, /back on Now showing/)).toHaveLength(1);
+    expect(sentTo(a.contact, /back on Now Showing/)).toHaveLength(1);
   });
 
   it("take-down counts: an open this-is-me ask is counted as a take-down request, not as a report", async () => {

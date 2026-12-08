@@ -43,7 +43,7 @@ export class CreatorsController {
     return publicRead(res, await this.creators.styles(params.handle, q));
   }
 
-  /** E-283 (IF6): the creator's wishes on Now showing now. The same for everyone, so a shared cache may keep it. */
+  /** E-283 (IF6): the creator's wishes on Now Showing now. The same for everyone, so a shared cache may keep it. */
   @Public()
   @Get(":handle/wishes")
   async wishes(@Param() params: GetCreatorsByHandleWishesParamsDto, @Query() q: GetCreatorsByHandleWishesQueryDto, @Res({ passthrough: true }) res: Response) {

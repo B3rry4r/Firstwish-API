@@ -9,7 +9,7 @@ describe("FB09: GET /v1/me/saved lists the wishes an account saved (E-308)", () 
   });
   afterAll(() => t.close());
 
-  /** A wish on Now showing; answers the id of its feed row. */
+  /** A wish on Now Showing; answers the id of its feed row. */
   async function shown(): Promise<{ row: string; wish: string }> {
     const owner = await account(t, ["creator"]);
     const w = await liveWish(t, owner, {});
@@ -45,7 +45,7 @@ describe("FB09: GET /v1/me/saved lists the wishes an account saved (E-308)", () 
     expect((await saved(me.token, `?cursor=${showing.body.nextCursor as string}`)).status).toBe(422);
   });
 
-  it("leaves out a wish taken off Now showing and what another account saved; needs a sign-in", async () => {
+  it("leaves out a wish taken off Now Showing and what another account saved; needs a sign-in", async () => {
     const me = await account(t);
     const a = await shown();
     const b = await shown();

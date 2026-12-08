@@ -37,6 +37,7 @@ small{color:var(--muted)}
 </head>
 <body>
 <nav aria-label="Sections"><div>
+<a href="#wrong">Wrong now</a>
 <a href="#needs">Needs you</a>
 <a href="#live">Live: retest</a>
 <a href="#checking">Being checked</a>
@@ -47,8 +48,21 @@ small{color:var(--muted)}
 <main>
 <header>
 <h1>Firstwish build status</h1>
-<p class="sub">Updated 8 Dec 2026. Everything from your 6 Dec report and the full sweep is live. Each item has one status. Start at "Needs you".</p>
+<p class="sub">Updated 8 Dec 2026 (late). Three things you found are wrong and are being fixed first: see "Wrong now". They go live together in one release. Then start at "Needs you".</p>
 </header>
+
+<section id="wrong" class="needs">
+<h2>Wrong now, being fixed</h2>
+<p class="lead">You found these. They are our mistakes. Each is being fixed and then checked by a separate checker against your design.</p>
+<ul>
+<li><span>Home tab is not your design. On 16 Nov, while screens were being connected to the server, a builder replaced your feed (tabs, story circles, one wish per screen, the action rail, cards) with a greeting and a list. It is being rebuilt exactly as designed, for normal and creator accounts.</span><span class="pill wait">Fixing</span></li>
+<li><span>Studio text: making a heading bigger makes it snap small; letter spacing does nothing. Caused by a fix on 7 Dec. Being fixed, with a test that tries every text control on every style.</span><span class="pill wait">Fixing</span></li>
+<li><span>Every other screen is being compared with your design (the 16 Nov version), side by side. Anything that drifted is rebuilt. The list with pictures comes here.</span><span class="pill wait">Checking</span></li>
+<li><span>Everything that shares code with a recent fix is being re-checked, so one fix cannot quietly break another screen again.</span><span class="pill wait">Queued</span></li>
+<li><span>A privacy bug found by the tests: after a wish is erased, one waiting message still held the name and address. Being fixed.</span><span class="pill wait">Fixing</span></li>
+</ul>
+<p class="settle">This is what you need to settle: nothing to decide. Your skills are updated and sent to you in chat (eleven changed, one new: design-lock); save them when you are ready.</p>
+</section>
 
 <section id="needs" class="needs">
 <h2>Needs you</h2>
@@ -105,7 +119,7 @@ small{color:var(--muted)}
 <h2>Built, being checked</h2>
 <p class="lead">A separate checker tests each one. They go live together in the next release.</p>
 <ul>
-<li><span>Nothing waiting. Three tiny notes are on the tidy-up list (a doubled WATCH button on one opening, emoji counting in reactions, a brief "Follow" flash while signing in).</span><span class="pill muted">Empty</span></li>
+<li><span>The five items under "Wrong now" are in work. Three tiny notes are also on the tidy-up list (a doubled WATCH button on one opening, emoji counting in reactions, a brief "Follow" flash while signing in).</span><span class="pill muted">Empty</span></li>
 </ul>
 </section>
 

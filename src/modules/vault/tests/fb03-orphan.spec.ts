@@ -87,13 +87,13 @@ describe("FB03 PRO-02: orphan vault files released", () => {
     // the sweep's candidate list is read, then the attach commits, then the sweep claims the row
     const real = k.db.$transaction.bind(k.db);
     let attached = false;
-    const spy = jest.spyOn(k.db, "$transaction").mockImplementation((async (...a: unknown[]) => {
+    const spy = jest.spyOn(k.db, "$transaction").mockImplementation(async (...a: unknown[]) => {
       if (!attached) {
         attached = true;
         await k.t.app.get(ShootsService).add(o.businessId, shoot, "proofs", { files: [f], shoot });
       }
       return (real as (...x: unknown[]) => unknown)(...a);
-    }) as never);
+    });
     try {
       await jobs().sweepOrphanVaultFiles();
     } finally {

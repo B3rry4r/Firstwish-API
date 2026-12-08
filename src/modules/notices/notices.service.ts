@@ -275,7 +275,7 @@ export class NoticesService implements OnModuleInit {
     vars.data = Object.fromEntries(Object.entries(vars.data).map(([k, v]) => [k, typeof v === "string" ? siteMoney(v) : v]));
     let subject: string;
     let text: string;
-    let htmlText = "";
+    let htmlText: string;
     try {
       subject = fillSubject(t.subject, vars.data);
       text = fill(t.body, vars.data);

@@ -147,7 +147,7 @@ export class StylesService {
     return rows.map((r) => {
       const b = briefs.get(r.id);
       if (!b || ((r.line ?? "").trim() !== b && (r.feel ?? "").trim() !== b)) return r;
-      const line = neutralLine(r.name ?? "", Array.isArray(r.kinds) ? (r.kinds as unknown[]) : []);
+      const line = neutralLine(r.name ?? "", Array.isArray(r.kinds) ? r.kinds : []);
       return { ...r, line, feel: line };
     });
   }
@@ -158,7 +158,7 @@ export class StylesService {
     if (!ref?.creatorId || !UUID.test(ref.creatorId)) return c;
     const who = await this.db.creator.findUnique({ where: { id: ref.creatorId }, select: { name: true, account: { select: { erasedAt: true, handle: true, name: true } } } });
     // STY-F5: the style stores {creatorId}; the public wire is {handle, name}, so a byline can name and link the creator
-    if (who?.account && !who.account.erasedAt) return { ...ref, handle: who.account.handle ?? ref.handle ?? "", name: (who.name ?? "").trim() || (who.account.name ?? "").trim() || who.account.handle || ref.name || "" } as StyleOut["creator"];
+    if (who?.account && !who.account.erasedAt) return { ...ref, handle: who.account.handle ?? ref.handle ?? "", name: (who.name ?? "").trim() || (who.account.name ?? "").trim() || who.account.handle || ref.name || "" };
     const { creatorId: _gone, ...rest } = ref;
     return (Object.keys(rest).length ? rest : null) as StyleOut["creator"];
   }

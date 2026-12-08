@@ -132,12 +132,12 @@ describe("STY-sh02: the public line of a style is its own, never the brief", () 
     expect(one.body.by).toBe(who.handle);
     const list = await allStyles();
     expect(list.status).toBe(200);
-    const mine = (list.body.items as Body[]).find((s) => s.slug === slug);
+    const mine = list.body.items.find((s) => s.slug === slug);
     expect(mine?.line).toBe(one.body.line);
     const handle = (await db.account.findUniqueOrThrow({ where: { id: c.id } })).handle as string;
     const page = await t.http().get(`/v1/creators/${handle}/styles`);
     expect(page.status).toBe(200);
-    expect((page.body.items as Body[]).map((s) => s.line)).toEqual([one.body.line]);
+    expect((page.body.items as Body[]).map((s): unknown => s.line)).toEqual([one.body.line]);
     for (const r of [one, list, page]) expect(everything(r.body)).not.toContain("PRIVATE-BRIEF");
   });
 
@@ -178,7 +178,7 @@ describe("STY-sh03 and STY-sh04: every decision tells the creator; only the chec
     expect(notes.map((n) => [n.subject, n.status])).toEqual([["Your style was approved", "sent"]]);
     expect(notes[0].body).toContain("approved");
     const feed = await get(c, "/me/notices");
-    expect((feed.body.items as Body[]).map((i) => i.subject)).toContain("Your style was approved");
+    expect((feed.body.items as Body[]).map((i): unknown => i.subject)).toContain("Your style was approved");
   });
 
   it("decide notifies creator: return, and the words the team wrote reach the creator", async () => {

@@ -978,3 +978,5 @@ Owner (6 Dec): answered: OW7, OW8 (recorded). New from the owner's QA: (1) Studi
 - SW4 round 1: web 3d3316e (P9 on SetUp.tsx, pro-14 leftovers, P12/P13, maker hint). Accepted on lead diff read (38 lines of layout with tests). Merged: API 0925475, web 2545ce9 (next.config.ts redirects union with SW3, package.json union; lead fix-up: photo count scrolls on change only, not on open). Merge checks running.
 - SW4 merge check: all EXIT 0 (345 specs).
 - SW-NAMES round 1: web e111095 (pinboard cover h1 fixed, checker judges headline as a whole and now fails pinboard on base, more styles fitted, lookbook/status sizes restored). Re-verify sent to the same verifier.
+- SW1 builder done: web sw1 8bcec95 (Studio sweep items fixed; SW5 dark sheet cause was Welcome saving explicit mode, now "system" and follows device; c6 and editor 9 left as design/acceptable; SE-6/SE-8/editor 8 for verifier to measure). V-SW1 spawned (6912/6913).
+- SW2 (played wish non-style rows, social, gather/friend) spawned on web 2545ce9 / API 32d6610 (6920/6921), fenced off the sw-names files.

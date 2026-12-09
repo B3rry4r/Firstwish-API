@@ -1189,4 +1189,16 @@ For the owner: the four "Needs you" jobs and the one QA pass of human-confirm.md
   V-DRIFT-FIX-1 started (Sonnet, three-way 71113ca / 6710b09 / 6733ef8; ports 6940-6943; brief prompts/V-DRIFT-FIX-1.md).
   wip/drift-fix-1-web.patch refreshed.
   Running now: STUDIO-TEXT, DRIFT-FIX-2A, V-HOME-RESTORE-R1, ERASE-LATE round 1, V-DRIFT-FIX-1 (5 heavy; 11 GB available).
+- 2026-12-09: V-HOME-RESTORE-R1: MERGE, no defect. Aside reads "1 follower · 2 on show", "0 followers · 1 on show", "3 followers";
+  GET /v1/creators counts.wishes 2, 1, 0. The feed player (fromServed) plays a wish with photos and a letter, one with no photo and one
+  with empty content: same picture requests and words as the wish's own link, no console error, close works. Yours lists the empty and
+  the started draft. 360 and 390: no overflow. fb09's four selectors exist in the rendered Home. NOT RUN: the player at 1440, dark mode,
+  a wish with several distinct real photos (the stand-in storage has no bytes), the fb09 live flow itself.
+  MERGED home-restore into ccr LOCALLY in both repos: API bc95df2, web 4af7034 (web not pushed: R23). export-seed-data: no change.
+  Merge check `hr` started (always-run list + showing, follows, creators, saved-wishes; then web tsc, gates, lint, test:client, build).
+  The API merge is pushed only when the check says EXIT 0 on every step.
+  Static design gate on web 4af7034: /app no longer fails; 22 of 90 routes still fail (output kept in $S/rc-4af7034.txt). Most are the
+  same-role renames REPORT-2BC settled (Pay -> life/PayStart, LivePoster -> StylePoster, pick, vault, admin parts). TOOL NOTE for
+  design-lock: the ledger needs a third kind, "same-role" {now_file, evidence}, checked as "now_file exists and is reached from the
+  route"; without it the gate cannot go green honestly. To do when the gate is wired (after train 1).
 

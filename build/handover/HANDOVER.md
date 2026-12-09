@@ -59,7 +59,7 @@ THREE ways: design (71113ca), base, branch. Never brief a screen from a sentence
 
 | task | tier | branch (local only) | brief | saved so far | what is left |
 |---|---|---|---|---|---|
-| HOME-RESTORE | T1 | `home-restore` web bd2540d + API 163fcdd | `../prompts/HOME-RESTORE.md`, verifier `V-HOME-RESTORE.md` | `wip/home-restore-{web,api}.patch` (builder DONE; verifier: FIX, 2 MED) | fix round 1 running: `../prompts/HOME-RESTORE-R1.md` (aside count line, every draft, player guard, live flows); lead reads the diff, then merge |
+| HOME-RESTORE | T1 | MERGED LOCALLY 9 Dec: API bc95df2, web 4af7034 (web NOT pushed: R23; push the API when merge check `hr` is all EXIT 0) | `../prompts/HOME-RESTORE.md`, `HOME-RESTORE-R1.md`, verifiers `V-HOME-RESTORE.md` | `wip/home-restore-{web,api}.patch` (delete after the merge check is green and both are pushed) | merge check `hr` (log `$S/mc-hr.log`); then it rides release train 1 |
 | STUDIO-TEXT | T1 | `studio-text` web | `../prompts/STUDIO-TEXT.md` | `wip/studio-text-web.patch` | fix both bugs, the every-control matrix check (`scripts/check-studio-text.mjs`), verifier, merge |
 | CI-SUITE | T2 | merged 9 Dec (API 39f3f0e), merge check green, GitHub CI full suite GREEN on 7d52eea | - | - | done |
 | ERASE-LATE | T2 | `erase-late` API 13d011a (verifier: FIX; fix round 1 of 2 running) | `../prompts/ERASE-LATE.md`, verifier `V-ERASE-LATE.md`; round 1 text in JOURNAL 9 Dec; attack spec `notes/erase-late/vel-attack.spec.ts.txt` | `wip/erase-late-api.patch` | round 1: no lock-order inversion in the guard, erase retries on deadlock, team-date mails scrubbed; then the verifier again, merge, API_ONLY merge check, push, read CI |

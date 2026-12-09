@@ -1779,3 +1779,24 @@ For the owner: the four "Needs you" jobs and the one QA pass of human-confirm.md
   43 of 43, the three other studio checks, check-played-layout against the base, then V-STUDIO-TEXT. It goes live only at
   0 failing cells or with each remaining cell ruled by the lead in writing.
   Running now: nothing (the restart ended every agent; the two that were running had finished).
+- 9 Dec (afternoon), LOCK-ORDER MERGED into the API work branch: merge 5502146 (one conflict, src/modules/notices/tests/
+  erase-late.spec.ts, resolved by the lead: the branch's strict "no deadlock at all" assertion with the work branch's own-jobs-only
+  run) + follow-up 9875910: `npm run contracts:export` rewrote the registry stamp in contracts/firstwish-contracts.d.ts (DEC-361/362
+  changed the registry's hash; no shape change; the branch had not re-exported it). The same one-line change is committed in the
+  LOCAL web work branch (ac53581, on 6f4ac86; not pushed: R23; saved as `wip/web-ccr-unpushed.patch`).
+  Merge check `lo1` FAILED for a machine reason: the restart had stopped Postgres ("Connection refused" in one second). Lesson and
+  tool fix: tools/mcheck.sh now says POSTGRES IS DOWN in plain words; any `scripts/stack.sh up` brings it back. Re-run as `lo2`
+  (API only: common/db, moderation, showing, notices, accounts, wishes, public-wishes, staff-reads, payments, gather, qr-cards,
+  wish-keeps, render-jobs, int6, int7 + the always-run list).
+- 9 Dec (afternoon), TRAIN 2 started after the restart. Running: (1) DRIFT-FIX-2A builder: merges the work branch (with
+  LOCK-ORDER) into both `drift-fix-2a` branches, the sealed edit takes its locks through the helper, three races of 20 rounds
+  (edit against open, owner erase, take-down), prefix df2a, ports 6930-6932; then the 2A verifier re-checks the merged result.
+  (2) STUDIO-TEXT-3 step 1 (brief `../prompts/STUDIO-TEXT-3.md`): a fresh agent runs the whole matrix once on b5e5d40 and sorts
+  every failing cell into causes with one proven example each, product or script, and proposes file-disjoint fix bundles; it
+  changes no product file; table to scratch build/st3/CAUSES.md; prefix st3, ports 6970-6972. (3) REGRESSION-SWEEP part A (brief
+  `../prompts/REGRESSION-SWEEP.md`, written 8 Dec): every shared file changed since web 7917099 against a build of 7917099, every
+  consumer, two writers of one property, checks that skip; prefix rs, ports 6960-6962. (4) REGRESSION-SWEEP part B (brief
+  `../prompts/REGRESSION-SWEEP-B.md`): the Home player matrix FIRST (all 43 styles, every play state, 360 and 390: what the close
+  X covers at the bottom centre AND what it would cover at the top right, so the lead and the owner can choose), then the maker
+  walk (new wish, draft, paid draft), three styles in all six consumers, the render page; prefix rsb, ports 6990-6992.
+  DRIFT-FIX-1D waits for part B's matrix and the owner's answer on the X. DRIFT-2 part A waits for a heavy slot.

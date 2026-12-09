@@ -17,6 +17,8 @@ L=$SCRATCH/mc-$T; W=$SCRATCH/build/wt/lead$T-web; mkdir -p $SCRATCH/build/wt
   npm run contracts:export >$L-cx.log 2>&1; echo "contracts:export EXIT $?"
   diff -q contracts/firstwish-contracts.d.ts $WEB/lib/contracts/firstwish-contracts.d.ts >/dev/null 2>&1; echo "contracts equal EXIT $?"
   git status --porcelain | head -5
+  # 9 Dec: a container restart stops Postgres and Redis; the spec step then fails in one second with "Connection refused". Say so plainly.
+  pg_isready -q -h 127.0.0.1 -p 5432 || echo "POSTGRES IS DOWN (a restart stops it): run scripts/stack.sh up lead 6900 once, then scripts/stack.sh down lead, and run this check again"
   INV=$(grep -v '^#' "$API/build/handover/tools/invariants.txt" | grep . | tr '\n' ' ')
   TEST_DB_PREFIX=lead$T node scripts/test-runner.mjs $INV "$@" >$L-test.log 2>&1; echo "api specs (always-run list + $# given) EXIT $?"; grep -E "^Tests:" $L-test.log
   if [ "${API_ONLY:-0}" = 1 ]; then echo "web steps SKIPPED (API_ONLY=1: use only when the merge touched no web file and no contract)"; echo DONE; exit 0; fi

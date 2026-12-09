@@ -4707,6 +4707,26 @@
       "confidence": "high",
       "decidedAt": "2026-12-08T09:00:00Z",
       "source": "build/handover/HANDOVER.md"
+    },
+    {
+      "id": "DEC-359",
+      "topic": "DRIFT-FIX-2C: the Decided history and a thread's tie, read by staff",
+      "decision": "DRIFT-FIX-2C (owner ruling R24): GET /v1/admin/moderation/decided (E-310), GET /v1/admin/showing/decided (E-311) and GET /v1/admin/styles/review/decided (E-312) answer the latest 30 decisions on that queue (moderation: reports, take-down asks and flagged photos), newest first, as {items, nextCursor: null}: each a Report-shaped line with decided {decision, level, by, at, reason}, read from the audit log; same staff roles as the queue. The staff read of ONE support thread adds joinedAt, wishOpensAt and wishState. Additive; none already issued changes.",
+      "closes": [],
+      "approvedBy": "lead default, owner may override",
+      "confidence": "high",
+      "decidedAt": "2026-12-09T09:00:00Z",
+      "source": "build/prompts/DRIFT-FIX-2C.md"
+    },
+    {
+      "id": "DEC-360",
+      "topic": "The registry is frozen again after DEC-359",
+      "decision": "The registry is re-frozen after DEC-359 by tools/pipeline/freeze.py.",
+      "closes": [],
+      "approvedBy": "lead default, owner may override",
+      "confidence": "high",
+      "decidedAt": "2026-12-09T09:00:00Z",
+      "source": "build/prompts/DRIFT-FIX-2C.md"
     }
   ]
 }

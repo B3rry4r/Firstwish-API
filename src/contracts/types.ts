@@ -592,7 +592,11 @@ export interface ConciergeOrder {
   namesFileId?: string | null;
   nextDate?: Instant | null;
   occasion: string;
+  /** DRIFT-FIX-2C: staff reads only (never on the buyer's own read) */
   paidAt?: Instant | null;
+  givenAt?: Instant | null;
+  deliveredAt?: Instant | null;
+  cancelledAt?: Instant | null;
   paymentId?: string | null;
   /** HY4 (DEC-257): the provider reference of the order's payment; in the answer for ops and owner only */
   paymentReference?: string | null;
@@ -1838,6 +1842,11 @@ export interface SupportThread {
   updatedAt: Instant;
   wish?: string | null;
   wishFor?: string | null;
+  /** staff read of one thread only: when the account joined (null when erased or none) */
+  joinedAt?: string | null;
+  /** staff read of one thread only: where the tied wish stands, and when it opens */
+  wishOpensAt?: string | null;
+  wishState?: string;
 }
 
 /** Template: config. house Studio templates served by GET /v1/studio/templates; staff keep them */
@@ -3975,6 +3984,30 @@ export interface PostAdminShowingListedByNoUnlistBody {
 export type PostAdminShowingListedByNoUnlistHeaders = Record<string, never>;
 export type PostAdminShowingListedByNoUnlistResponse = PaginatedList<PublishedWish>;
 
+/** E-310 GET /v1/admin/moderation/decided. Auth: moderator,ops,owner. */
+export type GetAdminModerationDecidedParams = Record<string, never>;
+export interface GetAdminModerationDecidedQuery {
+  cursor?: string;
+}
+export type GetAdminModerationDecidedHeaders = Record<string, never>;
+export type GetAdminModerationDecidedResponse = PaginatedList<Report>;
+
+/** E-311 GET /v1/admin/showing/decided. Auth: moderator,ops,owner. */
+export type GetAdminShowingDecidedParams = Record<string, never>;
+export interface GetAdminShowingDecidedQuery {
+  cursor?: string;
+}
+export type GetAdminShowingDecidedHeaders = Record<string, never>;
+export type GetAdminShowingDecidedResponse = PaginatedList<Report>;
+
+/** E-312 GET /v1/admin/styles/review/decided. Auth: ops,owner,reviewer. */
+export type GetAdminStylesReviewDecidedParams = Record<string, never>;
+export interface GetAdminStylesReviewDecidedQuery {
+  cursor?: string;
+}
+export type GetAdminStylesReviewDecidedHeaders = Record<string, never>;
+export type GetAdminStylesReviewDecidedResponse = PaginatedList<Report>;
+
 /** E-308 GET /v1/me/saved. Auth: signed in. */
 export type GetMeSavedParams = Record<string, never>;
 export interface GetMeSavedQuery {
@@ -5944,6 +5977,9 @@ export interface EndpointContracts {
   "E-137": { params: PostWishesByIdPublishRequestsParams; body: PostWishesByIdPublishRequestsBody; headers: PostWishesByIdPublishRequestsHeaders; response: PostWishesByIdPublishRequestsResponse };
   "E-138": { params: GetAdminShowingParams; query: GetAdminShowingQuery; headers: GetAdminShowingHeaders; response: GetAdminShowingResponse };
   "E-139": { params: PostAdminShowingListedByNoUnlistParams; body: PostAdminShowingListedByNoUnlistBody; headers: PostAdminShowingListedByNoUnlistHeaders; response: PostAdminShowingListedByNoUnlistResponse };
+  "E-310": { params: GetAdminModerationDecidedParams; query: GetAdminModerationDecidedQuery; headers: GetAdminModerationDecidedHeaders; response: GetAdminModerationDecidedResponse };
+  "E-311": { params: GetAdminShowingDecidedParams; query: GetAdminShowingDecidedQuery; headers: GetAdminShowingDecidedHeaders; response: GetAdminShowingDecidedResponse };
+  "E-312": { params: GetAdminStylesReviewDecidedParams; query: GetAdminStylesReviewDecidedQuery; headers: GetAdminStylesReviewDecidedHeaders; response: GetAdminStylesReviewDecidedResponse };
   "E-308": { params: GetMeSavedParams; query: GetMeSavedQuery; headers: GetMeSavedHeaders; response: GetMeSavedResponse };
   "E-140": { params: GetShowingParams; query: GetShowingQuery; headers: GetShowingHeaders; response: GetShowingResponse };
   "E-141": { params: PostQrCardsParams; body: PostQrCardsBody; headers: PostQrCardsHeaders; response: PostQrCardsResponse };

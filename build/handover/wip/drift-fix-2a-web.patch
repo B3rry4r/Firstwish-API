@@ -1,4 +1,4 @@
-# base 6710b09 (web ccr at branch time); head 7cfbdb3 (builder done; fix round 1 running); apply: git checkout -b drift-fix-2a 6710b09 && git apply --index <this file minus this line>
+# base 6710b09 (web ccr at branch time); head 0a1b71c (builder + fix round 1 done; T2 verifier running); apply: git checkout -b drift-fix-2a 6710b09 && git apply --index <this file minus this line>
 diff --git a/app/app/wishes/[id]/page.tsx b/app/app/wishes/[id]/page.tsx
 index 8a45156..be30ced 100644
 --- a/app/app/wishes/[id]/page.tsx
@@ -139,10 +139,10 @@ index 02fcd3d..4cfdff9 100644
    const wed = wish.kind === "wedding" ? note.wedding : "";
    const after = /thank/i.test(wish.occasion);
 diff --git a/components/site/ShowingGallery.tsx b/components/site/ShowingGallery.tsx
-index e39d37c..2e82e1a 100644
+index e39d37c..10cb247 100644
 --- a/components/site/ShowingGallery.tsx
 +++ b/components/site/ShowingGallery.tsx
-@@ -5,10 +5,12 @@ import type { PublishedWish } from "@/lib/contracts/firstwish-contracts";
+@@ -5,11 +5,19 @@ import type { PublishedWish } from "@/lib/contracts/firstwish-contracts";
  import WishTile, { kindName, meta, titleOf, cover } from "@/components/site/WishTile";
  import { errorWords } from "@/lib/api";
  import { makeOneHref } from "@/components/wish/share";
@@ -150,14 +150,21 @@ index e39d37c..2e82e1a 100644
 +import StylePoster from "@/components/site/StylePoster";
 +import { fetchShowing, fetchStyles } from "@/lib/site-client";
 +import { stylesOn, type SiteStyle } from "@/lib/site-styles";
++import { picksFirst } from "@/lib/styles";
  
  const DUR = 6000;
 -const FIRST = 7, STEP = 10, HERO = 6;
 +const FIRST = 7, STEP = 10, HERO = 6, FEATURED = 4;
  
++/* the owner's picks first (IH5), a pick that is off skipped, the next style in its place; names and count stay the server's */
++const picked = (on: SiteStyle[]): SiteStyle[] => {
++  const by = new Map(on.map((x) => [x.slug, x]));
++  return picksFirst(on.map((x) => x.slug)).map((x) => by.get(x.slug)).filter((x): x is SiteStyle => !!x).slice(0, FEATURED);
++};
  const pad = (n: number) => String(n).padStart(2, "0");
  
-@@ -17,8 +19,16 @@ const pad = (n: number) => String(n).padStart(2, "0");
+ /* Now Showing is a gallery of what the server lists (GET /v1/showing): the wishes people chose to share, the wish of the day first.
+@@ -17,8 +25,16 @@ const pad = (n: number) => String(n).padStart(2, "0");
     few rows at a time. A card opens the wish at its own link. The page hands over the server's list; with none (the API was down when
     the page was built) it asks from here, with its own loading, error and retry. Once drawn it asks once more, quietly, so the covers
     (short-lived signed addresses) are fresh; if that fails the list it has stays. */
@@ -175,7 +182,7 @@ index e39d37c..2e82e1a 100644
    const [failed, setFailed] = useState("");
    const [tries, setTries] = useState(0);
    const [i, setI] = useState(0);
-@@ -154,6 +164,24 @@ export default function ShowingGallery({ initial }: { initial: PublishedWish[] |
+@@ -154,6 +170,24 @@ export default function ShowingGallery({ initial }: { initial: PublishedWish[] |
          </div>
        </section>
  
@@ -187,7 +194,7 @@ index e39d37c..2e82e1a 100644
 +              <a className="ns-more" href="/styles">All {shelf.length} styles <span aria-hidden="true">→</span></a>
 +            </div>
 +            <div className="cat-grid">
-+              {shelf.slice(0, FEATURED).map((x) => (
++              {picked(shelf).map((x) => (
 +                <article className="cat-card" key={x.slug} data-reveal="true">
 +                  <StylePoster s={x} />
 +                </article>
@@ -201,7 +208,7 @@ index e39d37c..2e82e1a 100644
          <section id="creators" className="ns-shelf">
            <div className="wrap">
 diff --git a/components/site/WishFrames.tsx b/components/site/WishFrames.tsx
-index 1fcd9b7..2e6b289 100644
+index 1fcd9b7..b8d07ec 100644
 --- a/components/site/WishFrames.tsx
 +++ b/components/site/WishFrames.tsx
 @@ -1,9 +1,11 @@
@@ -217,7 +224,7 @@ index 1fcd9b7..2e6b289 100644
    /* mix: a different style for each of the four moments, to show range */
    const of = (n: number) => { const x = mix?.[n] ?? s; return `wf s-${x.look ?? "plain"}${x.light ? " on-light" : ""}`; };
    return (
-@@ -39,3 +41,52 @@ export default function WishFrames({ s, w, mix }: { s: Style; w: FramesWish; mix
+@@ -39,3 +41,54 @@ export default function WishFrames({ s, w, mix }: { s: Style; w: FramesWish; mix
      </div>
    );
  }
@@ -229,7 +236,9 @@ index 1fcd9b7..2e6b289 100644
 +
 +function HouseFrames({ s, w, occasion }: { s: Pick<SiteStyle, "look" | "light">; w: HouseWish; occasion: string }) {
 +  const of = `wf s-${s.look ?? "plain"}${s.light ? " on-light" : ""}`;
-+  const bg = (n: number) => (w.photos.length ? { backgroundImage: `url(${w.photos[n % w.photos.length]})`, backgroundPosition: PLACE[n] } : undefined);
++  /* the design set each frame on its own picture of the wish (the seal, the name, the letter, the candle); with six or more pictures the same four places, with fewer the first ones in turn */
++  const at = (n: number) => (w.photos.length >= 6 ? [2, 0, 1, 5][n] : n % Math.max(1, w.photos.length));
++  const bg = (n: number) => (w.photos.length ? { backgroundImage: `url(${w.photos[at(n)]})`, backgroundPosition: PLACE[n] } : undefined);
 +  const no = w.no ? <span className="wf-no">Wish № {w.no}</span> : null;
 +  return (
 +    <div className="wf-row">
@@ -308,16 +317,17 @@ index acfdbe3..dc0a33f 100644
  };
 diff --git a/lib/site-house.ts b/lib/site-house.ts
 new file mode 100644
-index 0000000..b2d0178
+index 0000000..1a9e682
 --- /dev/null
 +++ b/lib/site-house.ts
-@@ -0,0 +1,52 @@
+@@ -0,0 +1,55 @@
 +/* A style's own house wish, as the server serves it at its link (GET /v1/w/<showcaseSlug>, the wish /w/house-<slug> plays), read on the server
 +   side of Next with the style's page. The four frames of a style's page are dressed from it: its name, number, date, kind and occasion, the
 +   opening words of its letter and its pictures. Nothing here is typed in: a part the wish lacks is null, and a wish the server does not
 +   answer gives null (the page then keeps "Watch it move"). */
 +import type { PublicWishView } from "@/lib/contracts/firstwish-contracts";
 +import { SITE_REVALIDATE, TIMEOUT_MS } from "@/lib/site-read";
++import { fromServed } from "@/lib/engine/adapt";
 +
 +export type HouseWish = {
 +  no: string | null; name: string; kind: string; occasion: string;
@@ -348,9 +358,11 @@ index 0000000..b2d0178
 +    try { date = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: w.timeZone || "Africa/Lagos" }).format(new Date(w.opensAt)); } catch { date = null; }
 +  }
 +  return {
-+    no: text(w.wishNo), name: text(w.receiverName) ?? "", kind: w.kind, occasion: w.occasion, date,
++    /* a house wish has no public number (its code is internal, P12): none is drawn */
++    no: w.house ? null : text(w.wishNo), name: text(w.receiverName) ?? "", kind: w.kind, occasion: w.occasion, date,
 +    sign: text(letter.line), line: first ? openingWords(first) : null,
-+    photos: (w.files ?? []).filter((f) => f.role === "photo" && f.url).map((f) => f.variants?.find((v) => v.variant === "w768")?.url ?? f.url),
++    /* the pictures the played wish plays (a house wish with none plays the site's own sample pictures: the engine decides), in its order */
++    photos: fromServed({ kind: w.kind, occasion: w.occasion, name: w.receiverName, no: w.wishNo, opensAt: w.opensAt, content: w.content, files: w.files, friends: w.friends, house: w.house }).photos.map((p) => p.src),
 +  };
 +};
 +
@@ -366,10 +378,10 @@ index 0000000..b2d0178
 +};
 diff --git a/scripts/check-df2a.mjs b/scripts/check-df2a.mjs
 new file mode 100644
-index 0000000..83da272
+index 0000000..78ea780
 --- /dev/null
 +++ b/scripts/check-df2a.mjs
-@@ -0,0 +1,153 @@
+@@ -0,0 +1,165 @@
 +/* DRIFT-FIX-2A check: the three restored parts, against a running web (WEB) that proxies a running API (API), with the stand-in mail outbox (OUTBOX).
 +     WEB=http://127.0.0.1:6911 API=http://127.0.0.1:6910 OUTBOX=<file> SEALED=<wish id> LIVE=<wish id> node scripts/check-df2a.mjs
 +   Exits 1 when any part is missing. Pass PICS=<dir> to also write pictures, ONLY=public to run only /showing and /styles/[slug] (no sign-in). Uses a test account of the local stack only. */
@@ -476,7 +488,9 @@ index 0000000..83da272
 +  ok(await shelf.count() === 1 && (await txt(shelf.locator("h2"))).replace(/\s+/g, " ").trim() === "Featured styles", `${w} /showing: the section "Featured styles"`);
 +  ok((await txt(shelf.locator("a.ns-more"))).includes(`All ${on.length} styles`), `${w} /showing: the link says "All ${on.length} styles" (the real count of styles on)`);
 +  const cards = await shelf.locator(".cat-grid > .cat-card a.poster").evaluateAll((els) => els.map((e) => e.getAttribute("href")));
-+  ok(cards.length === 4 && cards.every((h, i) => h === `/styles/${on[i].slug}`), `${w} /showing: four posters, the first styles in the server's order (${cards.join(", ")})`);
++  const PICKS = ["noir", "letter", "golden", "cinema", "owambe", "constellation", "boarding-pass"];
++  const want = [...PICKS.filter((p) => on.some((x) => x.slug === p)), ...on.map((x) => x.slug).filter((x) => !PICKS.includes(x))].slice(0, 4);
++  ok(cards.length === 4 && cards.every((h, i) => h === `/styles/${want[i]}`), `${w} /showing: four posters, the owner's picks first (${cards.join(", ")})`);
 +  const ids = await pg.locator("main section[id], section.ns-shelf").evaluateAll((els) => els.map((e) => e.id).filter(Boolean));
 +  ok(ids.indexOf("styles") >= 0 && (ids.indexOf("creators") < 0 || ids.indexOf("styles") < ids.indexOf("creators")), `${w} /showing: the shelf is before the creators (${ids.join(", ")})`);
 +  ok(await pg.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${w} /showing: no sideways scroll`);
@@ -503,12 +517,22 @@ index 0000000..83da272
 +    const sec = pg.locator("section#showcase");
 +    const head = (await sec.locator(".eyebrow, .eye, h2").first().innerText().catch(() => "")).replace(/\s+/g, " ");
 +    if (wants) {
-+      ok((await txt(sec)).includes("Showcase · Wish №"), `${w} /styles/${s.slug}: the section "Showcase · Wish № N"`);
++      ok(/^\s*Showcase\s*$/i.test(await txt(sec.locator(".eyebrow, .eye").first())) || /Showcase/i.test(await txt(sec)), `${w} /styles/${s.slug}: the section "Showcase" (a house wish has no public number)`);
 +      ok(await sec.locator(".wf-row figure").count() === 4, `${w} /styles/${s.slug}: four frames`);
 +      const caps = await sec.locator("figcaption").evaluateAll((e) => e.map((x) => x.textContent.replace(/\s+/g, "")));
 +      ok(JSON.stringify(caps) === JSON.stringify(["01Theseal", "02Thename", "03Theletter", "04Thecandle"]), `${w} /styles/${s.slug}: 01 The seal, 02 The name, 03 The letter, 04 The candle`);
 +      ok(await sec.locator(`.wf.s-${s.look}`).count() === 4, `${w} /styles/${s.slug}: frames dressed in the style's look (${s.look})`);
 +      ok((await txt(sec.locator(".who-foot a"))).includes(`Watch a wish play in ${s.name}`), `${w} /styles/${s.slug}: "Watch a wish play in ${s.name}"`);
++      ok(!/FW-HOUSE/i.test(await pg.locator("body").innerText()), `${w} /styles/${s.slug}: no internal house code printed anywhere on the page`);
++      ok(!/Wish №/.test(await txt(sec)) && /Showcase/i.test(await txt(sec)), `${w} /styles/${s.slug}: a house wish has no public number: "Showcase" alone, no number line`);
++      const imgs = await sec.locator(".wf-row .wf").evaluateAll(async (els) => Promise.all(els.map((e) => new Promise((res) => {
++        const m = /url\("?([^")]+)"?\)/.exec(getComputedStyle(e).backgroundImage); if (!m) return res(0);
++        const i = new Image(); i.onload = () => res(i.naturalWidth); i.onerror = () => res(0); i.src = m[1];
++      }))));
++      const played = await (await fetch(`${API}/v1/w/${s.showcaseSlug}`)).json();
++      const hasPics = played.house === true || (played.files ?? []).some((f) => f.role === "photo");
++      ok(!hasPics || (imgs.length === 4 && imgs.every((n) => n > 0)), `${w} /styles/${s.slug}: each of the four frames sits on a picture that loads (${imgs.join(", ")})`);
++      ok(new Set(imgs.map((_, i) => i)).size === 4 && (await sec.locator(".wf-row .wf").evaluateAll((els) => new Set(els.map((e) => getComputedStyle(e).backgroundImage)).size)) === 4, `${w} /styles/${s.slug}: four different pictures`);
 +      ok(await sec.getByText("Watch it move").count() === 0, `${w} /styles/${s.slug}: no "Watch it move" where the frames are`);
 +    } else {
 +      ok(await pg.getByText("Watch it move").count() >= 1 && await pg.locator(".wf-row").count() === 0, `${w} /styles/${s.slug}: no look, no house wish: "Watch it move", no frames`);

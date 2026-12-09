@@ -1269,4 +1269,15 @@ For the owner: the four "Needs you" jobs and the one QA pass of human-confirm.md
   Cut DRIFT-FIX-1B (T1, web, branch drift-fix-1b from 6717c7c, ports 6940-6942, brief prompts/DRIFT-FIX-1B.md): the X back on every
   played wish with "..." to its left; reproduce and fix the Home style player closing by itself; focus in the two sheets. Builder started.
   Running now: STUDIO-TEXT, DRIFT-FIX-2A round 1, DRIFT-FIX-2C, ERASE-LATE round 2, DRIFT-FIX-1B.
+- 2026-12-09: DRIFT-FIX-2A round 1 back: web drift-fix-2a 0a1b71c (API unchanged c8bfc7d). Shelf = the first four of picksFirst over
+  the styles on (Studio Noir, Love Letter, Golden Hour, Cinema; the design drew letter, golden, owambe, cinema: owambe is fifth in the
+  owner's PICKS). House wish: eyebrow "Showcase" alone, no "Wish №" line, no code drawn. Frames sit on the played wish's own pictures
+  (engine fromServed; four different, all load). check-df2a.mjs 79 PASS. Checks EXIT 0.
+  FOUND by the builder, an OWNER QUESTION (money): in the design "Change it" opened the maker on its STYLE step and let a sealed wish
+  change style. The branch lands on "Their name" and never offers style on a sealed wish (style sets the price level). Lead's default:
+  style stays locked after the seal; the question goes on the owner's page: "May a sealed wish change style before it opens, and if the
+  new style costs more or less, what happens to the money?" Not blocking.
+  V-DRIFT-FIX-2A started (Sonnet, T2: the sealed edit first, then the maker, Preview, the shelf, the frames; ports 6910-6913).
+  wip/drift-fix-2a-web.patch refreshed.
+  Running now: STUDIO-TEXT, DRIFT-FIX-2C, ERASE-LATE round 2, DRIFT-FIX-1B, V-DRIFT-FIX-2A.
 

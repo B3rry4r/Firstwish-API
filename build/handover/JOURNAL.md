@@ -1373,3 +1373,15 @@ For the owner: the four "Needs you" jobs and the one QA pass of human-confirm.md
   the unmerged drift-fix-2c holds DEC-359/360). Brief: build/prompts/LOCK-ORDER.md.
   Running now: STUDIO-TEXT, DRIFT-FIX-2A round 2, V-DRIFT-FIX-2C, V-DRIFT-FIX-1B, LOCK-ORDER. Waiting for a slot: DRIFT-FIX-2B, DRIFT-2
   part A (render the admin and seeded screens), REGRESSION-SWEEP.
+- 9 Dec, DRIFT-FIX-2A round 2 back (API drift-fix-2a eb98c8b, web 7bf8609): one shared check `assertSealable` (wishes.service.ts:497)
+  called by the seal, the sealed edit (on the result, same transaction) and add-photos; one open-time rule `checkOpenTime` (:513: not
+  past, a minute ahead, at most 5 years) for both; a clip on Moment, an empty name, no part and 2099 now get the seal's own 422; a moved
+  wedding day on a sealed wish is 409 wish_locked; new assertions pin ticket, number, extras, owner, business, keep, secret, style, kind,
+  occasion and links byte-equal after an edit (9 of 9; 4 red on the old head). Maker edit mode: the kind, occasion, wedding, opening,
+  ending, scene and style steps are hidden; the watch step says "Save changes" (the design's own words, 71113ca Maker.tsx:452); the Sealed
+  screen re-reads the wish and says the true sentence. Checks EXIT 0 (55 suites, 437 tests; check-df2a 85 pass, 5 red on the old head).
+  The same verifier is resumed for the re-check: its own attack spec again, "is it truly one check" (every seal-time rule named and
+  classified), "did the refactor change the seal" (good and bad drafts on each ticket against the base), and the four things it did not
+  run the first time (maker on base beside branch for drafts, the business client wish and roles, a gather wish, a pick switched off).
+  wip/drift-fix-2a-{api,web}.patch refreshed. Merge order: LOCK-ORDER first, then 2A.
+  Running now: STUDIO-TEXT, V-DRIFT-FIX-2A re-check, V-DRIFT-FIX-2C, V-DRIFT-FIX-1B, LOCK-ORDER.

@@ -2014,4 +2014,20 @@ For the owner: the four "Needs you" jobs and the one QA pass of human-confirm.md
   of 4 frames with 2 hearts and a fifth proof added later reads "2 of 4" on both pages.
   MERGED (squash): API 1f671b1, web f59b4f9 (local). Merge check df3 running (refunds, staff-accounts, role-access, pro-business,
   vault, staff-reads + the always-run list + web steps).
+- 9 Dec (evening), DRIFT-FIX-1D back: web `drift-fix-1d` 759a880 on ac53581 (saved wip/drift-fix-1d-web.patch). The close X is
+  at the top right on every width (styles/app-feed.css `.ff-x-player`, same box as the wish link's), the 1C pill rule is gone,
+  engine.css scopes the Menu clearance off embedded hosts (`.fe-host:where(:not(.fe-embedded))`), new check
+  scripts/check-home-player-x.mjs. Its numbers: base 41 red cells of 80 (29 tappables and 67 word rows under the X; 5 of the 6
+  gate taps CLOSED the player on the base); head 86 cells, 0 under the X; the six gate buttons open at their centre at 360 and
+  390; check-played-close 194 ok.
+  LEAD'S READ of the diff and two pictures: NOT accepted as built. (1) The builder pushed the wish down below a 66px black band
+  (`.ff-player .fe-host{top:...}`) instead of floating the X over the wish: a design change nobody ruled. RULING: no band; the
+  wish fills the player as designed and the styles keep clear of the X by the wish link's own mechanism (wish.css ~695-703:
+  `--fe-menu-clear` and `--fe-drop`) with one-button values. (2) It moved "Tap to open" to the top (a Home-only position).
+  RULING: no Home-only pill rule; same place as on the wish link; measure where the pill meets a style's own gate control in
+  both places (a table), fix later in the engine for both if needed. (3) Its "HIGH: Mixtape and Tinsel do not open (time-locked
+  until 25 December 2026)" is not confirmed: on the LIVE API both house wishes read state open, opensAt 2020-01-01; no 25
+  December date in the repo's seed data: asked where its stack got it. Fix round 1 sent (merge the work branch f59b4f9 in first;
+  re-run the whole check after the last edit; finish the base run at 390). Then V-DRIFT-FIX-1D (the sweep part B agent).
+- 9 Dec (evening): merge check df3 result: see the next entry (running when this was written).
 

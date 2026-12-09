@@ -1,0 +1,1552 @@
+# base ac53581 (web work branch commit the task started from); head 09b93d8; apply with: git apply --index --binary
+diff --git a/app/app/pro/favourites/page.tsx b/app/app/pro/favourites/page.tsx
+index c001b13..13b5d27 100644
+--- a/app/app/pro/favourites/page.tsx
++++ b/app/app/pro/favourites/page.tsx
+@@ -26,7 +26,7 @@ async function read(): Promise<Row[]> {
+     const proofs = s?.proofs ?? [];
+     const byWish = (Array.isArray(w.hearts) ? w.hearts : []).map((h) => (typeof h === "number" ? proofs[h] : typeof h === "string" ? proofs.find((f) => f.id === h) : undefined)).filter((f): f is VaultFile => !!f);
+     const byShoot = s && s.proofsReveal?.wish === w.id ? proofs.filter((f) => s.hearts.includes(f.id)) : [];
+-    return { w, picked: byShoot.length ? byShoot : byWish, of: proofs.length };
++    return { w, picked: byShoot.length ? byShoot : byWish, of: typeof w.frames === "number" ? w.frames : proofs.length };
+   });
+ }
+ 
+diff --git a/app/app/pro/wishes/[id]/page.tsx b/app/app/pro/wishes/[id]/page.tsx
+index fd19de0..9144585 100644
+--- a/app/app/pro/wishes/[id]/page.tsx
++++ b/app/app/pro/wishes/[id]/page.tsx
+@@ -61,6 +61,9 @@ function ClientWish() {
+     ...(wish?.ticket ? [["Ticket", TICKET[wish.ticket] ?? wish.ticket] as [string, string]] : []),
+   ];
+   const hearts = Array.isArray(w.hearts) ? w.hearts.length : 0;
++  /* the server gives the frames of the reveal and the Vault shoot it came from, only to this business; the row is drawn only with a shoot */
++  const frames = typeof w.frames === "number" ? w.frames : null;
++  const shoot = typeof w.vaultShoot === "string" && w.vaultShoot ? w.vaultShoot : "";
+ 
+   return (
+     <>
+@@ -72,9 +75,10 @@ function ClientWish() {
+           <p className="fp-detail-tag"><WishTag w={{ ...w, state: wish?.state, removedAt: wish?.removedAt ?? null }} />{w.madeOwn && <span className="fa-meta">Made their own</span>}</p>
+           {removed && <p className="fa-note" role="status" data-testid="removed-note">{backOn && source ? `Removed. It is back in ${source} on ${backOn} unless you restore it.` : "Removed."}</p>}
+           <dl className="fp-facts">{facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
+-          {(w.reveal || draft) && (
++          {(w.reveal || shoot || draft) && (
+             <div className="fp-rows-1">
+-              {w.reveal && <Row icon="heart" label="Favourites" value={String(hearts)} href={`/app/pro/favourites#r-${w.id}`} />}
++              {w.reveal && <Row icon="heart" label="Favourites" value={frames === null ? String(hearts) : `${hearts} of ${frames}`} href={`/app/pro/favourites#r-${w.id}`} />}
++              {shoot && <Row icon="lock" label="Shoot in the Vault" href={`/app/pro/vault/${shoot}`} />}
+               {draft && makerHref(w) && <Row icon="edit" label="Finish this wish" href={makerHref(w)} />}
+             </div>
+           )}
+diff --git a/app/app/wishes/[id]/page.tsx b/app/app/wishes/[id]/page.tsx
+index 8a45156..be30ced 100644
+--- a/app/app/wishes/[id]/page.tsx
++++ b/app/app/wishes/[id]/page.tsx
+@@ -153,6 +153,8 @@ export default function OneWish() {
+       {({ wish: w, book, pass }) => {
+         if (!w) return missing;
+         const s = standing(w);
++        /* the maker's own preview: plays the wish from what the server holds, and never counts as the receiver's open (it reads the wish as its owner) */
++        const preview = `/w/mine?id=${w.id}`;
+         const kind = kindName(w.kind);
+         const who = w.name.trim() || "They";
+         const passLive = !!pass?.live && s === "live";
+@@ -310,12 +312,16 @@ export default function OneWish() {
+                   {w.publish?.status === "waiting" && <p className="fl-words">Waiting for the team to look at it for Now Showing.</p>}
+                   <div className="fl-go">
+                     {s === "draft" && <a className="btn accent" href={`/app/new?id=${w.id}`}>Continue</a>}
+-                    {s === "sealed" && <button type="button" className="btn accent" onClick={() => { setProblem(""); setOpen("share"); }}>Share</button>}
++                    {s === "sealed" && <>
++                      <button type="button" className="btn accent" onClick={() => { setProblem(""); setOpen("share"); }}>Share</button>
++                      <a className="btn ghost" href={preview} target="_blank" rel="noopener">Preview</a>
++                    </>}
+                     {s === "live" && <>
+                       {passLive
+                         ? <button type="button" className="btn accent" onClick={() => { setProblem(""); setOpen("share"); }}>Share</button>
+                         : <button type="button" className="btn accent" onClick={() => { setProblem(""); setOpen("keep"); }}>Keep it longer</button>}
+                       {!passLive && <button type="button" className="btn ghost" onClick={() => { setProblem(""); setOpen("share"); }}>Share</button>}
++                      <a className="btn ghost" href={preview} target="_blank" rel="noopener">Preview</a>
+                     </>}
+                     {s === "resting" && <button type="button" className="btn accent" onClick={() => { setProblem(""); setOpen("keep"); }}>Wake it</button>}
+                     {s === "removed" && <>
+@@ -331,6 +337,9 @@ export default function OneWish() {
+ 
+                 {s !== "removed" && (
+                   <div className="fl-rows">
++                    {s === "sealed" && (
++                      <a href={`/app/new?id=${w.id}&at=name&edit=1`}><Icon name="edit" /><span><b>Change it</b><em>Edit it before it opens.</em></span><Icon name="chevron-right" size={18} /></a>
++                    )}
+                     {mayVideo && (
+                       <button type="button" onClick={openVideo}><Icon name="film" /><span><b>Take it as a video</b><em>{refund ? (refund === "sent" ? "Refund on its way. Open to read more." : "Refunded. Open to read more.") : video === "asked" || video === "rendering" ? "Being made. Open to see when it is ready." : video === "ready" ? "Ready to download." : video === "failed" ? "Not made. You can ask again." : "The portrait video for WhatsApp status."}</em></span><Icon name="chevron-right" size={18} /></button>
+                     )}
+diff --git a/app/showing/page.tsx b/app/showing/page.tsx
+index b007dba..034b0f5 100644
+--- a/app/showing/page.tsx
++++ b/app/showing/page.tsx
+@@ -4,7 +4,7 @@ import SectionHead from "@/components/site/SectionHead";
+ import Act from "@/components/site/Act";
+ import ShowingGallery from "@/components/site/ShowingGallery";
+ import Closing from "@/components/site/Closing";
+-import { readShowing, SITE_REVALIDATE } from "@/lib/site-styles";
++import { readShowing, readSiteStyles, stylesOn, SITE_REVALIDATE } from "@/lib/site-styles";
+ 
+ /* The wishes on this page are the server's list (GET /v1/showing), read on the server side of Next and refreshed at most every 60
+    seconds. If the API cannot be reached when the page is refreshed, Next keeps the last good copy; with no copy at all the gallery
+@@ -17,10 +17,10 @@ export const metadata: Metadata = {
+ };
+ 
+ export default async function Showing() {
+-  const list = await readShowing();
++  const [list, styles] = await Promise.all([readShowing(), readSiteStyles()]);
+   return (
+     <Shell hero>
+-      <ShowingGallery initial={list} />
++      <ShowingGallery initial={list} styles={styles ? stylesOn(styles) : null} />
+ 
+       <section id="publishing">
+         <div className="wrap">
+diff --git a/app/styles/[slug]/page.tsx b/app/styles/[slug]/page.tsx
+index c30d755..a79045c 100644
+--- a/app/styles/[slug]/page.tsx
++++ b/app/styles/[slug]/page.tsx
+@@ -9,6 +9,9 @@ import Preview from "@/components/engine/Preview";
+ import CreatorPreview from "@/components/engine/made/CreatorPreview";
+ import { isCreatorStyle } from "@/lib/style-files";
+ import { getManifest } from "@/lib/engine/packages";
++import WishFrames from "@/components/site/WishFrames";
++import { readHouseWish } from "@/lib/site-house";
++import { recipe } from "@/lib/occasions";
+ import { href, category } from "@/lib/catalog";
+ import { recordingOf } from "@/lib/previews";
+ import { startHref } from "@/lib/site-book";
+@@ -45,6 +48,8 @@ export default async function StylePage({ params }: { params: Promise<{ slug: st
+      off too). */
+   if (!s || !s.on) notFound();
+   const wishes = await readStyleWishes(s.slug);
++  /* a style with a look shows four frames of its own house wish (the design's showcase); with none, or no house wish the server answers, it keeps "Watch it move" */
++  const house = s.look ? await readHouseWish(s.showcaseSlug) : null;
+   const on = stylesOn(all);
+   const cats = s.kinds.flatMap((k) => { const c = category(k); return c && c.isKind ? [c] : []; });
+   const maker = makerOfStyle(s);
+@@ -85,7 +90,21 @@ export default async function StylePage({ params }: { params: Promise<{ slug: st
+         </div>
+       </section>
+ 
+-      {played && (
++      {house && s.look && (
++        <section id="showcase">
++          <div className="wrap">
++            <SectionHead
++              eyebrow={house.no ? `Showcase · Wish № ${house.no}` : "Showcase"}
++              title={house.name && !/^you$/i.test(house.name) ? `${house.name}'s wish, in ${s.name}.` : `Your wish, in ${s.name}.`}
++              lead={`${category(house.kind)?.kind ?? house.kind} · ${recipe(house.kind, house.occasion).name}. The same photos and the same words, dressed in ${s.name}. Switching style changes nothing you wrote.`}
++            />
++            <WishFrames s={s} house={house} occasion={recipe(house.kind, house.occasion).name} />
++            {watch && <p className="who-foot" data-reveal="true"><a href={watch}>Watch a wish play in {s.name} →</a></p>}
++          </div>
++        </section>
++      )}
++
++      {!house && played && (
+         <section id="showcase">
+           <div className="wrap">
+             <SectionHead eyebrow="Watch it move" title={s.line + "."} lead={s.feel} />
+diff --git a/components/admin/Wishes.tsx b/components/admin/Wishes.tsx
+index 5c64ee0..0b84845 100644
+--- a/components/admin/Wishes.tsx
++++ b/components/admin/Wishes.tsx
+@@ -1,6 +1,6 @@
+ "use client";
+ 
+-import { useEffect, useState } from "react";
++import { useEffect, useMemo, useState } from "react";
+ import { useSearchParams } from "next/navigation";
+ import { Chips, Nothing, Pill, Search, Table, day, WRAP, type Col, type Tone } from "@/components/admin/ui";
+ import { Read } from "@/components/admin/w13-ui";
+@@ -38,6 +38,18 @@ export default function WishesScreen() {
+   const key = `${term}|${state}`;
+   const read = useStaffRead(() => getWishes(term, state), key);
+   const more = useMore(read.data, key, (c) => getWishes(term, state, c));
++  /* the house wishes share a number and a link, so a row's key is its number and link, and a count when they repeat */
++  const keys = useMemo(() => {
++    const seen = new Map<string, number>();
++    const out = new Map<WishRow, string>();
++    for (const w of more.items) {
++      const base = `${w.no}|${w.link}|${w.person}`;
++      const n = (seen.get(base) ?? 0) + 1;
++      seen.set(base, n);
++      out.set(w, n > 1 ? `${base}#${n}` : base);
++    }
++    return out;
++  }, [more.items]);
+ 
+   return (
+     <Read read={read} eyebrow="Wishes" title="Wishes" lead="Find one by its number, its link or the sender's email."
+@@ -52,7 +64,7 @@ export default function WishesScreen() {
+       ) : (
+         <>
+           <p className="fo-count" aria-live="polite">{more.items.length} {more.items.length === 1 ? "wish" : "wishes"}{more.next ? " so far" : ""}</p>
+-          <Table label="Wishes" cols={cols} rows={more.items} rowKey={(w) => w.no} href={(w) => `/admin/wishes/${w.no}`} pageSize={1000} />
++          <Table label="Wishes" cols={cols} rows={more.items} rowKey={(w) => keys.get(w) ?? w.no} href={(w) => `/admin/wishes/${w.no}`} pageSize={1000} />
+           {more.err && <p className="fo-err" role="alert">{more.err}</p>}
+           {more.next && <div className="fo-au-more"><button type="button" className="btn ghost" disabled={more.busy} onClick={() => { void more.load(); }}>{more.busy ? "Loading" : "Show more"}</button></div>}
+         </>
+diff --git a/components/admin/c/Payments.tsx b/components/admin/c/Payments.tsx
+index f68e6ea..9a19cf9 100644
+--- a/components/admin/c/Payments.tsx
++++ b/components/admin/c/Payments.tsx
+@@ -12,7 +12,7 @@ import { formatKobo } from "@/lib/api";
+ import type { StaffAccount } from "@/lib/contracts/firstwish-contracts";
+ import { useStaffRead, useStaffSession } from "@/lib/staff-session";
+ import {
+-  PAY_STATE_WORD, PURPOSE_WORD, REFUND_STATE_WORD, checkDay, dayWord, getLedger, getPayment, listPayments, mayCheckDay, maySendRefund, mayStartRefund, isOwner, sendRefund, startRefund, type PaymentFilter,
++  PAY_STATE_WORD, PAYMENT_GROUPS, PURPOSE_WORD, REFUND_STATE_WORD, checkDay, dayWord, getLedger, getPayment, getPaymentCounts, listPayments, mayCheckDay, maySendRefund, mayStartRefund, isOwner, sendRefund, startRefund, type PaymentFilter, type PaymentGroup,
+ } from "@/lib/admin/c-live";
+ import { payState, refundDueFacts } from "@/lib/admin/refund-due";
+ import { GAP_WORD, type AdminPayment, type PaymentRefund } from "@/lib/admin/c-types";
+@@ -59,13 +59,17 @@ function List() {
+   const [typed, setTyped] = useState("");
+   const [q, setQ] = useState("");
+   const [flag, setFlag] = useState<PaymentFilter["flag"]>("");
++  const [group, setGroup] = useState<PaymentGroup>("");
+   useEffect(() => { const t = setTimeout(() => setQ(typed), 350); return () => clearTimeout(t); }, [typed]);
+   const [extra, setExtra] = useState<AdminPayment[]>([]);
+   const [next, setNext] = useState<string | null | undefined>(undefined);
+   const [more, setMore] = useState(false);
+   const [moreError, setMoreError] = useState("");
+-  const filter: PaymentFilter = { q, flag };
+-  const read = useStaffRead(async () => { const p = await listPayments(filter); setExtra([]); setNext(undefined); setMoreError(""); return p; }, `${q}|${flag}`);
++  const filter: PaymentFilter = { q, flag, group };
++  const read = useStaffRead(async () => { const p = await listPayments(filter); setExtra([]); setNext(undefined); setMoreError(""); return p; }, `${q}|${flag}|${group}`);
++  /* the number on each State chip, for this search and the Show choice (not for the chip itself) */
++  const counts = useStaffRead(() => getPaymentCounts({ q, flag }), `${q}|${flag}`);
++  const total = counts.data ? (group === "" ? counts.data.all : counts.data[PAYMENT_GROUPS.find((g) => g.key === group)?.count ?? "all"]) : undefined;
+   const loadMore = async (cursor: string) => {
+     if (more) return;
+     setMore(true); setMoreError("");
+@@ -75,6 +79,7 @@ function List() {
+     <>
+       <div className="fo-tools">
+         <Search value={typed} onChange={setTyped} label="Find a payment" placeholder="Reference, wish number, email" />
++        <Chips label="State" value={group} onChange={setGroup} options={[{ key: "" as const, name: "All", count: counts.data?.all }, ...PAYMENT_GROUPS.map((g) => ({ key: g.key, name: g.name, count: counts.data?.[g.count] }))]} />
+         <Chips label="Show" value={flag} onChange={setFlag} options={[{ key: "" as const, name: "All" }, { key: "refund_due" as const, name: "Refund due" }]} />
+       </div>
+       {read.forbidden ? <Refusal text={read.error} />
+@@ -83,10 +88,10 @@ function List() {
+         : (() => {
+             const rows = [...read.data.items, ...extra];
+             const cursor = next === undefined ? read.data.nextCursor : next;
+-            if (rows.length === 0) return <Nothing title="No payment found">{q ? <p style={WRAP}>Nothing matches “{q}”{flag ? " among refunds that are due" : ""}.</p> : <p>{flag ? "No payment is waiting for a refund." : "No payment has been taken yet."}</p>}</Nothing>;
++            if (rows.length === 0) return <Nothing title="No payment found">{q ? <p style={WRAP}>Nothing matches “{q}”{group ? ` in ${PAYMENT_GROUPS.find((g) => g.key === group)?.name.toLowerCase()}` : ""}{flag ? " among refunds that are due" : ""}.</p> : <p>{group ? `No payment is ${PAYMENT_GROUPS.find((g) => g.key === group)?.name.toLowerCase()} right now.` : flag ? "No payment is waiting for a refund." : "No payment has been taken yet."}</p>}</Nothing>;
+             return (
+               <>
+-                <p className="fo-count" aria-live="polite">{rows.length} {rows.length === 1 ? "payment" : "payments"} shown{read.loading ? " · updating" : ""}</p>
++                <p className="fo-count" aria-live="polite">{rows.length}{total !== undefined && total > rows.length ? ` of ${total}` : ""} {rows.length === 1 ? "payment" : "payments"} shown{read.loading ? " · updating" : ""}</p>
+                 <Table fit label="Payments" cols={cols} rows={rows} rowKey={(p) => p.reference} href={(p) => `/admin/payments?ref=${encodeURIComponent(p.reference)}`} initial={{ key: "at", down: true }} pageSize={10} />
+                 {cursor && <div className="fa-row"><button type="button" className="btn ghost" disabled={more} onClick={() => loadMore(cursor)}>{more ? "Loading" : "Show older payments"}</button></div>}
+                 {moreError && <p className="fo-err" role="alert">{moreError}</p>}
+diff --git a/components/admin/d/Team.tsx b/components/admin/d/Team.tsx
+index 99056a1..af5e8da 100644
+--- a/components/admin/d/Team.tsx
++++ b/components/admin/d/Team.tsx
+@@ -3,11 +3,12 @@
+ import { useState } from "react";
+ import { Toast } from "@/components/app/ui";
+ import { useToast } from "@/components/app/pro/ui";
+-import { Block, Chips, Pill, day, when } from "@/components/admin/ui";
++import { Block, Chips, Loading, Pill, Problem, day, when } from "@/components/admin/ui";
++import { SECTIONS } from "@/components/admin/nav";
+ import { Loaded, ReasonSheet } from "@/components/admin/staff-ui";
+ import { ROLE_WORD, type Role } from "@/lib/admin-types";
+ import type { StaffAccount } from "@/lib/contracts/firstwish-contracts";
+-import { changeRole, getTeam, inviteMember, removeMember } from "@/lib/staff-screens";
++import { changeRole, getRoleAccess, getTeam, inviteMember, removeMember } from "@/lib/staff-screens";
+ import { ApiError } from "@/lib/api";
+ import { mayDo, rolesOf, useStaffRead, useStaffSession } from "@/lib/staff-session";
+ 
+@@ -22,6 +23,34 @@ const roleWords = (m: StaffAccount) => { const r = rolesOf(m); return r.length ?
+ 
+ type Ask = { kind: "remove"; m: StaffAccount } | { kind: "role"; m: StaffAccount } | { kind: "invite" };
+ 
++const sectionName = (href: string) => SECTIONS.find((x) => x.href === href)?.label ?? href;
++
++/* what each role may open: the server reads it from the one role table its guard checks; the words for each role's line are here */
++function RoleAccessBlock() {
++  const read = useStaffRead(getRoleAccess, "role-access");
++  const byRole = new Map((read.data?.items ?? []).map((r) => [String(r.role), r.sections]));
++  return (
++    <div className="fo-d-gap">
++      <Block title="What each role may open">
++        {read.error ? <Problem text={read.error} again={read.again} /> : !read.data ? <Loading /> : (
++          <ul className="fo-d-roles">
++            {ROLES.map((r) => {
++              const open = byRole.get(r) ?? [];
++              const every = SECTIONS.every((x) => open.includes(x.href));
++              return (
++                <li key={r}>
++                  <div><b>{ROLE_WORD[r]}</b><em>{ROLE_LINE[r]}</em></div>
++                  <p>{every ? "Every section" : open.length ? open.map(sectionName).join(" · ") : "None"}</p>
++                </li>
++              );
++            })}
++          </ul>
++        )}
++      </Block>
++    </div>
++  );
++}
++
+ /* /admin/team: staff and their roles; invite, change a role and remove (owner only; the server's rules decide) */
+ export default function TeamScreen() {
+   const session = useStaffSession();
+@@ -87,6 +116,7 @@ export default function TeamScreen() {
+                   </Block>
+                 </div>
+               )}
++              <RoleAccessBlock />
+             </>
+           );
+         }}
+diff --git a/components/app/maker/Maker.tsx b/components/app/maker/Maker.tsx
+index 7e825cc..b5cdd4b 100644
+--- a/components/app/maker/Maker.tsx
++++ b/components/app/maker/Maker.tsx
+@@ -172,7 +172,7 @@ export default function Maker({ q }: { q: Record<string, string> }) {
+         const list = shown(w, n);
+         const asked = list.find((s) => s.key === want);
+         let first: Screen | undefined = asked;
+-        if (sealed) first = list.find((s) => s.key === "sealed") ?? list.find((s) => s.key === "watch");   // ID3: a sealed wish opens on Sealed, whatever step the address names
++        if (sealed) first = (q.edit === "1" || live.get("edit") === "1" ? asked ?? list[0] : undefined) ?? list.find((s) => s.key === "sealed") ?? list.find((s) => s.key === "watch");   // ID3: a sealed wish opens on Sealed, whatever step the address names; "Change it" on its page names edit=1 and opens the first question (DRIFT-FIX-2A)
+         if (!first) {
+           const inStep = list.filter((s) => s.step === Math.min(w.step, 4));
+           /* friends' voices sent through the gather link count as answered: read how many before picking the first open question */
+@@ -247,6 +247,11 @@ export default function Maker({ q }: { q: Record<string, string> }) {
+     if (wish?.status === "sealed" && wish.id === draft?.id && list.length && !list.some((s) => s.key === at)) void land("sealed", "replace");
+   }, [wish?.status, wish?.id, draft, list, at, land]);
+ 
++  /* the Sealed screen shows what the server holds now (its open date may have been changed while it was sealed), never what was read when the maker opened */
++  useEffect(() => {
++    if (at === "sealed" && wish?.status === "sealed" && draft) void draft.flush().then(() => draft.reload(""));
++  }, [at, wish?.status, draft]); // eslint-disable-line react-hooks/exhaustive-deps
++
+   /* the browser's own back and forward move between questions */
+   useEffect(() => {
+     const pop = () => {
+@@ -484,7 +489,7 @@ export default function Maker({ q }: { q: Record<string, string> }) {
+         body: <StylePick wish={wish} play={play} biz={biz} ticket={dv.held.ticket ?? ""} offers={offers} refused={refusedStyle} pick={(slug) => { void pickStyle(slug); }} />,
+       };
+       case "when": return {
+-        eyebrow: "Seal it", title: wish.kind === "teams" ? "When should it arrive?" : wish.kind === "photographers" ? "When should they get it?" : wish.kind === "wedding" ? "When should guests get it?" : "When does it open?",
++        eyebrow: wish.status === "sealed" ? "Change it" : "Seal it", title: wish.kind === "teams" ? "When should it arrive?" : wish.kind === "photographers" ? "When should they get it?" : wish.kind === "wedding" ? "When should guests get it?" : "When does it open?",
+         hint: note.now ? "They can open it as soon as you send the link." : sealsUntil(wish) ? "It stays sealed until then." : `It arrives ${openingOf(wish).id === "open" ? "open" : "with its opening"}, at the time you choose.`, ready: whenReady(wish, note),
+         body: <When wish={wish} note={note} zone={dv.zone} setZone={(z, o) => draft.setZone(z, o)} set={setNow} setNote={setNote} />,
+       };
+@@ -554,6 +559,8 @@ export default function Maker({ q }: { q: Record<string, string> }) {
+   const focus = ask ? ask.chapter : key === "photos" ? "photos" : key === "ending" || key === "endingScene" ? "ending" : undefined;
+   const watching = key === "watch";
+   const done = key === "sealed";
++  /* a sealed wish being changed before it opens: it is not sealed again (DF2A) */
++  const editing = wish.status === "sealed" && !done;
+   const progress = done ? 1 : idx / Math.max(1, list.length - 1);
+   const phone = !watching && !done;
+ 
+@@ -575,7 +582,9 @@ export default function Maker({ q }: { q: Record<string, string> }) {
+             <div className="fm-watch-phone"><Full wish={play} style={wish.style} /></div>
+             <div className="fm-act fm-watch-act">
+               <button type="button" className="btn ghost" onClick={() => setChange(true)}>Change something</button>
+-              <button type="button" className="btn accent" onClick={() => void next()}>Seal it</button>
++              {editing
++                ? <a className="btn accent" href={`/app/wishes/${wish.id}`} onClick={(e) => { e.preventDefault(); void close(`/app/wishes/${wish.id}`); }}>Save changes</a>
++                : <button type="button" className="btn accent" onClick={() => void next()}>Seal it</button>}
+             </div>
+           </div>
+         ) : done ? (
+diff --git a/components/app/maker/Seal.tsx b/components/app/maker/Seal.tsx
+index 02fcd3d..a6f9c92 100644
+--- a/components/app/maker/Seal.tsx
++++ b/components/app/maker/Seal.tsx
+@@ -8,7 +8,7 @@ import { addDays, daysBetween, instantIn, longDay, partsIn, recipeOf, sayOpens,
+ import { fullAddress } from "@/lib/pro-api";
+ import { formatKobo } from "@/lib/api";
+ import { hasCard } from "@/components/app/life/wish";
+-import { EDIT_CLOSED, bookNow, lastEnded, ticketWord, type Held } from "@/lib/seal";
++import { EDIT_OPEN, bookNow, lastEnded, ticketWord, type Held } from "@/lib/seal";
+ import { browserZone } from "@/lib/zone";
+ import { Choice, DatePick, TimePick } from "@/components/app/pick";
+ 
+@@ -25,7 +25,7 @@ export function When({ wish, note, zone, setZone, set, setNote }: { wish: Wish;
+   const r = recipeOf(wish);
+   const time = wish.opensAt ? setTime : r.opens.time;
+   const seals = sealsUntil(wish);
+-  const canNow = !seals || sentNow(wish.kind, wish.occasion) || wish.kind === "teams" || wish.kind === "photographers";
++  const canNow = wish.status !== "sealed" && (!seals || sentNow(wish.kind, wish.occasion) || wish.kind === "teams" || wish.kind === "photographers");
+   const fixed = seals ? defaultOpeningValues(wish.kind, wish.occasion, "sealed").at ?? "" : "";
+   const wed = wish.kind === "wedding" ? note.wedding : "";
+   const after = /thank/i.test(wish.occasion);
+@@ -119,7 +119,7 @@ export function Sealed({ wish, held, drew }: { wish: Wish; held: Held; drew: str
+         </>
+       ) : <p className="fm-quiet">The link is being made. Open it from your wishes in a moment.</p>}
+       <p className="fm-quiet" aria-live="polite">{said}</p>
+-      <p className="fm-quiet">{EDIT_CLOSED}</p>
++      <p className="fm-quiet">{EDIT_OPEN}</p>
+       <div className="fm-sealed-act">
+         {url && <a className="btn ghost" href={url} target="_blank" rel="noopener noreferrer">Preview</a>}
+         {hasCard(held.adds.map((sku) => ({ sku, held: true })), held.ticket, bookNow()) && <a className="btn ghost" href={`/app/wishes/${wish.id}/card`}>Card</a>}
+diff --git a/components/engine/engine.css b/components/engine/engine.css
+index cdae58b..a8a9762 100644
+--- a/components/engine/engine.css
++++ b/components/engine/engine.css
+@@ -196,7 +196,7 @@
+ /* the Menu button sits fixed at the top right (wish-link.css). Where the screen is no wider than the button's corner allows, a style keeps its
+    top rows out of it: they take this much room at their right (--fe-menu-clear). A wide screen has the button outside the column: nothing to keep. */
+ .fe-host{--fe-menu-clear:0px}
+-@media(max-width:520px),(max-height:520px) and (orientation:landscape){.fe-host{--fe-menu-clear:max(58px,calc(env(safe-area-inset-right) + 58px))}}
++@media(max-width:520px),(max-height:520px) and (orientation:landscape){.fe-host:where(:not(.fe-embedded)){--fe-menu-clear:max(58px,calc(env(safe-area-inset-right) + 58px))}}
+ 
+ /* a landscape style on a showcase desktop: a 16:9 screen centred between the docks, not a phone-wide strip */
+ @media(min-width:1000px){
+diff --git a/components/site/ShowingGallery.tsx b/components/site/ShowingGallery.tsx
+index e39d37c..10cb247 100644
+--- a/components/site/ShowingGallery.tsx
++++ b/components/site/ShowingGallery.tsx
+@@ -5,11 +5,19 @@ import type { PublishedWish } from "@/lib/contracts/firstwish-contracts";
+ import WishTile, { kindName, meta, titleOf, cover } from "@/components/site/WishTile";
+ import { errorWords } from "@/lib/api";
+ import { makeOneHref } from "@/components/wish/share";
+-import { fetchShowing } from "@/lib/site-client";
++import StylePoster from "@/components/site/StylePoster";
++import { fetchShowing, fetchStyles } from "@/lib/site-client";
++import { stylesOn, type SiteStyle } from "@/lib/site-styles";
++import { picksFirst } from "@/lib/styles";
+ 
+ const DUR = 6000;
+-const FIRST = 7, STEP = 10, HERO = 6;
++const FIRST = 7, STEP = 10, HERO = 6, FEATURED = 4;
+ 
++/* the owner's picks first (IH5), a pick that is off skipped, the next style in its place; names and count stay the server's */
++const picked = (on: SiteStyle[]): SiteStyle[] => {
++  const by = new Map(on.map((x) => [x.slug, x]));
++  return picksFirst(on.map((x) => x.slug)).map((x) => by.get(x.slug)).filter((x): x is SiteStyle => !!x).slice(0, FEATURED);
++};
+ const pad = (n: number) => String(n).padStart(2, "0");
+ 
+ /* Now Showing is a gallery of what the server lists (GET /v1/showing): the wishes people chose to share, the wish of the day first.
+@@ -17,8 +25,16 @@ const pad = (n: number) => String(n).padStart(2, "0");
+    few rows at a time. A card opens the wish at its own link. The page hands over the server's list; with none (the API was down when
+    the page was built) it asks from here, with its own loading, error and retry. Once drawn it asks once more, quietly, so the covers
+    (short-lived signed addresses) are fresh; if that fails the list it has stays. */
+-export default function ShowingGallery({ initial }: { initial: PublishedWish[] | null }) {
++export default function ShowingGallery({ initial, styles: served = null }: { initial: PublishedWish[] | null; styles?: SiteStyle[] | null }) {
+   const [items, setItems] = useState<PublishedWish[] | null>(initial);
++  /* the shelf of featured styles: the styles that are on, as the server lists them, the first few in its own order (GET /v1/styles); asked from here only when the page had none */
++  const [shelf, setShelf] = useState<SiteStyle[] | null>(served);
++  useEffect(() => {
++    if (shelf) return;
++    let live = true;
++    fetchStyles().then((all) => { if (live) setShelf(stylesOn(all)); }).catch(() => { /* no shelf is drawn until the server answers */ });
++    return () => { live = false; };
++  }, [shelf]);
+   const [failed, setFailed] = useState("");
+   const [tries, setTries] = useState(0);
+   const [i, setI] = useState(0);
+@@ -154,6 +170,24 @@ export default function ShowingGallery({ initial }: { initial: PublishedWish[] |
+         </div>
+       </section>
+ 
++      {shelf && shelf.length > 0 && (
++        <section id="styles" className="ns-shelf">
++          <div className="wrap">
++            <div className="ns-head">
++              <h2 className="wipe" data-wipe="true"><span>Featured styles</span></h2>
++              <a className="ns-more" href="/styles">All {shelf.length} styles <span aria-hidden="true">→</span></a>
++            </div>
++            <div className="cat-grid">
++              {picked(shelf).map((x) => (
++                <article className="cat-card" key={x.slug} data-reveal="true">
++                  <StylePoster s={x} />
++                </article>
++              ))}
++            </div>
++          </div>
++        </section>
++      )}
++
+       {makers.length > 0 && (
+         <section id="creators" className="ns-shelf">
+           <div className="wrap">
+diff --git a/components/site/WishFrames.tsx b/components/site/WishFrames.tsx
+index 1fcd9b7..b8d07ec 100644
+--- a/components/site/WishFrames.tsx
++++ b/components/site/WishFrames.tsx
+@@ -1,9 +1,11 @@
+ import type { Style } from "@/lib/styles";
++import type { SiteStyle } from "@/lib/site-styles";
++import type { HouseWish } from "@/lib/site-house";
+ 
+ /* Four moments of one wish, dressed in one style: the seal, the name, the letter, the candle. The wish is one the server shows now
+    (its number, the name it is for and its day): none is typed here. */
+ export type FramesWish = { no: string; name: string; date: string };
+-export default function WishFrames({ s, w, mix }: { s: Style; w: FramesWish; mix?: Style[] }) {
++function FixedFrames({ s, w, mix }: { s: Style; w: FramesWish; mix?: Style[] }) {
+   /* mix: a different style for each of the four moments, to show range */
+   const of = (n: number) => { const x = mix?.[n] ?? s; return `wf s-${x.look ?? "plain"}${x.light ? " on-light" : ""}`; };
+   return (
+@@ -39,3 +41,54 @@ export default function WishFrames({ s, w, mix }: { s: Style; w: FramesWish; mix
+     </div>
+   );
+ }
++
++/* Four moments of one wish, dressed in one style: the seal, the name, the letter, the candle. The wish is the style's own house wish as the
++   server serves it (lib/site-house.ts); the moment labels and captions are the design's own words. A part the wish lacks is left out of
++   its frame. */
++const PLACE = ["center 18%", "center 20%", "center 22%", "center 20%"];
++
++function HouseFrames({ s, w, occasion }: { s: Pick<SiteStyle, "look" | "light">; w: HouseWish; occasion: string }) {
++  const of = `wf s-${s.look ?? "plain"}${s.light ? " on-light" : ""}`;
++  /* the design set each frame on its own picture of the wish (the seal, the name, the letter, the candle); with six or more pictures the same four places, with fewer the first ones in turn */
++  const at = (n: number) => (w.photos.length >= 6 ? [2, 0, 1, 5][n] : n % Math.max(1, w.photos.length));
++  const bg = (n: number) => (w.photos.length ? { backgroundImage: `url(${w.photos[at(n)]})`, backgroundPosition: PLACE[n] } : undefined);
++  const no = w.no ? <span className="wf-no">Wish № {w.no}</span> : null;
++  return (
++    <div className="wf-row">
++      <figure data-reveal="true">
++        <div className={of} style={bg(0)}>
++          {no}
++          <div className="wf-in mid"><span className="wf-eye">{w.name ? `Sealed for ${w.name}` : "Sealed"}</span><b className="wf-clock">11:59:57</b><span className="wf-eye">Opens at midnight</span></div>
++        </div>
++        <figcaption><i>01</i>The seal</figcaption>
++      </figure>
++      <figure data-reveal="true">
++        <div className={of} style={bg(1)}>
++          {no}
++          <div className="wf-in"><span className="wf-eye">{occasion}</span>{w.name && <b className="wf-name">{w.name}</b>}{w.date && <span className="wf-date">{w.date}</span>}</div>
++        </div>
++        <figcaption><i>02</i>The name</figcaption>
++      </figure>
++      <figure data-reveal="true">
++        <div className={of} style={bg(2)}>
++          {no}
++          <div className="wf-in"><span className="wf-eye">Chapter I · A letter</span>{w.sign && <b className="wf-sign">{w.sign}</b>}{w.line && <p className="wf-line">{w.line}</p>}</div>
++        </div>
++        <figcaption><i>03</i>The letter</figcaption>
++      </figure>
++      <figure data-reveal="true">
++        <div className={of} style={bg(3)}>
++          {no}
++          <div className="wf-in"><span className="wf-eye">Make a wish</span><b className="wf-sign">Blow out the candle.</b><span className="wf-date">Always yours.</span></div>
++        </div>
++        <figcaption><i>04</i>The candle</figcaption>
++      </figure>
++    </div>
++  );
++}
++
++/* /creators draws the frames of a wish the page was handed (its number, the name it is for and its day); a style's page draws the four frames
++   from the style's own house wish as the server serves it (lib/site-house.ts). */
++export default function WishFrames(p: { s: Style; w: FramesWish; mix?: Style[]; house?: undefined } | { s: Pick<SiteStyle, "look" | "light">; house: HouseWish; occasion: string }) {
++  return "house" in p && p.house ? <HouseFrames s={p.s} w={p.house} occasion={p.occasion} /> : <FixedFrames {...(p as { s: Style; w: FramesWish; mix?: Style[] })} />;
++}
+diff --git a/lib/admin/c-live.ts b/lib/admin/c-live.ts
+index 6d9f32e..9893ab9 100644
+--- a/lib/admin/c-live.ts
++++ b/lib/admin/c-live.ts
+@@ -5,7 +5,7 @@
+    read is narrowed here once into what the screens draw. Money is integer kobo all the way to the screen, where the client's
+    formatter (formatKobo in lib/api.ts) shows it. Nothing is kept in the browser. */
+ import type {
+-  AuditEntry, Business, GetAdminAuditResponse, GetAdminBusinessesResponse, GetAdminPricesResponse, Invoice, Login, PostAdminPaymentsByReferenceRefundBody, PostAdminReconciliationsBody,
++  AuditEntry, Business, GetAdminPaymentsCountsResponse, GetAdminAuditResponse, GetAdminBusinessesResponse, GetAdminPricesResponse, Invoice, Login, PostAdminPaymentsByReferenceRefundBody, PostAdminReconciliationsBody,
+   PostAdminRefundsByIdApproveRefundBody, Payment, Price, PutAdminPricesByKeyBody, Reconciliation, Refund, StaffAccount,
+ } from "@/lib/contracts/firstwish-contracts";
+ import { staffApi, rolesOf, type StaffRole } from "@/lib/staff-session";
+@@ -35,11 +35,21 @@ export const isOwner = (s: StaffAccount | null) => has(s, ["owner"]);
+ type WirePayment = Payment & { refundDue?: unknown; flags?: unknown; ledger?: unknown; refunds?: unknown; events?: unknown };
+ const payment = (o: WirePayment): AdminPayment => ({ ...o, flags: Array.isArray(o.flags) ? (o.flags as unknown[]).map(str) : [], refundDue: str(o.refundDue) });
+ 
+-export type PaymentFilter = { q: string; flag: "" | "refund_due" };
++export type PaymentGroup = "" | "paid" | "failed" | "refund-started" | "refunded";
++export type PaymentFilter = { q: string; flag: "" | "refund_due"; group?: PaymentGroup };
++/* the four State chips, in the designed words; which server states each holds is the server's (payment-state-words.ts) */
++export const PAYMENT_GROUPS: { key: Exclude<PaymentGroup, "">; name: string; count: keyof GetAdminPaymentsCountsResponse }[] = [
++  { key: "paid", name: "Paid", count: "paid" }, { key: "failed", name: "Failed", count: "failed" },
++  { key: "refund-started", name: "Refund started", count: "refundStarted" }, { key: "refunded", name: "Refunded", count: "refunded" },
++];
++
++/* GET /v1/admin/payments/counts?q=&flag=: the number on each State chip for this search */
++export const getPaymentCounts = (f: Pick<PaymentFilter, "q" | "flag">): Promise<GetAdminPaymentsCountsResponse> =>
++  staffApi<GetAdminPaymentsCountsResponse>("/payments/counts", { query: { q: f.q.trim() || undefined, flag: f.flag || undefined } });
+ 
+ /* GET /v1/admin/payments?q=&flag=&cursor= */
+ export async function listPayments(f: PaymentFilter, cursor?: string): Promise<PaymentPage> {
+-  const r = await staffApi<{ items: WirePayment[]; nextCursor: string | null }>("/payments", { query: { q: f.q.trim() || undefined, flag: f.flag || undefined, cursor, limit: 20 } });
++  const r = await staffApi<{ items: WirePayment[]; nextCursor: string | null }>("/payments", { query: { q: f.q.trim() || undefined, flag: f.flag || undefined, group: f.group || undefined, cursor, limit: 20 } });
+   return { items: (Array.isArray(r.items) ? r.items : []).map(payment), nextCursor: r.nextCursor ?? null };
+ }
+ 
+diff --git a/lib/contracts/firstwish-contracts.d.ts b/lib/contracts/firstwish-contracts.d.ts
+index 2089076..3bf65dc 100644
+--- a/lib/contracts/firstwish-contracts.d.ts
++++ b/lib/contracts/firstwish-contracts.d.ts
+@@ -1,5 +1,5 @@
+ // Firstwish API contracts for the web app. Generated by `npm run contracts:export`; do not edit.
+-// Registry sha256 694fc55de72fea9e3716305ccd9db1c5c523b83e10d33a2116294b08062b1d37.
++// Registry sha256 82af4ee03f4a010cbc0c21199e26f1c7985b9b009a755d0613ff10f7cfcf0ac2.
+ /** A UUIDv7 id issued by the server. */
+ export type Id = string;
+ /** An instant on the wire: ISO-8601 UTC ("2026-11-15T14:30:00.000Z"). */
+@@ -465,6 +465,10 @@ export interface ClientWish {
+     occasion: string;
+     openedAt?: Instant | null;
+     reveal?: Record<string, unknown> | null;
++    /** DF3: how many frames the reveal holds (the pictures of the sent set); on the one-wish read and the list, only for a wish with a reveal */
++    frames?: number;
++    /** DF3: the Vault shoot the reveal came from, when it still exists in the caller's own business (the Vault opens it for every login of the business); only on the one-wish read */
++    vaultShoot?: string | null;
+     /** HR4: the day (date only) the wish a removed draft took goes back to the business's pack: the day its restore window ends; absent unless the draft is removed and waiting */
+     returnsToPackOn?: DateOnly | null;
+     sample?: boolean | null;
+@@ -1584,8 +1588,18 @@ export interface RevealPlay {
+ }
+ /** RoleAccess: config. the Team access table: which admin sections each staff role opens (DEC-112); seeded */
+ export interface RoleAccess {
+-    role: unknown;
+-    sections: unknown[];
++    /** a staff role (owner, ops, moderator, reviewer, support, finance, maker) */
++    role: string;
++    /** the admin section paths the role opens, from the one table the staff guard reads (the owner opens every section the table names), sorted */
++    sections: string[];
++}
++/** PaymentCounts: view. the number on each State chip of the staff payments screen, for one search and flag (DF3) */
++export interface PaymentCounts {
++    all: number;
++    paid: number;
++    failed: number;
++    refundStarted: number;
++    refunded: number;
+ }
+ /** RoyaltyAccrual: table. written by server:royalties-payouts on each paid wish in a creator's style */
+ export interface RoyaltyAccrual {
+@@ -3337,11 +3351,23 @@ export interface GetAdminPaymentsQuery {
+     q?: string;
+     /** string (optional; a payment's state, refund-started or refund-waiting) */
+     state?: string;
++    /** string (optional; one of the four State chips: paid, failed, refund-started, refunded) */
++    group?: string;
+     cursor?: string;
+     limit?: number;
+ }
+ export type GetAdminPaymentsHeaders = Record<string, never>;
+ export type GetAdminPaymentsResponse = PaginatedList<Payment>;
++/** E-313 GET /v1/admin/payments/counts. Auth: finance,ops,owner. */
++export type GetAdminPaymentsCountsParams = Record<string, never>;
++export interface GetAdminPaymentsCountsQuery {
++    /** string (optional; a reference, a wish number or the payer's email) */
++    q?: string;
++    /** string (optional; such as refund_due) */
++    flag?: string;
++}
++export type GetAdminPaymentsCountsHeaders = Record<string, never>;
++export type GetAdminPaymentsCountsResponse = PaymentCounts;
+ /** E-85 GET /v1/admin/payments/:reference. Auth: finance,ops,owner. */
+ export interface GetAdminPaymentsByReferenceParams {
+     reference: string;
+@@ -3349,6 +3375,11 @@ export interface GetAdminPaymentsByReferenceParams {
+ export type GetAdminPaymentsByReferenceQuery = Record<string, never>;
+ export type GetAdminPaymentsByReferenceHeaders = Record<string, never>;
+ export type GetAdminPaymentsByReferenceResponse = Payment;
++/** E-314 GET /v1/admin/team/access. Auth: owner. */
++export type GetAdminTeamAccessParams = Record<string, never>;
++export type GetAdminTeamAccessQuery = Record<string, never>;
++export type GetAdminTeamAccessHeaders = Record<string, never>;
++export type GetAdminTeamAccessResponse = PaginatedList<RoleAccess>;
+ /** E-86 POST /v1/admin/payments/:reference/refund. Auth: finance,ops,owner. */
+ export interface PostAdminPaymentsByReferenceRefundParams {
+     reference: string;
+@@ -6618,6 +6649,18 @@ export interface EndpointContracts {
+         headers: GetAdminShowingDecidedHeaders;
+         response: GetAdminShowingDecidedResponse;
+     };
++    "E-313": {
++        params: GetAdminPaymentsCountsParams;
++        query: GetAdminPaymentsCountsQuery;
++        headers: GetAdminPaymentsCountsHeaders;
++        response: GetAdminPaymentsCountsResponse;
++    };
++    "E-314": {
++        params: GetAdminTeamAccessParams;
++        query: GetAdminTeamAccessQuery;
++        headers: GetAdminTeamAccessHeaders;
++        response: GetAdminTeamAccessResponse;
++    };
+     "E-312": {
+         params: GetAdminStylesReviewDecidedParams;
+         query: GetAdminStylesReviewDecidedQuery;
+diff --git a/lib/maker.ts b/lib/maker.ts
+index acfdbe3..01dea23 100644
+--- a/lib/maker.ts
++++ b/lib/maker.ts
+@@ -253,10 +253,12 @@ export const sealsUntil = (w: Wish) => openingDef(openingOf(w).id).lock === "tim
+ export const screens = (w: Wish, n: MakerNote): Screen[] => {
+   const r = recipeOf(w);
+   const out: Screen[] = [{ key: "name", step: 0 }];
+-  if (!n.given.kind) out.push({ key: "kind", step: 0 });
+-  if (!n.given.occasion) out.push({ key: "occasion", step: 0 });
++  /* a sealed wish keeps its kind, occasion, opening and style (the server refuses them); its words, photos and open date can change before it is opened */
++  const shut = w.status === "sealed";
++  if (!n.given.kind && !shut) out.push({ key: "kind", step: 0 });
++  if (!n.given.occasion && !shut) out.push({ key: "occasion", step: 0 });
+   if (r.cover.names === "two") out.push({ key: "partner", step: 0 });
+-  if (w.kind === "wedding") out.push({ key: "wedding", step: 0 });
++  if (w.kind === "wedding") { if (!shut) out.push({ key: "wedding", step: 0 }); }   /* the wedding day sets the term end: it never moves after the seal */
+   else if (w.kind === "teams" || w.kind === "photographers") out.push({ key: "studio", step: 0 });
+   else out.push({ key: "call", step: 0 });
+   if (r.cover.names === "many") out.push({ key: "more", step: 0 });
+@@ -271,13 +273,16 @@ export const screens = (w: Wish, n: MakerNote): Screen[] => {
+   /* how it opens and how it ends, two steps each: the rule or the purpose, then the scene that draws it. Each is asked
+      only when there is a choice or something to write; a step with one choice and nothing to write is skipped. */
+   const o = openingOf(w);
+-  if (r.openings.allowed.length > 1 || openingFields(o.id).length > 0) out.push({ key: "opening", step: 2 });
+-  if (openingScenes(w).length > 1 || openingSceneFields(w).length > 0) out.push({ key: "openingScene", step: 2 });
+-  if (r.endings.purposes.length > 1) out.push({ key: "ending", step: 2 });
+-  if (endingScenes(w).length > 1 || endingSceneFields(w).length > 0) out.push({ key: "endingScene", step: 2 });
+-  if (stylesOffered(w.kind, w.occasion).length > 1) out.push({ key: "style", step: 3 });
++  if (!shut && (r.openings.allowed.length > 1 || openingFields(o.id).length > 0)) out.push({ key: "opening", step: 2 });
++  if (!shut && (openingScenes(w).length > 1 || openingSceneFields(w).length > 0)) out.push({ key: "openingScene", step: 2 });
++  /* how it ends and its scene are a look, not words: a sealed wish keeps them */
++  if (!shut && r.endings.purposes.length > 1) out.push({ key: "ending", step: 2 });
++  if (!shut && (endingScenes(w).length > 1 || endingSceneFields(w).length > 0)) out.push({ key: "endingScene", step: 2 });
++  if (!shut && stylesOffered(w.kind, w.occasion).length > 1) out.push({ key: "style", step: 3 });
++  /* a sealed wish being changed: the open date comes before the wish plays, whose button saves and leaves (nothing is sealed again) */
++  if (shut) out.push({ key: "when", step: 4 });
+   out.push({ key: "watch", step: 4 });
+-  if (w.status !== "sealed") out.push({ key: "when", step: 5 }, { key: "ticket", step: 5 });
++  if (!shut) out.push({ key: "when", step: 5 }, { key: "ticket", step: 5 });
+   out.push({ key: "sealed", step: 5 });
+   return out;
+ };
+diff --git a/lib/seal.ts b/lib/seal.ts
+index fe4529f..2eab1bc 100644
+--- a/lib/seal.ts
++++ b/lib/seal.ts
+@@ -18,6 +18,8 @@ import type { PlanState } from "@/lib/pro-api";
+ 
+ /* a wish that is paid and sealed cannot be changed: said on its Sealed screen, and where a live or resting wish sends the maker back to its page */
+ export const EDIT_CLOSED = "This wish is sealed, so it cannot be changed.";
++/* a sealed wish nobody has opened yet still takes new words, pictures and open date */
++export const EDIT_OPEN = "You can still change its words, pictures and open date until it opens.";
+ export const closedAddress = (id: string): string => `/app/wishes/${id}?closed=1`;
+ export type Level = "starter" | "standard" | "premium";
+ export type Ticket = "moment" | "keepsake" | "signature" | "premiere";
+diff --git a/lib/site-house.ts b/lib/site-house.ts
+new file mode 100644
+index 0000000..1a9e682
+--- /dev/null
++++ b/lib/site-house.ts
+@@ -0,0 +1,55 @@
++/* A style's own house wish, as the server serves it at its link (GET /v1/w/<showcaseSlug>, the wish /w/house-<slug> plays), read on the server
++   side of Next with the style's page. The four frames of a style's page are dressed from it: its name, number, date, kind and occasion, the
++   opening words of its letter and its pictures. Nothing here is typed in: a part the wish lacks is null, and a wish the server does not
++   answer gives null (the page then keeps "Watch it move"). */
++import type { PublicWishView } from "@/lib/contracts/firstwish-contracts";
++import { SITE_REVALIDATE, TIMEOUT_MS } from "@/lib/site-read";
++import { fromServed } from "@/lib/engine/adapt";
++
++export type HouseWish = {
++  no: string | null; name: string; kind: string; occasion: string;
++  date: string | null;            // the day it opens, in the wish's own time zone, as the server holds it
++  sign: string | null;            // the letter's short opening line
++  line: string | null;            // the opening words of the letter's first paragraph
++  photos: string[];               // the wish's pictures, in the order the server gives them
++};
++
++const text = (v: unknown): string | null => (typeof v === "string" && v.trim() ? v.trim() : null);
++
++/* the first words of a paragraph: up to about a sentence, never cut mid-word */
++export const openingWords = (p: string, max = 110): string => {
++  const one = p.replace(/\s+/g, " ").trim();
++  const stop = one.search(/[.!?](\s|$)/);
++  const sentence = stop >= 0 ? one.slice(0, stop + 1) : one;
++  if (sentence.length <= max) return sentence;
++  return `${sentence.slice(0, max).replace(/\s+\S*$/, "")}…`;
++};
++
++export const houseOf = (w: PublicWishView): HouseWish => {
++  const c = (w.content ?? {}) as Record<string, unknown>;
++  const letter = (c.letter && typeof c.letter === "object" ? c.letter : {}) as { line?: unknown; paras?: unknown };
++  const first = Array.isArray(letter.paras) ? letter.paras.map(text).find(Boolean) ?? null : null;
++  let date: string | null = null;
++  /* a house sample is always open: its open time is a marker, not a day, so no date is drawn for it */
++  if (w.opensAt && !w.house) {
++    try { date = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: w.timeZone || "Africa/Lagos" }).format(new Date(w.opensAt)); } catch { date = null; }
++  }
++  return {
++    /* a house wish has no public number (its code is internal, P12): none is drawn */
++    no: w.house ? null : text(w.wishNo), name: text(w.receiverName) ?? "", kind: w.kind, occasion: w.occasion, date,
++    sign: text(letter.line), line: first ? openingWords(first) : null,
++    /* the pictures the played wish plays (a house wish with none plays the site's own sample pictures: the engine decides), in its order */
++    photos: fromServed({ kind: w.kind, occasion: w.occasion, name: w.receiverName, no: w.wishNo, opensAt: w.opensAt, content: w.content, files: w.files, friends: w.friends, house: w.house }).photos.map((p) => p.src),
++  };
++};
++
++export const readHouseWish = async (slug: string | null | undefined): Promise<HouseWish | null> => {
++  const origin = (process.env.API_ORIGIN || "").replace(/\/+$/, "");
++  if (!origin || !slug) return null;
++  try {
++    const res = await fetch(`${origin}/v1/w/${encodeURIComponent(slug)}`, { headers: { Accept: "application/json" }, next: { revalidate: SITE_REVALIDATE }, signal: AbortSignal.timeout(TIMEOUT_MS) });
++    if (!res.ok) return null;
++    const w = (await res.json()) as PublicWishView;
++    return w.house && w.state === "open" ? houseOf(w) : null;
++  } catch { return null; }
++};
+diff --git a/lib/staff-screens.ts b/lib/staff-screens.ts
+index 39a8ff6..d03c0c2 100644
+--- a/lib/staff-screens.ts
++++ b/lib/staff-screens.ts
+@@ -5,7 +5,7 @@
+    is narrowed here once into what the screens draw; a part the server leaves out (its role does not open it) stays absent and the
+    screen does not draw it. Money is integer kobo all the way to the screen, where the client's formatter shows it. */
+ import type {
+-  AuditEntry, GetAdminAuditQuery, GetAdminAuditResponse, GetAdminTeamResponse, Numbers, NumbersTarget,
++  AuditEntry, GetAdminAuditQuery, GetAdminAuditResponse, GetAdminTeamAccessResponse, GetAdminTeamResponse, Numbers, NumbersTarget,
+   Overview, PatchAdminStaffAccountsByIdBody, PostAdminTeamByIdRemoveBody, PostAdminTeamInviteBody, PutAdminNumbersTargetsBody,
+   PutAdminSettingsSwitchesByKeyBody, Settings, StaffAccount,
+ } from "@/lib/contracts/firstwish-contracts";
+@@ -100,6 +100,8 @@ export type TeamPage = { items: StaffAccount[]; nextCursor: string | null };
+ /* removed members are left out by the server unless asked for (includeRemoved) */
+ export const getTeam = (cursor?: string, includeRemoved = false): Promise<TeamPage> =>
+   staffApi<GetAdminTeamResponse>("/team", { query: { cursor, limit: 50, includeRemoved: includeRemoved ? "true" : undefined } });
++/* what each role may open: one row per role, from the role table the server's guard reads */
++export const getRoleAccess = (): Promise<GetAdminTeamAccessResponse> => staffApi<GetAdminTeamAccessResponse>("/team/access");
+ /* every staff member the Team read gives (all pages), for the Audit's Who filter; removed members stay because their actions are in the log */
+ export async function getEveryMember(): Promise<StaffAccount[]> {
+   const out: StaffAccount[] = [];
+diff --git a/package.json b/package.json
+index cea23d3..dfcd911 100644
+--- a/package.json
++++ b/package.json
+@@ -13,6 +13,7 @@
+     "test:client": "node scripts/test-qr-card.mjs && node scripts/test-api-client.mjs && node scripts/test-site-book.mjs && node scripts/test-payout-view.mjs && node scripts/test-maker-skip.mjs && node scripts/test-maker-answers.mjs && node scripts/test-concierge-client.mjs && node scripts/test-gather-given.mjs && node scripts/test-greetings.mjs && node scripts/test-sign-in.mjs && node scripts/test-pay-start.mjs && node scripts/test-payout-row.mjs && node scripts/test-no-plan-vault.mjs && node scripts/test-name.mjs && node scripts/test-payment-refund-words.mjs && node scripts/test-site-copy.mjs && node scripts/test-site-words.mjs && node scripts/test-make-one.mjs && node scripts/test-moderation-card.mjs && node scripts/test-photos-limit.mjs && node scripts/test-feed-fb09.mjs && TZ=Africa/Lagos node scripts/test-wish-detail.mjs && TZ=America/Los_Angeles node scripts/test-wish-detail.mjs && node scripts/test-reveal-fb14.mjs && node scripts/test-wedding-fb17.mjs && node scripts/test-fb15-pro-forms.mjs && node scripts/test-you-fb21.mjs && node scripts/test-played-fb11.mjs && node scripts/test-studio-read.mjs && node scripts/test-studio-save.mjs && node scripts/test-style-pipeline-fb07.mjs && node scripts/test-studio-home-fb20.mjs && node scripts/test-sw3.mjs && node scripts/test-studio-canvas.mjs && node scripts/test-sw4.mjs && node scripts/test-sw2.mjs && node scripts/test-sw1.mjs && node scripts/test-names-sw.mjs && node scripts/test-sw2b.mjs",
+     "prebuild": "node scripts/check-css.mjs",
+     "typecheck": "tsc --noEmit",
++    "check:home-player-x": "node scripts/check-home-player-x.mjs",
+     "gates": "python3 scripts/gates/run.py",
+     "gates:test": "python3 -m unittest discover -s scripts/gates/tests -p \"test_*.py\"",
+     "live:up": "node scripts/live/stack.mjs up",
+diff --git a/scripts/check-df2a.mjs b/scripts/check-df2a.mjs
+new file mode 100644
+index 0000000..0d85346
+--- /dev/null
++++ b/scripts/check-df2a.mjs
+@@ -0,0 +1,233 @@
++/* DRIFT-FIX-2A check: the three restored parts, against a running web (WEB) that proxies a running API (API), with the stand-in mail outbox (OUTBOX).
++     WEB=http://127.0.0.1:6911 API=http://127.0.0.1:6910 OUTBOX=<file> SEALED=<wish id> LIVE=<wish id> node scripts/check-df2a.mjs
++   Exits 1 when any part is missing. Pass PICS=<dir> to also write pictures, ONLY=public to run only /showing and /styles/[slug] (no sign-in). Uses a test account of the local stack only. */
++import { createRequire } from "node:module";
++import { readFileSync, mkdirSync } from "node:fs";
++const { chromium } = createRequire(import.meta.url)("/opt/node-tools/node_modules/playwright");
++const WEB = process.env.WEB, API = process.env.API, OUTBOX = process.env.OUTBOX, SEALED = process.env.SEALED, LIVE = process.env.LIVE, PICS = process.env.PICS;
++const CONTACT = process.env.CONTACT;   /* a stand-in address of the local stack: given in the environment, never written here */
++let bad = 0;
++const ok = (c, msg) => { console.log(`${c ? "PASS" : "FAIL"} ${msg}`); if (!c) bad++; };
++if (PICS) mkdirSync(PICS, { recursive: true });
++
++const b = await chromium.launch();
++async function signedIn(w) {
++  const ctx = await b.newContext({ viewport: { width: w, height: 844 } });
++  /* the stand-in outbox holds the code; a second ask within a minute is refused, so wait and ask again until a code verifies */
++  for (let i = 0; i < 5; i++) {
++    const before = readFileSync(OUTBOX, "utf8").trim().split("\n").length;
++    const r = await ctx.request.post(`${WEB}/v1/auth/codes`, { data: { contact: CONTACT } });
++    if (r.ok()) {
++      await new Promise((s) => setTimeout(s, 1500));
++      const lines = readFileSync(OUTBOX, "utf8").trim().split("\n").map((l) => JSON.parse(l)).filter((m) => m.to === CONTACT);
++      const code = /code is (\d+)/.exec(lines.at(-1).text)?.[1];
++      const v = await ctx.request.post(`${WEB}/v1/auth/codes/verify`, { data: { contact: CONTACT, code } });
++      const token = v.ok() ? (await v.json()).accessToken : null;
++      if (token) return { ctx, token };
++    }
++    await new Promise((s) => setTimeout(s, 31000));
++  }
++  throw new Error("could not sign the test account in");
++}
++const read = async (token, id) => (await (await fetch(`${API}/v1/wishes/${id}`, { headers: { authorization: `Bearer ${token}` } })).json());
++const txt = async (loc) => ((await loc.count()) ? ((await loc.first().textContent()) ?? "") : "");
++const shot = async (pg, name) => { if (PICS) await pg.screenshot({ path: `${PICS}/${name}.png` }); };
++
++/* 1. the wish page (ONLY=public skips it: it needs the signed-in test account) */
++if (process.env.ONLY !== "public") {
++  const { ctx, token } = await signedIn(390);
++  for (const [id, state] of [[SEALED, "sealed"], [LIVE, "live"]]) {
++    const pg = await ctx.newPage(); const errs = [];
++    pg.on("console", (m) => m.type() === "error" && errs.push(m.text().slice(0, 140))); pg.on("pageerror", (e) => errs.push(String(e).slice(0, 140)));
++    await pg.goto(`${WEB}/app/wishes/${id}`, { waitUntil: "domcontentloaded" });
++    await pg.waitForSelector(".fl-go", { timeout: 20000 });
++    const prev = pg.locator(".fl-go a.btn.ghost", { hasText: "Preview" });
++    ok(await prev.count() === 1, `${state} wish: a "Preview" ghost button sits in the buttons`);
++    const href = await prev.first().getAttribute("href").catch(() => null);
++    ok(href === `/w/mine?id=${id}` && (await prev.first().getAttribute("target")) === "_blank", `${state} wish: Preview opens the owner's preview in a new tab (${href})`);
++    const order = await pg.locator(".fl-go > *").evaluateAll((els) => els.map((e) => e.textContent.trim()));
++    if (state === "sealed") ok(order[0] === "Share" && order[1] === "Preview", `sealed wish: Share, then Preview (${order.join(" | ")})`);
++    else ok(order.at(-1) === "Preview", `live wish: Preview after the buttons (${order.join(" | ")})`);
++    const row = pg.locator(".fl-rows a", { hasText: "Change it" });
++    if (state === "sealed") {
++      ok(await row.count() === 1 && (await row.first().innerText()).includes("Edit it before it opens."), `sealed wish: the row "Change it / Edit it before it opens." is the first row`);
++      ok((await pg.locator(".fl-rows > *").first().innerText()).startsWith("Change it"), "sealed wish: it is the first row");
++    } else ok(await row.count() === 0, "live wish: no Change it row (editing is closed)");
++    ok(await pg.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${state} wish: no sideways scroll at 390`);
++    ok(errs.length === 0, `${state} wish: zero console errors ${errs[0] ?? ""}`);
++    await shot(pg, `wish-${state}-390`);
++    await pg.close();
++  }
++  /* Preview does not count as an open and does not start the wish's life */
++  {
++    const before = await read(token, SEALED);
++    const pg = await ctx.newPage();
++    await pg.goto(`${WEB}/w/mine?id=${SEALED}`, { waitUntil: "domcontentloaded" });
++    await pg.waitForTimeout(2500);
++    const after = await read(token, SEALED);
++    const pick = (w) => JSON.stringify({ state: w.state ?? w.status, opens: w.activity?.opens ?? 0, plays: w.activity?.plays ?? 0, openedAt: w.openedAt ?? null, version: w.version });
++    ok(pick(before) === pick(after) && (after.state ?? after.status) === "sealed", `Preview changes nothing: ${pick(before)} then ${pick(after)}`);
++    await pg.close();
++  }
++  /* Change it: the maker opens on the first question of the sealed wish, a new name is saved by the server, the wish stays sealed with its style */
++  try {
++    const was = await read(token, SEALED);
++    const pg = await ctx.newPage();
++    await pg.goto(`${WEB}/app/wishes/${SEALED}`, { waitUntil: "domcontentloaded" });
++    await pg.locator(".fl-rows a", { hasText: "Change it" }).first().click();
++    await pg.waitForSelector("input[aria-label='Their name']", { timeout: 20000 });
++    ok(true, "Change it opens the maker on the name question of the sealed wish");
++    const name = `Ada ${Date.now() % 1000}`;
++    await pg.fill("input[aria-label='Their name']", name);
++    await pg.waitForFunction(() => /Saved/.test(document.querySelector(".fm-where")?.textContent ?? ""), null, { timeout: 15000 });
++    const now = await read(token, SEALED);
++    ok(now.name === name && (now.state ?? now.status) === "sealed" && now.style === was.style && now.no === was.no && now.ticket === was.ticket, `the server holds the new name, the wish is still sealed, style ${now.style} number ${now.no} ticket ${now.ticket} unchanged`);
++    await shot(pg, "maker-edit-390");
++    await pg.close();
++    } catch (e) { ok(false, `Change it: the maker did not open on the sealed wish (${String(e.message).split("\n")[0].slice(0, 90)})`); }
++  /* round 2: the maker's edit mode shows only the steps the server accepts on a sealed wish, saves instead of sealing again, and tells the truth */
++  try {
++    const pg = await ctx.newPage();
++    await pg.goto(`${WEB}/app/new?id=${SEALED}&at=watch&edit=1`, { waitUntil: "domcontentloaded" });
++    await pg.waitForSelector(".fm-watch", { timeout: 20000 });
++    ok(await pg.getByRole("button", { name: "Seal it" }).count() === 0, "edit mode: the wish playing offers no \"Seal it\" (a sealed wish is not sealed again)");
++    const save = pg.locator(".fm-watch-act a.btn.accent", { hasText: "Save changes" });
++    ok(await save.count() === 1 && (await save.getAttribute("href")) === `/app/wishes/${SEALED}`, "edit mode: \"Save changes\" returns to the wish page");
++    await pg.getByRole("button", { name: "Change something" }).click();
++    const rows = await pg.locator(".fm-change li b").allInnerTexts();
++    const bad = rows.filter((r) => /style|opening|ending|kind|occasion|wedding|ticket/i.test(r));
++    ok(rows.length > 0 && bad.length === 0 && rows.includes("Their name"), `edit mode: the steps shown are words, pictures and cover only (${rows.join(" | ")}); none a sealed wish locks`);
++    await pg.close();
++    const wp = await ctx.newPage();
++    await wp.goto(`${WEB}/app/new?id=${SEALED}&at=when&edit=1`, { waitUntil: "domcontentloaded" });
++    await wp.waitForSelector(".fm-when", { timeout: 20000 });
++    ok(/Change it/i.test(await wp.locator(".eyebrow").first().innerText()), "edit mode: the open-date step is headed \"Change it\", not \"Seal it\"");
++    await wp.close();
++    /* the open date moved by the server shows on the Sealed screen and the wish page as the server holds it */
++    const cur = await read(token, SEALED);
++    const to = new Date(Date.now() + 40 * 86400000).toISOString().slice(0, 16);
++    const mv = await fetch(`${API}/v1/wishes/${SEALED}`, { method: "PATCH", headers: { authorization: `Bearer ${token}`, "content-type": "application/json" }, body: JSON.stringify({ version: cur.version, opensAt: to, timeZone: "Africa/Lagos" }) });
++    const day = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", timeZone: "Africa/Lagos" }).format(new Date((await read(token, SEALED)).opensAt));
++    const sp = await ctx.newPage();
++    await sp.goto(`${WEB}/app/new?id=${SEALED}&at=sealed`, { waitUntil: "domcontentloaded" });
++    await sp.waitForSelector(".fm-sealed", { timeout: 20000 });
++    await sp.waitForTimeout(1500);
++    const said = await sp.locator(".fm-sealed").innerText();
++    ok(mv.ok && said.includes(day), `the Sealed screen shows the date the server holds (${day})`);
++    ok(said.includes("You can still change its words, pictures and open date until it opens.") && !said.includes("cannot be changed"), "the Sealed screen says what is true: it can still change until it opens, and not \"cannot be changed\"");
++    await sp.close();
++  } catch (e) { ok(false, `edit mode checks did not run (${String(e.message).split("\n")[0].slice(0, 100)})`); }
++  /* round 3: the photos step of a sealed, unopened wish takes a new picture (the upload gate follows the sealed edit's rule); JPG=<a small jpeg file> */
++  try {
++    const pg = await ctx.newPage(); const errs = [];
++    pg.on("console", (m) => m.type() === "error" && errs.push(m.text().slice(0, 140))); pg.on("pageerror", (e) => errs.push(String(e).slice(0, 140)));
++    const held = async () => ((await read(token, SEALED)).content?.story?.photos ?? []).length;
++    const before = await held();
++    await pg.setViewportSize({ width: 360, height: 800 });
++    await pg.goto(`${WEB}/app/new?id=${SEALED}&at=photos&edit=1`, { waitUntil: "domcontentloaded" });
++    await pg.waitForSelector(".fm-photos", { timeout: 20000 });
++    const add = async (want) => {
++      await pg.setInputFiles("#fm-file", process.env.JPG);
++      const t0 = Date.now();
++      while (Date.now() - t0 < 30000 && (await held()) < want) await new Promise((r) => setTimeout(r, 500));
++      return held();
++    };
++    const one = await add(before + 1);
++    ok(one === before + 1, `edit mode, photos step: ADD takes a picture on a sealed wish (${before} -> ${one} held by the server)`);
++    await pg.waitForSelector(".fm-grid li", { timeout: 15000 });
++    const two = await add(before + 2);
++    ok(two === before + 2, `edit mode, photos step: a second picture through the tile of the grid (${one} -> ${two})`);
++    await pg.waitForTimeout(1500);
++    ok(!/try again|sealed; its files/i.test(await pg.locator(".fm-photos").innerText()), "edit mode, photos step: no refusal words on the step");
++    await pg.waitForFunction(() => /Saved/.test(document.querySelector(".fm-where")?.textContent ?? ""), null, { timeout: 15000 }).catch(() => {});
++    await pg.goto(`${WEB}/app/new?id=${SEALED}&at=photos&edit=1`, { waitUntil: "domcontentloaded" });
++    await pg.waitForSelector(".fm-grid li", { timeout: 20000 });
++    const shown = await pg.locator(".fm-grid li:has(button.fm-ph)").count();
++    ok(shown === two && (await held()) === two, `edit mode, photos step: after a reload the step shows ${shown} pictures and the wish holds ${await held()}`);
++    for (const w of [360, 390]) {
++      await pg.setViewportSize({ width: w, height: 800 });
++      await pg.waitForTimeout(300);
++      ok(await pg.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `edit mode, photos step: no sideways scroll at ${w}`);
++      if (w === 360) await shot(pg, "photos-added-360");
++    }
++    ok(errs.length === 0, `edit mode, photos step: zero console errors ${errs[0] ?? ""}`);
++    await pg.close();
++  } catch (e) { ok(false, `the photo add check did not run (${String(e.message).split("\n")[0].slice(0, 100)})`); }
++  await ctx.close();
++}
++
++/* 2. /showing */
++const styles = [];
++for (let cursor = ""; ;) {
++  const r = await (await fetch(`${API}/v1/styles?limit=50${cursor ? `&cursor=${cursor}` : ""}`)).json();
++  styles.push(...r.items); cursor = r.nextCursor; if (!cursor) break;
++}
++const on = styles.filter((s) => s.on);
++for (const w of [360, 390, 1440]) {
++  const ctx = await b.newContext({ viewport: { width: w, height: w === 1440 ? 900 : 844 } });
++  const pg = await ctx.newPage(); const errs = [];
++  pg.on("console", (m) => m.type() === "error" && errs.push(m.text().slice(0, 140))); pg.on("pageerror", (e) => errs.push(String(e).slice(0, 140)));
++  await pg.goto(`${WEB}/showing`, { waitUntil: "networkidle" });
++  const shelf = pg.locator("section#styles.ns-shelf");
++  ok(await shelf.count() === 1 && (await txt(shelf.locator("h2"))).replace(/\s+/g, " ").trim() === "Featured styles", `${w} /showing: the section "Featured styles"`);
++  ok((await txt(shelf.locator("a.ns-more"))).includes(`All ${on.length} styles`), `${w} /showing: the link says "All ${on.length} styles" (the real count of styles on)`);
++  const cards = await shelf.locator(".cat-grid > .cat-card a.poster").evaluateAll((els) => els.map((e) => e.getAttribute("href")));
++  const PICKS = ["noir", "letter", "golden", "cinema", "owambe", "constellation", "boarding-pass"];
++  const want = [...PICKS.filter((p) => on.some((x) => x.slug === p)), ...on.map((x) => x.slug).filter((x) => !PICKS.includes(x))].slice(0, 4);
++  ok(cards.length === 4 && cards.every((h, i) => h === `/styles/${want[i]}`), `${w} /showing: four posters, the owner's picks first (${cards.join(", ")})`);
++  const ids = await pg.locator("main section[id], section.ns-shelf").evaluateAll((els) => els.map((e) => e.id).filter(Boolean));
++  ok(ids.indexOf("styles") >= 0 && (ids.indexOf("creators") < 0 || ids.indexOf("styles") < ids.indexOf("creators")), `${w} /showing: the shelf is before the creators (${ids.join(", ")})`);
++  ok(await pg.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${w} /showing: no sideways scroll`);
++  ok(errs.length === 0, `${w} /showing: zero console errors ${errs[0] ?? ""}`);
++  if (await shelf.count()) await shelf.scrollIntoViewIfNeeded(); await pg.waitForTimeout(1200); await shot(pg, `showing-${w}`);
++  await ctx.close();
++}
++
++/* 3. /styles/[slug] */
++const withLook = [], without = [];
++for (const s of on) {
++  if (!s.showcaseSlug) { without.push(s); continue; }
++  const r = await fetch(`${API}/v1/w/${s.showcaseSlug}`);
++  (s.look && r.ok ? withLook : without).push(s);
++}
++const A = withLook[0], N = without.find((s) => !s.look) ?? without[0];
++for (const w of [360, 390, 1440]) {
++  const ctx = await b.newContext({ viewport: { width: w, height: w === 1440 ? 900 : 844 } });
++  for (const [s, wants] of [[A, true], [N, false]]) {
++    if (!s) continue;
++    const pg = await ctx.newPage(); const errs = [];
++    pg.on("console", (m) => m.type() === "error" && errs.push(m.text().slice(0, 140))); pg.on("pageerror", (e) => errs.push(String(e).slice(0, 140)));
++    await pg.goto(`${WEB}/styles/${s.slug}`, { waitUntil: "networkidle" });
++    const sec = pg.locator("section#showcase");
++    const head = (await sec.locator(".eyebrow, .eye, h2").first().innerText().catch(() => "")).replace(/\s+/g, " ");
++    if (wants) {
++      ok(/^\s*Showcase\s*$/i.test(await txt(sec.locator(".eyebrow, .eye").first())) || /Showcase/i.test(await txt(sec)), `${w} /styles/${s.slug}: the section "Showcase" (a house wish has no public number)`);
++      ok(await sec.locator(".wf-row figure").count() === 4, `${w} /styles/${s.slug}: four frames`);
++      const caps = await sec.locator("figcaption").evaluateAll((e) => e.map((x) => x.textContent.replace(/\s+/g, "")));
++      ok(JSON.stringify(caps) === JSON.stringify(["01Theseal", "02Thename", "03Theletter", "04Thecandle"]), `${w} /styles/${s.slug}: 01 The seal, 02 The name, 03 The letter, 04 The candle`);
++      ok(await sec.locator(`.wf.s-${s.look}`).count() === 4, `${w} /styles/${s.slug}: frames dressed in the style's look (${s.look})`);
++      ok((await txt(sec.locator(".who-foot a"))).includes(`Watch a wish play in ${s.name}`), `${w} /styles/${s.slug}: "Watch a wish play in ${s.name}"`);
++      ok(!/FW-HOUSE/i.test(await pg.locator("body").innerText()), `${w} /styles/${s.slug}: no internal house code printed anywhere on the page`);
++      ok(!/Wish №/.test(await txt(sec)) && /Showcase/i.test(await txt(sec)), `${w} /styles/${s.slug}: a house wish has no public number: "Showcase" alone, no number line`);
++      const imgs = await sec.locator(".wf-row .wf").evaluateAll(async (els) => Promise.all(els.map((e) => new Promise((res) => {
++        const m = /url\("?([^")]+)"?\)/.exec(getComputedStyle(e).backgroundImage); if (!m) return res(0);
++        const i = new Image(); i.onload = () => res(i.naturalWidth); i.onerror = () => res(0); i.src = m[1];
++      }))));
++      const played = await (await fetch(`${API}/v1/w/${s.showcaseSlug}`)).json();
++      const hasPics = played.house === true || (played.files ?? []).some((f) => f.role === "photo");
++      ok(!hasPics || (imgs.length === 4 && imgs.every((n) => n > 0)), `${w} /styles/${s.slug}: each of the four frames sits on a picture that loads (${imgs.join(", ")})`);
++      ok(new Set(imgs.map((_, i) => i)).size === 4 && (await sec.locator(".wf-row .wf").evaluateAll((els) => new Set(els.map((e) => getComputedStyle(e).backgroundImage)).size)) === 4, `${w} /styles/${s.slug}: four different pictures`);
++      ok(await sec.getByText("Watch it move").count() === 0, `${w} /styles/${s.slug}: no "Watch it move" where the frames are`);
++    } else {
++      ok(await pg.getByText("Watch it move").count() >= 1 && await pg.locator(".wf-row").count() === 0, `${w} /styles/${s.slug}: no look, no house wish: "Watch it move", no frames`);
++    }
++    ok(await pg.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${w} /styles/${s.slug}: no sideways scroll`);
++    ok(errs.length === 0, `${w} /styles/${s.slug}: zero console errors ${errs[0] ?? ""}`);
++    if (wants && await sec.count()) await sec.scrollIntoViewIfNeeded(); await pg.waitForTimeout(1200); await shot(pg, `style-${wants ? "look" : "nolook"}-${w}`);
++    await pg.close();
++  }
++  await ctx.close();
++}
++await b.close();
++console.log(bad ? `${bad} FAILED` : "ALL PASSED");
++process.exit(bad ? 1 : 0);
+diff --git a/scripts/check-df3.mjs b/scripts/check-df3.mjs
+new file mode 100644
+index 0000000..e50cebc
+--- /dev/null
++++ b/scripts/check-df3.mjs
+@@ -0,0 +1,150 @@
++#!/usr/bin/env node
++// DRIFT-FIX-3 check, against a LOCAL API stack with stand-in providers (never the live site). It walks:
++//   (a) payments in each of the four State chips: each chip's count equals the rows listed under it, also after a search narrows the list;
++//   (b) a reveal wish from a Vault shoot with hearts: "N of M" (hearts of frames) equals the database, and the shoot id opens that shoot;
++//   (c) the team block: what the server says each role may open equals the role table in the database (the table the staff guard reads).
++// Needs: DF3_API (such as http://127.0.0.1:6960/v1), DF3_DB (the stack's database url), DF3_OUTBOX (the stack's stand-in mail file),
++// psql and ffmpeg on the path. Made-up example.com addresses only. Optional DF3_STATE: a file the ids are written to (for the pictures).
++import fs from "node:fs";
++import { createHmac, randomBytes } from "node:crypto";
++import { spawnSync } from "node:child_process";
++
++const API = process.env.DF3_API, DB = process.env.DF3_DB, BOX = process.env.DF3_OUTBOX;
++if (!API || !DB || !BOX) { console.error("Set DF3_API, DF3_DB and DF3_OUTBOX (a local stack's)."); process.exit(2); }
++if (!/^http:\/\/(127\.0\.0\.1|localhost)[:/]/.test(API)) { console.error("Local stack only."); process.exit(2); }
++const RUN = randomBytes(3).toString("hex");
++let bad = 0;
++const check = (name, ok, detail = "") => { console.log(`${ok ? "ok  " : "FAIL"} ${name}${ok ? "" : ` ${detail}`}`); if (!ok) bad++; };
++const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
++const uuid7 = () => { const t = Date.now().toString(16).padStart(12, "0"); const r = randomBytes(10).toString("hex"); return `${t.slice(0, 8)}-${t.slice(8)}-7${r.slice(0, 3)}-8${r.slice(3, 6)}-${r.slice(6, 18)}`; };
++const sql = (q) => { const r = spawnSync("psql", [DB, "-qtAc", q], { encoding: "utf8" }); if (r.status !== 0) throw new Error(`psql: ${r.stderr}`); return r.stdout.trim(); };
++async function call(token, method, path, body, headers = {}) {
++  const r = await fetch(API + path, { method, headers: { "content-type": "application/json", ...(token ? { authorization: `Bearer ${token}` } : {}), ...headers }, body: body === undefined ? undefined : JSON.stringify(body) });
++  const t = await r.text(); let json = null; try { json = JSON.parse(t); } catch { /* not json */ } return { status: r.status, json };
++}
++const mails = (to) => (fs.existsSync(BOX) ? fs.readFileSync(BOX, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l)).filter((m) => m.to === to) : []);
++async function code(to, n0, re) { for (let i = 0; i < 80; i++) { const a = mails(to); if (a.length > n0) { const x = re.exec(`${a[a.length - 1].subject ?? ""} ${a[a.length - 1].text ?? ""}`); if (x) return x[1]; } await sleep(200); } throw new Error(`no code for ${to}`); }
++const ip = () => `10.9.${Math.floor(Math.random() * 250)}.${Math.floor(Math.random() * 250)}`;
++
++async function staff(role, tag = "") {
++  const email = `df3-${RUN}-${role}${tag}@example.com`;
++  sql(`insert into staff_account (id, email, name, roles, status, "updatedAt") values ('${uuid7()}', '${email}', 'Staff ${role}', array['${role}']::"StaffAccountRoles"[], 'active', now())`);
++  const n0 = mails(email).length, h = { "x-forwarded-for": ip() };
++  await call(null, "POST", "/admin/auth/code", { email }, h);
++  const v = await call(null, "POST", "/admin/auth/verify", { email, code: await code(email, n0, /code: (\d{6})/) }, h);
++  if (v.status >= 300) throw new Error(`staff verify ${v.status}`);
++  return { email, token: v.json.accessToken };
++}
++async function person(tag) {
++  const email = `df3-${RUN}-${tag}@example.com`;
++  await call(null, "POST", "/auth/codes", { contact: email, mode: "up", via: "email" });
++  const v = await call(null, "POST", "/auth/codes/verify", { contact: email, code: await code(email, 0, /\b(\d{6})\b/) });
++  if (v.status >= 300) throw new Error(`verify ${v.status}`);
++  await call(v.json.accessToken, "PATCH", "/me", { name: "Ada Obi" });
++  return { email, token: v.json.accessToken };
++}
++const hook = (event, data) => { const body = JSON.stringify({ event, data }); return fetch(API + "/webhooks/paystack", { method: "POST", headers: { "content-type": "application/json", "x-paystack-signature": createHmac("sha512", "standin-paystack-secret").update(body).digest("hex") }, body }); };
++async function pay(tok, body) {
++  const p = await call(tok, "POST", "/payments", body, { "idempotency-key": uuid7() });
++  if (!p.json?.payment) throw new Error(`pay ${p.status} ${JSON.stringify(p.json).slice(0, 160)}`);
++  const ref = p.json.payment.reference;
++  return { ref, amount: p.json.payment.amountKobo, settle: async () => (await hook("charge.success", { id: Math.floor(Math.random() * 1e9), reference: ref, amount: p.json.payment.amountKobo, currency: "NGN", status: "success" })).status };
++}
++function jpg(i) {
++  const f = `/tmp/df3-${RUN}-${i}.jpg`;
++  spawnSync("ffmpeg", ["-hide_banner", "-loglevel", "error", "-y", "-f", "lavfi", "-i", `gradients=s=540x720:c0=0x${["cc4422", "22aa55", "3355cc", "aa22cc"][i % 4]}:c1=0xeeeeee:seed=${i}`, "-frames:v", "1", f]);
++  const b = fs.readFileSync(f); fs.rmSync(f); return b;
++}
++async function vaultFile(tok, i) {
++  const b = jpg(i);
++  const tk = await call(tok, "POST", "/uploads", { purpose: "vault", kind: "image", contentType: "image/jpeg", bytes: b.length, fileName: `frame-${i + 1}.jpg` });
++  if (tk.status >= 300) throw new Error(`ticket ${tk.status}`);
++  const u = new URL(tk.json.upload.url, API);
++  const where = u.pathname.startsWith("/v1/standin-storage/") ? `${new URL(API).origin}${u.pathname}${u.search}` : tk.json.upload.url;
++  const put = await fetch(where, { method: tk.json.upload.method, headers: Object.fromEntries(Object.entries(tk.json.upload.headers ?? {}).filter(([k]) => !/^content-length$/i.test(k))), body: b });
++  if (put.status >= 300) throw new Error(`put ${put.status}`);
++  const cf = await call(tok, "POST", `/uploads/${tk.json.id}/confirm`, { fileId: tk.json.id });
++  if (cf.status >= 300) throw new Error(`confirm ${cf.status}`);
++  return tk.json.id;
++}
++
++const out = {};
++// ---------- (a) payments in the four chips ----------
++const fin = await staff("finance"), fin2 = await staff("finance", "2"), sup = await staff("support"), owner = await staff("owner");
++const payer = await person("payer");
++const wishOf = async () => (await call(payer.token, "POST", "/wishes", { from: "Ada", kind: "love", name: "Tunde", occasion: "anniversary", studio: "", style: "noir" })).json.id;
++const mk = async () => { const w = await wishOf(); const p = await pay(payer.token, { purpose: "ticket", ticket: "signature", subjectId: w, way: "card" }); const s = await p.settle(); if (s !== 200) throw new Error(`settle ${s}`); return p; };
++const idOf = (ref) => sql(`select id from payment where "providerReference" = '${ref}'`);
++const paid = [await mk(), await mk()];
++const toRefundStarted = await mk(), toRefundWaiting = await mk(), toRefunded = await mk();
++const failedPay = await pay(payer.token, { purpose: "ticket", ticket: "signature", subjectId: await wishOf(), way: "card" });
++sql(`update payment set status = 'failed' where "providerReference" = '${failedPay.ref}'`);
++const REASON = "Customer asked, checked";
++const startRefund = (r, amount) => call(fin.token, "POST", "/admin/refunds", { paymentId: idOf(r), amountKobo: amount, reason: REASON });
++const sendRefund = (id) => call(fin2.token, "POST", `/admin/refunds/${id}/approve-refund`, { reason: REASON });
++const a = await startRefund(toRefundStarted.ref, toRefundStarted.amount); check("a refund starts", a.status === 201, a.status);
++check("a second finance person sends it", (await sendRefund(a.json.id)).status === 200);
++const b = await startRefund(toRefundWaiting.ref, toRefundWaiting.amount); check("a refund waits for a second person", b.status === 201, b.status);
++const c = await startRefund(toRefunded.ref, toRefunded.amount); await sendRefund(c.json.id);
++await hook("refund.processed", { id: Math.floor(Math.random() * 1e9), transaction_reference: toRefunded.ref, amount: toRefunded.amount, status: "processed" });
++const WORDS = { paid: "paid", failed: "failed", "refund-started": "refundStarted", refunded: "refunded" };
++async function walk(label, q) {
++  const qs = q ? `q=${encodeURIComponent(q)}&` : "";
++  const counts = await call(fin.token, "GET", `/admin/payments/counts?${qs}`);
++  check(`${label}: counts answer`, counts.status === 200, counts.status);
++  const all = await call(fin.token, "GET", `/admin/payments?${qs}limit=50`);
++  check(`${label}: All = rows listed`, counts.json.all === all.json.items.length, `${counts.json.all} vs ${all.json.items.length}`);
++  for (const [group, key] of Object.entries(WORDS)) {
++    const rows = await call(fin.token, "GET", `/admin/payments?${qs}group=${group}&limit=50`);
++    check(`${label}: ${group} count ${counts.json[key]} = rows ${rows.json.items.length}`, counts.json[key] === rows.json.items.length);
++  }
++  return counts.json;
++}
++const whole = await walk("all payments", "");
++check("each chip has a payment", whole.paid > 0 && whole.failed > 0 && whole.refundStarted > 0 && whole.refunded > 0, JSON.stringify(whole));
++const narrow = await walk("searched by the payer", payer.email);
++check("the search narrows the counts to this payer's eight", narrow.all === 6 && narrow.paid === 2 && narrow.failed === 1 && narrow.refundStarted === 2 && narrow.refunded === 1, JSON.stringify(narrow));
++const one = await walk("searched by one reference", paid[0].ref);
++check("one reference: one paid", one.all === 1 && one.paid === 1, JSON.stringify(one));
++check("a role without payments is refused", (await call(sup.token, "GET", "/admin/payments/counts")).status === 403);
++out.payments = { payer: payer.email, finance: fin.email, support: sup.email, owner: owner.email };
++
++// ---------- (b) a reveal wish from a Vault shoot, with hearts ----------
++const biz = await person("studio");
++check("business made", (await call(biz.token, "POST", "/me/business", { business: "Lens House", pro: { plan: "pack", business: "Lens House" } })).status < 300);
++const pp = await pay(biz.token, { purpose: "pro-plan", key: "studio", way: "card", title: "studio" }); await pp.settle();
++const shoot = await call(biz.token, "POST", "/business/shoots", { client: "Ada and Bola", title: "Wedding", date: "2026-12-01" });
++const files = []; for (let i = 0; i < 4; i++) files.push(await vaultFile(biz.token, i));
++for (let t = 0; t < 40; t++) { const r = await call(biz.token, "POST", `/business/shoots/${shoot.json.id}/files`, { shoot: shoot.json.id, set: "proofs", files }); if (r.status < 300) break; await sleep(500); }
++const rv = await call(biz.token, "POST", "/business/reveals", { shoot: shoot.json.id, set: "proofs", reveal: { client: "Ada and Bola", occasion: "Wedding", city: "Lagos", date: "2026-12-01", note: "", credits: [], booking: "", style: "noir" }, client: "Ada and Bola", kind: "photographers", occasion: "Wedding", day: "2026-12-09" }, { "idempotency-key": uuid7() });
++check("reveal sent", rv.status < 300, `${rv.status} ${JSON.stringify(rv.json).slice(0, 120)}`);
++const link = String(rv.json.link).split("/").pop();
++for (const pos of [0, 2]) await fetch(`${API}/r/${link}/favourites`, { method: "POST", headers: { "content-type": "application/json", "x-forwarded-for": ip() }, body: JSON.stringify({ position: pos, marked: true }) });
++const cwId = sql(`select c.id from client_wish c join reveal_access a on a."wishId" = c.id where a.code = '${link}'`);
++const dbHearts = Number(sql(`select cardinality(hearts) from reveal_access where code = '${link}'`));
++const dbFrames = Number(sql(`select jsonb_array_length("fileIds") from reveal_access where code = '${link}'`));
++const wishRead = await call(biz.token, "GET", `/business/client-wishes/${cwId}`);
++check(`N of M equals the database (${dbHearts} of ${dbFrames})`, wishRead.json.hearts.length === dbHearts && wishRead.json.frames === dbFrames && dbHearts === 2 && dbFrames === 4, JSON.stringify([wishRead.json.hearts, wishRead.json.frames]));
++check("the Vault row opens that shoot", wishRead.json.vaultShoot === shoot.json.id && (await call(biz.token, "GET", `/business/shoots/${wishRead.json.vaultShoot}`)).status === 200);
++const stranger = await person("stranger");
++await call(stranger.token, "POST", "/me/business", { business: "Other House", pro: { plan: "pack", business: "Other House" } });
++const sr = await call(stranger.token, "GET", `/business/client-wishes/${cwId}`);
++check("another business gets 404 and no shoot id", sr.status === 404 && !JSON.stringify(sr.json).includes(shoot.json.id));
++out.reveal = { business: biz.email, clientWish: cwId, shoot: shoot.json.id, hearts: dbHearts, frames: dbFrames };
++
++// ---------- (c) what each role may open ----------
++const acc = await call(owner.token, "GET", "/admin/team/access");
++check("team access answers for the owner", acc.status === 200, acc.status);
++const table = JSON.parse(sql(`select coalesce(json_object_agg(role #>> '{}', sections), '{}'::json) from role_access`));
++const roles = ["owner", "ops", "moderator", "reviewer", "support", "finance", "maker"];
++check("one row per role, in order", JSON.stringify(acc.json.items.map((r) => r.role)) === JSON.stringify(roles));
++const every = [...new Set(Object.values(table).flat())].sort();
++for (const r of acc.json.items) {
++  const want = r.role === "owner" ? every : [...(table[r.role] ?? [])].sort();
++  check(`${r.role} may open ${r.sections.length} sections, as the table says`, JSON.stringify([...r.sections].sort()) === JSON.stringify(want));
++}
++check("a role that is not the owner is refused", (await call(fin.token, "GET", "/admin/team/access")).status === 403);
++
++if (process.env.DF3_STATE) fs.writeFileSync(process.env.DF3_STATE, JSON.stringify(out));
++console.log(bad ? `FAILED ${bad}` : "ALL OK");
++process.exit(bad ? 1 : 0);
+diff --git a/scripts/check-home-player-x.mjs b/scripts/check-home-player-x.mjs
+new file mode 100644
+index 0000000..c1f53c3
+--- /dev/null
++++ b/scripts/check-home-player-x.mjs
+@@ -0,0 +1,199 @@
++#!/usr/bin/env node
++/* Does the close X of the Home player (.ff-x-player, top right) cover anything of any style?  Every style is played in the Home player of a
++   signed-in test account, at each width, in every state this walker can reach (wait, scroll, swipe, tap), and in each state:
++     - no tappable element of the wish meets the X's box (a surface that fills the screen is not a control),
++     - no row of words meets the X's box,
++     - the "Tap to open" pill (.fe-gate-tap) meets no tappable element of the style's own gate.
++   Then the six gate buttons whose centre the old bottom-centre X sat on (Quiet "Open", Pidgin Gist "Open am", Boarding Pass "Board",
++   First Day "Sign for me", Midnight "Sealed", Runway "Watch") are tapped at their centre: the player must stay open and the state advance.
++     WEB=http://127.0.0.1:6941 API=http://127.0.0.1:6940/v1 MAIL_OUTBOX=/path/outbox.jsonl [WIDTHS=360,390] [STYLES=quiet,runway] [PICS=/dir] node scripts/check-home-player-x.mjs
++   One line per style and width. Exit 0 only when nothing is covered and every gate opens. Test-only: writes only on the stack it is pointed at. */
++import fs from "node:fs";
++import { createRequire } from "node:module";
++const env = process.env;
++const WEB = (env.WEB || "http://127.0.0.1:6941").replace(/\/+$/, ""), API = (env.API || "http://127.0.0.1:6940/v1").replace(/\/+$/, ""), OUTBOX = env.MAIL_OUTBOX;
++const WIDTHS = (env.WIDTHS || "360,390").split(",").map(Number), only = (env.STYLES || "").split(",").filter(Boolean), PICS = env.PICS || "";
++const HEIGHT = { 360: 740, 390: 844, 1440: 900 };
++const require = createRequire(import.meta.url);
++const { chromium } = (() => { for (const p of ["playwright", "/opt/node-tools/node_modules/playwright"]) { try { return require(p); } catch { /* next */ } } throw new Error("playwright is not installed"); })();
++const wait = (ms) => new Promise((r) => setTimeout(r, ms));
++if (!OUTBOX) { console.log("MAIL_OUTBOX is needed (the stand-in mail file of the stack)"); process.exit(2); }
++if (PICS) fs.mkdirSync(PICS, { recursive: true });
++async function signIn(ctx, tag) {
++  const mail = `${tag}-${Date.now()}-${Math.floor(Math.random() * 1e5)}@example.test`, r = ctx.request, base = `${WEB}/v1`;
++  await r.post(`${base}/auth/codes`, { data: { contact: mail, mode: "up", via: "email" } });
++  for (let i = 0; i < 80; i++) {
++    const m = fs.existsSync(OUTBOX) ? fs.readFileSync(OUTBOX, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l)).filter((x) => x.to === mail).pop() : null;
++    const code = m && /\b(\d{6})\b/.exec(m.text)?.[1];
++    if (code) { const v = await r.post(`${base}/auth/codes/verify`, { data: { contact: mail, code } }); if (v.ok()) { const t = (await v.json()).accessToken; await r.patch(`${base}/me`, { data: { name: "Test Sam" }, headers: { authorization: `Bearer ${t}` } }); return true; } }
++    await wait(250);
++  }
++  return false;
++}
++/* in the page: every visible word box and tappable that meets the X (.ff-x-player), and the pill against the gate's own controls */
++const MEASURE = () => {
++  const root = document.querySelector(".ff-player"); if (!root) return null;
++  const Wd = innerWidth, Ht = innerHeight;
++  const xb = root.querySelector(".ff-x-player"); const xr = xb.getBoundingClientRect();
++  const boxI = { l: xr.left, r: xr.right, t: xr.top, b: xr.bottom };
++    const vis = (el) => { let o = 1; for (let e = el; e && e !== document.body; e = e.parentElement) { const cs = getComputedStyle(e); if (cs.display === "none" || cs.visibility === "hidden") return 0; o *= +cs.opacity; } return o; };
++  const inter = (a, b) => { const w = Math.min(a.r, b.r) - Math.max(a.l, b.l), h = Math.min(a.b, b.b) - Math.max(a.t, b.t); return w > 0.5 && h > 0.5 ? { w: Math.round(w), h: Math.round(h) } : null; };
++  const cls = (e) => (e.tagName.toLowerCase() + (typeof e.className === "string" && e.className ? "." + e.className.trim().split(/\s+/).slice(0, 2).join(".") : ""));
++  const hits = [], texts = [], surfaces = [], smallTaps = [];
++  const els = root.querySelectorAll("*");
++  for (const e of els) {
++    if (e === xb || xb.contains(e)) continue;
++    const r = e.getBoundingClientRect(); if (r.width < 1 || r.height < 1) continue;
++    /* tappables */
++    const cs = getComputedStyle(e);
++    const tap = e.matches("button,a[href],input,textarea,select,summary,[role=button],[role=radio],[role=tab],[role=link],[tabindex]:not([tabindex='-1'])") || (cs.cursor === "pointer" && e.tagName !== "HTML");
++    if (tap && vis(e) > 0.05) {
++      const big = r.width * r.height > 0.5 * Wd * Ht;
++      if (big) { if (!surfaces.includes(cls(e))) surfaces.push(cls(e)); }
++      else {
++        const box = { l: r.left, r: r.right, t: r.top, b: r.bottom };
++        /* the pill is judged against the style's own controls (a button, link, field), not a region that merely takes a tap or a stage-wide surface */
++        if (e.matches("button,a[href],input,textarea,select,summary,[role=button]") && r.width <= 0.8 * Wd && r.height <= 0.3 * Ht) smallTaps.push({ box, e });
++        for (const [nm, bx] of [["i", boxI]]) {
++          const o = inter(box, bx); if (!o) continue;
++          const cx = (Math.max(box.l, bx.l) + Math.min(box.r, bx.r)) / 2, cy = (Math.max(box.t, bx.t) + Math.min(box.b, bx.b)) / 2;
++          const stack = document.elementsFromPoint(cx, cy);
++          if (!stack.some((s) => s === e || e.contains(s))) continue;
++          hits.push({ which: nm, kind: "tap", el: cls(e), text: (e.getAttribute("aria-label") || e.textContent || "").trim().replace(/\s+/g, " ").slice(0, 40), ow: o.w, oh: o.h });
++        }
++      }
++    }
++    /* words: the text nodes of this element, by their own boxes */
++    for (const n of e.childNodes) {
++      if (n.nodeType !== 3 || !n.textContent.trim()) continue;
++      if (vis(e) < 0.05) break;
++      const rg = document.createRange(); rg.selectNodeContents(n);
++      for (const q of rg.getClientRects()) {
++        if (q.width < 1 || q.height < 1) continue;
++        const box = { l: q.left, r: q.right, t: q.top, b: q.bottom };
++        if (box.r > 0 && box.l < Wd && box.b > 0 && box.t < Ht) texts.push(n.textContent.trim().replace(/\s+/g, " ").slice(0, 30));
++        for (const [nm, bx] of [["i", boxI]]) {
++          const o = inter(box, bx); if (!o) continue;
++          const cx = (Math.max(box.l, bx.l) + Math.min(box.r, bx.r)) / 2, cy = (Math.max(box.t, bx.t) + Math.min(box.b, bx.b)) / 2;
++          if (!document.elementsFromPoint(cx, cy).some((q) => q === e || e.contains(q))) continue; /* clipped away or covered by something else: not drawn under the X */
++          const txt = n.textContent.trim().replace(/\s+/g, " ").slice(0, 40);
++          if (!hits.some((h) => h.which === nm && h.kind === "word" && h.text === txt && h.el === cls(e))) hits.push({ which: nm, kind: "word", el: cls(e), text: txt, ow: o.w, oh: o.h });
++        }
++      }
++    }
++  }
++  const sc = []; for (const e of els) if (e.scrollHeight > e.clientHeight + 4 && /auto|scroll/.test(getComputedStyle(e).overflowY)) sc.push(Math.round(e.scrollTop));
++  const pillEl = root.querySelector(".fe-gate-tap"); let pill = null, pillHits = [];
++  if (pillEl && vis(pillEl) > 0.05) { const q = pillEl.getBoundingClientRect(); pill = { l: q.left, r: q.right, t: q.top, b: q.bottom }; for (const t of smallTaps) if (t.e !== pillEl && !pillEl.contains(t.e) && !t.e.contains(pillEl) && inter(t.box, pill)) pillHits.push({ el: cls(t.e), text: (t.e.getAttribute("aria-label") || t.e.textContent || "").trim().replace(/\s+/g, " ").slice(0, 30) + " @" + Math.round(t.box.t) + "-" + Math.round(t.box.b) + " pill " + Math.round(pill.t) + "-" + Math.round(pill.b) }); }
++  const ending = !!root.querySelector("[class*='ending'],[class*='-end'],[class*='fe-ans'],[class*='reply']");
++  return { pill, pillHits, hits, sig: [...new Set(texts.filter((t) => t.length > 1))].sort().join("|") + "#" + sc.join(",") + "#" + (root.querySelector(".fe-host")?.getAttribute("data-opened") ?? ""), surfaces, ending, gate: !!root.querySelector(".fe-gate-tap,.fe-open"), err: !!root.querySelector(".ff-player-err"), sw: document.documentElement.scrollWidth - Wd, texts: texts.slice(0, 6) };
++};
++const OVERLAY = (a) => { const d = document.createElement("div"); d.id = "rsb-ov"; d.style.cssText = "position:fixed;inset:0;z-index:99999;pointer-events:none"; for (const [b, c] of a) { const e = document.createElement("div"); e.style.cssText = `position:absolute;left:${b.l}px;top:${b.t}px;width:${b.r - b.l}px;height:${b.b - b.t}px;outline:3px solid ${c};background:${c}33`; d.appendChild(e); } document.body.appendChild(d); };
++
++
++const br = await chromium.launch();
++let styleCells = 0, states = 0, tapHits = 0, wordHits = 0, pillHits = 0, unplayed = [], failed = 0;
++const say = (ok, what) => { console.log(`${ok ? "ok  " : "FAIL"} ${what}`); if (!ok) failed++; };
++for (const W of WIDTHS) {
++  const H = HEIGHT[W];
++  const ctx = await br.newContext({ viewport: { width: W, height: H }, hasTouch: true });
++  if (!(await signIn(ctx, `hpx${W}`))) { say(false, `${W}: could not sign a test account in`); await ctx.close(); continue; }
++  const p = await ctx.newPage(); const errs = [];
++  p.on("console", (m) => { if (m.type() === "error" && !/_next\/hmr|WebSocket/.test(m.text())) errs.push(m.text().slice(0, 160)); });
++  p.on("pageerror", (e) => errs.push("pageerror " + e.message.slice(0, 160)));
++  const styles = (await (await fetch(`${API}/styles?limit=50`)).json()).items.filter((s) => s.on !== false);
++  const reloadFeed = async () => { await p.goto(`${WEB}/app`, { waitUntil: "domcontentloaded" }); await wait(4000);
++    let last = -1; for (let i = 0; i < 40; i++) { const n = await p.locator("article.ff-item").count(); if (n === last && i > 3) break; last = n; await p.locator("article.ff-item").last().scrollIntoViewIfNeeded().catch(() => {}); await wait(1000); } };
++  await reloadFeed();
++  const report = (row) => {
++    if (row.note && !row.states.length) { if (/did not open/.test(row.note)) say(false, `${W} ${row.slug}: the player did not open`); else { unplayed.push(row.slug); console.log(`skip ${W} ${row.slug}: ${row.note}`); } return; }
++    const h = row.states.flatMap((x) => x.hits), t = h.filter((x) => x.kind === "tap"), w = h.filter((x) => x.kind === "word"), pl = row.states.flatMap((x) => x.pillHits);
++    styleCells++; states += row.states.length; tapHits += t.length; wordHits += w.length; pillHits += pl.length;
++    const nm = (x) => `${x.el.split(".").slice(0, 2).join(".")} "${x.text}"`;
++    say(!t.length && !w.length && !pl.length, `${W} ${row.slug}: ${row.states.length} states, ${t.length} tappable and ${w.length} word rows under the X, ${pl.length} gate controls under the pill${t.length ? " [" + [...new Set(t.map(nm))].slice(0, 3).join("; ") + "]" : ""}${w.length ? " {" + [...new Set(w.map(nm))].slice(0, 3).join("; ") + "}" : ""}${pl.length ? " <" + [...new Set(pl.map(nm))].slice(0, 2).join("; ") + ">" : ""}${row.errors.length ? " (errors: " + row.errors[0].slice(0, 60) + ")" : ""}`);
++  };
++  async function shot(tag, hits) {
++    const bx = await p.evaluate(() => { const r = document.querySelector(".ff-x-player").getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom }; });
++    await p.evaluate(OVERLAY, [[bx, "#ff0000"]]);
++    const f = `${PICS}/${tag}.jpg`; if (PICS) await p.screenshot({ path: f, type: "jpeg", quality: 60 }).catch(() => {});
++    await p.evaluate(() => document.getElementById("rsb-ov")?.remove()); return f;
++  }
++  let seen = new Set();
++  async function advance(prev) {
++    const acts = [
++      async () => { await wait(1600); },
++      async () => { await p.mouse.wheel(0, Math.round(H * 0.7)); },
++      async () => { await p.mouse.move(W / 2, H * 0.7); await p.mouse.down(); await p.mouse.move(W / 2, H * 0.3, { steps: 8 }); await p.mouse.up(); },
++      async () => { await p.mouse.click(W * 0.8, H * 0.45); },
++      async () => { await p.mouse.click(W * 0.5, H * 0.45); },
++    ];
++    for (let a = 0; a < acts.length; a++) {
++      await acts[a](); await wait(1300);
++      const m = await p.evaluate(MEASURE).catch(() => null);
++      if (!m) return { gone: true };
++      if (m.sig !== prev && !seen.has(m.sig)) return { m, how: ["wait", "wheel", "swipe", "tap-right", "tap-centre"][a] };
++    }
++    return { stuck: true };
++  }
++  for (const s of styles) {
++    if (only.length && !only.includes(s.slug)) continue;
++    errs.length = 0;
++    const row = { slug: s.slug, w: W, states: [], errors: [], note: "" };
++    const btn = p.locator(`button.ff-open[aria-label^="Watch ${s.name}, played by"]`).first();
++    if (!(await btn.count())) { row.note = "no Watch card in the Home feed for this style"; report(row); continue; }
++    await btn.scrollIntoViewIfNeeded().catch(() => {}); await wait(500);
++    await btn.click({ force: true }).catch(() => {});
++      if (!(await p.locator(".ff-player").count())) { await wait(800); await btn.evaluate((e) => e.click()).catch(() => {}); } /* a card the bottom bar sits over at this width: tap it by script */
++    await p.waitForSelector(".ff-player .fe-host", { timeout: 10000 }).catch(() => {});
++    await wait(2200);
++    let m = await p.evaluate(MEASURE).catch(() => null);
++    if (!m) { row.note = "player did not open"; report(row); continue; }
++    let n = 0, stuck = 0, prev = ""; seen = new Set();
++    const record = async (label, how) => {
++      /* a control still moving into place (a button rising into the gate) is not a stable overlap: look again before counting it */
++      if (m.pillHits && m.pillHits.length) { await wait(900); const m2 = await p.evaluate(MEASURE).catch(() => null); m.pillHits = m2 && m2.pill ? m2.pillHits : []; }
++      const f = m.hits.length && PICS ? await shot(`${W}-${s.slug}-${n}`, m.hits) : "";
++      row.states.push({ n, label, how, hits: m.hits, pillHits: m.pillHits || [], pic: f });
++      n++;
++    };
++    await record(m.gate ? "gate" : "first", "open");
++    prev = m.sig; seen.add(m.sig);
++    if (m.gate) { const gb = p.locator(".ff-player .fe-open button:visible").first(); if (await gb.count()) await gb.click({ force: true }).catch(() => {}); else await p.mouse.click(W / 2, H * 0.42); await wait(3200); m = await p.evaluate(MEASURE).catch(() => null); if (m && m.sig !== prev) { await record("after gate", "tap"); prev = m.sig; seen.add(prev); } }
++    for (let i = 0; i < 18 && m; i++) {
++      const r = await advance(prev);
++      if (r.gone) { row.note += "player closed itself; "; break; }
++      if (r.stuck) { stuck++; if (stuck >= 1) break; continue; }
++      m = r.m; prev = m.sig; seen.add(prev); await record(`s${n}`, r.how);
++      if (m.ending) { const r2 = await advance(prev); if (r2.stuck || r2.gone) break; m = r2.m; prev = m.sig; seen.add(prev); await record(`s${n}`, r2.how); }
++    }
++    row.errors = [...new Set(errs)];
++    report(row);
++    await p.keyboard.press("Escape"); await wait(700);
++    if (await p.locator(".ff-player").count()) { await p.reload({ waitUntil: "domcontentloaded" }); await wait(3500); for (let i = 0; i < 25; i++) { await p.locator("article.ff-item").last().scrollIntoViewIfNeeded().catch(() => {}); await wait(900); } }
++  }
++
++  /* the six gates the old bottom-centre X sat on: tap each at the middle of its button; the player must stay open and move on */
++  const GATES = [["quiet", /^\s*Open\s*$/i], ["pidgin-gist", /open am/i], ["boarding-pass", /^\s*Board\s*$/i], ["first-day", /sign for me/i], ["midnight", /sealed/i], ["runway", /^\s*Watch\s*$/i]];
++  for (const [slug, name] of GATES) {
++    if (only.length && !only.includes(slug)) continue;
++    const s = styles.find((x) => x.slug === slug); if (!s) { say(false, `${W} gate ${slug}: no such style`); continue; }
++    const card = p.locator(`button.ff-open[aria-label^="Watch ${s.name}, played by"]`).first();
++    if (!(await card.count())) { say(false, `${W} gate ${slug}: no Watch card in the feed`); continue; }
++    await card.scrollIntoViewIfNeeded().catch(() => {}); await card.click({ force: true });
++    await p.waitForSelector(".ff-player .fe-host", { timeout: 10000 }).catch(() => {}); await wait(2200);
++    const before = await p.evaluate(MEASURE).catch(() => null);
++    const gb = p.locator(".ff-player button:visible").filter({ hasText: name }).first();
++    if (!before || !(await gb.count())) { say(false, `${W} gate ${slug}: its button is not on screen`); await p.keyboard.press("Escape"); await wait(600); continue; }
++    const bb = await gb.boundingBox(); await p.mouse.click(bb.x + bb.width / 2, bb.y + bb.height / 2); await wait(3200);
++    const after = await p.evaluate(MEASURE).catch(() => null), still = !!after;
++    const gone = !(await p.locator(".ff-player button:visible").filter({ hasText: name }).count());
++    say(still && (after.sig !== before.sig || gone), `${W} gate ${slug}: a tap on the middle of "${name}" opens the wish (player ${still ? "stays open" : "CLOSED"}, state ${still && after.sig !== before.sig ? "advanced" : "same"})`);
++    await p.keyboard.press("Escape"); await wait(700);
++    if (await p.locator(".ff-player").count()) await reloadFeed();
++  }
++  say(errs.length === 0, `${W}: no console errors${errs.length ? " (" + errs[0].slice(0, 80) + ")" : ""}`);
++  await ctx.close();
++}
++await br.close();
++console.log(`SUMMARY styles x widths ${styleCells}, states ${states}, tappable under the X ${tapHits}, word rows under the X ${wordHits}, gate controls under the pill ${pillHits}, not played ${unplayed.length}, failing lines ${failed}`);
++process.exit(failed ? 1 : 0);
+diff --git a/scripts/check-played-close.mjs b/scripts/check-played-close.mjs
+index 114aeec..907a8d7 100644
+--- a/scripts/check-played-close.mjs
++++ b/scripts/check-played-close.mjs
+@@ -176,6 +176,7 @@ async function homePart(br) {
+       await play.first().scrollIntoViewIfNeeded().catch(() => {}); await play.first().click({ force: true });
+       const dlg = p.locator('[role="dialog"]'); await dlg.first().waitFor({ timeout: 10000 }).catch(() => {});
+       const opened = await dlg.count(); say(opened > 0, `${size}: the style player opens`);
++      if (opened) say(await p.evaluate(() => document.activeElement?.classList.contains("ff-x-player")), `${size}: focus is on the X when the style player opens`);
+       let closedAt = null; const t0 = Date.now();
+       while (Date.now() - t0 < HOLD * 1000) { await wait(250); if ((await dlg.count()) === 0) { closedAt = (Date.now() - t0) / 1000; break; } }
+       say(opened > 0 && closedAt === null, `${size}: the style player stays open ${HOLD} s${closedAt !== null ? ` (it closed itself after ${closedAt.toFixed(1)} s)` : ""}`);
+@@ -188,27 +189,30 @@ async function homePart(br) {
+     /* the wish player: Watch it on a wish card; and a story */
+     await p.goto(`${WEB}/app`, { waitUntil: "domcontentloaded" }); await wait(2500);
+     /* a wish card whose player really plays (a card whose content is malformed or whose player does not draw a wish is passed over, and counted),
+-       preferring one whose opening shows the "Tap to open" pill: the pill sits above the bottom-centre X on a phone (12px or more), and is
+-       where the engine puts it (18px from the bottom) beside the top-right X on a desktop */
++       preferring one whose opening shows the "Tap to open" pill. The X is at the top right on every width (14px in on a phone, as the wish
++       link's X; 20px in on a desktop), 44x44, and the pill does not meet it. Escape closes the player, and the feed is where it was
++       (the wish player moves no focus, on the base too; focus on the X is checked on the style player). */
+     const watch = p.locator("button.ff-open"); const cards = await watch.count(); let passed = 0, used = false;
+     for (let i = 0; i < Math.min(cards, 12) && !used; i++) {
+-      await watch.nth(i).scrollIntoViewIfNeeded().catch(() => {}); await watch.nth(i).click({ force: true });
++      await watch.nth(i).scrollIntoViewIfNeeded().catch(() => {}); await wait(700);
++      const scrolled = await p.evaluate(() => [...document.querySelectorAll("*")].filter((e) => e.scrollTop > 0 && /auto|scroll/.test(getComputedStyle(e).overflowY)).map((e) => Math.round(e.scrollTop)).join(","));
++      await watch.nth(i).focus().catch(() => {}); await watch.nth(i).click({ force: true });
+       await p.waitForSelector(".ff-player .fe-host", { timeout: 6000 }).catch(() => {}); await wait(1800);
+       const g = await p.evaluate(() => { const bx = (s) => { const e = document.querySelector(s); if (!e) return null; const r = e.getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom }; };
+         return { host: !!document.querySelector(".ff-player .fe-host"), err: !!document.querySelector(".ff-player-err"), pill: bx(".ff-player .fe-gate-tap"), x: bx(".ff-x-player"), W: innerWidth, H: innerHeight }; });
+       if (!g.host || !g.pill) { passed++; if ((await p.locator('[role="dialog"]').count()) > 0) await p.keyboard.press("Escape"); await wait(600); continue; }
+       used = true;
+-      if (size < 960) {
+-        const hit = g.pill.l < g.x.r && g.pill.r > g.x.l && g.pill.t < g.x.b && g.pill.b > g.x.t;
+-        say(!hit, `${size}: the "Tap to open" pill and the X do not overlap`);
+-        say(g.x.t - g.pill.b >= 12 - 0.5, `${size}: the pill is ${(g.x.t - g.pill.b).toFixed(1)}px above the X (12px or more)`);
+-        say(g.pill.t >= 0 && g.pill.l >= 0 && g.pill.r <= g.W && g.pill.b <= g.H, `${size}: the pill is fully on screen`);
+-        say(Math.abs((g.pill.l + g.pill.r) / 2 - g.W / 2) <= 1, `${size}: the pill is still centred`);
+-      } else say(Math.abs(g.H - g.pill.b - 18) <= 1, `${size}: the pill is where the engine puts it, 18px from the bottom (${(g.H - g.pill.b).toFixed(1)})`);
++      const inset = size < 960 ? 14 : 20;
++      say(Math.abs(g.x.r - g.W + inset) <= 1 && Math.abs(g.x.t - inset) <= 1 && Math.abs(g.x.r - g.x.l - 44) <= 0.6 && Math.abs(g.x.b - g.x.t - 44) <= 0.6, `${size}: the Home player's X is at the top right, ${inset}px in, 44x44 (${(g.W - g.x.r).toFixed(1)} from the right, ${g.x.t.toFixed(1)} from the top)`);
++      say(!(g.pill.l < g.x.r && g.pill.r > g.x.l && g.pill.t < g.x.b && g.pill.b > g.x.t), `${size}: the "Tap to open" pill and the X do not overlap`);
++      say(g.pill.t >= 0 && g.pill.l >= 0 && g.pill.r <= g.W && g.pill.b <= g.H, `${size}: the pill is fully on screen`);
+       await wait(Math.max(0, HOLD * 1000 - 1800));
+       const dlg = p.locator('[role="dialog"]'); const still = await dlg.count();
+       say(still > 0, `${size}: the wish player stays open ${HOLD} s`);
+-      if (still) await p.keyboard.press("Escape");
++      if (still) { await p.keyboard.press("Escape"); await wait(900); }
++      say((await p.locator(".ff-player").count()) === 0, `${size}: Escape closes the player`);
++      const back = await p.evaluate(() => ({ card: document.activeElement?.classList.contains("ff-open"), top: [...document.querySelectorAll("*")].filter((e) => e.scrollTop > 0 && /auto|scroll/.test(getComputedStyle(e).overflowY)).map((e) => Math.round(e.scrollTop)).join(",") }));
++      say(back.top === scrolled, `${size}: the feed is at the same place after closing (${scrolled || "top"} then ${back.top || "top"})`);
+     }
+     if (passed) console.log(`note: ${size} ${passed} wish card(s) passed over (no wish drawn or no opening pill)`);
+     if (!used) say(false, `${size}: no wish card on this stack plays with a "Tap to open" pill`);
+diff --git a/scripts/test-wish-detail.mjs b/scripts/test-wish-detail.mjs
+index b6e0a5e..b8ce2e0 100644
+--- a/scripts/test-wish-detail.mjs
++++ b/scripts/test-wish-detail.mjs
+@@ -19,7 +19,7 @@ const { createElement: h } = req("react");
+ const { fmt, clock, hasCard, dayGap, opensSay } = await import("../components/app/life/wish.ts");
+ const { pictureOf } = await import("../components/app/life/WishCard.tsx");
+ const { Sealed } = await import("../components/app/maker/Seal.tsx");
+-const { EDIT_CLOSED, closedAddress } = await import("../lib/seal.ts");
++const { EDIT_CLOSED, EDIT_OPEN, closedAddress } = await import("../lib/seal.ts");
+ let n = 0;
+ const test = async (name, fn) => { await fn(); n++; console.log(`ok ${n} ${name}`); };
+ const pic = (fileId, role = "photo") => ({ fileId, role, status: "ready", url: `https://x.test/${fileId}.webp`, expiresAt: null });
+@@ -65,6 +65,6 @@ await test("sealed step has Share: the link to share or copy, a Preview and the
+ await test("sealed edit explains: the Sealed screen and the redirect say it cannot change", () => {
+   const wish = { id: "w1", name: "Ada", kind: "birthday", occasion: "birthday", content: {}, photos: [] };
+   const html = renderToStaticMarkup(h(Sealed, { wish, held: { adds: [], link: "", opensAt: "", timeZone: "Africa/Lagos" }, drew: "" }));
+-  assert.ok(html.includes(EDIT_CLOSED));
++  assert.ok(html.includes(EDIT_OPEN) && !html.includes(EDIT_CLOSED));   // DF2A: a sealed wish nobody has opened can still change
+   assert.equal(closedAddress("w1"), "/app/wishes/w1?closed=1");
+ });
+diff --git a/styles/app-feed.css b/styles/app-feed.css
+index 07fb3a9..89ee898 100644
+--- a/styles/app-feed.css
++++ b/styles/app-feed.css
+@@ -243,9 +243,17 @@
+ 
+ /* a wish, full screen */
+ .ff-player{position:fixed;inset:0;z-index:95;background:#000}
+-.ff-x-player{position:fixed;z-index:100;bottom:calc(18px + env(safe-area-inset-bottom));left:50%;margin-left:-22px}
+-/* where the close X is at the bottom centre (a phone), the opening's "Tap to open" pill (engine .fe-gate-tap, also bottom centre) sits above it: X 44px + 12px air */
+-@media(max-width:959px){.ff-player .fe-gate-tap{bottom:calc(18px + 44px + 12px + env(safe-area-inset-bottom))}}
++/* the close X of a Home player: top right on every width, where the wish link's X is (wish.css .wp-x); 20px in on a desktop (below) */
++.ff-x-player{position:fixed;z-index:100;top:max(14px,env(safe-area-inset-top));right:max(14px,env(safe-area-inset-right))}
++/* on a phone the X has a band of its own above the wish: the wish is drawn below it, so nothing of any style (a title, a counter, a gate button) is ever
++   under the X. The player's own black shows in the band. The opening's "Tap to open" pill (engine .fe-gate-tap, bottom centre) would sit on the
++   styles' own gate buttons, which are down there too: here it goes up, 64px below the top of the wish (below the top-row controls styles draw, e.g. the gallery tilt button). */
++@media(max-width:959px){
++  .ff-player .fe-host{top:calc(max(14px,env(safe-area-inset-top)) + 44px + 8px)}
++  .ff-player .fe-gate-tap{bottom:auto;top:64px}
++}
++/* a style's top row keeps 58px clear of the one button over a Home player's corner (the engine's own default for a non-embedded host, set here so the player does not depend on it) */
++@media(max-width:520px),(max-height:520px) and (orientation:landscape){.ff-player .fe-host{--fe-menu-clear:max(58px,calc(env(safe-area-inset-right) + 58px))}}
+ .ff-player-err{position:absolute;inset:0;display:grid;place-content:center;gap:16px;justify-items:center;padding:24px;color:#fff;text-align:center}
+ .ff-player-err p{margin:0;font-size:16px}
+ 
+@@ -268,7 +276,6 @@
+ .ff-sp-opts button:hover{border-color:var(--ink)}
+ .ff-sp-opts button.on{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+ .ff-sp-use{min-height:50px;font-size:20px}
+-.ff-sp .ff-x-player{top:calc(12px + env(safe-area-inset-top));right:12px;bottom:auto;left:auto;margin:0}
+ 
+ /* the column beside the feed, on a desktop only */
+ .ff-aside{display:none}
+@@ -328,7 +335,7 @@
+   .ff-bars2{top:10px}
+   .ff-story-cap{bottom:28px}
+ 
+-  .ff-x-player{top:20px;right:20px;bottom:auto;left:auto;margin:0}
++  .ff-x-player{top:20px;right:20px}
+   .ff-sp{grid-template-rows:none;grid-template-columns:minmax(0,1fr) 400px}
+   .ff-sp-stage{display:grid;place-items:center;padding:32px}
+   .ff-sp-frame{position:relative;inset:auto;height:min(calc(100dvh - 64px),880px);aspect-ratio:9/16;border-radius:14px;box-shadow:0 0 0 1px rgba(255,255,255,.12)}

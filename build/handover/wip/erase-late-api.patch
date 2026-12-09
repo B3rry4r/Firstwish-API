@@ -1,4 +1,4 @@
-# base 39f3f0e (API ccr at branch time); head ca1db3c (builder round 2 done; verifier re-check pending); apply: git checkout -b erase-late 39f3f0e && git apply --index --binary <this file minus this line>
+# base 39f3f0e (API ccr at branch time); head a5e910f (round 2 + T0 KK1 test fix done; verifier re-check running); apply: git checkout -b erase-late 39f3f0e && git apply --index --binary <this file minus this line>
 diff --git a/src/common/db/retry-deadlock.ts b/src/common/db/retry-deadlock.ts
 new file mode 100644
 index 0000000..e69ad82
@@ -576,6 +576,30 @@ index 0000000..4ce0cdc
 +    expect(other.filter((m) => !/erased|not_allowed|cannot|No such/i.test(m))).toEqual([]);
 +  }, 150000);
 +});
+diff --git a/src/modules/notices/tests/notices-p-b11.spec.ts b/src/modules/notices/tests/notices-p-b11.spec.ts
+index b0d3f77..69e042d 100644
+--- a/src/modules/notices/tests/notices-p-b11.spec.ts
++++ b/src/modules/notices/tests/notices-p-b11.spec.ts
+@@ -69,9 +69,17 @@ describe("P-B11 notices patch", () => {
+   it("KK1 50 deliver calls at once on a failing provider: one call per try, 3 in all, then failed for staff", async () => {
+     const a = await account();
+     const id = await queue(a);
+-    const spy = jest.spyOn(t.email, "send").mockImplementation(async () => { await sleep(100); throw new ProviderError("resend", 503, "down"); });
++    // The provider fails only once the other 49 calls of the burst have settled (never after a fixed wait, which a loaded machine outruns). Capped at
++    // 5 s: if two callers ever took the same try, both would wait for a 49th that never comes, fall through, and the call count below fails.
++    let settled = 0;
++    const spy = jest.spyOn(t.email, "send").mockImplementation(async () => {
++      const until = Date.now() + 5000;
++      while (settled < 49 && Date.now() < until) await sleep(5);
++      throw new ProviderError("resend", 503, "down");
++    });
+     for (let round = 0; round < 3; round++) {
+-      await Promise.all(Array.from({ length: 50 }, () => notices.deliver(id)));
++      settled = 0;
++      await Promise.all(Array.from({ length: 50 }, () => notices.deliver(id).finally(() => { settled++; })));
+       expect(spy).toHaveBeenCalledTimes(round + 1);
+     }
+     expect(await row(id)).toMatchObject({ status: "failed", attempts: 3 });
 diff --git a/src/modules/price-book/tests/price-book.contract.spec.ts b/src/modules/price-book/tests/price-book.contract.spec.ts
 index 2830b92..7ac7b85 100644
 --- a/src/modules/price-book/tests/price-book.contract.spec.ts

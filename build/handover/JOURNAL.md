@@ -1307,3 +1307,9 @@ For the owner: the four "Needs you" jobs and the one QA pass of human-confirm.md
   red run with a broken claim must be shown. Then the same verifier re-checks the final head.
   Saved: wip/erase-late-api.patch (head ca1db3c).
   Running now: STUDIO-TEXT, DRIFT-FIX-2C round 1, ERASE-LATE T0 follow-up, DRIFT-FIX-1B, V-DRIFT-FIX-2A.
+- 9 Dec, ERASE-LATE T0 follow-up back (erase-late a5e910f, one test file, 10 lines): KK1 "50 deliver calls at once" now fails the provider
+  only when the other 49 calls have settled (5 s cap). Builder: file alone 5 of 5 runs green; red with a widened claim (3 of 15 fail, all
+  three KK1 tests); notices beside wishes 3 of 3 runs 97 of 97. Lead read the diff: as ruled. The same verifier is resumed for the final
+  short re-check on a5e910f (owner-remove race 3 x 60, test B, every wish-then-account writer raced against the erase, late send, money
+  race, six loaded runs, the KK1 diff). wip/erase-late-api.patch refreshed (head a5e910f).
+  Running now: STUDIO-TEXT, DRIFT-FIX-2C round 1, V-ERASE-LATE re-check, DRIFT-FIX-1B, V-DRIFT-FIX-2A.

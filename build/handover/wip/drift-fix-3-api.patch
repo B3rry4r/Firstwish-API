@@ -1,6 +1,6 @@
-# base 80686e5 (work branch, local); head 615ec47; apply with: git apply --index --binary
+# base 80686e5 (work branch, local); head e455f7d; apply with: git apply --index --binary
 diff --git a/.pipeline/decisions.json b/.pipeline/decisions.json
-index e075639..4362ab9 100644
+index e075639..2e508b4 100644
 --- a/.pipeline/decisions.json
 +++ b/.pipeline/decisions.json
 @@ -4747,6 +4747,26 @@
@@ -9,7 +9,7 @@ index e075639..4362ab9 100644
        "source": "build/prompts/LOCK-ORDER.md"
 +    },
 +    {
-+      "id": "DEC-361",
++      "id": "DEC-363",
 +      "topic": "DRIFT-FIX-3: payment State chips, the wish's frames and Vault shoot, what each role may open",
 +      "decision": "DRIFT-FIX-3 (owner ruling R24): (1) GET /v1/admin/payments takes group (paid, failed, refund-started, refunded: the four State chips; the mapping from the server's payment and refund states is written once in src/modules/refunds/payment-state-words.ts) and the list now reads a payment with a refund asked for and not yet sent as refund-waiting, as the one-payment read does; GET /v1/admin/payments/counts (E-313) answers {all, paid, failed, refundStarted, refunded} for the same q and flag, finance, ops, owner. (2) GET /v1/business/client-wishes/:id adds frames (how many frames the reveal holds) and vaultShoot (the Vault shoot the reveal came from, only while it exists in the caller's own business; every login of the business opens the Vault, so no narrower permission applies), only for a wish with a reveal. (3) GET /v1/admin/team/access (E-314, owner) answers one row per staff role with the sections it opens, read from the role table the staff guard reads. Additive; a waiting refund now reads refund-waiting in the list.",
 +      "closes": [],
@@ -19,9 +19,9 @@ index e075639..4362ab9 100644
 +      "source": "build/prompts/DRIFT-FIX-3.md"
 +    },
 +    {
-+      "id": "DEC-362",
-+      "topic": "The registry is frozen again after DEC-361",
-+      "decision": "The registry is re-frozen after DEC-361 by tools/pipeline/freeze.py.",
++      "id": "DEC-364",
++      "topic": "The registry is frozen again after DEC-363",
++      "decision": "The registry is re-frozen after DEC-363 by tools/pipeline/freeze.py.",
 +      "closes": [],
 +      "approvedBy": "lead default, owner may override",
 +      "confidence": "high",
@@ -31,14 +31,14 @@ index e075639..4362ab9 100644
    ]
  }
 diff --git a/.pipeline/registry.json b/.pipeline/registry.json
-index 7b91746..60127bb 100644
+index 7b91746..2d0d99d 100644
 --- a/.pipeline/registry.json
 +++ b/.pipeline/registry.json
 @@ -1,6 +1,6 @@
  {
    "version": 1,
 -  "frozenAt": "2026-12-09T05:16:17Z",
-+  "frozenAt": "2026-12-09T11:55:24Z",
++  "frozenAt": "2026-12-09T12:33:18Z",
    "framework": "nestjs",
    "generatedBy": "tools/pipeline/reconcile.py",
    "resources": [
@@ -54,7 +54,7 @@ index 7b91746..60127bb 100644
 +          ],
 +          "nullable": true,
 +          "provenance": [
-+            "DEC-361"
++            "DEC-363"
 +          ],
 +          "supersedes": []
 +        },
@@ -73,7 +73,7 @@ index 7b91746..60127bb 100644
 +          ],
 +          "nullable": true,
 +          "provenance": [
-+            "DEC-361"
++            "DEC-363"
 +          ],
 +          "supersedes": []
 +        },
@@ -86,7 +86,7 @@ index 7b91746..60127bb 100644
            ],
 -          "notes": []
 +          "notes": [
-+            "frames and vaultShoot by DEC-361: on this read only, only for a wish with a reveal, only in the caller's own business"
++            "frames and vaultShoot by DEC-363: on this read only, only for a wish with a reveal, only in the caller's own business"
 +          ]
          },
          {
@@ -100,7 +100,7 @@ index 7b91746..60127bb 100644
 +              "name": "group",
 +              "type": "string (optional; one of the four State chips: paid, failed, refund-started, refunded)",
 +              "from": [
-+                "DEC-361"
++                "DEC-363"
 +              ]
              }
            ],
@@ -111,7 +111,7 @@ index 7b91746..60127bb 100644
              "body by DEC-233",
 -            "route by DEC-112"
 +            "route by DEC-112",
-+            "body by DEC-361"
++            "body by DEC-363"
            ]
          },
          {
@@ -135,7 +135,7 @@ index 7b91746..60127bb 100644
 +          ],
 +          "nullable": false,
 +          "provenance": [
-+            "DEC-361"
++            "DEC-363"
 +          ],
 +          "supersedes": []
 +        },
@@ -147,7 +147,7 @@ index 7b91746..60127bb 100644
 +          ],
 +          "nullable": false,
 +          "provenance": [
-+            "DEC-361"
++            "DEC-363"
 +          ],
 +          "supersedes": []
 +        },
@@ -159,7 +159,7 @@ index 7b91746..60127bb 100644
 +          ],
 +          "nullable": false,
 +          "provenance": [
-+            "DEC-361"
++            "DEC-363"
 +          ],
 +          "supersedes": []
 +        },
@@ -171,7 +171,7 @@ index 7b91746..60127bb 100644
 +          ],
 +          "nullable": false,
 +          "provenance": [
-+            "DEC-361"
++            "DEC-363"
 +          ],
 +          "supersedes": []
 +        },
@@ -183,7 +183,7 @@ index 7b91746..60127bb 100644
 +          ],
 +          "nullable": false,
 +          "provenance": [
-+            "DEC-361"
++            "DEC-363"
 +          ],
 +          "supersedes": []
 +        }
@@ -208,30 +208,30 @@ index 7b91746..60127bb 100644
 +              "name": "q",
 +              "type": "string (optional; a reference, a wish number or the payer's email)",
 +              "from": [
-+                "DEC-361"
++                "DEC-363"
 +              ]
 +            },
 +            {
 +              "name": "flag",
 +              "type": "string (optional; such as refund_due)",
 +              "from": [
-+                "DEC-361"
++                "DEC-363"
 +              ]
 +            }
 +          ],
 +          "response": {
 +            "entity": "PaymentCounts",
 +            "cardinality": "single",
-+            "note": "the number on each State chip for the same search and flag as the list (DF3, DEC-361)"
++            "note": "the number on each State chip for the same search and flag as the list (DF3, DEC-363)"
 +          },
 +          "sources": [
 +            {
-+              "src": "DEC-361",
-+              "via": "ruling:DEC-361"
++              "src": "DEC-363",
++              "via": "ruling:DEC-363"
 +            }
 +          ],
 +          "notes": [
-+            "body by DEC-361"
++            "body by DEC-363"
 +          ]
 +        }
 +      ]
@@ -261,12 +261,12 @@ index 7b91746..60127bb 100644
 +          "response": {
 +            "entity": "RoleAccess",
 +            "cardinality": "list",
-+            "note": "one row per staff role: the sections it opens, from the role table the staff guard reads (the owner: every section the table names), as {items, nextCursor: null} (DEC-361)"
++            "note": "one row per staff role: the sections it opens, from the role table the staff guard reads (the owner: every section the table names), as {items, nextCursor: null} (DEC-363)"
 +          },
 +          "sources": [
 +            {
-+              "src": "DEC-361",
-+              "via": "ruling:DEC-361"
++              "src": "DEC-363",
++              "via": "ruling:DEC-363"
 +            }
 +          ],
 +          "notes": []
@@ -276,7 +276,7 @@ index 7b91746..60127bb 100644
      {
        "name": "RoyaltyAccrual",
 diff --git a/.pipeline/registry.lock.json b/.pipeline/registry.lock.json
-index c29b4d3..1a99b45 100644
+index c29b4d3..734c5f1 100644
 --- a/.pipeline/registry.lock.json
 +++ b/.pipeline/registry.lock.json
 @@ -1,8 +1,8 @@
@@ -285,11 +285,12 @@ index c29b4d3..1a99b45 100644
 - "registrySha256": "694fc55de72fea9e3716305ccd9db1c5c523b83e10d33a2116294b08062b1d37",
 - "resources": 108,
 - "endpoints": 311,
-+ "frozenAt": "2026-12-09T11:55:24Z",
-+ "registrySha256": "80cc9147a11ecff046e0478c01ddf375a2da9d18df9128889979594f69db4fac",
+- "decision": "DEC-362",
++ "frozenAt": "2026-12-09T12:33:18Z",
++ "registrySha256": "5be567f5ac82c5bd6b019afe9964c39b937aad74b622613bf5c54a39d67012ce",
 + "resources": 109,
 + "endpoints": 313,
-  "decision": "DEC-362",
++ "decision": "DEC-364",
   "note": "Written by tools/pipeline/freeze.py. reconcile.py refuses to run while this file exists unless called with --reopen \"<ruling ids>\"; after a reopen, freeze again with a new decision."
  }
 diff --git a/.pipeline/schema-map.json b/.pipeline/schema-map.json
@@ -367,13 +368,13 @@ index 8139b7a..7d3e4c3 100644
   },
   "joinTables": {
 diff --git a/contracts/firstwish-contracts.d.ts b/contracts/firstwish-contracts.d.ts
-index 2089076..a732b31 100644
+index 2089076..c5db860 100644
 --- a/contracts/firstwish-contracts.d.ts
 +++ b/contracts/firstwish-contracts.d.ts
 @@ -1,5 +1,5 @@
  // Firstwish API contracts for the web app. Generated by `npm run contracts:export`; do not edit.
 -// Registry sha256 694fc55de72fea9e3716305ccd9db1c5c523b83e10d33a2116294b08062b1d37.
-+// Registry sha256 80cc9147a11ecff046e0478c01ddf375a2da9d18df9128889979594f69db4fac.
++// Registry sha256 5be567f5ac82c5bd6b019afe9964c39b937aad74b622613bf5c54a39d67012ce.
  /** A UUIDv7 id issued by the server. */
  export type Id = string;
  /** An instant on the wire: ISO-8601 UTC ("2026-11-15T14:30:00.000Z"). */

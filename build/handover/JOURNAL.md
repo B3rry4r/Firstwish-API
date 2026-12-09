@@ -1981,4 +1981,10 @@ For the owner: the four "Needs you" jobs and the one QA pass of human-confirm.md
   entries with each id in .pipeline/decisions.json; no gate caught it). Fix round 1 to the builder: renumber to DEC-363/364,
   re-freeze, re-export, copy to web. SWEEP row: a check that decision ids are unique.
   V-DRIFT-FIX-3 SPAWNED (prompts/V-DRIFT-FIX-3.md; prefix vdf3, ports 6920-6922; part 1 at T2).
+- 9 Dec (evening), DRIFT-FIX-3 fix round 1 back (records only): API `drift-fix-3` e455f7d, web c17eaaf. Its decisions are now
+  DEC-363 and DEC-364 (each id once; LOCK-ORDER's 361/362 untouched); registry re-frozen (109 resources, 313 endpoints),
+  contracts exported and copied to web, contracts:check and gates.sh EXIT 0. Answers from the code: only the owner opens
+  /admin/team (every team route is owner only), so the owner-only access read hides nothing a role could see before; a reveal
+  with no reveal_access row shows "Favourites N" with no "of M", and the Vault row only when the shoot exists. The verifier is
+  testing the behaviour of 615ec47 / 1488455 (the round changed no product code). Patches refreshed.
 

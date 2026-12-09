@@ -1694,3 +1694,37 @@ For the owner: the four "Needs you" jobs and the one QA pass of human-confirm.md
   P2034 outside a transaction must not become 503), on showing decide and take-down races, and on every newly wrapped retry site
   for a side effect done twice; the full suite once; the product diff read for anything outside the claims.
   Running now: STUDIO-TEXT-2, DRIFT-FIX-1C, CI-R3, V-LOCK-ORDER re-check.
+- 9 Dec (midday), DRIFT-FIX-1C ACCEPTED on the lead's diff read (T0: one CSS rule, styles/app-feed.css:247-248, phones only:
+  `.ff-player .fe-gate-tap{bottom:calc(18px + 44px + 12px + env(safe-area-inset-bottom))}`; the X untouched; engine.css untouched)
+  and MERGED LOCALLY: web ccr 6f4ac86. Measured: pill bottom to X top 12.0px at 360 and 390 (was -44: the pill was behind the X);
+  at 1440 the pill is where the engine puts it. check-played-close Home part: 4 FAIL on b444505, whole script 185 ok on the head.
+  The lead looked at the picture (pill above the X). Note: the builder's "light" and "dark" pictures are one file copied; the
+  player is black in both themes, so the lead accepted it.
+  WHAT THE SAME SCAN FOUND (9 feed cards, 360): the X also sits on bottom-centre WORDS of some styles in the Home player: the
+  Gallery's chapter name and count (middle of its nav bar; the arrows are free), Status "Tap to continue", Gold Card "Tap to turn",
+  Love Letter paragraphs, Showroom "By Firstwish". Nothing tappable is covered. This is in the design version too: at 71113ca the
+  Home player (components/app/feed/Player.tsx) already had the X at the bottom centre over the played wish, and the Gallery's nav
+  was already at the bottom centre (gallery.css:77). So it is not drift; it is a collision inside the design.
+  LEAD'S DECISION: it does not hold the release (Home itself is the owner's first complaint and is ready). It becomes
+  DRIFT-FIX-1D (train 2): all 43 styles in every play state in the Home player at 360 and 390, each style's bottom-centre words
+  moved above the X in `.ff-player` on a phone, the X staying where the design put it. The owner is told on the status page and
+  may choose the other way (the X at the top right, as on the wish link). Sweep row added.
+  Player on a malformed content document (by code): lib/engine/adapt.ts:85 `c.letter?.paras.length` throws when `letter` is a
+  string; it runs in the render at components/app/feed/ShowCard.tsx:69 and there is no error boundary (no error.tsx under app/),
+  so the player throws instead of showing `.ff-player-err` (that state only shows a failed fetch, ShowCard.tsx:57). Sweep row
+  already added; no live wish has such a document.
+- 9 Dec (midday), CI-R3 back (API `ci-r3` c9df29a, test-only) and MERGED (d592945) with a lead follow-up (bc452db), pushed.
+  (A) r3 case 7 now counts only its own wish's and account's notices and audit entries. (B) The cause is NOT another spec: the
+  render's own erase watcher (render-jobs.service.ts:346-357, every erasePollMs = 5 s) ends a render whose wish was erased or
+  refunded; the token then answers 410 ("was issued, no longer good", render-token.ts:74) where the test wanted the read's own 404.
+  A real race inside one spec; forced with a 2 ms poll it went red 1 of 10. The builder could not switch the watcher off from the
+  spec (three tries hung case 4), so the LEAD RULED: case 4 accepts 404 or 410, both mean nothing is returned (the no-leak
+  assertions stay). Sweep row: pin the read's own 404 with a unit that has no running render. (C) ab10-ie2 "mixed case": the old
+  flip changed only letters at odd string positions, so about 1 id in 700 gave no change; the id is now re-made until it has two
+  hex letters and they alternate case. Also listed for the sweep: nine other whole-table before/after counters.
+  Not done by the builder: the 10-run loop (5 of 5 green instead), the always-run list. The lead's merge check `t1s` runs them.
+  One note to watch: r5-chromium-renderer failed (13 tests) in the builder's one run of the whole render-jobs folder with 3 GB
+  free on this machine; GitHub runs it green; treat as memory unless GitHub says otherwise.
+- 9 Dec (midday), RELEASE TRAIN 1 final heads: API bc452db (product = 63dea60: no product change since), web 6f4ac86
+  (HOME-RESTORE, DRIFT-FIX-1, 1B, 1C, 2B, 2C). Merge check `t1s` running on both.
+  Running now: STUDIO-TEXT-2, V-LOCK-ORDER re-check, merge check t1s.

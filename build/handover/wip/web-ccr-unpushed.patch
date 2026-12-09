@@ -1,4 +1,4 @@
-# base 6710b09 (origin web work branch); head 3b91bec; apply with: git apply --index --binary
+# base 6710b09 (origin web work branch); head 6f4ac86; apply with: git apply --index --binary
 diff --git a/app/app/page.tsx b/app/app/page.tsx
 index 45004fe..44e72bb 100644
 --- a/app/app/page.tsx
@@ -2955,10 +2955,10 @@ index 0000000..c5a3db3
 +process.exit(bad ? 1 : 0);
 diff --git a/scripts/check-played-close.mjs b/scripts/check-played-close.mjs
 new file mode 100644
-index 0000000..324dec0
+index 0000000..114aeec
 --- /dev/null
 +++ b/scripts/check-played-close.mjs
-@@ -0,0 +1,315 @@
+@@ -0,0 +1,331 @@
 +#!/usr/bin/env node
 +/* The way out of a played wish, the Home players, and the keyboard in the two sheets (DRIFT-FIX-1B; design 71113ca Showcase).
 +   1. A played wish (a real person's wish at its link, a house wish) has the round close X at the top right (44x44, nothing over it),
@@ -3120,7 +3120,7 @@ index 0000000..324dec0
 +}
 +
 +async function homePart(br) {
-+  for (const size of [390, 1440]) {
++  for (const size of [360, 390, 1440]) {
 +    const ctx = await br.newContext({ viewport: { width: size, height: HEIGHT[size] }, hasTouch: size < 500 });
 +    if (!(await signInBrowser(ctx))) { say(false, "could not sign a test account in"); await ctx.close(); continue; }
 +    const p = await ctx.newPage(); const errs = [];
@@ -3148,15 +3148,31 @@ index 0000000..324dec0
 +    else console.log(`skip: ${size} no style circle on this stack`);
 +    /* the wish player: Watch it on a wish card; and a story */
 +    await p.goto(`${WEB}/app`, { waitUntil: "domcontentloaded" }); await wait(2500);
-+    const watch = p.locator("button.ff-open").or(p.getByRole("button", { name: /^Watch it/ }));
-+    if (await watch.count()) {
-+      await watch.first().scrollIntoViewIfNeeded().catch(() => {}); await watch.first().click({ force: true });
-+      const dlg = p.locator('[role="dialog"]'); await dlg.first().waitFor({ timeout: 10000 }).catch(() => {});
-+      const opened = await dlg.count(); let closedAt = null; const t0 = Date.now();
-+      while (Date.now() - t0 < HOLD * 1000) { await wait(250); if ((await dlg.count()) === 0) { closedAt = (Date.now() - t0) / 1000; break; } }
-+      say(opened > 0 && closedAt === null, `${size}: the wish player stays open ${HOLD} s${closedAt !== null ? ` (closed after ${closedAt.toFixed(1)} s)` : ""}`);
-+      if (opened && closedAt === null) await p.keyboard.press("Escape");
-+    } else console.log(`skip: ${size} no wish card to watch on this stack`);
++    /* a wish card whose player really plays (a card whose content is malformed or whose player does not draw a wish is passed over, and counted),
++       preferring one whose opening shows the "Tap to open" pill: the pill sits above the bottom-centre X on a phone (12px or more), and is
++       where the engine puts it (18px from the bottom) beside the top-right X on a desktop */
++    const watch = p.locator("button.ff-open"); const cards = await watch.count(); let passed = 0, used = false;
++    for (let i = 0; i < Math.min(cards, 12) && !used; i++) {
++      await watch.nth(i).scrollIntoViewIfNeeded().catch(() => {}); await watch.nth(i).click({ force: true });
++      await p.waitForSelector(".ff-player .fe-host", { timeout: 6000 }).catch(() => {}); await wait(1800);
++      const g = await p.evaluate(() => { const bx = (s) => { const e = document.querySelector(s); if (!e) return null; const r = e.getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom }; };
++        return { host: !!document.querySelector(".ff-player .fe-host"), err: !!document.querySelector(".ff-player-err"), pill: bx(".ff-player .fe-gate-tap"), x: bx(".ff-x-player"), W: innerWidth, H: innerHeight }; });
++      if (!g.host || !g.pill) { passed++; if ((await p.locator('[role="dialog"]').count()) > 0) await p.keyboard.press("Escape"); await wait(600); continue; }
++      used = true;
++      if (size < 960) {
++        const hit = g.pill.l < g.x.r && g.pill.r > g.x.l && g.pill.t < g.x.b && g.pill.b > g.x.t;
++        say(!hit, `${size}: the "Tap to open" pill and the X do not overlap`);
++        say(g.x.t - g.pill.b >= 12 - 0.5, `${size}: the pill is ${(g.x.t - g.pill.b).toFixed(1)}px above the X (12px or more)`);
++        say(g.pill.t >= 0 && g.pill.l >= 0 && g.pill.r <= g.W && g.pill.b <= g.H, `${size}: the pill is fully on screen`);
++        say(Math.abs((g.pill.l + g.pill.r) / 2 - g.W / 2) <= 1, `${size}: the pill is still centred`);
++      } else say(Math.abs(g.H - g.pill.b - 18) <= 1, `${size}: the pill is where the engine puts it, 18px from the bottom (${(g.H - g.pill.b).toFixed(1)})`);
++      await wait(Math.max(0, HOLD * 1000 - 1800));
++      const dlg = p.locator('[role="dialog"]'); const still = await dlg.count();
++      say(still > 0, `${size}: the wish player stays open ${HOLD} s`);
++      if (still) await p.keyboard.press("Escape");
++    }
++    if (passed) console.log(`note: ${size} ${passed} wish card(s) passed over (no wish drawn or no opening pill)`);
++    if (!used) say(false, `${size}: no wish card on this stack plays with a "Tap to open" pill`);
 +    await wait(500);
 +    const story = p.locator('ul[aria-label="Stories"] button.ff-circle');
 +    if (await story.count()) {
@@ -3555,7 +3571,7 @@ index ecf7113..0ddf4c2 100644
  
  /* items to decide: one card each */
 diff --git a/styles/app-feed.css b/styles/app-feed.css
-index 9221345..1da9093 100644
+index 9221345..07fb3a9 100644
 --- a/styles/app-feed.css
 +++ b/styles/app-feed.css
 @@ -162,6 +162,8 @@
@@ -3567,7 +3583,16 @@ index 9221345..1da9093 100644
  .ff-picks span{font-size:9.5px;font-weight:600;letter-spacing:.02em;line-height:1.1;white-space:nowrap;color:rgba(255,255,255,.86)}
  @keyframes ffPop{from{opacity:0;transform:translateY(-50%) scale(.85)}to{opacity:1;transform:translateY(-50%) scale(1)}}
  .ff-burst{position:absolute;z-index:6;color:var(--accent);pointer-events:none;transform:translate(-50%,-50%);animation:ffBurst .9s cubic-bezier(.2,.8,.2,1) forwards;filter:drop-shadow(0 6px 18px rgba(0,0,0,.35))}
-@@ -447,23 +449,15 @@ em.fa-meta{font-style:normal}
+@@ -242,6 +244,8 @@
+ /* a wish, full screen */
+ .ff-player{position:fixed;inset:0;z-index:95;background:#000}
+ .ff-x-player{position:fixed;z-index:100;bottom:calc(18px + env(safe-area-inset-bottom));left:50%;margin-left:-22px}
++/* where the close X is at the bottom centre (a phone), the opening's "Tap to open" pill (engine .fe-gate-tap, also bottom centre) sits above it: X 44px + 12px air */
++@media(max-width:959px){.ff-player .fe-gate-tap{bottom:calc(18px + 44px + 12px + env(safe-area-inset-bottom))}}
+ .ff-player-err{position:absolute;inset:0;display:grid;place-content:center;gap:16px;justify-items:center;padding:24px;color:#fff;text-align:center}
+ .ff-player-err p{margin:0;font-size:16px}
+ 
+@@ -447,23 +451,15 @@ em.fa-meta{font-style:normal}
  @media(min-width:960px){.ff-item.ff-first{padding-top:6px}}
  
  /* ---------- the feed on Home: one card at a time, snapping ---------- */

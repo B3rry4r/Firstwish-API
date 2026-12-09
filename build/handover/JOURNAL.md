@@ -1333,3 +1333,14 @@ For the owner: the four "Needs you" jobs and the one QA pass of human-confirm.md
   business maker), a business member editing a client wish, a gather wish with friends' contributions and its QR card, a pick switched off.
   Saved: notes/drift-fix-2a/vdf2a-attack.spec.ts.txt (the verifier's attack spec).
   Running now: STUDIO-TEXT, DRIFT-FIX-2C round 1, V-ERASE-LATE re-check, DRIFT-FIX-1B, DRIFT-FIX-2A round 2.
+- 9 Dec, DRIFT-FIX-2C round 1 back (API drift-fix-2c 52748d5, web 026c82d; ccr merged into both, no rebase): decisions renumbered to
+  DEC-359/360 (ccr's 357/358 kept), registry re-frozen, contracts re-exported and synced; Moderation's Decided now lists flagged photos and
+  takedown requests too; the four out-of-fence services each add staff-only fields (creators: paidUses, accountId; concierge: paidAt,
+  givenAt, deliveredAt, cancelledAt; reports: the wish number on the staff line; support: joined, wish state, opens through tie(), skipped
+  on a person's own read); true design pictures at 1280 and 390, light (the design's mock sign-in takes any six digits and must be reached
+  by in-page navigation; its Decided block only shows after a decision is made in the mock); route_components: 0 dropped files on four
+  routes, 1 each on concierge and creators (files removed long ago by the wiring, not by this task). Checks EXIT 0 (24 suites, 185 tests).
+  Weak spot the lead passed to the verifier: the spec seeds audit rows instead of making real decisions, so a real decision whose audit
+  action name differs would not show. V-DRIFT-FIX-2C started (Sonnet, T1 + staff roles; ports 6950-6953; must make REAL decisions in each
+  queue and in the design mock). wip/drift-fix-2c-{api,web}.patch refreshed (the web one sits on the LOCAL web ccr 6717c7c).
+  Running now: STUDIO-TEXT, V-ERASE-LATE re-check, DRIFT-FIX-1B, DRIFT-FIX-2A round 2, V-DRIFT-FIX-2C.

@@ -1504,3 +1504,9 @@ For the owner: the four "Needs you" jobs and the one QA pass of human-confirm.md
   ACCEPTED. DRIFT-FIX-2C is ready to merge (both repos, DEC-359/360); it merges with the next merge check, which waits for the
   machine (two full suites are running: V-LOCK-ORDER's and CI-INT6's base run; load average 18 on 4 CPUs).
   Running now: CI-INT6, STUDIO-TEXT-2, V-LOCK-ORDER, DRIFT-FIX-1B round 1.
+- 9 Dec (night), DRIFT-FIX-2B started (Sonnet builder, T1; brief build/prompts/DRIFT-FIX-2B.md; ports 6920-6922, prefix df2b): the
+  stand-alone "01 Frames" entry on /app/pro/reveal/new and the two dropped parts of the business Today screen. The `drift-fix-2b`
+  branches were moved to the current heads first (they had no commits: API a09767e, web 6717c7c local). The finished 2C worktrees were
+  removed (df2c-design kept for 2B to reuse as the 71113ca build). GitHub CI read again: every run since the erase-late merge fails on
+  the same single test (int6 HC2; 280 of 281 suites pass, 2136 tests pass), so it is deterministic there.
+  Running now: CI-INT6, STUDIO-TEXT-2, V-LOCK-ORDER, DRIFT-FIX-1B round 1, DRIFT-FIX-2B.

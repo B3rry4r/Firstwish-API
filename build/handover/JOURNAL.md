@@ -1313,3 +1313,23 @@ For the owner: the four "Needs you" jobs and the one QA pass of human-confirm.md
   short re-check on a5e910f (owner-remove race 3 x 60, test B, every wish-then-account writer raced against the erase, late send, money
   race, six loaded runs, the KK1 diff). wip/erase-late-api.patch refreshed (head a5e910f).
   Running now: STUDIO-TEXT, DRIFT-FIX-2C round 1, V-ERASE-LATE re-check, DRIFT-FIX-1B, V-DRIFT-FIX-2A.
+- 9 Dec, V-DRIFT-FIX-2A verdict: FIX (1 high, 3 medium, 4 low). Web 0a1b71c, API c8bfc7d. Held: Preview changes nothing and shows nothing
+  to another person; the shelf (noir, letter, golden, cinema; "All 43 styles") in the design's place; four frames with four pictures on
+  look styles, "Watch it move" on the others; fixed fields 409 in every shape; limits by ticket 422; one open job and one rest job after any
+  move of the date; other accounts 404, signed out 401. Checks EXIT 0 (73 suites, 588 tests; check-df2a 80 pass).
+  Findings, all in the sealed edit and the maker's edit mode: (1) HIGH the sealed edit skips every seal-time check (a 90 s clip accepted on
+  a moment ticket with 0 clip slots); (2) MED empty name and zero chapters accepted; (3) MED no 5-year limit on the open date (2099
+  accepted); (4) MED lock order: the edit takes account then wish, the receiver's open (markOpened, wish-lifecycle.service.ts:312-319) takes
+  wish then account through the mail sender: in 20 rounds some died with 40P01, the PATCH answered 500 and once the receiver's open itself
+  threw; (5) LOW makerNote.wedding moves the term end for free; (6) LOW edit mode shows steps beyond the ruling, a "Seal it" button, the old
+  date after a change and a false "cannot be changed" sentence; (7) LOW a wish sealed by API with under 6 photos is stuck on the photos
+  step; (8) LOW "FW-HOUSE-<slug>" in hidden page data (also on base, public list).
+  LEAD'S RULINGS: a sealed wish after an edit must still be one the SEAL would accept: one shared check function, called by the seal and
+  the sealed edit, no second copy of a rule. FIX ROUND 2 of 2 (last) sent with items 1, 2, 3, 5, 6 and assertions pinning ticket, number
+  and link. Finding 4 is NOT the edit's fault: the open path breaks the server's one lock order (account, then wish; ruling of 9 Dec in
+  ERASE-LATE) and is on the base. Cut as a new T2 task LOCK-ORDER (every writer that holds a wish row and then asks for an account;
+  the list comes from the V-ERASE-LATE re-check item 3). DRIFT-FIX-2A merges only after LOCK-ORDER. Findings 7 and 8 go to the sweep list.
+  Not run by the verifier, owed at the re-check: the maker walked on the BASE beside the branch (new wish to pay, a draft, a paid draft, the
+  business maker), a business member editing a client wish, a gather wish with friends' contributions and its QR card, a pick switched off.
+  Saved: notes/drift-fix-2a/vdf2a-attack.spec.ts.txt (the verifier's attack spec).
+  Running now: STUDIO-TEXT, DRIFT-FIX-2C round 1, V-ERASE-LATE re-check, DRIFT-FIX-1B, DRIFT-FIX-2A round 2.

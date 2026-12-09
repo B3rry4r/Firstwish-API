@@ -1481,3 +1481,26 @@ For the owner: the four "Needs you" jobs and the one QA pass of human-confirm.md
   brown text on a brown fill (unreadable). Sent as a T0 follow-up: cause at file:line, also-on-base answer, fix so the state looks as it
   does elsewhere, contrast cells in check-df2c. 2C merges when that is back (train 2).
   Running now: V-DRIFT-FIX-1B, CI-INT6, STUDIO-TEXT-2, V-LOCK-ORDER, DRIFT-FIX-2C T0 follow-up.
+- 9 Dec (night), V-DRIFT-FIX-1B verdict: FIX, one medium (web 66df990 on 6717c7c). Held: the X's size and place on every style, where
+  it goes (back where the person came from; a cold link goes Home), the Home players stay open (8 s), the actions sheet's focus, the
+  render page has no X by code. Findings: (1) MED styles/wish.css ~694 `--fe-menu-clear: 110px`: in TAILORED at 360 the wider top-row
+  clearance cuts the style's own label ("01 A FEW WORDS  2 / 2" became "01 A FEW WO...  2 / 2") and "02 A few of the reasons" sits
+  under the "..." button; check-played-layout, 12 styles x house + 3 names at 360 light = 48 cells: base 44 clean, branch 40 clean
+  (tailored first14, word35, normal fail on the branch only, twice); (2) LOW KeepSheet opened from the actions sheet leaves focus on
+  BODY (also on the base). Not run by the verifier: the render page live, the layout at 390, 1440 and dark, the /admin return, /t and
+  /sample against the design.
+  FIX ROUND 1 of 2 sent, with the rule: "with the X and '...' in the corner, no word of the wish is cut, wrapped differently or covered
+  that was not on the base"; where a style's top row does not fit beside the two buttons it keeps its base width and sits below their
+  band, the way 71113ca handled tailored with the X and the kind pill; one rule for every style with a top-row label, no per-style
+  hack. Proof asked: check-played-layout base beside branch at 360, 390, 1440 and 360 dark (six counts; the branch clean wherever the
+  base is), a tailored page-2 cell in check-played-close.mjs (red on 66df990), KeepSheet focus through sheetFocus.ts, the design's
+  answer for /sample and /t (file:line), /w/mine signed in. On hand-back the lead reads the diff and the counts.
+- 9 Dec (night), DRIFT-FIX-2C T0 follow-up back (web e4bae51; API unchanged 7ce8ce1): cause styles/admin.css:374
+  `.fo-b-wish > span{color:var(--muted)}` also painted the state pill (a child span of the wish line) and outweighed `.fo-pill-bad`
+  (muted text on the brown fill, 1.42:1). The rule is the design's own (71113ca:361); the design never drew a taken-down pill inside a
+  wish line, so it never showed. Fix: `.fo-b-wish > span:not(.fo-pill)`: the pill's tone rule is the only writer of its colour; no new
+  colour. Measured: taken down 4.98:1 light and dark, inside a Decided line and outside; erased and resting 6.3 to 7.5; live and sealed
+  16.9 to 19.3. check-df2c 31 of 31 (12 new pill cells, red on 40dc838). The lead read the 2-file diff and the light/dark picture:
+  ACCEPTED. DRIFT-FIX-2C is ready to merge (both repos, DEC-359/360); it merges with the next merge check, which waits for the
+  machine (two full suites are running: V-LOCK-ORDER's and CI-INT6's base run; load average 18 on 4 CPUs).
+  Running now: CI-INT6, STUDIO-TEXT-2, V-LOCK-ORDER, DRIFT-FIX-1B round 1.

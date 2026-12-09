@@ -1,4 +1,4 @@
-# base 6717c7c (web ccr LOCAL head: apply wip/web-ccr-unpushed.patch on 6710b09 first if the web is not pushed yet); head 40dc838 (rounds 1 and 2 done; a T0 follow-up on an unreadable pill is running); apply: git checkout -b drift-fix-2c <that base> && git apply --index --binary <this file minus this line>
+# base 6717c7c (web ccr LOCAL head: apply wip/web-ccr-unpushed.patch on 6710b09 first if the web is not pushed yet); head e4bae51 (rounds 1, 2 and the pill follow-up all accepted; ready to merge with API drift-fix-2c 7ce8ce1); apply: git checkout -b drift-fix-2c <that base> && git apply --index --binary <this file minus this line>
 diff --git a/components/admin/b/Creators.tsx b/components/admin/b/Creators.tsx
 index 221d5e9..5cab83b 100644
 --- a/components/admin/b/Creators.tsx
@@ -587,10 +587,10 @@ index 9373122..c7d50f1 100644
          query: GetMeSavedQuery;
 diff --git a/scripts/check-df2c.mjs b/scripts/check-df2c.mjs
 new file mode 100644
-index 0000000..282c9c8
+index 0000000..fa5c89e
 --- /dev/null
 +++ b/scripts/check-df2c.mjs
-@@ -0,0 +1,92 @@
+@@ -0,0 +1,121 @@
 +/* DRIFT-FIX-2C: the admin screens that lost parts of the design get them back, drawn from real server data.
 +   Run: WEB=http://127.0.0.1:6901 OUTBOX=<stack outbox.jsonl> node scripts/check-df2c.mjs [shotDir]
 +   Needs the local stack seeded with decided items, a concierge list order, two creators and a support thread that names a wish (the lead's seed).
@@ -679,7 +679,49 @@ index 0000000..282c9c8
 +await open(sup, `/admin/support/${sth?.id}`, "h1");
 +ok("role: support sees the tied wish and person as links (it opens Wishes and People)", (await sup.page.locator(".fo-d-thread a[href^='/admin/wishes/'], .fo-d-thread a[href^='/admin/people/']").count()) === 2);
 +
++/* wish-state pills: readable (4.5:1 or better) inside a Decided line and outside one, in light and dark, and the same colours in both places */
++const STATE_TONE = { "Taken down": "bad", Erased: "quiet", Live: "good", Sealed: "warn", Resting: "quiet" };
++const probe = (page) => page.evaluate((tones) => {
++  const lum = (c) => { const v = c.match(/[\d.]+/g).slice(0, 3).map(Number).map((x) => { x /= 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; }); return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]; };
++  const bg = (el) => { for (let e = el; e; e = e.parentElement) { const b = getComputedStyle(e).backgroundColor; const m = b.match(/[\d.]+/g); if (m && (m.length < 4 || Number(m[3]) > 0.9)) return b; } return "rgb(255, 255, 255)"; };
++  const read = (el) => { const cs = getComputedStyle(el); const f = lum(cs.color), g = lum(bg(el)); return { color: cs.color, background: bg(el), ratio: Math.round(((Math.max(f, g) + 0.05) / (Math.min(f, g) + 0.05)) * 100) / 100 }; };
++  const inside = document.querySelector(".fo-b-dones .fo-b-wish"), out = document.querySelector("main") || document.body;
++  const res = {};
++  for (const [word, tone] of Object.entries(tones)) {
++    const mk = (host) => { const el = document.createElement("span"); el.className = `fo-pill fo-pill-${tone}`; el.textContent = word; host.appendChild(el); const r = read(el); el.remove(); return r; };
++    res[word] = { inLine: inside ? mk(inside) : null, outside: mk(out) };
++  }
++  const real = [...document.querySelectorAll(".fo-b-dones .fo-b-wish .fo-pill")].map((el) => ({ text: el.textContent, ...read(el) }));
++  return { res, real };
++}, STATE_TONE);
++for (const mode of ["light", "dark"]) {
++  await open(owner, `/admin/moderation?mode=${mode}`, "h1");
++  await owner.page.waitForSelector(".fo-b-dones .fo-b-wish", { timeout: 15000 }).catch(() => {});
++  const r = await probe(owner.page);
++  for (const [word, v] of Object.entries(r.res)) {
++    ok(`state pill ${word}, ${mode}: readable inside a Decided line (${v.inLine?.ratio}:1) and outside one (${v.outside.ratio}:1), same text colour`, !!v.inLine && v.inLine.ratio >= 4.5 && v.outside.ratio >= 4.5 && v.inLine.color === v.outside.color && (STATE_TONE[word] !== "bad" || v.inLine.background === v.outside.background), JSON.stringify(v));
++  }
++  ok(`state pills drawn in the Decided block, ${mode}: every one readable`, r.real.length > 0 && r.real.every((x) => x.ratio >= 4.5), JSON.stringify(r.real));
++  if (shots) await owner.page.locator(".fo-b-dones").first().screenshot({ path: `${shots}/decided-${mode}.png` }).catch(() => {});
++}
++await open(owner, "/admin/wishes?mode=light", "h1");
++const wl = await owner.page.evaluate(() => [...document.querySelectorAll("table .fo-pill")].length);
++ok("wishes list draws state pills (the other place)", wl > 0);
++
 +for (const [n, s] of [["owner", owner], ["reviewer", rev], ["support", sup]]) ok(`no console error (${n})`, s.errors.length === 0, s.errors[0]);
 +await browser.close();
 +if (fails.length) { console.log(`\n${fails.length} part(s) missing`); process.exit(1); }
 +console.log("\nall parts are drawn");
+diff --git a/styles/admin.css b/styles/admin.css
+index ecf7113..0ddf4c2 100644
+--- a/styles/admin.css
++++ b/styles/admin.css
+@@ -371,7 +371,7 @@ a.fo-stat-go:hover{border-color:var(--line-2)}
+ @media(max-width:759px){.fo-b-rowacts{justify-content:flex-start}}
+ @media(min-width:760px){.fo-table td .fo-b-rowacts{flex-direction:column;align-items:flex-end;gap:6px}}
+ .fo-b-wish{display:inline-flex;flex-wrap:wrap;align-items:center;gap:4px 10px;font-size:14px;min-width:0}
+-.fo-b-wish > span{color:var(--muted)}
++.fo-b-wish > span:not(.fo-pill){color:var(--muted)}
+ .fo-b-clock{display:inline-flex}
+ 
+ /* items to decide: one card each */

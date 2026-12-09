@@ -1163,4 +1163,19 @@ For the owner: the four "Needs you" jobs and the one QA pass of human-confirm.md
   reader swap is not a one-line guard, so the lead did not accept it on the diff alone: lean verifier V-HOME-RESTORE-R1 started (aside
   counts, the feed player with and without photos and with a thin content, Yours with an empty draft, 360/390, the fb09 selectors).
   wip/home-restore-{web,api}.patch refreshed. Merge of home-restore waits for that verdict; one merge check for train 1.
+- 2026-12-09: V-ERASE-LATE: FIX. HIGH, new on 13d011a: the guard takes the account SHARE lock after a wish lock when the caller already
+  holds the wish row (showing.service.ts:214-215 approve -> tellReceiver -> notices.send in one transaction); the account erase locks the
+  account first, then the wish: "deadlock detected", the owner's erase FAILED in 5 of 5 rounds (0 of 5 on base). MED, also on base:
+  team-date mails (team-dates.service.ts:172) leave message_delivery rows with the date person's name and the colleagues' addresses after
+  the owner is erased (10 of 10 rounds, race or not), and a team_date_link row in some rounds. LOW refuted: no path deletes a wish row.
+  Held: every send with a wish id is guarded; the job drops a claimed row and blanks it; the 5 spec cases are red on base; 50 concurrent
+  sends are not slower; staff resend 409 wish_erased; ab23b fails plainly without ffmpeg. 58 suites, 498 tests green. Full suite NOT RUN.
+  The verifier's attack spec is kept in notes/erase-late/vel-attack.spec.ts.txt (test B = the deadlock).
+  Lead's ruling, fix round 1 of 2 (same builder): (1) the guard adds no lock that inverts an order (a SHARE lock on the wish row only;
+  both erase paths lock their wish rows BEFORE scrubbing), (2) the erase transaction retries on 40P01/40001 up to 3 times so no erase
+  surfaces a deadlock on the orders that already exist on base, (3) the team-date deliveries and links are blanked by the account erase
+  and a late team-date send records nothing; reveal mail raced too. All with specs red on 13d011a. Then the same verifier re-checks.
+  LESSON for the skills (live-system-change / contract-driven-backend): a new lock inside a shared choke point is a T2 change of its
+  own: the brief must name the existing lock order and the verifier must run the reversed-order attack, not only the same-order stress.
+  Running now: STUDIO-TEXT, DRIFT-FIX-1 round 1, DRIFT-FIX-2A, V-HOME-RESTORE-R1, ERASE-LATE round 1.
 

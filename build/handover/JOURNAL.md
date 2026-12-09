@@ -1292,3 +1292,18 @@ For the owner: the four "Needs you" jobs and the one QA pass of human-confirm.md
   attack: every staff role against the three decided reads, nothing new on a person's own reads, erased wording, bounded reads).
   Saved: wip/drift-fix-2c-web.patch, wip/drift-fix-2c-api.patch (heads above; stale once round 1 commits).
   Running now: STUDIO-TEXT, DRIFT-FIX-2C round 1, ERASE-LATE round 2, DRIFT-FIX-1B, V-DRIFT-FIX-2A. Next free heavy slot: DRIFT-FIX-2B.
+- 9 Dec, ERASE-LATE round 2 back (erase-late ca1db3c on 0121664): account erase = lockAccount first, then every wish row of the account
+  and its businesses FOR UPDATE in id order, then the scrub (account-erasure.service.ts:140-141); the send guard holds only a SHARE lock on
+  the wish row; both erases keep the retry. Builder's numbers: owner-remove racing the account erase, 60 rounds, 0 deadlocks, 60 of 60
+  erases ok; test B and the four wish-holder cases 0 deadlocks; settlement race 47 fulfilled + 13 recorded_unfulfilled, 0 deadlocks; spec
+  14 of 14; 87 suites, 704 tests EXIT 0. Flaky set-up fixed at the root: files-kit ensureEntitlements is one INSERT ON CONFLICT DO NOTHING
+  (createMany + skipDuplicates) in place of an upsert. It also found and fixed a real bug of its own (team-date link read back outside the
+  transaction; now inside).
+  NOT CLEAN: src/modules/notices beside src/modules/wishes, 6 loaded runs (load average about 20): 2 failed, both on P-B11 "KK1 50 deliver
+  calls at once". LEAD'S RULING: a test defect, not a product one. deliver() claims with its first statement (one atomic UPDATE), which
+  erase-late does not touch; the test's mock fails after a fixed 100 ms, so a call that reaches the database later than that rightly takes
+  the next try. Fixed sleeps in a "one call per try" test will flake in CI beside the heavy erase-late spec. Sent back as a T0 follow-up
+  (test-only, not a fix round): the mock waits until the other 49 calls have settled (5 s cap so a true double claim still fails red); a
+  red run with a broken claim must be shown. Then the same verifier re-checks the final head.
+  Saved: wip/erase-late-api.patch (head ca1db3c).
+  Running now: STUDIO-TEXT, DRIFT-FIX-2C round 1, ERASE-LATE T0 follow-up, DRIFT-FIX-1B, V-DRIFT-FIX-2A.

@@ -1178,4 +1178,15 @@ For the owner: the four "Needs you" jobs and the one QA pass of human-confirm.md
   LESSON for the skills (live-system-change / contract-driven-backend): a new lock inside a shared choke point is a T2 change of its
   own: the brief must name the existing lock order and the verifier must run the reversed-order attack, not only the same-order stress.
   Running now: STUDIO-TEXT, DRIFT-FIX-1 round 1, DRIFT-FIX-2A, V-HOME-RESTORE-R1, ERASE-LATE round 1.
+- 2026-12-09: DRIFT-FIX-1 round 1 back: web drift-fix-1 6733ef8 (6 files, +296/-18 against 6710b09). /app/styles/[slug] is
+  `<Gallery slug>` again with the Kind and Occasion chips inside StylePlayer (feed/Player.tsx:33-95; openers: Gallery.tsx:119, Feed.tsx:48,
+  Profile.tsx:100); test-sw2b back to base; StyleDetail.tsx deleted. Desktop showcase: left dock "Watch it in" (43 server styles) and the
+  full right dock with a visible "Make one like this" (components/wish/KindSwitch.tsx at Showcase.tsx:224). check-kind-switch.mjs passes
+  on the branch, fails on base. Checks EXIT 0. Lead looked at two pairs: structure is the design's; open points handed to the verifier
+  as questions A-H: no close X visible at 1440 on the branch (the design has one top right); 43 styles in the dock (reach, cover);
+  the right dock heading wraps with a longer occasion; what a real person's wish shows; the player panel is light in the light theme
+  where the design's is dark (base or branch?); every StylePlayer opener; data; shared-file consumers.
+  V-DRIFT-FIX-1 started (Sonnet, three-way 71113ca / 6710b09 / 6733ef8; ports 6940-6943; brief prompts/V-DRIFT-FIX-1.md).
+  wip/drift-fix-1-web.patch refreshed.
+  Running now: STUDIO-TEXT, DRIFT-FIX-2A, V-HOME-RESTORE-R1, ERASE-LATE round 1, V-DRIFT-FIX-1 (5 heavy; 11 GB available).
 

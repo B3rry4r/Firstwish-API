@@ -1597,3 +1597,16 @@ For the owner: the four "Needs you" jobs and the one QA pass of human-confirm.md
   MERGED LOCALLY: web ccr b444505 (home-restore, drift-fix-1, drift-fix-2c, drift-fix-1b). Release merge check `t1r` started on the
   merged heads (API 63dea60, web b444505).
   Running now: STUDIO-TEXT-2, V-DRIFT-FIX-2B, LOCK-ORDER round 1, CI-INT6 follow-up (small), merge check t1r.
+- 9 Dec (morning), release merge check `t1r` on the merged heads (API 63dea60 + records, web b444505): EVERY step EXIT 0 (API tsc,
+  lint, gates, contracts export and equal, the always-run specs + test/int6: 92 tests; web tsc, gates, lint, test:client, next build).
+- 9 Dec (morning), CI-INT6 follow-up closed and on ccr as 3a989de (test-only, squashed by the lead from ci-int6 e16d247): erase-late
+  keeps a Set of every delivery id it sees (NoticesService.send wrapped in beforeAll) and runs only those jobs; a new case pins
+  "a delivery queued before an erase: its send job is still on the table, runs against the erased wish, sends nothing" (the erase
+  keeps the job and a scrubbed delivery row; the job then ends as succeeded with no mail). The lead ran erase-late, join4-erase, the
+  two public-wishes specs and test/int6 together: 7 suites, 69 tests, EXIT 0. Pushed. No API change since the last product commit
+  63dea60 (the 2C merge): since the live API 3d75664 the release carries 22 product files, 386 lines, NO migration, NO seed change.
+- 9 Dec (morning), T1-WALK started (Sonnet checker, 45 steps; ports 6980-6982, prefix t1w): one walk of the merged heads together on
+  a local stack before they go live (the repo's check scripts, Home as a normal and a creator account at 390 and 1440, a played
+  house wish with X and "...", the style gallery, the admin Decided screens, and the things that must not have changed). The release
+  goes out when it says safe AND GitHub's full run on the merged API head is green.
+  Running now: STUDIO-TEXT-2, V-DRIFT-FIX-2B, LOCK-ORDER round 1, T1-WALK.

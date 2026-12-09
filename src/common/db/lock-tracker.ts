@@ -33,7 +33,7 @@ function entry(tx: object): Held {
 function callerOf(): string {
   const lines = (new Error().stack ?? "").split("\n").slice(2);
   for (const l of lines) {
-    if (/lock-tracker|account-lock|wish-guard|lock-order\.ts/.test(l)) continue;
+    if (/lock-tracker|lock-watch|prisma\.service|account-lock|wish-guard|lock-order\.ts/.test(l)) continue;
     const m = l.match(/at (?:async )?(.+?) \(?(?:file:\/\/)?[^()]*?([^/\\()]+:\d+):\d+\)?$/);
     if (m) return `${m[1]} ${m[2]}`;
     return l.trim().replace(/^at\s+/, "");
@@ -49,6 +49,10 @@ export function noteWishLock(tx: unknown, wishIds: string | string[]): void {
 
 export function holdsWishLock(tx: unknown): boolean {
   return isTx(tx) && (held.get(tx)?.wishes.size ?? 0) > 0;
+}
+
+export function holdsAnyAccountLock(tx: unknown): boolean {
+  return isTx(tx) && (held.get(tx)?.accounts.size ?? 0) > 0;
 }
 
 export function holdsAccountLock(tx: unknown, accountId: string): boolean {

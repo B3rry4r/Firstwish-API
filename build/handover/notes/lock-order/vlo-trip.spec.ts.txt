@@ -1,0 +1,99 @@
+import { appendFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { join } from "node:path";
+import { Logger } from "@nestjs/common";
+import { PrismaService } from "../prisma.service";
+import { UuidV7Maker } from "../../ids/uuidv7";
+import { lockAccount } from "../account-lock";
+import { lockWish, lockAccountsThenWish, WishOwnerChanged } from "../lock-order";
+import { lockOrderCaught } from "../lock-tracker";
+import { retryOnDeadlock } from "../retry-deadlock";
+import { ErrorEnvelopeFilter } from "../../errors/error-envelope.filter";
+import { createTestApp, TestApp } from "../../../../test/kit/app";
+import { testWishNo, RUN } from "../../../../test/kit/unique";
+import { AppError } from "../../errors/app-error";
+
+const NOW = new Date("2032-06-10T09:00:00.000Z"); const ids = new UuidV7Maker(); const OUT = process.env.VLO_OUT2 as string;
+const note = (k: string, v: unknown) => appendFileSync(OUT, `${k} ${JSON.stringify(v)}\n`);
+describe("VLO tripwire", () => {
+  let t: TestApp; let db: PrismaService;
+  beforeAll(async () => { t = await createTestApp({ now: NOW }); db = t.app.get(PrismaService); const r = spawnSync(process.execPath, [join(__dirname, "../../../../scripts/seed.mjs")], { cwd: join(__dirname, "../../../.."), env: process.env, encoding: "utf8" }); if (r.status !== 0) throw new Error(r.stderr); });
+  afterAll(() => t.close());
+  async function setup(tag: string) {
+    const a = ids.next(); await db.account.create({ data: { id: a, contact: `vlot-${RUN}-${tag}@example.com`, name: "Zed Secret", sides: ["person"], lastSide: "person" } });
+    const w = ids.next(); await db.wish.create({ data: { id: w, accountId: a, status: "sealed", ticket: "moment", kind: "love", occasion: "birthday", styleSlug: "noir", timeZone: "UTC", opensAt: NOW, sealedAt: NOW, name: "Secret Wish Name", no: testWishNo(), content: { letter: { paras: ["x"] } } } as never });
+    return { a, w };
+  }
+  const tryTx = (f: (tx: any) => Promise<unknown>) => db.$transaction((tx) => f(tx)).then(() => "unseen(no throw)", (e: Error) => /lock order/.test(e.message) ? "CAUGHT" : "other:" + e.message.slice(0, 50));
+  it("A3 blind spots and fooling", async () => {
+    const { a, w } = await setup("x"); const out: Record<string, string> = {};
+    out.wishViaLockWish = await tryTx(async (tx) => { await lockWish(tx, w); await lockAccount(tx, a); });
+    out.bareUpdateThenAccount = await tryTx(async (tx) => { await tx.wish.update({ where: { id: w }, data: { name: "Secret Wish Name" } }); await lockAccount(tx, a); });
+    out.rawUpdateThenAccount = await tryTx(async (tx) => { await tx.$executeRaw`UPDATE wish SET name = name WHERE id = ${w}::uuid`; await lockAccount(tx, a); });
+    out.rawForUpdateThenAccount = await tryTx(async (tx) => { await tx.$queryRaw`SELECT id FROM wish WHERE id = ${w}::uuid FOR UPDATE`; await lockAccount(tx, a); });
+    out.rawAccountForUpdateAfterWish = await tryTx(async (tx) => { await lockWish(tx, w); await tx.$queryRaw`SELECT id FROM account WHERE id = ${a}::uuid FOR UPDATE`; });
+    out.accountUpdateAfterWish = await tryTx(async (tx) => { await lockWish(tx, w); await tx.account.update({ where: { id: a }, data: { name: "Zed Secret" } }); });
+    out.proxyTxDifferentObject = await tryTx(async (tx) => { await lockWish(tx, w); const p = new Proxy(tx, {}); await lockAccount(p, a); });
+    out.spreadTx = await tryTx(async (tx) => { await lockWish(tx, w); await lockAccount({ $queryRaw: tx.$queryRaw.bind(tx) } as never, a); });
+    out.rootClientInsideTx = await tryTx(async (tx) => { await lockWish(tx, w); await lockAccount(db as never, a); });
+    out.wishFirstThenDifferentAccountAfterAccount = await tryTx(async (tx) => { const b = (await setup("y")).a; await lockAccount(tx, a); await lockWish(tx, w); await lockAccount(tx, b); });
+    out.accountThenWishOK = await tryTx(async (tx) => { await lockAccount(tx, a); await lockWish(tx, w); });
+    // tx2 interactive nested (a second $transaction inside callback uses a different client)
+    out.nestedSecondTx = await tryTx(async (tx) => { await lockWish(tx, w); await db.$transaction(async (tx2) => { await lockAccount(tx2, a); }, { maxWait: 500, timeout: 800 }).catch(() => "x"); });
+    out.batchForm = await db.$transaction([db.wish.update({ where: { id: w }, data: { name: "Secret Wish Name" } }), db.account.update({ where: { id: a }, data: { name: "Zed Secret" } })]).then(() => "unseen(no throw)", (e: Error) => "other");
+    note("A3 test-mode", out);
+    // production mode
+    const warns: string[] = []; const spy = jest.spyOn(Logger.prototype, "warn").mockImplementation((m: unknown) => { warns.push(String(m)); });
+    const before = process.env.NODE_ENV; process.env.NODE_ENV = "production";
+    const prod: Record<string, string> = {};
+    for (const i of [1, 2, 3]) prod["run" + i] = await tryTx(async (tx) => { await lockWish(tx, w); await lockAccount(tx, a); });
+    process.env.NODE_ENV = before; spy.mockRestore();
+    note("A3 prod", { prod, warnCount: warns.length, warns, leaks: warns.filter((x) => /Zed|Secret|example\.com|@/.test(x)).length });
+    process.env.NODE_ENV = before;
+  }, 120000);
+  it("C1 answers", async () => {
+    const f = new ErrorEnvelopeFilter(); const req = { method: "POST", path: "/x", originalUrl: "/x" } as never; const o: Record<string, unknown> = {};
+    const sh = (e: unknown) => { const r = f.toEnvelope(e, req, "r"); return `${r.status} ${r.body.error.code}`; };
+    o.p2010_unique = sh({ code: "P2010", message: "Raw query failed. Code: `23505`", meta: { code: "23505", message: "duplicate key" } });
+    o.p2002 = sh({ code: "P2002", message: "Unique constraint failed", meta: { target: ["x"] } });
+    o.p2010_other = sh({ code: "P2010", message: "Raw query failed. Code: `42P01`", meta: { code: "42P01", message: "relation x does not exist" } });
+    o.p2010_serial = sh({ code: "P2010", message: "Raw query failed", meta: { code: "40001", message: "could not serialize access due to concurrent update" } });
+    o.appErrValidation = sh(AppError.validation({ x: "bad" })); o.appErrConflict = sh(AppError.conflict("not_allowed", "no")); o.appErr404 = sh(AppError.notFound());
+    o.plain = sh(new Error("boom")); o.msgMentionsDeadlockInUserText = sh(AppError.validation({ x: "deadlock detected 40001" }));
+    o.p1001 = sh({ code: "P1001", message: "Can't reach database server" }); o.p2024 = sh({ code: "P2024", message: "Timed out fetching a new connection" });
+    o.unknownErrWithMessage40001 = sh(new Error("order 40001 failed"));
+    o.p2034 = sh({ code: "P2034", message: "x" });
+    note("C1 filter", o);
+  });
+  it("C3 WishOwnerChanged forced once", async () => {
+    const { a, w } = await setup("oc"); const b = (await setup("oc2")).a; let calls = 0; const seen: string[] = []; const res: Record<string, unknown> = {};
+    const run = () => db.$transaction(async (tx) => {
+      calls++;
+      const px = new Proxy(tx as any, { get(target, prop) { const v = Reflect.get(target, prop, target); if (prop === "$queryRaw") return async (...x: unknown[]) => { const r = await (v as Function).apply(target, x); if (calls === 1 && !seen.includes("flipped")) { seen.push("flipped"); await db.wish.update({ where: { id: w }, data: { accountId: b } }); } return r; }; return typeof v === "function" ? v.bind(target) : v; } });
+      const o = await lockAccountsThenWish(px, w); res["locked" + calls] = o.accountId === b ? "newOwnerB" : o.accountId === a ? "oldOwnerA" : "?"; return o;
+    });
+    res.firstTry = await run().then(() => "ok", (e: Error) => `${e.constructor.name} code=${(e as { code?: string }).code}`);
+    calls = 1; seen.length = 0; await db.wish.update({ where: { id: w }, data: { accountId: a } });
+    res.withRetry = await retryOnDeadlock(run).then((x) => "ok owner=" + (x.accountId === b ? "B" : "A"), (e: Error) => "fail " + e.message.slice(0, 60)); res.calls = calls;
+    note("C3 ownerChanged", res);
+  }, 60000);
+
+  it("C1 route 503", async () => {
+    const out: Record<string, unknown> = {};
+    for (const sleep of [500]) {
+      const a = ids.next(); await db.account.create({ data: { id: a, contact: `vlot-${RUN}-rt@example.com`, name: "Ada", sides: ["person"], lastSide: "person" } });
+      const token = `tok-${a}`; t.tokens.set(token, { kind: "user", accountId: a, sides: ["person"] as never });
+      const cr = await t.http().post("/v1/wishes").set({ authorization: `Bearer ${token}` }).send({ from: "Ada", kind: "love", name: "Chidi", occasion: "birthday", studio: "", style: "noir" });
+      const w = cr.body.id as string; const v0 = cr.body.version;
+      const raw = db.$transaction(async (tx) => { await tx.$queryRaw`SELECT id FROM wish WHERE id = ${w}::uuid FOR UPDATE`; await new Promise((x) => setTimeout(x, sleep)); await tx.$queryRaw`SELECT id FROM account WHERE id = ${a}::uuid FOR UPDATE`; }, { timeout: 15000 }).then(() => "raw ok", (e: Error) => "raw lost: " + String(e.message).slice(0, 40));
+      await new Promise((x) => setTimeout(x, 100));
+      const r = await t.http().patch(`/v1/wishes/${w}`).set({ authorization: `Bearer ${token}` }).send({ version: v0, name: "Changed" });
+      out.raw = await raw; out.status = r.status; out.code = r.body?.error?.code; out.message = r.body?.error?.message; out.retryAfterHeader = r.headers["retry-after"]; out.retryAfterSeconds = r.body?.error?.retryAfterSeconds;
+      const row = await db.wish.findUniqueOrThrow({ where: { id: w } }); out.versionAfter = row.version === v0 ? "unchanged" : "changed:" + row.version; out.nameAfter = row.name;
+      const r2 = await t.http().patch(`/v1/wishes/${w}`).set({ authorization: `Bearer ${token}` }).send({ version: row.version, name: "Again" }); out.retryStatus = r2.status;
+      const bad = await t.http().patch(`/v1/wishes/${w}`).set({ authorization: `Bearer ${token}` }).send({ version: row.version, timeZone: "Nope/Zone" }); out.validation = `${bad.status} ${bad.body?.error?.code}`;
+      const stale = await t.http().patch(`/v1/wishes/${w}`).set({ authorization: `Bearer ${token}` }).send({ version: 1, name: "Zed" }); out.stale = `${stale.status} ${stale.body?.error?.code}`;
+    }
+    note("C1 route", out);
+  }, 60000);
+});

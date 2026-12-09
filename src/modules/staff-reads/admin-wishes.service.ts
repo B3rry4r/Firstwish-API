@@ -152,7 +152,7 @@ export class AdminWishesService {
       return this.detail(no);
     }
     await this.db.$transaction(async (tx) => {
-      const w = await this.lifecycle.lock(tx, found.id);
+      const w = await this.lifecycle.lockForMail(tx, found.id); // LOCK-ORDER: the owner's account first, then the wish (a resend mails the owner)
       const now = this.clock.now();
       const state = stateOf(w);
       const termEnd = async (cause: string): Promise<void> => {

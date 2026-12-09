@@ -1,0 +1,33 @@
+// VLO detector: parse the filtered Postgres log; flag a transaction that first writes/locks a wish row and LATER locks an account row.
+import { readFileSync } from "node:fs";
+const txt = readFileSync(process.argv[2], "utf8");
+const recs = []; let cur = null;
+for (const line of txt.split("\n")) {
+  const m = line.match(/^\S+ \S+ \S+ \[(\d+)\] (\S+@\S+) (LOG|ERROR|FATAL|DETAIL|STATEMENT):\s+(.*)$/);
+  if (m) { cur = { pid: m[1], db: m[2], lvl: m[3], text: m[4] }; recs.push(cur); }
+  else if (cur && /^\s/.test(line)) cur.text += " " + line.trim();
+}
+const stm = (t) => { const m = t.match(/^(?:statement|execute [^:]*|parse [^:]*):\s*(.*)$/s); return m ? m[1] : null; };
+const wishLock = (s) =>
+  /FROM\s+"?(public"\."?)?wish"?\b[^;]*FOR\s+(NO KEY )?(UPDATE|SHARE)\b(?!\s+OF\s+(?!w\b))/i.test(s) && !/FOR\s+(NO KEY )?(UPDATE|SHARE)\s+OF\s+(?!w\b)/i.test(s)
+  || /^\s*UPDATE\s+"?(public"\."?)?wish"?\s+SET/i.test(s) || /^\s*DELETE\s+FROM\s+"?(public"\."?)?wish"?\b/i.test(s);
+const acctLock = (s) =>
+  (/FROM\s+"?(public"\."?)?account"?\b[^;]*FOR\s+(NO KEY )?(UPDATE|SHARE)\b/i.test(s) && !/FOR\s+(NO KEY )?(UPDATE|SHARE)\s+OF\s+(?!a\b)/i.test(s))
+  || /^\s*UPDATE\s+"?(public"\."?)?account"?\s+SET/i.test(s) || /^\s*DELETE\s+FROM\s+"?(public"\."?)?account"?\b/i.test(s);
+const state = new Map(); const flagged = new Map(); let ntx = 0, nstm = 0;
+for (const r of recs) {
+  if (r.lvl !== "LOG") continue; const s = stm(r.text); if (s == null) continue; nstm++;
+  const k = r.pid; let st = state.get(k);
+  if (/^\s*BEGIN\b/i.test(s)) { state.set(k, { w: null, aLocked: false, n: 0, db: r.db }); ntx++; continue; }
+  if (/^\s*(COMMIT|ROLLBACK|END)\b/i.test(s) || /^\s*DEALLOCATE/i.test(s)) { if (/^\s*(COMMIT|ROLLBACK|END)/i.test(s)) state.delete(k); continue; }
+  if (!st) continue; st.n++;
+  const w = wishLock(s), a = acctLock(s);
+  if (a && st.w && !st.aLocked) {
+    const key = st.w.slice(0, 110) + " ==> " + s.slice(0, 110);
+    flagged.set(key, (flagged.get(key) || 0) + 1);
+  }
+  if (a && !st.w) st.aLocked = true;
+  if (w && !st.w) st.w = s.replace(/\s+/g, " ");
+}
+console.log(`statements=${nstm} transactions=${ntx} flagged_distinct=${flagged.size}`);
+for (const [k, n] of flagged) console.log(`${n}x ${k.replace(/\s+/g, " ")}`);

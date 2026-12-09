@@ -1,0 +1,96 @@
+import { Inject, Injectable, OnModuleDestroy } from "@nestjs/common";
+import { PrismaClient } from "@prisma/client";
+import { appendFileSync } from "node:fs";
+import { ENV } from "../env/env.module";
+import type { Env } from "../env/env";
+import { lockOrderCaught } from "./lock-tracker";
+
+// VLO DETECTOR (scratch worktree only): records, per interactive transaction, wish-row writes/locks and account-row locks in order.
+type Ev = { k: "wish" | "acct"; sql: string; ids: string[]; where: string };
+const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
+function where(): string {
+  const l = (new Error().stack ?? "").split("\n").slice(2).find((x) => /\/src\//.test(x) && !/common\/db\/(prisma\.service|lock-)|account-lock|wish-guard/.test(x) && !/node_modules/.test(x));
+  const m = l?.match(/([^/\\]+\/[^/\\]+:\d+):\d+\)?$/) ?? l?.match(/([^/\\]+:\d+):\d+\)?$/);
+  return m ? m[1] : (l ?? "?").trim().slice(0, 80);
+}
+function sqlOf(a: unknown[]): { sql: string; vals: unknown[] } {
+  const f = a[0] as { strings?: string[]; values?: unknown[]; sql?: string } | string[] | string;
+  if (typeof f === "string") return { sql: f, vals: a.slice(1) };
+  if (Array.isArray(f)) return { sql: (f as string[]).join("?"), vals: a.slice(1) };
+  if (f && (f as { strings?: string[] }).strings) return { sql: (f as { strings: string[] }).strings.join("?"), vals: (f as { values: unknown[] }).values ?? [] };
+  return { sql: String((f as { sql?: string })?.sql ?? ""), vals: (f as { values?: unknown[] })?.values ?? [] };
+}
+const FORLOCK = /\bFOR\s+(NO KEY\s+)?(UPDATE|SHARE)\b(\s+OF\s+(\w+))?/i;
+function classify(sql: string): "wish" | "acct" | null {
+  const s = sql.replace(/\s+/g, " ");
+  const fl = s.match(FORLOCK);
+  if (fl) {
+    const of = fl[4]?.toLowerCase();
+    const fromWish = /FROM\s+"?(?:public"\."?)?wish"?(?:\s+(\w+))?/i.exec(s); const fromAcct = /FROM\s+"?(?:public"\."?)?account"?(?:\s+(\w+))?/i.exec(s);
+    if (of) { if (fromWish && (fromWish[1] === of || of === "wish")) return "wish"; if (fromAcct && (fromAcct[1] === of || of === "account")) return "acct"; }
+    else if (fromAcct && (!fromWish || fromAcct.index < fromWish.index)) return "acct";
+    else if (fromWish) return "wish";
+    else if (fromAcct) return "acct";
+  }
+  if (/^\s*UPDATE\s+"?(?:public"\."?)?wish"?\s+SET/i.test(s) || /^\s*DELETE\s+FROM\s+"?(?:public"\."?)?wish"?\b/i.test(s)) return "wish";
+  if (/^\s*UPDATE\s+"?(?:public"\."?)?account"?\s+SET/i.test(s) || /^\s*DELETE\s+FROM\s+"?(?:public"\."?)?account"?\b/i.test(s)) return "acct";
+  return null;
+}
+function wrap(tx: any, evs: Ev[]): any {
+  const rec = (k: Ev["k"], sql: string, ids: string[]) => { evs.push({ k, sql: sql.replace(/\s+/g, " ").slice(0, 140), ids: ids.map((x) => x.toLowerCase()), where: where() }); };
+  const rawFns = new Set(["$queryRaw", "$executeRaw", "$queryRawUnsafe", "$executeRawUnsafe"]);
+  const write = new Set(["update", "updateMany", "delete", "deleteMany", "upsert"]);
+  return new Proxy(tx, {
+    get(target, prop, recv) {
+      const v = Reflect.get(target, prop, target);
+      if (typeof prop === "string" && rawFns.has(prop) && typeof v === "function") {
+        return (...a: unknown[]) => {
+          try { const { sql, vals } = sqlOf(a); const c = classify(sql); if (c) rec(c, sql, [...String(JSON.stringify(vals)).matchAll(UUID)].map((m) => m[0])); } catch { /* detector never breaks the app */ }
+          return v.apply(target, a);
+        };
+      }
+      if ((prop === "wish" || prop === "account") && v && typeof v === "object") {
+        return new Proxy(v, {
+          get(t2, p2) {
+            const f = Reflect.get(t2, p2, t2);
+            if (typeof p2 === "string" && write.has(p2) && typeof f === "function") {
+              return (...a: unknown[]) => { try { rec(prop === "wish" ? "wish" : "acct", `tx.${String(prop)}.${p2}`, [...String(JSON.stringify((a[0] as any)?.where ?? {})).matchAll(UUID)].map((m) => m[0])); } catch { /* */ } return f.apply(t2, a); };
+            }
+            return typeof f === "function" ? f.bind(t2) : f;
+          },
+        });
+      }
+      return typeof v === "function" ? v.bind(target) : v;
+    },
+  });
+}
+function check(evs: Ev[], caughtBefore: number, tag: string): void {
+  const firstW = evs.findIndex((e) => e.k === "wish");
+  if (firstW < 0) return;
+  const accBefore = new Set<string>(); evs.slice(0, firstW).filter((e) => e.k === "acct").forEach((e) => e.ids.forEach((i) => accBefore.add(i)));
+  const wish = evs[firstW];
+  for (const e of evs.slice(firstW + 1)) {
+    if (e.k !== "acct") continue;
+    if (e.ids.length && e.ids.every((i) => accBefore.has(i))) continue;
+    appendFileSync(process.env.VLO_OUT ?? "/tmp/vlo-detect.jsonl", JSON.stringify({ tag, wishAt: wish.where, wishSql: wish.sql, acctAt: e.where, acctSql: e.sql, caught: lockOrderCaught.length > caughtBefore, test: expect_name() }) + "\n");
+    return;
+  }
+}
+function expect_name(): string { try { return (global as any).expect?.getState?.().currentTestName ?? ""; } catch { return ""; } }
+
+@Injectable()
+export class PrismaService extends PrismaClient implements OnModuleDestroy {
+  constructor(@Inject(ENV) env: Env) {
+    super({ datasourceUrl: env.DATABASE_URL, transactionOptions: { maxWait: 15_000, timeout: 20_000 } });
+    const orig = (this as any).$transaction.bind(this);
+    (this as any).$transaction = (arg: unknown, ...rest: unknown[]) => {
+      if (typeof arg !== "function") { if (Array.isArray(arg) && process.env.VLO_BATCH) appendFileSync(process.env.VLO_OUT ?? "/tmp/vlo-detect.jsonl", JSON.stringify({ batch: where() }) + "\n"); return orig(arg, ...rest); }
+      const callerAt = where();
+      return orig(async (tx: unknown) => {
+        const evs: Ev[] = []; const before = lockOrderCaught.length;
+        try { return await (arg as (t: unknown) => Promise<unknown>)(wrap(tx, evs)); } finally { check(evs, before, callerAt); }
+      }, ...rest);
+    };
+  }
+  async onModuleDestroy(): Promise<void> { await this.$disconnect(); }
+}

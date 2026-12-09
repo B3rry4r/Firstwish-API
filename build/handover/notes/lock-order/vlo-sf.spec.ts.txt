@@ -1,0 +1,42 @@
+import { appendFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { join } from "node:path";
+import { PrismaService } from "../prisma.service";
+import { UuidV7Maker } from "../../ids/uuidv7";
+import { createTestApp, TestApp } from "../../../../test/kit/app";
+import { WishLifecycleService } from "../../../modules/wishes/wish-lifecycle.service";
+import { AccountErasureService } from "../../../modules/accounts/account-erasure.service";
+import { StoredFilesService } from "../../../modules/stored-files/stored-files.service";
+import { testWishNo, RUN } from "../../../../test/kit/unique";
+const NOW = new Date("2032-06-10T09:00:00.000Z"); const ids = new UuidV7Maker(); const OUT = process.env.VLO_OUT2 as string; const R = Number(process.env.ROUNDS ?? 40);
+const note = (k: string, v: unknown) => appendFileSync(OUT, `${k} ${JSON.stringify(v)}\n`);
+describe("VLO stored-files", () => {
+  let t: TestApp; let db: PrismaService; let life: WishLifecycleService; let sf: StoredFilesService; let er: AccountErasureService;
+  beforeAll(async () => { t = await createTestApp({ now: NOW }); db = t.app.get(PrismaService); life = t.app.get(WishLifecycleService); sf = t.app.get(StoredFilesService); er = t.app.get(AccountErasureService); const r = spawnSync(process.execPath, [join(__dirname, "../../../../scripts/seed.mjs")], { cwd: join(__dirname, "../../../.."), env: process.env, encoding: "utf8" }); if (r.status !== 0) throw new Error(r.stderr); });
+  afterAll(() => t.close());
+  const acct = async (tag: string) => { const id = ids.next(); await db.account.create({ data: { id, contact: `vlosf-${RUN}-${tag}@example.com`, name: "Ada", sides: ["person"], lastSide: "person" } }); return id; };
+  const file = async (owner: string) => { const id = ids.next(); await db.storedFile.create({ data: { cleanAt: new Date(), id, ownerAccountId: owner, purpose: "wish_photo", objectKey: `k/${id}`, contentType: "image/jpeg", bytes: 10n, status: "ready", variants: {}, driver: "r2" } as never }); return id; };
+  const wish = async (owner: string, status: string, extra: Record<string, unknown> = {}) => { const id = ids.next(); await db.wish.create({ data: { id, accountId: owner, status, ticket: "moment", kind: "love", occasion: "birthday", styleSlug: "noir", timeZone: "UTC", opensAt: new Date(NOW.getTime() - 60000), sealedAt: NOW, name: `sf${RUN}`, no: testWishNo(), content: { letter: { paras: ["x"] } }, ...extra } as never }); return id; };
+  const p = (accountId: string) => ({ kind: "user", accountId, sides: ["person"] }) as never;
+  const err = (e: any) => (String(e.message) + JSON.stringify(e.fields ?? e.getResponse?.() ?? "")).replace(/\s+/g, " ").slice(0, 160);
+  it("A2 remove vs erase, remove(gather) vs open", async () => {
+    const o1 = { n: R, removeErr: [] as string[], removeOk: 0, eraseErr: [] as string[], notErased: 0 };
+    for (let r = 0; r < R; r++) {
+      const a = await acct(`e${r}`); const f = await file(a); const w = await wish(a, "draft", { sealedAt: null });
+      await db.wishFile.create({ data: { id: ids.next(), wishId: w, fileId: f, role: "photo" } });
+      const Rm = (async () => { await new Promise((x) => setTimeout(x, (r % 4) * 8)); await sf.remove(p(a), f, { fileId: f } as never); })().then(() => { o1.removeOk++; }, (e: Error) => { o1.removeErr.push(err(e)); });
+      const E = (async () => { await new Promise((x) => setTimeout(x, (r % 6) * 5)); await er.erase(a, { actor: { type: "system", id: null, requestId: "v" }, reason: "vlo erase" } as never); })().catch((e: Error) => { o1.eraseErr.push(err(e)); });
+      await Promise.all([Rm, E]); if (!(await db.account.findUniqueOrThrow({ where: { id: a } })).erasedAt) o1.notErased++;
+    }
+    note("A2 remove-vs-erase", { ...o1, removeErr: [...new Set(o1.removeErr)], eraseErr: [...new Set(o1.eraseErr)] });
+    const o2 = { n: R, removeErr: [] as string[], removeOk: 0, openErr: [] as string[], opened: 0 };
+    for (let r = 0; r < R; r++) {
+      const owner = await acct(`o${r}`); const friend = await acct(`f${r}`); const f = await file(friend); const w = await wish(owner, "sealed");
+      await db.wishFile.create({ data: { id: ids.next(), wishId: w, fileId: f, role: "photo" } });
+      const Rm = (async () => { await new Promise((x) => setTimeout(x, (r % 4) * 8)); await sf.remove(p(friend), f, { fileId: f } as never, { gather: true }); })().then(() => { o2.removeOk++; }, (e: Error) => { o2.removeErr.push(err(e)); });
+      const Op = (async () => { await new Promise((x) => setTimeout(x, (r % 5) * 6)); const m = await db.$transaction((tx) => life.markOpened(tx, w, NOW)); if (m.opened) o2.opened++; })().catch((e: Error) => { o2.openErr.push(err(e)); });
+      await Promise.all([Rm, Op]);
+    }
+    note("A2 remove-gather-vs-open", { ...o2, removeErr: [...new Set(o2.removeErr)], openErr: [...new Set(o2.openErr)] });
+  }, 600000);
+});

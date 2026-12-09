@@ -1,0 +1,60 @@
+import { AccountErasureService } from "../../accounts/account-erasure.service";
+import { appendFileSync } from "node:fs";
+import { PrismaService } from "../../../common/db/prisma.service";
+import { LINK_ANSWERS_PER_DAY } from "../../moderation/receiver-notice.service";
+import { makeReceiverToken } from "../receiver-token";
+import { account, B12App, b13App, bearer, liveWish, NOW, staffOf, uniqueAddress } from "./b13-kit";
+
+/** G1: the receiver is told when a wish is shown, and can keep it or take it down; "This is me" hides a wish at once. */
+describe("VLO takeDown vs erase", () => {
+  let t: B12App;
+  let db: PrismaService;
+  let mod: { id: string; token: string };
+  beforeAll(async () => {
+    t = await b13App();
+    db = t.db;
+    mod = await staffOf(t, "moderator");
+  });
+  afterAll(() => t.close());
+
+  const secret = () => process.env.AUTH_CODE_PEPPER as string;
+  const receiverAddress = () => `rcv-${t.id().replace(/[^a-z0-9]/gi, "").slice(0, 12)}@example.com`;
+  const ask = (token: string, id: string, body: Record<string, unknown> = {}) => t.http().post(`/v1/wishes/${id}/publish-requests`).set(bearer(token)).send({ consent: true, ...body });
+  const approve = (id: string) => t.http().post(`/v1/admin/showing/requests/${id}/decide`).set(bearer(mod.token)).send({ decision: "approve", reason: "Looks lovely" });
+  const page = (token: string, path = "") => t.http().get(`/v1/showing/receiver/${token}${path}`).set("X-Forwarded-For", uniqueAddress());
+  const act = (token: string, what: "keep" | "take-down", address = uniqueAddress()) => t.http().post(`/v1/showing/receiver/${token}/${what}`).set("X-Forwarded-For", address);
+  const inList = async (wishId: string) => {
+    let cursor: string | null = null;
+    do {
+      const r = await t.http().get(`/v1/showing?limit=50${cursor ? `&cursor=${cursor}` : ""}`);
+      if ((r.body.items as { wish: string }[]).some((i) => i.wish === wishId)) return true;
+      cursor = r.body.nextCursor as string | null;
+    } while (cursor);
+    return false;
+  };
+  /** A shown wish whose receiver was given; returns the link out of the email the receiver got. */
+  async function shown(receiverEmail: string | undefined = receiverAddress()) {
+    const owner = await account(t, ["creator"]);
+    const w = await liveWish(t, owner);
+    expect((await ask(owner.token, w.id, receiverEmail ? { receiverEmail } : {})).status).toBe(201);
+    const req = await db.publishRequest.findFirstOrThrow({ where: { wishId: w.id } });
+    expect((await approve(req.id)).status).toBe(200);
+    const mail = receiverEmail ? t.email.sent.filter((e) => e.to === receiverEmail.toLowerCase()).at(-1) : undefined;
+    const token = mail ? /\/receiver\/([A-Za-z0-9_.-]+)/.exec(mail.text)?.[1] ?? "" : "";
+    return { owner, w, req, mail, token, receiverEmail };
+  }
+
+
+  it("takeDown vs erase of the owner", async () => {
+    const R = Number(process.env.ROUNDS ?? 20); const o = { R, codes: {} as Record<string, number>, eraseErr: [] as string[], notErased: 0 };
+    const er = (t as any).app.get(AccountErasureService);
+    for (let i = 0; i < R; i++) {
+      const s = await shown(); const oid = (s.owner as any).accountId ?? (s.owner as any).id;
+      const D = (async () => { await new Promise((x) => setTimeout(x, (i % 5) * 7)); const r = await act(s.token, "take-down"); const k = `${r.status}${r.body?.error?.code ? " " + r.body.error.code : ""}`; o.codes[k] = (o.codes[k] ?? 0) + 1; })();
+      const E = (async () => { await new Promise((x) => setTimeout(x, (i % 7) * 4)); await er.erase(oid, { actor: { type: "system", id: null, requestId: "v" }, reason: "vlo erase" }); })().catch((e: Error) => { o.eraseErr.push(String(e.message).slice(0, 80)); });
+      await Promise.all([D, E]);
+      if (!(await db.account.findUniqueOrThrow({ where: { id: oid } })).erasedAt) o.notErased++;
+    }
+    appendFileSync(process.env.VLO_OUT2 as string, `TD ${JSON.stringify({ ...o, eraseErr: [...new Set(o.eraseErr)] })}\n`);
+  }, 600000);
+});

@@ -1,9 +1,14 @@
-/** A deadlock (40P01) or serialization failure (40001) as Prisma or the driver word it. */
+/**
+ * A deadlock (40P01) or serialization failure (40001), decided by the error's own CODE fields only, never by its message text:
+ * Prisma's P2034, P2010 ("Raw query failed") carrying one of them in meta.code, or the driver's own `code`.
+ */
 export function isRetryableDbError(e: unknown): boolean {
-  const x = e as { code?: string; message?: string; meta?: { code?: string; message?: string } } | null;
-  if (!x) return false;
-  if (x.code === "P2034" || x.code === "40P01" || x.code === "40001" || x.meta?.code === "40P01" || x.meta?.code === "40001") return true;
-  return /deadlock detected|could not serialize access|40P01|40001/i.test(`${x.message ?? ""} ${x.meta?.message ?? ""}`);
+  const x = e as { code?: unknown; meta?: { code?: unknown } } | null;
+  if (!x || typeof x !== "object") return false;
+  const retry = (c: unknown) => c === "40P01" || c === "40001";
+  if (x.code === "P2034") return true;
+  if (retry(x.code)) return true;
+  return x.code === "P2010" && retry(x.meta?.code);
 }
 
 /**

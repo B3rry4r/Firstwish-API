@@ -1,0 +1,37 @@
+import { spawnSync } from "node:child_process";
+import { appendFileSync } from "node:fs";
+import { join } from "node:path";
+import { PrismaService } from "../../../common/db/prisma.service";
+import { UuidV7Maker } from "../../../common/ids/uuidv7";
+import { createTestApp, TestApp } from "../../../../test/kit/app";
+import { WishLifecycleService } from "../../wishes/wish-lifecycle.service";
+import { AccountErasureService } from "../../accounts/account-erasure.service";
+import { NoticesService } from "../notices.service";
+import { testWishNo, RUN } from "../../../../test/kit/unique";
+const ROOT = join(__dirname, "../../../..");
+const NOW = new Date("2032-06-10T09:00:00.000Z");
+const ids = new UuidV7Maker();
+describe("R2 reverse order", () => {
+  let t: TestApp; let db: PrismaService;
+  beforeAll(async () => { t = await createTestApp({ now: NOW }); db = t.app.get(PrismaService);
+    const r = spawnSync(process.execPath, [join(ROOT, "scripts/seed.mjs")], { cwd: ROOT, env: process.env, encoding: "utf8" }); if (r.status !== 0) throw new Error(r.stderr); });
+  afterAll(() => t.close());
+  it("wish lock then send toAccountId (open/resting-job shape) vs account erase, 40 rounds", async () => {
+    const out = { writerOk: 0, writerDL: 0, writerOther: [] as string[], eraseFail: [] as string[], eraseOnce: 0, notErased: 0, nameLeft: 0 };
+    const svc = t.app.get(AccountErasureService) as unknown as { eraseOnce: (id: string, r: unknown) => Promise<string | null> };
+    const real = svc.eraseOnce.bind(svc); svc.eraseOnce = (i, r) => { out.eraseOnce++; return real(i, r); };
+    const L = t.app.get(WishLifecycleService);
+    for (let r = 0; r < 40; r++) {
+      const a = ids.next(); await db.account.create({ data: { id: a, contact: `r2-${RUN}-${r}@example.com`, name: "Ada", sides: ["person"], lastSide: "person" } });
+      const w = ids.next(); const name = `r2n${RUN}x${r}`;
+      await db.wish.create({ data: { id: w, accountId: a, status: "sealed", ticket: "moment", kind: "love", occasion: "birthday", styleSlug: "noir", timeZone: "Africa/Lagos", opensAt: new Date(NOW.getTime() - 60000), sealedAt: NOW, name, no: testWishNo(), content: { letter: { paras: ["Dear V"] } } } as never });
+      const W = db.$transaction(async (tx) => { await L.lock(tx, w); await new Promise((x) => setTimeout(x, (r % 4) * 10)); await t.app.get(NoticesService).send(tx, { template: "resting", toAccountId: a, wishId: w, key: `r2-${RUN}-${r}`, data: { name, for: name, link: "x", video: "x" } as never }); }, { timeout: 20000 })
+        .then(() => { out.writerOk++; }, (e) => { const m = String(e.message); if (/deadlock/i.test(m)) out.writerDL++; else out.writerOther.push(m.replace(/\s+/g, " ").slice(0, 80)); });
+      const E = (async () => { await new Promise((x) => setTimeout(x, (r % 8) * 5)); await t.app.get(AccountErasureService).erase(a, { actor: { type: "system", id: null, requestId: "m" }, reason: "r2 verifier test erase" }); })().catch((e) => { out.eraseFail.push(String(e.message).slice(0, 60)); });
+      await Promise.all([W, E]);
+      if (!(await db.account.findUniqueOrThrow({ where: { id: a } })).erasedAt) out.notErased++;
+      const n = await db.$queryRawUnsafe<{ n: bigint }[]>(`SELECT count(*)::bigint AS n FROM message_delivery x WHERE x::text ILIKE $1`, `%${name}%`); if (Number(n[0].n) > 0) out.nameLeft++;
+    }
+    appendFileSync(process.env.VEL_OUT as string, `REV ${JSON.stringify({ ...out, writerOther: [...new Set(out.writerOther)] })}\n`);
+  }, 300000);
+});

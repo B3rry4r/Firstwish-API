@@ -1,0 +1,472 @@
+# base 6717c7c (web ccr LOCAL head: apply wip/web-ccr-unpushed.patch on 6710b09 first if the web is not pushed yet); head 66df990 (builder done; lean verifier running); apply: git checkout -b drift-fix-1b <that base> && git apply --index --binary <this file minus this line>
+diff --git a/components/wish/KindSwitch.tsx b/components/wish/KindSwitch.tsx
+index 3b90868..f9263da 100644
+--- a/components/wish/KindSwitch.tsx
++++ b/components/wish/KindSwitch.tsx
+@@ -1,6 +1,7 @@
+ "use client";
+ 
+-import { useEffect, useState } from "react";
++import { useEffect, useRef, useState } from "react";
++import { useSheetFocus } from "@/components/wish/sheetFocus";
+ import Link from "next/link";
+ import { readStyle, type StyleRow } from "@/lib/person";
+ import { kindName, occasionName, optionsOf, readShowcases, type Showcase, type SwitchOption } from "@/lib/style-switch";
+@@ -18,6 +19,9 @@ export default function KindSwitch({ style, kind, occasion, label, onPick }: { s
+   const [row, setRow] = useState<StyleRow | null>(null);
+   const [styles, setStyles] = useState<Showcase[]>([]);
+   const [open, setOpen] = useState(false);
++  const sheetRef = useRef<HTMLDivElement>(null);
++  const openerRef = useRef<HTMLButtonElement>(null);
++  useSheetFocus(open, sheetRef, openerRef);
+   useEffect(() => {
+     let on = true;
+     readStyle(style).then((s) => { if (on) setRow(s); return optionsOf(s); }).then((o) => { if (on) setOpts(o); }, () => { if (on) setOpts([]); });
+@@ -37,13 +41,13 @@ export default function KindSwitch({ style, kind, occasion, label, onPick }: { s
+   return (
+     <>
+       {can && (
+-        <button type="button" className="wp-menu-btn wp-kind-pill" onClick={() => setOpen(true)} aria-haspopup="dialog" aria-expanded={open}>
++        <button type="button" ref={openerRef} className="wp-menu-btn wp-kind-pill" onClick={() => setOpen(true)} aria-haspopup="dialog" aria-expanded={open}>
+           <span>{pill}</span>
+           <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
+         </button>
+       )}
+       {can && open && (
+-        <div className="wp-menu" role="dialog" aria-modal="true" aria-label="Watch it as another kind or occasion" onClick={(e) => { if (e.target === e.currentTarget) setOpen(false); }}>
++        <div ref={sheetRef} tabIndex={-1} className="wp-menu" role="dialog" aria-modal="true" aria-label="Watch it as another kind or occasion" onClick={(e) => { if (e.target === e.currentTarget) setOpen(false); }}>
+           <div className="wp-menu-in">
+             {kinds.length > 1 && <div className="wp-menu-group"><p>Kind</p><div>{kindBtns}</div></div>}
+             {occs.length > 1 && <div className="wp-menu-group"><p>Occasion</p><div>{occBtns}</div></div>}
+diff --git a/components/wish/Showcase.tsx b/components/wish/Showcase.tsx
+index 989d6df..84fd7c5 100644
+--- a/components/wish/Showcase.tsx
++++ b/components/wish/Showcase.tsx
+@@ -36,6 +36,23 @@ type Phase =
+   | { k: "view"; v: PublicWishView; at: number }
+   | { k: "failed"; e: ApiError };
+ 
++/* The way out of a played wish (71113ca: the round X at the top right, to /showing). Someone who came from inside the app (a signed-in
++   person looking at their own wish or a style) goes back to the page they came from; everyone else goes to /showing. */
++const OUT = "/showing";
++const insideApp = (u: string) => { try { const x = new URL(u, window.location.href); return x.origin === window.location.origin && /^\/(app|admin)(\/|$)/.test(x.pathname); } catch { return false; } };
++function cameFrom(): boolean {
++  const nav = (window as unknown as { navigation?: { entries(): { url: string | null }[]; currentEntry: { index: number } } }).navigation;
++  if (nav && nav.currentEntry.index > 0) { const prev = nav.entries()[nav.currentEntry.index - 1]; return !!prev?.url && insideApp(prev.url); }
++  return window.history.length > 1 && !!document.referrer && insideApp(document.referrer);
++}
++function CloseX() {
++  return (
++    <Link className="wp-x" href={OUT} aria-label="Close" onClick={(e) => { if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return; if (cameFrom()) { e.preventDefault(); window.history.back(); } }}>
++      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
++    </Link>
++  );
++}
++
+ const asApi = (e: unknown): ApiError => (e instanceof ApiError ? e : new ApiError(0, "unreachable", errorWords(e)));
+ 
+ export default function Showcase({ slug }: { slug: string }) {
+@@ -227,6 +244,7 @@ export default function Showcase({ slug }: { slug: string }) {
+       <div className="wp-stage" ref={stage}>
+         {/* a creator's style is read from this wish's own link (E-266) and only now: the wish is open, the passcode (if any) is right */}
+         <LinkStyle.Provider value={link}><WishHost key={`${playing.slug}-${pick?.kind ?? ""}-${pick?.occasion ?? ""}`} style={playing.styleSlug} wish={data} onReaction={react} onEnding={onEnding} onScene={onScene} onFavourites={playing.wishNo ? hearts : undefined} /></LinkStyle.Provider>
++        <CloseX />
+         {playing.house && <KindSwitch style={playing.styleSlug} kind={pick?.kind ?? playing.kind} occasion={pick?.occasion ?? playing.occasion} label={!pick && numberOf({ no: playing.wishNo }) ? `Wish № ${numberOf({ no: playing.wishNo })}` : "Showcase"} onPick={(w) => { setPick(w); setCard("idle"); onLast.current = false; seen.current.clear(); if (due.current) { clearTimeout(due.current); due.current = null; } stage.current?.removeAttribute("data-last"); if (stage.current) delete stage.current.dataset.endBy; }} />}
+         <ShowcaseMenu slug={playing.slug} kind={pick?.kind ?? playing.kind} occasion={pick?.occasion ?? playing.occasion} style={playing.styleSlug} house={playing.house}
+           receiver={!playing.house && !listed} from={typeof playing.content?.from === "string" ? playing.content.from : undefined} canReact={!playing.house} onReact={react}
+diff --git a/components/wish/ShowcaseMenu.tsx b/components/wish/ShowcaseMenu.tsx
+index b3d249c..77b0726 100644
+--- a/components/wish/ShowcaseMenu.tsx
++++ b/components/wish/ShowcaseMenu.tsx
+@@ -1,6 +1,7 @@
+ "use client";
+ 
+ import { useEffect, useRef, useState } from "react";
++import { useSheetFocus } from "@/components/wish/sheetFocus";
+ import { errorWords } from "@/lib/api";
+ import { reportLink, takeDownLink } from "@/components/wish/link";
+ import { ReactionMark } from "@/components/app/feed/glyphs";
+@@ -38,6 +39,9 @@ export default function ShowcaseMenu({ slug, kind, occasion, style, keep, house,
+   const lock = useRef(false);
+   const can = canShare();
+   const [pick, setPick] = useState(false);
++  const sheetRef = useRef<HTMLDivElement>(null);
++  const openerRef = useRef<HTMLButtonElement>(null);
++  useSheetFocus(open, sheetRef, openerRef);
+   const close = () => { setOpen(false); setView("menu"); setSaid(""); setProblem(""); setStep("contact"); setCode(""); setPick(false); };
+   useEffect(() => {
+     if (!open) return;
+@@ -68,11 +72,11 @@ export default function ShowcaseMenu({ slug, kind, occasion, style, keep, house,
+ 
+   return (
+     <>
+-      <button type="button" className="wp-link-menu-btn" onClick={() => setOpen(true)} aria-haspopup="dialog" aria-expanded={open} aria-label="Menu">
++      <button type="button" ref={openerRef} className="wp-link-menu-btn" onClick={() => setOpen(true)} aria-haspopup="dialog" aria-expanded={open} aria-label="Menu">
+         <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="19" cy="12" r="1.8" /></svg>
+       </button>
+       {open && (
+-        <div className="wp-link-sheet" role="dialog" aria-modal="true" aria-label="This wish" onClick={(e) => { if (e.target === e.currentTarget) close(); }}>
++        <div ref={sheetRef} tabIndex={-1} className="wp-link-sheet" role="dialog" aria-modal="true" aria-label="This wish" onClick={(e) => { if (e.target === e.currentTarget) close(); }}>
+           <div className="wp-link-sheet-in">
+             {view === "menu" ? (
+               <>
+diff --git a/components/wish/sheetFocus.ts b/components/wish/sheetFocus.ts
+new file mode 100644
+index 0000000..17acd59
+--- /dev/null
++++ b/components/wish/sheetFocus.ts
+@@ -0,0 +1,35 @@
++"use client";
++
++import { useEffect, type RefObject } from "react";
++
++/* A sheet laid over a played wish keeps the keyboard to itself while it is open: focus goes in, Tab and Shift+Tab turn round inside it,
++   and when it closes focus goes back to the button that opened it (unless something else, such as the keep sheet, took it meanwhile). */
++const FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]),textarea:not([disabled]),select:not([disabled]),[tabindex]:not([tabindex="-1"])';
++
++export function useSheetFocus(open: boolean, sheet: RefObject<HTMLElement | null>, opener: RefObject<HTMLElement | null>) {
++  useEffect(() => {
++    if (!open) return;
++    const btn = opener.current, from = (document.activeElement as HTMLElement | null) ?? btn;
++    sheet.current?.focus({ preventScroll: true });
++    const key = (e: KeyboardEvent) => {
++      const box = sheet.current;
++      if (e.key !== "Tab" || !box) return;
++      const list = [...box.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((x) => x.offsetParent !== null || x === document.activeElement);
++      if (!list.length) { e.preventDefault(); box.focus(); return; }
++      const first = list[0], last = list[list.length - 1], at = document.activeElement;
++      if (e.shiftKey && (at === first || at === box || !box.contains(at))) { e.preventDefault(); last.focus(); }
++      else if (!e.shiftKey && (at === last || !box.contains(at))) { e.preventDefault(); first.focus(); }
++    };
++    document.addEventListener("keydown", key, true);
++    return () => {
++      document.removeEventListener("keydown", key, true);
++      requestAnimationFrame(() => {
++        if (document.querySelector('[role="dialog"]:not(.wp-end)')) return; /* another sheet is over the wish now (keep it longer): it has the screen */
++        const at = document.activeElement;
++        if (at && at !== document.body && at !== document.documentElement && at.isConnected) return; /* another dialog took the focus: leave it */
++        const back = btn && btn.isConnected ? btn : from;
++        back?.focus({ preventScroll: true });
++      });
++    };
++  }, [open, sheet, opener]);
++}
+diff --git a/components/wish/wish-link.css b/components/wish/wish-link.css
+index c69f535..5a8d676 100644
+--- a/components/wish/wish-link.css
++++ b/components/wish/wish-link.css
+@@ -14,7 +14,7 @@
+ .wp-link .btn:disabled{opacity:.4;cursor:not-allowed;filter:grayscale(1)}
+ .wp-link-skel{display:grid;gap:12px;width:100%}
+ .wp-link-skel i{display:block;height:44px;border-radius:12px;background:rgba(241,231,220,.08)}
+-.wp-link-menu-btn{position:fixed;z-index:70;top:max(14px,env(safe-area-inset-top));right:max(14px,env(safe-area-inset-right));width:44px;height:44px;border-radius:50%;display:grid;place-items:center;color:#fff;background:rgba(0,0,0,.5);border:1px solid rgba(255,255,255,.3);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
++.wp-link-menu-btn{position:fixed;z-index:70;top:max(14px,env(safe-area-inset-top));right:calc(max(14px,env(safe-area-inset-right)) + 52px);width:44px;height:44px;border-radius:50%;display:grid;place-items:center;color:#fff;background:rgba(0,0,0,.5);border:1px solid rgba(255,255,255,.3);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+ .wp-link-sheet{position:fixed;inset:0;z-index:80;display:grid;align-items:end;background:rgba(0,0,0,.55)}
+ .wp-link-sheet-in{display:grid;gap:12px;max-height:85dvh;overflow-y:auto;padding:22px 16px max(20px,env(safe-area-inset-bottom));background:#14100e;color:#f1e7dc;border-top:1px solid rgba(255,255,255,.14)}
+ .wp-link-sheet-in h2{margin:0;font-family:var(--display);font-weight:400;font-size:30px;letter-spacing:.02em}
+@@ -70,3 +70,5 @@
+ .wp-end :focus-visible{outline:2px solid currentColor;outline-offset:2px}
+ .wp-end h2:focus-visible{outline:none}
+ @media(min-width:700px){.wp-end{left:50%;right:auto;bottom:24px;width:min(440px,calc(100vw - 32px));margin-left:calc(min(440px,calc(100vw - 32px)) / -2);border:1px solid var(--e-line);border-radius:18px}}
++
++.wp-link-sheet:focus{outline:none}
+diff --git a/scripts/check-played-close.mjs b/scripts/check-played-close.mjs
+new file mode 100644
+index 0000000..af1209e
+--- /dev/null
++++ b/scripts/check-played-close.mjs
+@@ -0,0 +1,260 @@
++#!/usr/bin/env node
++/* The way out of a played wish, the Home players, and the keyboard in the two sheets (DRIFT-FIX-1B; design 71113ca Showcase).
++   1. A played wish (a real person's wish at its link, a house wish) has the round close X at the top right (44x44, nothing over it),
++      the "..." actions button to its left, and on a house wish the kind pill to the left of that; at 360, 390 and 1440 the three boxes
++      sit inside the screen and do not overlap, and none covers a control of the wish itself. The X goes to /showing for a visitor, and
++      back to the page a signed-in person came from inside the app.
++   2. The render page (the video's source) draws no X and no buttons (RENDER=<url of a render page>; else its source is read).
++   3. Home: a style card played full screen stays open for HOLD seconds (8) until closed, at 390 and 1440; so do the wish player and a story.
++   4. The two sheets keep Tab inside, close on Escape and on Done, and give focus back to the button that opened them.
++   It needs a stack (stand-in providers, seeded) and MAIL_OUTBOX for a test account:
++     WEB=http://127.0.0.1:6941 API=http://127.0.0.1:6940/v1 MAIL_OUTBOX=/path/outbox.jsonl node scripts/check-played-close.mjs
++   Options (env): STYLE=noir  HOLD=8  PARTS=close,render,home,sheets. Exit 0 only when every line is ok. Test-only: it writes only on the stack it is pointed at. */
++import { createHmac } from "node:crypto";
++import fs from "node:fs";
++import { createRequire } from "node:module";
++const env = process.env;
++const WEB = (env.WEB || "http://127.0.0.1:6941").replace(/\/+$/, "");
++const API = (env.API || "http://127.0.0.1:6940/v1").replace(/\/+$/, "");
++const STYLE = env.STYLE || "noir", HOLD = +(env.HOLD || 8);
++const PARTS = (env.PARTS || "close,render,home,sheets").split(",");
++const HEIGHT = { 360: 740, 390: 844, 1440: 900 };
++const require = createRequire(import.meta.url);
++const { chromium } = (() => { for (const p of ["playwright", "/opt/node-tools/node_modules/playwright"]) { try { return require(p); } catch { /* next */ } } throw new Error("playwright is not installed"); })();
++let bad = 0;
++const say = (ok, what) => { console.log(`${ok ? "ok  " : "FAIL"} ${what}`); if (!ok) bad++; };
++const wait = (ms) => new Promise((r) => setTimeout(r, ms));
++async function call(token, method, path, body, headers = {}) {
++  const r = await fetch(API + path, { method, headers: { "content-type": "application/json", ...(token ? { authorization: `Bearer ${token}` } : {}), ...headers }, body: body === undefined ? undefined : JSON.stringify(body) });
++  const t = await r.text(); let json = null; try { json = JSON.parse(t); } catch { /* none */ }
++  return { status: r.status, json };
++}
++const TEST_MAIL = `df1b-${Date.now()}@example.test`;
++async function signUp() {
++  const outbox = env.MAIL_OUTBOX; if (!outbox) return null;
++  await call(null, "POST", "/auth/codes", { contact: TEST_MAIL, mode: "up", via: "email" });
++  for (let i = 0; i < 60; i++) {
++    const m = fs.existsSync(outbox) ? fs.readFileSync(outbox, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l)).filter((x) => x.to === TEST_MAIL).pop() : null;
++    const code = m && /\b(\d{6})\b/.exec(m.text)?.[1];
++    if (code) { const v = await call(null, "POST", "/auth/codes/verify", { contact: TEST_MAIL, code }); if (v.status < 300) { await call(v.json.accessToken, "PATCH", "/me", { name: "Sender Sam" }); return v.json.accessToken; } }
++    await wait(250);
++  }
++  return null;
++}
++/* the browser's own session for the same test account (cookie set through the web origin) */
++async function signInBrowser(ctx) {
++  const outbox = env.MAIL_OUTBOX; if (!outbox) return false;
++  const mail = `df1b-b-${Date.now()}@example.test`, r = ctx.request, base = `${WEB}/v1`;
++  await r.post(`${base}/auth/codes`, { data: { contact: mail, mode: "up", via: "email" } });
++  for (let i = 0; i < 60; i++) {
++    const m = fs.existsSync(outbox) ? fs.readFileSync(outbox, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l)).filter((x) => x.to === mail).pop() : null;
++    const code = m && /\b(\d{6})\b/.exec(m.text)?.[1];
++    if (code) { const v = await r.post(`${base}/auth/codes/verify`, { data: { contact: mail, code } }); if (v.ok()) { const t = (await v.json()).accessToken; await r.patch(`${base}/me`, { data: { name: "Sender Sam" }, headers: { authorization: `Bearer ${t}` } }); return true; } }
++    await wait(250);
++  }
++  return false;
++}
++async function realWish(tok) {
++  const key = () => `0192e5a0-${Math.random().toString(16).slice(2, 6).padEnd(4, "0")}-7000-8000-${Date.now().toString(16).padStart(12, "0")}`;
++  const house = (await call(null, "GET", `/styles/${STYLE}`)).json;
++  const kind = house.kinds?.[0] || "love", occasion = house.occasions?.[kind]?.[0] || "";
++  const d = await call(tok, "POST", "/wishes", { from: "Sender Sam", kind, name: "Ada", occasion, studio: "", style: STYLE });
++  if (d.status >= 300) throw new Error(`create ${d.status}`);
++  const id = d.json.id;
++  await call(tok, "PATCH", `/wishes/${id}`, { version: d.json.version, content: { cover: { from: "Sender Sam", title: "For Ada" }, letter: { paras: ["Dear Ada, this is for you.", "You made the year lighter."] }, reasons: [{ title: "You laugh" }, { title: "You stay" }] }, step: 5 });
++  const pay = await call(tok, "POST", "/payments", { purpose: "ticket", ticket: "signature", subjectId: id, way: "card" }, { "idempotency-key": key() });
++  if (pay.status >= 300) throw new Error(`payment ${pay.status}`);
++  const body = JSON.stringify({ event: "charge.success", data: { id: Math.floor(Math.random() * 1e9), reference: pay.json.payment.reference, amount: pay.json.payment.amountKobo, currency: "NGN", status: "success", paid_at: new Date().toISOString() } });
++  await fetch(API + "/webhooks/paystack", { method: "POST", headers: { "content-type": "application/json", "x-paystack-signature": createHmac("sha512", "standin-paystack-secret").update(body).digest("hex") }, body });
++  const g = await call(tok, "GET", `/wishes/${id}`);
++  const s = await call(tok, "POST", `/wishes/${id}/seal`, { version: g.json.version, openNow: true });
++  if (s.status >= 300) throw new Error(`seal ${s.status}`);
++  const l = await call(tok, "GET", `/wishes/${id}/link`);
++  const slug = String(l.json.link).split("/").pop();
++  await call(null, "POST", `/w/${slug}/opens`, {});
++  return slug;
++}
++
++/* in the page: the three boxes, what covers them, and what of the wish itself sits under them */
++const BOXES = () => {
++  const W = innerWidth, H = innerHeight, q = (s) => document.querySelector(s), box = (e) => { if (!e) return null; const r = e.getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom, w: r.width, h: r.height }; };
++  const x = q(".wp-x"), dots = q(".wp-link-menu-btn"), pill0 = q(".wp-kind-pill"), pill = pill0 && getComputedStyle(pill0).display !== "none" ? pill0 : null;
++  const out = { W, H, x: box(x), dots: box(dots), pill: box(pill), cover: [], under: [], sw: document.documentElement.scrollWidth - W };
++  for (const [n, e] of [["x", x], ["dots", dots], ["pill", pill]]) {
++    if (!e) continue; const r = e.getBoundingClientRect();
++    for (const [px, py] of [[.5, .5], [.2, .2], [.8, .2], [.2, .8], [.8, .8]]) { const at = document.elementFromPoint(r.left + r.width * px, r.top + r.height * py); if (at !== e && !e.contains(at)) { out.cover.push(`${n} covered by ${at ? at.tagName.toLowerCase() + "." + String(at.className).split(" ")[0] : "nothing"}`); break; }
++    }
++  }
++  const mine = [x, dots, pill].filter(Boolean).map((e) => e.getBoundingClientRect());
++  for (const e of document.querySelectorAll(".fe-host button,.fe-host a,.fe-host input,.fe-host [role=button],.wp-gate button,.wp-gate a,.wp-gate input")) {
++    const r = e.getBoundingClientRect(), cs = getComputedStyle(e); if (r.width < 2 || r.height < 2 || cs.visibility === "hidden" || cs.display === "none") continue;
++    if (mine.some((m) => r.left < m.right && r.right > m.left && r.top < m.bottom && r.bottom > m.top)) out.under.push(`${e.tagName.toLowerCase()} "${(e.textContent || e.getAttribute("aria-label") || "").trim().slice(0, 20)}"`);
++  }
++  return out;
++};
++const meets = (a, b) => a && b && a.l < b.r - 0.5 && a.r > b.l + 0.5 && a.t < b.b - 0.5 && a.b > b.t + 0.5;
++
++async function closePart(br, tok) {
++  const real = await realWish(tok).then((x) => { if (env.SAVE_REAL) fs.writeFileSync(env.SAVE_REAL, x); return x; }).catch((e) => { say(false, `could not make a real wish (${e.message})`); return null; });
++  const targets = [["house wish", `/w/house-${STYLE}`, true], ...(real ? [["real wish", `/w/${real}`, false]] : [])];
++  for (const scheme of ["light", "dark"]) for (const size of [360, 390, 1440]) for (const [name, path, house] of targets) {
++    const ctx = await br.newContext({ viewport: { width: size, height: HEIGHT[size] }, colorScheme: scheme, hasTouch: size < 500 });
++    const p = await ctx.newPage(); const errs = [];
++    p.on("console", (m) => { if (m.type() === "error" && !/_next\/hmr|WebSocket/.test(m.text())) errs.push(m.text()); }); p.on("pageerror", (e) => errs.push(e.message));
++    const tag = `${size} ${scheme} ${name}`;
++    await p.goto(WEB + path, { waitUntil: "domcontentloaded" });
++    await p.waitForSelector(".wp-stage", { state: "attached", timeout: 30000 }).catch(() => {});
++    await p.waitForSelector(".wp-link-menu-btn", { timeout: 20000 }).catch(() => {});
++    if (house && size < 1000) await p.waitForSelector(".wp-kind-pill", { timeout: 15000 }).catch(() => {});
++    await wait(1200);
++    const m = await p.evaluate(BOXES);
++    say(!!m.x, `${tag}: the close X is there`);
++    if (m.x) {
++      say(Math.abs(m.x.w - 44) < 0.6 && Math.abs(m.x.h - 44) < 0.6, `${tag}: the X is 44x44 (${m.x.w.toFixed(1)}x${m.x.h.toFixed(1)})`);
++      say(Math.abs(m.W - m.x.r - 14) < 1 && m.x.t >= 13 && m.x.t < 40, `${tag}: the X sits at the top right (${Math.round(m.W - m.x.r)}px from the right, ${Math.round(m.x.t)} from the top)`);
++    }
++    const all = [m.x, m.dots, m.pill].filter(Boolean);
++    say(all.every((b) => b.l >= 0 && b.t >= 0 && b.r <= m.W && b.b <= m.H), `${tag}: the boxes are inside the screen`);
++    say(!!m.dots && !!m.x && m.dots.r <= m.x.l + 0.5, `${tag}: "..." is to the left of the X`);
++    if (house && size < 1000) say(!!m.pill && !!m.dots && m.pill.r <= m.dots.l + 0.5, `${tag}: the kind pill is to the left of "..."`);
++    for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) if (meets(all[i], all[j])) say(false, `${tag}: two boxes overlap`);
++    say(m.cover.length === 0, `${tag}: nothing covers them${m.cover.length ? " (" + m.cover.join("; ") + ")" : ""}`);
++    say(m.under.length === 0, `${tag}: none covers a control of the wish${m.under.length ? " (" + m.under.join("; ") + ")" : ""}`);
++    say(m.sw <= 0, `${tag}: overflow ${m.sw}`);
++    if (scheme === "light" && size === 390 && m.x) {
++      /* where it goes: a visitor to /showing; a signed-in person who came from inside the app, back to where they were */
++      await p.click(".wp-x"); await p.waitForURL(/\/showing/, { timeout: 20000 }).catch(() => {});
++      say(new URL(p.url()).pathname === "/showing", `${tag}: the X takes a visitor to /showing (${new URL(p.url()).pathname})`);
++    }
++    say(errs.length === 0, `${tag}: no console errors${errs.length ? " (" + errs[0].slice(0, 90) + ")" : ""}`);
++    await ctx.close();
++  }
++  /* from inside the app */
++  if (env.MAIL_OUTBOX) {
++    const ctx = await br.newContext({ viewport: { width: 390, height: 844 } });
++    if (await signInBrowser(ctx)) {
++      const p = await ctx.newPage();
++      await p.goto(`${WEB}/app/wishes`, { waitUntil: "domcontentloaded" }); await wait(1500);
++      const from = new URL(p.url()).pathname;
++      await p.evaluate((u) => { location.href = u; }, `/w/house-${STYLE}`);
++      await p.waitForSelector(".wp-x", { timeout: 30000 }).catch(() => {});
++      await p.click(".wp-x"); await wait(2500);
++      say(from.startsWith("/app") && new URL(p.url()).pathname === from, `signed in, from ${from}: the X goes back to it (${new URL(p.url()).pathname})`);
++    } else say(false, "could not sign a test account in");
++    await ctx.close();
++  } else console.log("skip: back-where-you-came-from (no MAIL_OUTBOX)");
++}
++
++async function renderPart(br) {
++  const src = fs.readFileSync(new URL("../components/render/RenderStage.tsx", import.meta.url), "utf8") + fs.readFileSync(new URL("../app/render/[token]/page.tsx", import.meta.url), "utf8");
++  say(!/Showcase|wp-x|wp-link-menu-btn|ShowcaseMenu|KindSwitch/.test(src), "render page source: no X, no menu, no switch");
++  if (env.RENDER) {
++    const ctx = await br.newContext({ viewport: { width: 390, height: 844 } }); const p = await ctx.newPage();
++    await p.goto(env.RENDER, { waitUntil: "domcontentloaded" }); await wait(2500);
++    const n = await p.evaluate(() => document.querySelectorAll(".wp-x,.wp-link-menu-btn,.wp-kind-pill,.wp-dock,button,a").length);
++    say(n === 0, `render page (live): no X and no buttons (${n})`); await ctx.close();
++  }
++}
++
++async function homePart(br) {
++  for (const size of [390, 1440]) {
++    const ctx = await br.newContext({ viewport: { width: size, height: HEIGHT[size] }, hasTouch: size < 500 });
++    if (!(await signInBrowser(ctx))) { say(false, "could not sign a test account in"); await ctx.close(); continue; }
++    const p = await ctx.newPage(); const errs = [];
++    p.on("console", (m) => { if (m.type() === "error" && !/_next\/hmr|WebSocket/.test(m.text())) errs.push(m.text()); }); p.on("pageerror", (e) => errs.push(e.message));
++    await p.goto(`${WEB}/app`, { waitUntil: "domcontentloaded" });
++    await p.waitForSelector(".ff-scroll,.ff-card,[class*=ff-]", { timeout: 30000 }).catch(() => {});
++    await wait(2500);
++    /* a style card: its Play button, then wait HOLD s; the player must stay until closed */
++    const play = p.locator('button.ff-open[aria-label^="Play "]');
++    await p.getByRole("button", { name: "Styles", exact: true }).first().click().catch(() => {}); await wait(2500);
++    const n = await play.count();
++    say(n > 0, `${size}: home offers a style to play full screen (${n})`);
++    if (n) {
++      await play.first().scrollIntoViewIfNeeded().catch(() => {}); await play.first().click({ force: true });
++      const dlg = p.locator('[role="dialog"]'); await dlg.first().waitFor({ timeout: 10000 }).catch(() => {});
++      const opened = await dlg.count(); say(opened > 0, `${size}: the style player opens`);
++      let closedAt = null; const t0 = Date.now();
++      while (Date.now() - t0 < HOLD * 1000) { await wait(250); if ((await dlg.count()) === 0) { closedAt = (Date.now() - t0) / 1000; break; } }
++      say(opened > 0 && closedAt === null, `${size}: the style player stays open ${HOLD} s${closedAt !== null ? ` (it closed itself after ${closedAt.toFixed(1)} s)` : ""}`);
++      if (closedAt === null && opened) { await p.keyboard.press("Escape"); await wait(600); say((await dlg.count()) === 0, `${size}: Escape closes it`); }
++    }
++    /* a style circle: it opens the style's own page and stays there */
++    const circ = p.locator('a[aria-label^="New style:"]');
++    if (await circ.count()) { await circ.first().click(); await wait(HOLD * 1000); say(/\/app\/styles\//.test(p.url()), `${size}: a style circle opens its page and stays (${new URL(p.url()).pathname})`); await p.goBack().catch(() => {}); await wait(1500); }
++    else console.log(`skip: ${size} no style circle on this stack`);
++    /* the wish player: Watch it on a wish card; and a story */
++    await p.goto(`${WEB}/app`, { waitUntil: "domcontentloaded" }); await wait(2500);
++    const watch = p.locator("button.ff-open").or(p.getByRole("button", { name: /^Watch it/ }));
++    if (await watch.count()) {
++      await watch.first().scrollIntoViewIfNeeded().catch(() => {}); await watch.first().click({ force: true });
++      const dlg = p.locator('[role="dialog"]'); await dlg.first().waitFor({ timeout: 10000 }).catch(() => {});
++      const opened = await dlg.count(); let closedAt = null; const t0 = Date.now();
++      while (Date.now() - t0 < HOLD * 1000) { await wait(250); if ((await dlg.count()) === 0) { closedAt = (Date.now() - t0) / 1000; break; } }
++      say(opened > 0 && closedAt === null, `${size}: the wish player stays open ${HOLD} s${closedAt !== null ? ` (closed after ${closedAt.toFixed(1)} s)` : ""}`);
++      if (opened && closedAt === null) await p.keyboard.press("Escape");
++    } else console.log(`skip: ${size} no wish card to watch on this stack`);
++    await wait(500);
++    const story = p.locator('ul[aria-label="Stories"] button.ff-circle');
++    if (await story.count()) {
++      await story.first().click(); const dlg = p.locator('[role="dialog"]'); await dlg.first().waitFor({ timeout: 8000 }).catch(() => {});
++      const opened = await dlg.count(); let closedAt = null; const t0 = Date.now();
++      while (Date.now() - t0 < HOLD * 1000) { await wait(250); if ((await dlg.count()) === 0) { closedAt = (Date.now() - t0) / 1000; break; } }
++      /* a story may end by itself after its last slide: only a close inside the first 6 s of a first slide counts against it */
++      say(opened > 0 && (closedAt === null || closedAt > 6), `${size}: a story viewer stays open (${closedAt === null ? HOLD + " s" : "closed after " + closedAt.toFixed(1) + " s"})`);
++    } else console.log(`skip: ${size} no story circle on this stack`);
++    say(errs.length === 0, `${size}: home, no console errors${errs.length ? " (" + errs[0].slice(0, 90) + ")" : ""}`);
++    await ctx.close();
++  }
++}
++
++async function sheetsPart(br) {
++  const focusIn = (p, sel) => p.evaluate((s) => { const d = document.querySelector(s); return !!d && d.contains(document.activeElement); }, sel);
++  const trap = async (p, sel, tag) => {
++    let stays = true; for (let i = 0; i < 14; i++) { await p.keyboard.press("Tab"); if (!(await focusIn(p, sel))) { stays = false; break; } }
++    for (let i = 0; i < 14 && stays; i++) { await p.keyboard.press("Shift+Tab"); if (!(await focusIn(p, sel))) { stays = false; break; } }
++    say(stays, `${tag}: Tab and Shift+Tab stay inside`);
++  };
++  for (const size of [390, 1440]) {
++    const ctx = await br.newContext({ viewport: { width: size, height: HEIGHT[size] } }); const p = await ctx.newPage();
++    await p.goto(`${WEB}/w/house-${STYLE}`, { waitUntil: "domcontentloaded" });
++    await p.waitForSelector(".wp-link-menu-btn", { timeout: 30000 }).catch(() => {}); await wait(1500);
++    for (const how of ["Escape", "Done"]) {
++      const tag = `${size} actions sheet (${how})`; const dots = p.locator(".wp-link-menu-btn");
++      await dots.focus(); await dots.press("Enter");
++      const sel = '[role="dialog"][aria-label="This wish"]';
++      await p.waitForSelector(sel, { timeout: 5000 }).catch(() => {}); await wait(200);
++      say(await focusIn(p, sel), `${tag}: focus moves in when it opens`);
++      await trap(p, sel, tag);
++      if (how === "Escape") await p.keyboard.press("Escape"); else await p.locator(`${sel} .wp-link-done`).first().click();
++      await wait(400);
++      say((await p.locator(sel).count()) === 0, `${tag}: it closes`);
++      say(await p.evaluate(() => document.activeElement?.classList.contains("wp-link-menu-btn")), `${tag}: focus is back on the "..." button`);
++    }
++    if (size < 1000) for (const how of ["Escape", "Done"]) {
++      const tag = `${size} kind sheet (${how})`; const pill = p.locator(".wp-kind-pill");
++      if (!(await pill.count())) { say(false, `${tag}: no kind pill`); continue; }
++      await pill.focus(); await pill.press("Enter");
++      const sel = '[role="dialog"][aria-label="Watch it as another kind or occasion"]';
++      await p.waitForSelector(sel, { timeout: 5000 }).catch(() => {}); await wait(200);
++      say(await focusIn(p, sel), `${tag}: focus moves in when it opens`);
++      await trap(p, sel, tag);
++      if (how === "Escape") await p.keyboard.press("Escape"); else await p.locator(`${sel} .wp-menu-x`).click();
++      await wait(400);
++      say((await p.locator(sel).count()) === 0, `${tag}: it closes`);
++      say(await p.evaluate(() => document.activeElement?.classList.contains("wp-kind-pill")), `${tag}: focus is back on the pill`);
++    }
++    await ctx.close();
++  }
++}
++
++const br = await chromium.launch();
++try {
++  const tok = PARTS.includes("close") ? await signUp() : null;
++  if (PARTS.includes("close")) { if (!tok) console.log("skip: real wish (no MAIL_OUTBOX)"); await closePart(br, tok); }
++  if (PARTS.includes("render")) await renderPart(br);
++  if (PARTS.includes("home")) { if (env.MAIL_OUTBOX) await homePart(br); else console.log("skip: home (no MAIL_OUTBOX)"); }
++  if (PARTS.includes("sheets")) await sheetsPart(br);
++} finally { await br.close(); }
++console.log(bad ? `FAILED ${bad}` : "all ok");
++process.exit(bad ? 1 : 0);
+diff --git a/styles/wish.css b/styles/wish.css
+index aee99ef..b9d89e9 100644
+--- a/styles/wish.css
++++ b/styles/wish.css
+@@ -620,7 +620,7 @@ a.wp-mark{text-decoration:underline;text-underline-offset:5px}
+ }
+ 
+ /* ---------- around a showcase wish: the way out, and the seven styles to try it in ---------- */
+-.wp-x{position:fixed;z-index:70;top:max(14px,env(safe-area-inset-top));right:14px;width:42px;height:42px;border-radius:50%;display:grid;place-items:center;color:#fff;background:rgba(0,0,0,.5);border:1px solid rgba(255,255,255,.3)}
++.wp-x{position:fixed;z-index:70;top:max(14px,env(safe-area-inset-top));right:max(14px,env(safe-area-inset-right));width:44px;height:44px;border-radius:50%;display:grid;place-items:center;color:#fff;background:rgba(0,0,0,.5);border:1px solid rgba(255,255,255,.3)}
+ .wp-dock{display:none}
+ /* the kinds this style is made for: a row of chips at the top on a phone, beside the wish on a desktop */
+ .wp-kinds{position:fixed;z-index:70;top:max(14px,env(safe-area-inset-top));left:14px;right:70px;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}
+@@ -680,9 +680,8 @@ a.wp-mark{text-decoration:underline;text-underline-offset:5px}
+ }
+ /* full-size taps: the gate's button and the way out */
+ .wp-gate .wp-btn{min-height:46px;display:inline-grid;place-items:center}
+-.wp-x{width:44px;height:44px}
+ /* a showcase's kinds and occasions: one small button beside the close on a phone, a sheet when tapped */
+-.wp-menu-btn{position:fixed;z-index:70;top:max(14px,env(safe-area-inset-top));right:66px;max-width:calc(100vw - 90px);display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 14px 0 16px;border-radius:999px;font-family:var(--body);font-size:13px;font-weight:500;color:#fff;background:rgba(0,0,0,.5);border:1px solid rgba(255,255,255,.28);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
++.wp-menu-btn{position:fixed;z-index:70;top:max(14px,env(safe-area-inset-top));right:calc(max(14px,env(safe-area-inset-right)) + 104px);max-width:calc(100vw - 142px);display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 14px 0 16px;border-radius:999px;font-family:var(--body);font-size:13px;font-weight:500;color:#fff;background:rgba(0,0,0,.5);border:1px solid rgba(255,255,255,.28);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+ .wp-menu-btn span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ .wp-menu{position:fixed;inset:0;z-index:80;display:grid;align-items:end;background:rgba(0,0,0,.55);animation:wpMenu .25s ease}
+ @keyframes wpMenu{from{opacity:0}}
+@@ -692,6 +691,9 @@ a.wp-mark{text-decoration:underline;text-underline-offset:5px}
+ .wp-menu-group div{display:flex;flex-wrap:wrap;gap:8px}
+ .wp-menu-group a,.wp-menu-group button{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:999px;font-size:14px;color:#fff;border:1px solid rgba(255,255,255,.28)}
+ .wp-menu-group a.on,.wp-menu-group button.on{background:#fff;color:#000;border-color:#fff}
++.wp-menu:focus{outline:none}
++/* on a played wish the close X and the "..." button sit side by side at the corner: a style's top row keeps clear of both (the engine's own clear is for one button) */
++@media(max-width:520px),(max-height:520px) and (orientation:landscape){.wp-stage .fe-host{--fe-menu-clear:max(110px,calc(env(safe-area-inset-right) + 110px))}}
+ .wp-menu-x{min-height:48px;border-radius:999px;border:1px solid rgba(255,255,255,.4);color:#fff;font-size:14px;font-weight:500}
+ @media(min-width:1000px){.wp-menu-btn,.wp-menu{display:none}}
+ @media (orientation:landscape) and (max-height:520px){.wp-gate{overflow-y:auto;align-content:safe center}.wp-gate-in{zoom:.62}}

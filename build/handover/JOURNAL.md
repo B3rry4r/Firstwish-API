@@ -1344,3 +1344,23 @@ For the owner: the four "Needs you" jobs and the one QA pass of human-confirm.md
   action name differs would not show. V-DRIFT-FIX-2C started (Sonnet, T1 + staff roles; ports 6950-6953; must make REAL decisions in each
   queue and in the design mock). wip/drift-fix-2c-{api,web}.patch refreshed (the web one sits on the LOCAL web ccr 6717c7c).
   Running now: STUDIO-TEXT, V-ERASE-LATE re-check, DRIFT-FIX-1B, DRIFT-FIX-2A round 2, V-DRIFT-FIX-2C.
+- 9 Dec, DRIFT-FIX-1B back (web drift-fix-1b 66df990 on 6717c7c, 7 files): the round close X is back on every played wish at its link
+  and on house wishes (components/wish/Showcase.tsx CloseX), 44x44; the row reads from the right X, "...", kind pill; a visitor goes to
+  /showing, a person who came from the app or admin goes back; each style's top row now clears both buttons; the two sheets keep focus
+  (components/wish/sheetFocus.ts). The Home style player closing by itself did NOT reproduce on the restored Home (8 s holds at 390 and
+  1440; check kept in scripts/check-played-close.mjs). Lead's doubts handed to the verifier: only 4 styles were measured for the wider
+  top-row clearance; the render page (what the paid video is made from) was read, not opened, and must show no X; the base run of the
+  check script was cut short. V-DRIFT-FIX-1B started (Sonnet, T1 lean; ports 6960-6963; brief build/prompts/V-DRIFT-FIX-1B.md).
+  Saved: wip/drift-fix-1b-web.patch (sits on the local web ccr 6717c7c).
+- 9 Dec, V-ERASE-LATE final re-check at a5e910f: MERGE. Owner remove racing the account erase, 3 runs of 60: 0 deadlocks each (4, 9, 12
+  before), erase 60 of 60; test B 15 of 15 rounds ok; late send, team dates and the money race all held (42 fulfilled, 18
+  recorded_unfulfilled with the flags, no money row lost); six loaded runs of notices beside wishes: 6 of 6, 229 of 229 tests, KK1 and the
+  set-up error 0 of 6; the KK1 test can still fail for a true double claim. One LOW left, also on base and about 5 times worse there: a
+  writer that holds a wish row and then sends with toAccountId (the open job wish-lifecycle.service.ts:176/313-321/346, the resting job
+  notices.service.ts:362) can lose a deadlock against the account erase: caller 3 of 40 on the head (15 of 40 and 1 failed erase on the
+  base); the caller sees a raw database error and a repeat works. That is the LOCK-ORDER task. Not raced by the verifier (wish locks
+  that may also reach an account): gather.service.ts:277 and :500, payments.service.ts:161, qr-cards:62, render-jobs:239, wish-keeps:65.
+  MERGED erase-late into API ccr locally (8e8d03f); merge check `el` (API_ONLY=1: invariants + notices, wishes, accounts, gather,
+  team-dates, showing, stored-files, payments) running; push when it says EXIT 0, then read GitHub CI.
+  Saved: notes/erase-late/r2-rev.spec.ts.txt (the reversed-order race spec: the red test for LOCK-ORDER).
+  Running now: STUDIO-TEXT, DRIFT-FIX-2A round 2, V-DRIFT-FIX-2C, V-DRIFT-FIX-1B, merge check el.

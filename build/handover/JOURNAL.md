@@ -1154,4 +1154,13 @@ For the owner: the four "Needs you" jobs and the one QA pass of human-confirm.md
   Waiting for a slot: DRIFT-FIX-2B, DRIFT-FIX-2C, DRIFT-2 part A (render admin and seeded screens), REGRESSION-SWEEP, V-DRIFT-FIX-1.
   RELEASE PLAN (lead's call under R23 + R24): train 1 = HOME-RESTORE, STUDIO-TEXT, ERASE-LATE, DRIFT-FIX-1 as soon as each is merged
   and checked (the Home tab is what the owner sees wrong today); train 2 = DRIFT-FIX-2A/B/C and whatever the sweep finds, one release.
+- 2026-12-09: HOME-RESTORE-R1 back: home-restore web 7f96522, API 01b4159. Lead read both diffs (product code 4 files, about 20 lines):
+  creators list fills counts.wishes (publicCountOf per row); "1 follower" and "· N on show" above 0; every draft listed (started() gone);
+  the feed wish player now reads the wish with fromServed (the receiver link's reader) instead of fromContent; fb09 live flow points at the
+  restored feed (.ff-item-rail, .ff-item .ff-card, .ff-scroll, .ff-title); 7 dead `.ff-fd` rules removed, the rest kept because tests use
+  them (sweep row added). Checks EXIT 0 (web tsc, eslint, gates, test-feed-fb09, test-sw2, test-sw2b; API tsc, lint, gates, contracts, 93
+  of 93 on creators, showing, follows; the new spec case red before, green after). The builder ran NO browser proof and the player's
+  reader swap is not a one-line guard, so the lead did not accept it on the diff alone: lean verifier V-HOME-RESTORE-R1 started (aside
+  counts, the feed player with and without photos and with a thin content, Yours with an empty draft, 360/390, the fb09 selectors).
+  wip/home-restore-{web,api}.patch refreshed. Merge of home-restore waits for that verdict; one merge check for train 1.
 

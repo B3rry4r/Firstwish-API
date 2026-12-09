@@ -1,4 +1,4 @@
-# base 9da836684c41843028da396843066707efc3c947 (api, branch of ccr-91b3ed11-fx445c) task home-restore saved 2026-12-08T23:55:35Z head 163fcdd (builder done, verifier pending)
+# base 9da8366 (API ccr at branch time); head 01b4159 (builder + fix round 1 done; lean verifier running); apply: git checkout -b home-restore 9da8366 && git apply --index <this file minus this line>
 diff --git a/.pipeline/decisions.json b/.pipeline/decisions.json
 index 8069c03..e50095f 100644
 --- a/.pipeline/decisions.json
@@ -144,6 +144,35 @@ index 6ac22ce..445584b 100644
    cursor?: string;
    limit?: number;
  }
+diff --git a/src/modules/creators/creators.service.ts b/src/modules/creators/creators.service.ts
+index 746a2a6..adf1978 100644
+--- a/src/modules/creators/creators.service.ts
++++ b/src/modules/creators/creators.service.ts
+@@ -36,7 +36,10 @@ export class CreatorsService {
+       for (const f of mine) if (f.handle) follows.add(f.handle);
+     }
+     const page = rows.slice(0, limit);
+-    const items = await Promise.all(page.map(async (r) => ({ ...toPublicCreator(r, { accountId: viewerId, follows }), ...(await this.pictureOf(r.img)) })));
++    const items = await Promise.all(page.map(async (r) => {
++      const base = toPublicCreator(r, { accountId: viewerId, follows });
++      return { ...base, counts: { ...base.counts, wishes: await this.showing.publicCountOf(r.accountId) }, ...(await this.pictureOf(r.img)) };   // HR1: the true count, as the one read gives
++    }));
+     const last = page[page.length - 1];
+     return { items, nextCursor: rows.length > limit && last ? encodeCursor({ key: 0, id: last.creatorId }) : null };
+   }
+diff --git a/src/modules/creators/tests/creators.contract.spec.ts b/src/modules/creators/tests/creators.contract.spec.ts
+index ac4fff6..a5b1d40 100644
+--- a/src/modules/creators/tests/creators.contract.spec.ts
++++ b/src/modules/creators/tests/creators.contract.spec.ts
+@@ -50,7 +50,7 @@ describe("creators E-42 GET /v1/creators (contract)", () => {
+       house: false,
+       own: false,
+       following: false,
+-      counts: { followers: 0, wishes: null, styles: null },
++      counts: { followers: 0, wishes: 0, styles: null },
+     });
+     const text = JSON.stringify(items);
+     for (const secret of ["example.com", "+234", "2027-03-14", "Mum", c.accountId]) expect(text).not.toContain(secret);
 diff --git a/src/modules/showing/showing.service.ts b/src/modules/showing/showing.service.ts
 index f5b461f..bb9287e 100644
 --- a/src/modules/showing/showing.service.ts
@@ -171,10 +200,10 @@ index f5b461f..bb9287e 100644
      if (q.cursor) {
 diff --git a/src/modules/showing/tests/hr-following.spec.ts b/src/modules/showing/tests/hr-following.spec.ts
 new file mode 100644
-index 0000000..2731f36
+index 0000000..0cf85d6
 --- /dev/null
 +++ b/src/modules/showing/tests/hr-following.spec.ts
-@@ -0,0 +1,62 @@
+@@ -0,0 +1,84 @@
 +import { account, B12App, b13App, bearer, liveWish, staffOf } from "./b13-kit";
 +
 +describe("HOME-RESTORE: GET /v1/showing?following=true answers the wishes of the creators the viewer follows (DEC-357)", () => {
@@ -187,16 +216,19 @@ index 0000000..2731f36
 +  afterAll(() => t.close());
 +
 +  /** A creator with a handle whose wish is on Now Showing; answers the handle and the id of its feed row. */
-+  async function shown(): Promise<{ handle: string; row: string }> {
++  async function shown(n = 1): Promise<{ handle: string; row: string }> {
 +    const owner = await account(t, ["creator"]);
 +    const handle = `hr${owner.accountId.replace(/-/g, "").slice(-10)}`;
 +    await t.db.account.update({ where: { id: owner.accountId }, data: { handle } });
 +    await t.db.creator.create({ data: { id: t.id(), accountId: owner.accountId, name: handle } });
-+    const w = await liveWish(t, owner, {});
-+    expect((await t.http().post(`/v1/wishes/${w.id}/publish-requests`).set(bearer(owner.token)).send({ consent: true })).status).toBe(201);
-+    const req = await t.db.publishRequest.findFirstOrThrow({ where: { wishId: w.id, status: "waiting" } });
-+    expect((await t.http().post(`/v1/admin/showing/requests/${req.id}/decide`).set(bearer(mod.token)).send({ decision: "approve", reason: "Looks lovely" })).status).toBe(200);
-+    const row = await t.db.publishedWish.findFirstOrThrow({ where: { wishId: w.id } });
++    let row = { id: "" };
++    for (let i = 0; i < n; i++) {
++      const w = await liveWish(t, owner, {});
++      expect((await t.http().post(`/v1/wishes/${w.id}/publish-requests`).set(bearer(owner.token)).send({ consent: true })).status).toBe(201);
++      const req = await t.db.publishRequest.findFirstOrThrow({ where: { wishId: w.id, status: "waiting" } });
++      expect((await t.http().post(`/v1/admin/showing/requests/${req.id}/decide`).set(bearer(mod.token)).send({ decision: "approve", reason: "Looks lovely" })).status).toBe(200);
++      row = await t.db.publishedWish.findFirstOrThrow({ where: { wishId: w.id } });
++    }
 +    return { handle, row: row.id };
 +  }
 +  const following = (token: string | null, q = "") => {
@@ -204,6 +236,25 @@ index 0000000..2731f36
 +    return token ? r.set(bearer(token)) : r;
 +  };
 +  const ids = (b: { items: { id: string }[] }) => b.items.map((i) => i.id);
++
++  it("GET /v1/creators lists counts.wishes: the wishes on show now, 0 for none", async () => {
++    const two = await shown(2);
++    const none = await shown(0);   // worth following by a style on show, with no wish on show
++    const slug = `hr${none.handle.slice(-8)}`;
++    const cr = await t.db.creator.findFirstOrThrow({ where: { name: none.handle } });
++    await t.db.style.create({ data: { id: t.id(), slug, name: slug, level: "premium", tier: "premium", house: false, on: true, by: "x", get: "", record: [], creator: { creatorId: cr.id, name: "C" } } as never });
++    type Row = { handle: string; counts: { wishes: number | null } };
++    const rows: Row[] = [];
++    let cursor: string | null = null;
++    do {
++      const res: { body: { items: Row[]; nextCursor: string | null } } = await t.http().get(`/v1/creators?limit=50${cursor ? `&cursor=${cursor}` : ""}`);
++      rows.push(...res.body.items);
++      cursor = res.body.nextCursor;
++    } while (cursor);
++    const body = { items: rows };
++    expect(body.items.find((c) => c.handle === two.handle)?.counts.wishes).toBe(2);
++    expect(body.items.find((c) => c.handle === none.handle)?.counts.wishes).toBe(0);
++  });
 +
 +  it("lists only the wishes of followed creators, newest first, paged by cursor", async () => {
 +    const me = await account(t);

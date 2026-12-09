@@ -30,9 +30,19 @@ describe("INT-6 closing base", () => {
     await jobs.cancel("rest-wish", key);
     expect(await db.job.findUniqueOrThrow({ where: { id } })).toMatchObject({ status: "cancelled" });
     const ops = await staffOf(t, "ops");
-    const list = await t.http().get(`/v1/admin/jobs?status=cancelled&type=rest-wish`).set(bearer(ops.token));
-    expect(list.status).toBe(200);
-    expect((list.body.items as { id: string; status: string }[]).find((j) => j.id === id)).toMatchObject({ status: "cancelled" });
+    // The list is newest id first, one page at a time, and the database is shared by the whole run: other specs (clocks moved ahead) leave
+    // newer cancelled rows, so follow nextCursor until the job shows (50 pages at most).
+    type Row = { id: string; status: string };
+    let found: Row | undefined;
+    let cursor: string | null = null;
+    for (let page = 0; page < 50 && !found; page++) {
+      const list = await t.http().get(`/v1/admin/jobs?status=cancelled&type=rest-wish${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`).set(bearer(ops.token));
+      expect(list.status).toBe(200);
+      found = (list.body.items as Row[]).find((j) => j.id === id);
+      cursor = list.body.nextCursor as string | null;
+      if (!cursor) break;
+    }
+    expect(found).toMatchObject({ status: "cancelled" });
     // a cancelled job is not retried by staff either: retry changes nothing
     const retry = await t.http().post(`/v1/admin/jobs/${id}/retry`).set(bearer(ops.token)).send({ reason: "Checking the retry" });
     expect(retry.status).toBe(200);

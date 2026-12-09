@@ -532,6 +532,34 @@ describe("creators' money (B16)", () => {
       expect((await t.http().get(path).query({ limit: 99 }).set(bearer("staff-finance"))).status).toBe(422);
     });
 
+    it("DRIFT-FIX-2C: 'paid uses' counts a creator's royalty accruals that have no reversal (2 paid, 1 refunded = 2; none = 0); person stays as the base; the creator's own reads carry no new key", async () => {
+      const a = await creator("Dayo");
+      const z = await creator("Ebun");
+      const s = await style("dayo-premium", "premium", { creatorId: a.creatorId });
+      await earn(s, "2026-06-10T10:00:00Z", 600000n);
+      await earn(s, "2026-06-11T10:00:00Z", 600000n);
+      const refunded = await earn(s, "2026-06-12T10:00:00Z", 600000n);
+      await db.$transaction((tx) => royalties.reverse(tx, refunded.id));
+      let rows: Record<string, unknown>[] = [];
+      let cursor: string | null = null;
+      do {
+        const r: { body: { items: Record<string, unknown>[]; nextCursor: string | null } } = await t.http().get("/v1/admin/creators").query(cursor ? { limit: 50, cursor } : { limit: 50 }).set(bearer("staff-finance"));
+        rows = rows.concat(r.body.items);
+        cursor = r.body.nextCursor;
+      } while (cursor);
+      const ra = rows.find((i) => i.id === a.creatorId) as { counts: { paidUses: number }; person: string; accountId: string };
+      const rz = rows.find((i) => i.id === z.creatorId) as { counts: { paidUses: number } };
+      expect(ra.counts.paidUses).toBe(2);
+      expect(rz.counts.paidUses).toBe(0);
+      expect(ra.person).toBe(""); // `person` is the column as on the base (empty here), never the account id
+      expect(ra.accountId).toBe(a.accountId);
+      for (const path of ["/v1/creator/earnings", "/v1/creator/payouts"]) {
+        const own = await t.http().get(path).set(bearer(a.token));
+        expect(own.status).toBe(200);
+        expect(JSON.stringify(own.body)).not.toContain("paidUses");
+      }
+    });
+
     describe("HP12 payoutMonths: due follows how the run pays (the running balance)", () => {
       async function months(creatorId: string) {
         let cursor: string | null = null;

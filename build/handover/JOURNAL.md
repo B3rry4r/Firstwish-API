@@ -1364,3 +1364,163 @@ For the owner: the four "Needs you" jobs and the one QA pass of human-confirm.md
   team-dates, showing, stored-files, payments) running; push when it says EXIT 0, then read GitHub CI.
   Saved: notes/erase-late/r2-rev.spec.ts.txt (the reversed-order race spec: the red test for LOCK-ORDER).
   Running now: STUDIO-TEXT, DRIFT-FIX-2A round 2, V-DRIFT-FIX-2C, V-DRIFT-FIX-1B, merge check el.
+- 9 Dec, merge check `el` on the merged erase-late head: api tsc, lint, gates, contracts:export, contracts equal all EXIT 0; API specs
+  (always-run list + notices, wishes, accounts, gather, team-dates, showing, stored-files, payments) EXIT 0: 85 suites, 674 tests.
+  NOTE: the push (aeb9981) went out when the static half had passed and the spec half was still running, because the stop hook's standing
+  instruction is to push unpushed commits before a turn ends; the specs then passed. GitHub CI for aeb9981 is in progress: read it before
+  the release. wip/erase-late-api.patch can be deleted at the next records commit (the work is on origin).
+  LOCK-ORDER started (Sonnet, T2 builder; branch `lock-order` from aeb9981; ports 6980-6982, prefix lo; DEC-361/362 reserved for it because
+  the unmerged drift-fix-2c holds DEC-359/360). Brief: build/prompts/LOCK-ORDER.md.
+  Running now: STUDIO-TEXT, DRIFT-FIX-2A round 2, V-DRIFT-FIX-2C, V-DRIFT-FIX-1B, LOCK-ORDER. Waiting for a slot: DRIFT-FIX-2B, DRIFT-2
+  part A (render the admin and seeded screens), REGRESSION-SWEEP.
+- 9 Dec, DRIFT-FIX-2A round 2 back (API drift-fix-2a eb98c8b, web 7bf8609): one shared check `assertSealable` (wishes.service.ts:497)
+  called by the seal, the sealed edit (on the result, same transaction) and add-photos; one open-time rule `checkOpenTime` (:513: not
+  past, a minute ahead, at most 5 years) for both; a clip on Moment, an empty name, no part and 2099 now get the seal's own 422; a moved
+  wedding day on a sealed wish is 409 wish_locked; new assertions pin ticket, number, extras, owner, business, keep, secret, style, kind,
+  occasion and links byte-equal after an edit (9 of 9; 4 red on the old head). Maker edit mode: the kind, occasion, wedding, opening,
+  ending, scene and style steps are hidden; the watch step says "Save changes" (the design's own words, 71113ca Maker.tsx:452); the Sealed
+  screen re-reads the wish and says the true sentence. Checks EXIT 0 (55 suites, 437 tests; check-df2a 85 pass, 5 red on the old head).
+  The same verifier is resumed for the re-check: its own attack spec again, "is it truly one check" (every seal-time rule named and
+  classified), "did the refactor change the seal" (good and bad drafts on each ticket against the base), and the four things it did not
+  run the first time (maker on base beside branch for drafts, the business client wish and roles, a gather wish, a pick switched off).
+  wip/drift-fix-2a-{api,web}.patch refreshed. Merge order: LOCK-ORDER first, then 2A.
+  Running now: STUDIO-TEXT, V-DRIFT-FIX-2A re-check, V-DRIFT-FIX-2C, V-DRIFT-FIX-1B, LOCK-ORDER.
+- 9 Dec (night), SECOND CONTAINER RESTART. Survived: both clones (API clean at b95340d = origin; web local ccr 6717c7c), every branch,
+  the scratch folder and all worktrees, Postgres (came back online by itself this time). Died: every running process (stacks, web
+  servers, browsers, suites in flight). Agents: the STUDIO-TEXT builder was stopped and was resumed by id with a close-out instruction
+  (commit, checks, hand back; say what is left rather than press on); the other four (V-DRIFT-FIX-2A re-check, V-DRIFT-FIX-2C,
+  V-DRIFT-FIX-1B, LOCK-ORDER) restarted by themselves and were each told their processes are gone and how to bring their stack back.
+  Saved at once: wip/studio-text-web.patch (uncommitted work in st-web: rig.ts, made/nodes.tsx, fit-words.ts, check-studio-text.mjs; the
+  patch also carries next build's tsconfig.json edit: leave that file out when applying) and wip/lock-order-api.patch (lock-order
+  8a30867, 19 files, the builder's first commit).
+  LESSON kept: after any restart, first `git status` both clones and list $S/build/wt, then ListAgents; only agents named in the restart
+  notice need a resume by id; the rest keep running but must be told their servers died.
+  Running now: STUDIO-TEXT (resumed), V-DRIFT-FIX-2A re-check, V-DRIFT-FIX-2C, V-DRIFT-FIX-1B, LOCK-ORDER.
+- 9 Dec (night), GITHUB CI RED after the erase-late merge: "Test (full suite)" fails on aeb9981 and fd9fe41, one test both times:
+  test/int6/int6.spec.ts HC2 line 35 (the job it just cancelled is not in the first page of GET /v1/admin/jobs?status=cancelled&
+  type=rest-wish). 280 other suites pass; the last green push was 79fa843. Lead's facts: the list is one page of 20, newest id first, ids
+  come from the app clock; the whole run shares one database; jobs.cancel deletes a waiting job with no run history and marks cancelled
+  only one with history; erase-late.spec.ts alone makes no rest-wish job at all (sampled every 12 s) and passes in band beside int6. So
+  the merge changed what OTHER specs leave behind, or the row leaves the list another way. Cut as CI-INT6 (Sonnet, T1; branch `ci-int6`;
+  brief build/prompts/CI-INT6.md): reproduce with a probe and one full local run, name the cause, then either fix a product change of
+  behaviour at the cause (HIGH) or make HC2 independent of the shared database. THE RELEASE WAITS FOR A GREEN CI.
+  LESSON: the merge check's spec list is not the full suite; after a merge that touches jobs, notices or the lifecycle, the full suite
+  on GitHub is the gate, so read it before calling a merge done (the push here went out before the spec half finished, see above).
+- 9 Dec (night), STUDIO-TEXT back, INCOMPLETE (web studio-text b1d874d, 5 files). Cause A (size snaps small): two writers of one
+  font-size, the Studio rig (rig.ts dress ~417-420) and the long-name fit (lib/engine/fit-words.ts, added by 57c47a8); keepMargin then
+  shrank the shrunk value. Pinboard "Ada" read 29.5px at 140% and 180% for an own size of 118px. Cause B (letter spacing, line height and
+  size ignored on four house styles): the scroll styles' name carries !important (noir, letter, golden, grace CSS :50 and wish.css:48,
+  since 10 Nov) and the rig wrote inline without it (rig.ts:448). Fixed: the fit is the only writer of size on fit-managed words (own
+  size x data-fs-pct), the rig writes every other setting inline !important, keepMargin bisects between own and chosen size; Body/Script
+  face through fontOf; an added line keeps its size. Proof script scripts/check-studio-text.mjs (npm run check:studio-text).
+  NOT DONE: the matrix ran 35 of 43 styles before the restart: 1707 cells ok, 94 fail (Runway 31, Milestone 7, Status 6, Lookbook 6,
+  Harvest Light 6, Contact Sheet 4, Constellation 6, Bloom 3, Ink and Wash 3, Before and After 3; nine styles with "cannot reach"
+  lines); GSAP-tweened spacing never looked at; where a name already fills its frame a bigger size does nothing (the control looks
+  dead); the other Studio checks, the 390 pictures and next build not re-run. Checks that ran: tsc, gates, lint, test:client EXIT 0.
+  LEAD'S RULINGS: (1) a fresh builder finishes it: build/prompts/STUDIO-TEXT-2.md (work the fails by cause; "cannot reach" is a product
+  finding until proven a script fault; the dead control must show it is held the way the Studio already shows held values, else stop at
+  the largest that fits; one pass over every other text control on three styles: that list answers the owner's "what else is broken").
+  (2) RELEASE PLAN CHANGED: Studio text moves to train 2. Train 1 = HOME-RESTORE + DRIFT-FIX-1 (merged) + ERASE-LATE (merged) +
+  DRIFT-FIX-1B if its verifier says merge, released as soon as CI is green. Reason: the owner's "fix the Home with immediate effect and
+  deploy" should not wait for the Studio's long tail.
+  Saved: wip/studio-text-web.patch (head b1d874d).
+  Running now: V-DRIFT-FIX-2A re-check, V-DRIFT-FIX-2C, V-DRIFT-FIX-1B, LOCK-ORDER, CI-INT6. Waiting for a slot: STUDIO-TEXT-2, then
+  DRIFT-FIX-2B, DRIFT-2 part A, REGRESSION-SWEEP.
+- 9 Dec (night), V-DRIFT-FIX-2A re-check (API eb98c8b, web 7bf8609): MERGE, once LOCK-ORDER has landed. Findings 1, 2, 3, 5 closed with
+  the seal's own status, code, fields and words (the same bad wish sealed and edited: identical answers). It is one check
+  (assertSealable :497 and checkOpenTime :513, each called by the seal and the edit); the seal itself is unchanged (identical cases on
+  the merge-base and the head, empty diff; good seals on moment, signature and premiere; 54 suites, 413 tests). Business wish: owner and
+  a login member 200, a removed login and a stranger 404. Gather: link, friend row and page byte-identical after an edit. A pick
+  switched off: the next takes its place ("All 42 styles"). Edit mode at 390 and 1440: only word, picture and When steps, "Save changes",
+  no "Seal it", the true sentence; 0 console errors, overflow 0. check-df2a 86 pass.
+  Finding 4 again, harder: the sealed edit racing the receiver's open deadlocked 15 of 20 rounds (a 500, or the open threw). That is
+  LOCK-ORDER's red test; the LOCK-ORDER verifier must re-run this race with 2A merged on top.
+  Not run: the maker on the base in a browser (code read only: every change is gated on status "sealed"); a QR card row; check-df2a on
+  the old head. Sweep rows added (photo least is web-only; QR and the maker walk owed in the regression sweep).
+  No fix round is left and none is needed: DRIFT-FIX-2A is ACCEPTED, to merge right after LOCK-ORDER (train 2).
+  Saved: notes/drift-fix-2a/vdf2a-recheck.spec.ts.txt, vdf2a-bg.spec.ts.txt.
+  STUDIO-TEXT-2 started (fresh Sonnet builder; ports 6970-6972, prefix st2; commits small and often because of the restarts).
+  Running now: V-DRIFT-FIX-2C, V-DRIFT-FIX-1B, LOCK-ORDER, CI-INT6, STUDIO-TEXT-2.
+- 9 Dec (night), V-DRIFT-FIX-2C verdict: FIX, small (API 52748d5, web 026c82d). Held: all three decided reads answer only their queue's
+  roles (7 staff roles x 3 reads; others 403, a person 403, signed out 401; guards moderation.controller.ts:61, 68, 75); REAL decisions
+  made through the endpoints all appear with the right word, who and when (report kept and taken down, takedown request, flagged photo
+  allowed, Now Showing declined, style placed and sent back); concierge "Its record" and "Names and dates"; the creators tile and column;
+  support "Tied to"; contracts equal byte for byte; 12 routes at 1280 light and dark, overflow 0, zero console errors.
+  Findings: (1) MED concierge.service.ts ~718 wire() also feeds the BUYER'S own read, which now returns paidAt, givenAt, deliveredAt,
+  cancelledAt (the builder's "staff only" claim was wrong); (2) LOW admin-creators.service.ts:119 `person` changed meaning (now the
+  account id); (3) LOW the decided reads ignore limit and cursor (a fixed 30, newest first): ACCEPTED as is; (4) LOW a takedown line
+  shows "Taken down" twice (decision word + wish line): that is the design's own line, left.
+  Not run by the verifier: 1440 and 390 pictures (sign-in rate limit after the restart), the design mock three-way, check-df2c.mjs, the
+  paid-uses count with a real paid use (0 everywhere on its seed), the person's own support and payout reads over HTTP.
+  FIX ROUND 2 of 2 sent: the four order dates on the staff read only (+ a spec that the buyer's keys equal the base); `person` back as
+  it was, the id only in `accountId`; a spec with real paid and unpaid uses; one assertion each that the person's own support and payout
+  reads gained no key; check-df2c green on the head and red on the base; the six screens at 1440 and 390. On hand-back the lead reads
+  the diff (a fix of this size needs no second verifier run) and looks at the pictures against the design's JSX.
+  LESSON: "staff only" is a claim about a call path, not about a file: a builder who adds a field to a shared wire()/mapper must name
+  every read that passes through it; the verifier diffs the JSON keys of each person-facing read against the base.
+  Running now: V-DRIFT-FIX-1B, LOCK-ORDER, CI-INT6, STUDIO-TEXT-2, DRIFT-FIX-2C round 2.
+- 9 Dec (night), LOCK-ORDER back (API lock-order bcc037f on aeb9981; 16 files, about 150 product lines; DEC-361/362; no contract change):
+  new src/common/db/lock-order.ts (lockWish, lockAccountsThenWish, lockForMail) and lock-tracker.ts (the tripwire: throws in tests on an
+  account lock asked after a wish lock, one warning in production). Three wish-then-account paths fixed: the open (markOpened), the
+  resting job, and send (account locks in id order before wishIsLive); every other raw wish lock in the fence goes through lockWish.
+  Builder's numbers: open and resting job against the account erase, 80 rounds: caller deadlocks 4 on the base, 0 after, erase 80 of 80;
+  an owner's PATCH on a sealed wish against two opens, 40 rounds: 33 errors on the base, 0 after, exactly one open and one mail each. A
+  lost deadlock now answers 503 busy_try_again ("That was busy for a moment and nothing was changed. Try again.", Retry-After: 1) from the
+  error filter; the open job, the resting job and the receiver's open run under retryOnDeadlock. Big run 983 of 984 (one timing test
+  under load, 38 of 38 alone). Named blind spots: stored-files.service.ts:575 (outside the fence) and wish rows locked by a bare update.
+  V-LOCK-ORDER started (Sonnet, T2; brief build/prompts/V-LOCK-ORDER.md): its own statement-order detector over the suite to find
+  account-after-wish transactions the tripwire cannot see, the races base beside head, the 2A edit-versus-open race with 2A merged on
+  top (15 of 20 deadlocked before), 200 opens of one business at once, "nothing was changed" checked for handlers with two transactions,
+  and THE FULL SUITE once. Saved: wip/lock-order-api.patch (head bcc037f).
+- 9 Dec (night), DRIFT-FIX-2C round 2 back (API 7ce8ce1, web 40dc838): the four order dates only on staff reads (wire() takes a staff
+  flag, set from "no accountId in the scope"; the lead checked every caller: the four buyer reads pass { accountId }, the staff reads and
+  staff actions pass {} or { makerId }; a spec pins the buyer's keys); `person` as on the base, the id in `accountId`; "paid use" =
+  royalty_accrual rows with no royalty_reversal (spec: 3 accruals, 1 reversed -> 2); the person's own support and payout reads pinned to
+  no new key; check-df2c 18 of 18 on the head, 13 of 18 red on the base; pictures at 1440 and 390. ACCEPTED on the lead's diff read.
+  The lead then found one visible defect in the builder's own picture: in Moderation's Decided block the wish-state pill "TAKEN DOWN" is
+  brown text on a brown fill (unreadable). Sent as a T0 follow-up: cause at file:line, also-on-base answer, fix so the state looks as it
+  does elsewhere, contrast cells in check-df2c. 2C merges when that is back (train 2).
+  Running now: V-DRIFT-FIX-1B, CI-INT6, STUDIO-TEXT-2, V-LOCK-ORDER, DRIFT-FIX-2C T0 follow-up.
+- 9 Dec (night), V-DRIFT-FIX-1B verdict: FIX, one medium (web 66df990 on 6717c7c). Held: the X's size and place on every style, where
+  it goes (back where the person came from; a cold link goes Home), the Home players stay open (8 s), the actions sheet's focus, the
+  render page has no X by code. Findings: (1) MED styles/wish.css ~694 `--fe-menu-clear: 110px`: in TAILORED at 360 the wider top-row
+  clearance cuts the style's own label ("01 A FEW WORDS  2 / 2" became "01 A FEW WO...  2 / 2") and "02 A few of the reasons" sits
+  under the "..." button; check-played-layout, 12 styles x house + 3 names at 360 light = 48 cells: base 44 clean, branch 40 clean
+  (tailored first14, word35, normal fail on the branch only, twice); (2) LOW KeepSheet opened from the actions sheet leaves focus on
+  BODY (also on the base). Not run by the verifier: the render page live, the layout at 390, 1440 and dark, the /admin return, /t and
+  /sample against the design.
+  FIX ROUND 1 of 2 sent, with the rule: "with the X and '...' in the corner, no word of the wish is cut, wrapped differently or covered
+  that was not on the base"; where a style's top row does not fit beside the two buttons it keeps its base width and sits below their
+  band, the way 71113ca handled tailored with the X and the kind pill; one rule for every style with a top-row label, no per-style
+  hack. Proof asked: check-played-layout base beside branch at 360, 390, 1440 and 360 dark (six counts; the branch clean wherever the
+  base is), a tailored page-2 cell in check-played-close.mjs (red on 66df990), KeepSheet focus through sheetFocus.ts, the design's
+  answer for /sample and /t (file:line), /w/mine signed in. On hand-back the lead reads the diff and the counts.
+- 9 Dec (night), DRIFT-FIX-2C T0 follow-up back (web e4bae51; API unchanged 7ce8ce1): cause styles/admin.css:374
+  `.fo-b-wish > span{color:var(--muted)}` also painted the state pill (a child span of the wish line) and outweighed `.fo-pill-bad`
+  (muted text on the brown fill, 1.42:1). The rule is the design's own (71113ca:361); the design never drew a taken-down pill inside a
+  wish line, so it never showed. Fix: `.fo-b-wish > span:not(.fo-pill)`: the pill's tone rule is the only writer of its colour; no new
+  colour. Measured: taken down 4.98:1 light and dark, inside a Decided line and outside; erased and resting 6.3 to 7.5; live and sealed
+  16.9 to 19.3. check-df2c 31 of 31 (12 new pill cells, red on 40dc838). The lead read the 2-file diff and the light/dark picture:
+  ACCEPTED. DRIFT-FIX-2C is ready to merge (both repos, DEC-359/360); it merges with the next merge check, which waits for the
+  machine (two full suites are running: V-LOCK-ORDER's and CI-INT6's base run; load average 18 on 4 CPUs).
+  Running now: CI-INT6, STUDIO-TEXT-2, V-LOCK-ORDER, DRIFT-FIX-1B round 1.
+- 9 Dec (night), DRIFT-FIX-2B started (Sonnet builder, T1; brief build/prompts/DRIFT-FIX-2B.md; ports 6920-6922, prefix df2b): the
+  stand-alone "01 Frames" entry on /app/pro/reveal/new and the two dropped parts of the business Today screen. The `drift-fix-2b`
+  branches were moved to the current heads first (they had no commits: API a09767e, web 6717c7c local). The finished 2C worktrees were
+  removed (df2c-design kept for 2B to reuse as the 71113ca build). GitHub CI read again: every run since the erase-late merge fails on
+  the same single test (int6 HC2; 280 of 281 suites pass, 2136 tests pass), so it is deterministic there.
+  Running now: CI-INT6, STUDIO-TEXT-2, V-LOCK-ORDER, DRIFT-FIX-1B round 1, DRIFT-FIX-2B.
+- 9 Dec (night), DRIFT-FIX-2B back (web 52171b4, 4 commits on 6717c7c; API untouched): /app/pro/reveal/new opens on the stand-alone
+  "01 Frames" entry again (empty, sending with progress, waiting, being checked, failed with "Try again", refused for space, X to
+  remove, at most 15, at least 6), "Or choose a shoot" where the design had "Use sample photos" (which stays gone, R8). No server change:
+  Save makes a real shoot from the frames (POST /business/shoots, /business/shoots/:id/files, /business/reveals), so plan count, space
+  and erase rules are the Vault's own. Today: "<client> · N favourites back" first in "Needs you" (at most three lines), the Vault tile is
+  VaultFigure again with its note. Pictures design beside branch at 390 and 1440, light and dark; check-pro-today 6 of 6 and
+  check-pro-reveal-frames 12 of 12 (red on the base). The lead looked at two pairs: they match the design; the header "New client wish"
+  button hidden at 960+ is the SW4 ruling (one such button per screen), not drift.
+  Builder's own stated cost: frames uploaded and abandoned before Save stay as unattached vault files.
+  V-DRIFT-FIX-2B started (Sonnet, T1 with a save-sequence attack; brief build/prompts/V-DRIFT-FIX-2B.md; ports 6925-6928, prefix
+  vdf2b): double Save, each of the three calls failing in turn, limits (0 wishes left, over space, 16th frame, under 6), abandoned
+  frames and the server's cleanup, reload and Back mid-way, the shoot-based way unchanged, three-way screens, keyboard and focus.
+  Saved: wip/drift-fix-2b-web.patch (head 52171b4).
+  Running now: CI-INT6, STUDIO-TEXT-2, V-LOCK-ORDER, DRIFT-FIX-1B round 1, V-DRIFT-FIX-2B.

@@ -5,6 +5,7 @@ import { RoleAccessModule } from "../role-access/role-access.module";
 import { ShowingModule } from "../showing/showing.module";
 import { WishesModule } from "../wishes/wishes.module";
 import { BansService } from "./bans.service";
+import { DecidedService } from "./decided.service";
 import { ModerationController } from "./moderation.controller";
 import { ReceiverNoticeController } from "./receiver-notice.controller";
 import { ReceiverNoticeService } from "./receiver-notice.service";
@@ -18,7 +19,7 @@ import { ReportsService } from "./reports.service";
 @Module({
   imports: [StoredFilesModule, RoleAccessModule, NoticesModule, ShowingModule, WishesModule],
   controllers: [ModerationController, ReceiverNoticeController],
-  providers: [ReportsService, BansService, ReportLimits, ReceiverNoticeService],
+  providers: [DecidedService, ReportsService, BansService, ReportLimits, ReceiverNoticeService],
   exports: [ReportsService, BansService],
 })
 export class ModerationModule {}

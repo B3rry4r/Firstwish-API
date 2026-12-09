@@ -1,4 +1,4 @@
-# base abe7d01 (API ccr, merged in at round 1); head 52748d5 (builder + fix round 1 done; verifier running); apply: git checkout -b drift-fix-2c abe7d01 && git apply --index --binary <this file minus this line>
+# base abe7d01 (API ccr, merged in at round 1); head 7ce8ce1 (rounds 1 and 2 done and accepted on the lead's diff read); apply: git checkout -b drift-fix-2c abe7d01 && git apply --index --binary <this file minus this line>
 diff --git a/.pipeline/decisions.json b/.pipeline/decisions.json
 index e50095f..3994114 100644
 --- a/.pipeline/decisions.json
@@ -231,7 +231,7 @@ index 667e8a5..28b24bc 100644
   "note": "Written by tools/pipeline/freeze.py. reconcile.py refuses to run while this file exists unless called with --reopen \"<ruling ids>\"; after a reopen, freeze again with a new decision."
  }
 diff --git a/contracts/firstwish-contracts.d.ts b/contracts/firstwish-contracts.d.ts
-index 9373122..5b0eb85 100644
+index 9373122..c7d50f1 100644
 --- a/contracts/firstwish-contracts.d.ts
 +++ b/contracts/firstwish-contracts.d.ts
 @@ -1,5 +1,5 @@
@@ -241,7 +241,19 @@ index 9373122..5b0eb85 100644
  /** A UUIDv7 id issued by the server. */
  export type Id = string;
  /** An instant on the wire: ISO-8601 UTC ("2026-11-15T14:30:00.000Z"). */
-@@ -1910,6 +1910,11 @@ export interface SupportThread {
+@@ -634,7 +634,11 @@ export interface ConciergeOrder {
+     namesFileId?: string | null;
+     nextDate?: Instant | null;
+     occasion: string;
++    /** DRIFT-FIX-2C: staff reads only (never on the buyer's own read) */
+     paidAt?: Instant | null;
++    givenAt?: Instant | null;
++    deliveredAt?: Instant | null;
++    cancelledAt?: Instant | null;
+     paymentId?: string | null;
+     /** HY4 (DEC-257): the provider reference of the order's payment; in the answer for ops and owner only */
+     paymentReference?: string | null;
+@@ -1910,6 +1914,11 @@ export interface SupportThread {
      updatedAt: Instant;
      wish?: string | null;
      wishFor?: string | null;
@@ -253,7 +265,7 @@ index 9373122..5b0eb85 100644
  }
  /** Template: config. house Studio templates served by GET /v1/studio/templates; staff keep them */
  export interface Template {
-@@ -3925,6 +3930,27 @@ export interface PostAdminShowingListedByNoUnlistBody {
+@@ -3925,6 +3934,27 @@ export interface PostAdminShowingListedByNoUnlistBody {
  }
  export type PostAdminShowingListedByNoUnlistHeaders = Record<string, never>;
  export type PostAdminShowingListedByNoUnlistResponse = PaginatedList<PublishedWish>;
@@ -281,7 +293,7 @@ index 9373122..5b0eb85 100644
  /** E-308 GET /v1/me/saved. Auth: signed in. */
  export type GetMeSavedParams = Record<string, never>;
  export interface GetMeSavedQuery {
-@@ -6576,6 +6602,24 @@ export interface EndpointContracts {
+@@ -6576,6 +6606,24 @@ export interface EndpointContracts {
          headers: PostAdminShowingListedByNoUnlistHeaders;
          response: PostAdminShowingListedByNoUnlistResponse;
      };
@@ -357,10 +369,22 @@ index f08ec8d..9300a02 100644
    { id: "E-156", method: "PUT", path: "/v1/feed/wishes/:id/save", resource: "SavedWish", operation: "PutFeedWishesByIdSave", request: "PutFeedWishesByIdSaveBodyDto", rawBody: false, noContent: false },
    { id: "E-237", method: "GET", path: "/v1/admin/screening-results", resource: "ScreeningResult", operation: "GetAdminScreeningResults", request: "GetAdminScreeningResultsQueryDto", rawBody: false, noContent: false },
 diff --git a/src/contracts/types.ts b/src/contracts/types.ts
-index 445584b..c072ed0 100644
+index 445584b..2aafdfd 100644
 --- a/src/contracts/types.ts
 +++ b/src/contracts/types.ts
-@@ -1838,6 +1838,11 @@ export interface SupportThread {
+@@ -592,7 +592,11 @@ export interface ConciergeOrder {
+   namesFileId?: string | null;
+   nextDate?: Instant | null;
+   occasion: string;
++  /** DRIFT-FIX-2C: staff reads only (never on the buyer's own read) */
+   paidAt?: Instant | null;
++  givenAt?: Instant | null;
++  deliveredAt?: Instant | null;
++  cancelledAt?: Instant | null;
+   paymentId?: string | null;
+   /** HY4 (DEC-257): the provider reference of the order's payment; in the answer for ops and owner only */
+   paymentReference?: string | null;
+@@ -1838,6 +1842,11 @@ export interface SupportThread {
    updatedAt: Instant;
    wish?: string | null;
    wishFor?: string | null;
@@ -372,7 +396,7 @@ index 445584b..c072ed0 100644
  }
  
  /** Template: config. house Studio templates served by GET /v1/studio/templates; staff keep them */
-@@ -3975,6 +3980,30 @@ export interface PostAdminShowingListedByNoUnlistBody {
+@@ -3975,6 +3984,30 @@ export interface PostAdminShowingListedByNoUnlistBody {
  export type PostAdminShowingListedByNoUnlistHeaders = Record<string, never>;
  export type PostAdminShowingListedByNoUnlistResponse = PaginatedList<PublishedWish>;
  
@@ -403,7 +427,7 @@ index 445584b..c072ed0 100644
  /** E-308 GET /v1/me/saved. Auth: signed in. */
  export type GetMeSavedParams = Record<string, never>;
  export interface GetMeSavedQuery {
-@@ -5944,6 +5973,9 @@ export interface EndpointContracts {
+@@ -5944,6 +5977,9 @@ export interface EndpointContracts {
    "E-137": { params: PostWishesByIdPublishRequestsParams; body: PostWishesByIdPublishRequestsBody; headers: PostWishesByIdPublishRequestsHeaders; response: PostWishesByIdPublishRequestsResponse };
    "E-138": { params: GetAdminShowingParams; query: GetAdminShowingQuery; headers: GetAdminShowingHeaders; response: GetAdminShowingResponse };
    "E-139": { params: PostAdminShowingListedByNoUnlistParams; body: PostAdminShowingListedByNoUnlistBody; headers: PostAdminShowingListedByNoUnlistHeaders; response: PostAdminShowingListedByNoUnlistResponse };
@@ -414,9 +438,48 @@ index 445584b..c072ed0 100644
    "E-140": { params: GetShowingParams; query: GetShowingQuery; headers: GetShowingHeaders; response: GetShowingResponse };
    "E-141": { params: PostQrCardsParams; body: PostQrCardsBody; headers: PostQrCardsHeaders; response: PostQrCardsResponse };
 diff --git a/src/modules/concierge/concierge.service.ts b/src/modules/concierge/concierge.service.ts
-index 8557bcd..dddd2a6 100644
+index 8557bcd..0ce526d 100644
 --- a/src/modules/concierge/concierge.service.ts
 +++ b/src/modules/concierge/concierge.service.ts
+@@ -390,7 +390,7 @@ export class ConciergeService implements OnModuleInit {
+     const page = toPage(rows, limit, (r) => ({ key: r.dueAt.toISOString(), id: r.id }));
+     const orders = await this.db.conciergeOrder.findMany({ where: { id: { in: page.items.map((r) => r.id) } } });
+     const byId = new Map(orders.map((o) => [o.id, o]));
+-    const items = await this.wire(page.items.map((r) => byId.get(r.id)).filter((o): o is OrderRow => !!o), readsPayments(c));
++    const items = await this.wire(page.items.map((r) => byId.get(r.id)).filter((o): o is OrderRow => !!o), readsPayments(c), false, true);
+     return { items, nextCursor: page.nextCursor };
+   }
+ 
+@@ -600,7 +600,7 @@ export class ConciergeService implements OnModuleInit {
+     if (!UUID.test(id)) throw AppError.notFound();
+     const row = await this.db.conciergeOrder.findFirst({ where: { id, ...where } });
+     if (!row) throw AppError.notFound();
+-    return (await this.wire([row], withPayment, withNames))[0];
++    return (await this.wire([row], withPayment, withNames, !where.accountId))[0]; // staff reads have no accountId in the scope; the buyer's own always do
+   }
+ 
+   private async page(where: { accountId?: string; makerId?: string; match?: Prisma.ConciergeOrderWhereInput }, q: { cursor?: string; limit?: number }, withPayment = false): Promise<Page<ConciergeOrder>> {
+@@ -609,7 +609,7 @@ export class ConciergeService implements OnModuleInit {
+     const { match, ...scope } = where;
+     const rows = await this.db.conciergeOrder.findMany({ where: { ...scope, ...(match ? { AND: [match] } : {}), ...(pos ? { id: { lt: pos.id } } : {}) }, orderBy: { id: "desc" }, take: limit + 1 });
+     const page = toPage(rows, limit, (r) => ({ key: 0, id: r.id }));
+-    return { items: await this.wire(page.items, withPayment), nextCursor: page.nextCursor };
++    return { items: await this.wire(page.items, withPayment, false, !where.accountId), nextCursor: page.nextCursor };
+   }
+ 
+   /** G7: each name of the sheet with its wish's state. A wish is matched to the name it was made for, else the wishes left go to the names left in order. */
+@@ -645,9 +645,9 @@ export class ConciergeService implements OnModuleInit {
+    * The orders on the wire. `record` is the report: for each delivered wish whether it was opened (counted from the receiver's opens).
+    * `names` (G7, one order read alone): the sheet's names, each with how far its wish has come: waiting (not made yet), ready (made and delivered), sent
+    * (shown or shared), opened (the receiver opened it) or reacted (the receiver reacted or kept it), counted from the rows the API already records.
+-   * `withPayment` (HY4) adds the payment's id and provider reference: only the staff roles that may read payments ask for it.
++   * `staff` adds paidAt, givenAt, deliveredAt and cancelledAt (staff reads only). `withPayment` (HY4) adds the payment's id and provider reference: only the staff roles that may read payments ask for it.
+    */
+-  private async wire(rows: OrderRow[], withPayment = false, withNames = false): Promise<ConciergeOrder[]> {
++  private async wire(rows: OrderRow[], withPayment = false, withNames = false, staff = false): Promise<ConciergeOrder[]> {
+     if (!rows.length) return [];
+     const ids = rows.map((r) => r.id);
+     const now = this.clock.now();
 @@ -655,8 +655,8 @@ export class ConciergeService implements OnModuleInit {
        SELECT "orderId"::text AS "orderId", "amountKobo", "listKobo", "paymentId"::text AS "paymentId", "paidAt", "dueAt", "givenAt", "deliveredAt", "cancelledAt"
          FROM concierge_order_ext WHERE "orderId" = ANY(${ids}::uuid[])`;
@@ -428,7 +491,7 @@ index 8557bcd..dddd2a6 100644
      const wishIds = links.map((l) => l.wishId);
      const [acts, opened, makers, businesses] = await Promise.all([
        this.activity.summary(wishIds),
-@@ -678,11 +678,12 @@ export class ConciergeService implements OnModuleInit {
+@@ -678,10 +678,11 @@ export class ConciergeService implements OnModuleInit {
        const mine = links.filter((l) => l.orderId === r.id).map((l) => {
          const a = acts.get(l.wishId);
          const first = firstOpen.get(l.wishId) ?? null;
@@ -437,20 +500,43 @@ index 8557bcd..dddd2a6 100644
        });
        const open = OPEN.includes(r.status);
        const dueAt = e?.dueAt ?? null;
--      const wire: ConciergeOrder & { dueAt: string | null; late: boolean; wishIds: string[] } = {
 +      const at = (d: Date | null | undefined) => (d ? toWireInstant(d) : null);
-+      const wire: ConciergeOrder & { dueAt: string | null; late: boolean; wishIds: string[]; paidAt: string | null; givenAt: string | null; deliveredAt: string | null; cancelledAt: string | null } = {
+       const wire: ConciergeOrder & { dueAt: string | null; late: boolean; wishIds: string[] } = {
          accountId: r.accountId,
          amount: Number(r.quoteKobo ?? e?.amountKobo ?? 0n),
-         brief: r.brief,
-@@ -714,6 +715,7 @@ export class ConciergeService implements OnModuleInit {
-         to: toWireInstant(dueAt ?? r.createdAt),
-         updatedAt: toWireInstant(r.updatedAt),
-         dueAt: dueAt ? toWireInstant(dueAt) : null,
-+        paidAt: at(e?.paidAt), givenAt: at(e?.givenAt), deliveredAt: at(e?.deliveredAt), cancelledAt: at(e?.cancelledAt),
+@@ -717,6 +718,7 @@ export class ConciergeService implements OnModuleInit {
          late: open && dueAt !== null && dueAt.getTime() < now.getTime(),
          wishIds: mine.map((m) => m.wishId),
        };
++      if (staff) Object.assign(wire, { paidAt: at(e?.paidAt), givenAt: at(e?.givenAt), deliveredAt: at(e?.deliveredAt), cancelledAt: at(e?.cancelledAt) }); // staff reads only: a buyer's own read keeps the base keys
+       if (withPayment) {
+         wire.paymentId = e?.paymentId ?? null;
+         wire.paymentReference = e?.paymentId ? (refs.get(e.paymentId) ?? null) : null;
+diff --git a/src/modules/concierge/tests/ab10-ic7.spec.ts b/src/modules/concierge/tests/ab10-ic7.spec.ts
+index d381774..0f79499 100644
+--- a/src/modules/concierge/tests/ab10-ic7.spec.ts
++++ b/src/modules/concierge/tests/ab10-ic7.spec.ts
+@@ -324,6 +324,20 @@ describe("IC7: the buyer's files for a Concierge order", () => {
+     expect((await buyerList(b3.auth, o3.id)).body.items).toEqual([]);
+   });
+ 
++  it("DRIFT-FIX-2C: the four dates (paidAt, givenAt, deliveredAt, cancelledAt) are on the staff read; the buyer's own read does not carry them", async () => {
++    const b = await k.account();
++    const o = await paidOrder(b, makerA.id);
++    const staff = await http().get(`/v1/admin/concierge/orders/${o.id}`).set("Authorization", o.ops.auth);
++    expect(staff.status).toBe(200);
++    for (const key of ["paidAt", "givenAt", "deliveredAt", "cancelledAt"]) expect(staff.body).toHaveProperty(key);
++    expect(staff.body.paidAt).toEqual(expect.any(String));
++    const own = await http().get(`/v1/concierge-orders/${o.id}`).set("Authorization", b.auth);
++    expect(own.status).toBe(200);
++    for (const key of ["paidAt", "givenAt", "deliveredAt", "cancelledAt"]) expect(own.body).not.toHaveProperty(key);
++    const list = await http().get("/v1/concierge-orders").set("Authorization", b.auth);
++    for (const it of list.body.items as Record<string, unknown>[]) for (const key of ["paidAt", "givenAt", "deliveredAt", "cancelledAt"]) expect(it).not.toHaveProperty(key);
++  });
++
+   it("the buyer's erase removes the files with the rest of the buyer's files, and nobody reads them after", async () => {
+     const m = makerA;
+     const owner = await k.staff(["owner"]);
 diff --git a/src/modules/moderation/decided.service.ts b/src/modules/moderation/decided.service.ts
 new file mode 100644
 index 0000000..d00ca87
@@ -629,10 +715,10 @@ index e87b59a..a2ddd5b 100644
      };
 diff --git a/src/modules/moderation/tests/df2c-decided.spec.ts b/src/modules/moderation/tests/df2c-decided.spec.ts
 new file mode 100644
-index 0000000..3b576ef
+index 0000000..d8942f4
 --- /dev/null
 +++ b/src/modules/moderation/tests/df2c-decided.spec.ts
-@@ -0,0 +1,91 @@
+@@ -0,0 +1,93 @@
 +import { PrismaService } from "../../../common/db/prisma.service";
 +import { UuidV7Maker } from "../../../common/ids/uuidv7";
 +import { account, B12App, b13App, bearer, liveWish, staffOf, uniqueAddress } from "../../showing/tests/b13-kit";
@@ -722,12 +808,23 @@ index 0000000..3b576ef
 +    const own = await t.http().get(`/v1/support/threads/${tid}`).set(bearer(person.token));
 +    expect(own.body).not.toHaveProperty("joinedAt");
 +    expect(own.body).not.toHaveProperty("wishState");
++    expect(own.body).not.toHaveProperty("wishOpensAt");
++    expect(own.body).not.toHaveProperty("wishFor");
 +  });
 +});
 diff --git a/src/modules/payouts/admin-creators.service.ts b/src/modules/payouts/admin-creators.service.ts
-index b21a762..d2b69f2 100644
+index b21a762..bf120e3 100644
 --- a/src/modules/payouts/admin-creators.service.ts
 +++ b/src/modules/payouts/admin-creators.service.ts
+@@ -11,7 +11,7 @@ import { PayoutRunService } from "./payout-run.service";
+ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+ 
+ /** The staff row of a creator: the contract's Creator, plus the bank account with its number masked. */
+-export type AdminCreator = Creator & { bank: { bankCode: string; accountNumber: string } | null };
++export type AdminCreator = Creator & { accountId: string; bank: { bankCode: string; accountNumber: string } | null };
+ 
+ interface Row {
+   id: string;
 @@ -19,6 +19,7 @@ interface Row {
    name: string | null;
    accountName: string | null;
@@ -761,16 +858,15 @@ index b21a762..d2b69f2 100644
          b."bankCode", b."accountNumber"
        FROM creator c
        LEFT JOIN account a ON a.id = c."accountId"
-@@ -113,7 +116,7 @@ export class AdminCreatorsService {
-         id: r.id,
+@@ -114,6 +117,7 @@ export class AdminCreatorsService {
          handle: r.handle ?? "",
          name: r.name ?? r.accountName ?? (r.handle ? `@${r.handle}` : ""),
--        person: r.person ?? "",
-+        person: r.accountId ?? r.person ?? "", // the account: /admin/people/<id> opens it
+         person: r.person ?? "",
++        accountId: r.accountId ?? "", // the account: /admin/people/<id> opens it
          line: r.line ?? "",
          href: r.handle ? `/creators/${r.handle}` : "",
          img: r.img,
-@@ -124,7 +127,7 @@ export class AdminCreatorsService {
+@@ -124,7 +128,7 @@ export class AdminCreatorsService {
          credits: r.credits ?? 0,
          signed: r.signed === true,
          earned: Number(r.earnedMonth),
@@ -779,6 +875,45 @@ index b21a762..d2b69f2 100644
          styles: { total: Number(r.styles), premium: Number(r.premium), live: Number(r.live) },
          bank: r.bankCode && r.accountNumber ? { bankCode: r.bankCode, accountNumber: maskNumber(r.accountNumber) } : null,
        }),
+diff --git a/src/modules/payouts/tests/creators-money.spec.ts b/src/modules/payouts/tests/creators-money.spec.ts
+index ef5b06f..78cd1a0 100644
+--- a/src/modules/payouts/tests/creators-money.spec.ts
++++ b/src/modules/payouts/tests/creators-money.spec.ts
+@@ -532,6 +532,34 @@ describe("creators' money (B16)", () => {
+       expect((await t.http().get(path).query({ limit: 99 }).set(bearer("staff-finance"))).status).toBe(422);
+     });
+ 
++    it("DRIFT-FIX-2C: 'paid uses' counts a creator's royalty accruals that have no reversal (2 paid, 1 refunded = 2; none = 0); person stays as the base; the creator's own reads carry no new key", async () => {
++      const a = await creator("Dayo");
++      const z = await creator("Ebun");
++      const s = await style("dayo-premium", "premium", { creatorId: a.creatorId });
++      await earn(s, "2026-06-10T10:00:00Z", 600000n);
++      await earn(s, "2026-06-11T10:00:00Z", 600000n);
++      const refunded = await earn(s, "2026-06-12T10:00:00Z", 600000n);
++      await db.$transaction((tx) => royalties.reverse(tx, refunded.id));
++      let rows: Record<string, unknown>[] = [];
++      let cursor: string | null = null;
++      do {
++        const r: { body: { items: Record<string, unknown>[]; nextCursor: string | null } } = await t.http().get("/v1/admin/creators").query(cursor ? { limit: 50, cursor } : { limit: 50 }).set(bearer("staff-finance"));
++        rows = rows.concat(r.body.items);
++        cursor = r.body.nextCursor;
++      } while (cursor);
++      const ra = rows.find((i) => i.id === a.creatorId) as { counts: { paidUses: number }; person: string; accountId: string };
++      const rz = rows.find((i) => i.id === z.creatorId) as { counts: { paidUses: number } };
++      expect(ra.counts.paidUses).toBe(2);
++      expect(rz.counts.paidUses).toBe(0);
++      expect(ra.person).toBe(""); // `person` is the column as on the base (empty here), never the account id
++      expect(ra.accountId).toBe(a.accountId);
++      for (const path of ["/v1/creator/earnings", "/v1/creator/payouts"]) {
++        const own = await t.http().get(path).set(bearer(a.token));
++        expect(own.status).toBe(200);
++        expect(JSON.stringify(own.body)).not.toContain("paidUses");
++      }
++    });
++
+     describe("HP12 payoutMonths: due follows how the run pays (the running balance)", () => {
+       async function months(creatorId: string) {
+         let cursor: string | null = null;
 diff --git a/src/modules/support/support.service.ts b/src/modules/support/support.service.ts
 index 6199b68..6dd0ee6 100644
 --- a/src/modules/support/support.service.ts

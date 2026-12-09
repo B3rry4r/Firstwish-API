@@ -1,0 +1,122 @@
+import { spawnSync } from "node:child_process";
+import { join } from "node:path";
+import { PrismaService } from "../../../common/db/prisma.service";
+import { IdGenerator } from "../../../common/ports/ids.port";
+import { createTestApp, TestApp } from "../../../../test/kit/app";
+import { JobsService } from "../../jobs/jobs.service";
+import { WishLifecycleService } from "../../wishes/wish-lifecycle.service";
+import { WishesService } from "../../wishes/wishes.service";
+import { RUN } from "../../../../test/kit/unique";
+
+const ROOT = join(__dirname, "../../../..");
+const NOW = new Date("2027-01-09T09:00:00.000Z");
+const bearer = (token: string) => ({ authorization: `Bearer ${token}` });
+const out: string[] = [];
+const note = (s: string) => { out.push(s); };
+
+describe("VDF2A recheck", () => {
+  let t: TestApp; let db: PrismaService; let wishes: WishesService; let life: WishLifecycleService; let jobs: JobsService; let nid: () => string; let seq = 0;
+  beforeAll(async () => {
+    t = await createTestApp({ now: NOW });
+    db = t.app.get(PrismaService); wishes = t.app.get(WishesService); life = t.app.get(WishLifecycleService); jobs = t.app.get(JobsService);
+    const ids = t.app.get(IdGenerator); nid = () => ids.id();
+    const r = spawnSync(process.execPath, [join(ROOT, "scripts/seed.mjs")], { cwd: ROOT, env: process.env, encoding: "utf8" });
+    if (r.status !== 0) throw new Error(`seed failed: ${r.stderr}`);
+  });
+  afterAll(async () => { require("fs").writeFileSync(process.env.VDF2A_OUT ?? "/tmp/vdf2a-out.txt", out.join("\n")); await t.close(); });
+  beforeEach(() => t.clock.set(NOW));
+
+  async function user() {
+    const accountId = nid();
+    await db.account.create({ data: { id: accountId, contact: `v2a-${RUN}-${++seq}@example.com`, sides: ["person"] as never, lastSide: "person" } });
+    const token = `tok-${accountId}`;
+    t.tokens.set(token, { kind: "user", accountId, sides: ["person"] as never });
+    return { accountId, token };
+  }
+  const draftBody = { from: "Ada", kind: "love", name: "Chidi", occasion: "birthday", studio: "", style: "noir" };
+  const save = (u: { token: string }, id: string, body: Record<string, unknown>) => t.http().patch(`/v1/wishes/${id}`).set(bearer(u.token)).send(body);
+  const ver = async (id: string) => (await db.wish.findUniqueOrThrow({ where: { id }, select: { version: true } })).version;
+  const patch = async (u: { token: string }, id: string, body: Record<string, unknown>) => save(u, id, { version: await ver(id), ...body });
+  async function file(accountId: string, over: Record<string, unknown> = {}) {
+    const id = nid();
+    await db.storedFile.create({ data: { cleanAt: new Date(), id, ownerAccountId: accountId, purpose: "wish_photo", objectKey: `k/${id}`, contentType: "image/jpeg", bytes: 10n, status: "ready", variants: {}, driver: "r2", ...over } as never });
+    return id;
+  }
+  async function sealed(ticket: "moment" | "keepsake" | "signature" | "premiere" = "moment", photos = 0, opensAt = "2027-03-01T09:00") {
+    const u = await user();
+    const r = await t.http().post("/v1/wishes").set(bearer(u.token)).send(draftBody);
+    const id = r.body.id as string;
+    const ph: string[] = [];
+    for (let i = 0; i < photos; i++) ph.push(await file(u.accountId));
+    const content: Record<string, unknown> = { letter: { paras: ["Happy birthday."] } };
+    if (ph.length) content.story = { photos: ph.map((photoId) => ({ photoId })) };
+    expect((await save(u, id, { version: r.body.version, content })).status).toBe(200);
+    await wishes.fulfilTicket(id, ticket);
+    const s = await t.http().post(`/v1/wishes/${id}/seal`).set(bearer(u.token)).send({ version: await ver(id), opensAt, timeZone: "Europe/London" });
+    expect(s.status).toBe(200);
+    return { u, id, ph };
+  }
+  const counts = async () => ({
+    ledger: await db.ledgerEntry.count(), pay: await db.payment.count(), refund: await db.refund.count(), grant: await db.purchaseGrant.count(),
+  });
+
+
+
+  const shape = (r: { status: number; body: any }) => `${r.status} ${r.body?.error?.code ?? "ok"} ${r.body?.error?.message ?? ""}`;
+  it("B business client wish + members, G gather", async () => {
+    const owner = await user();
+    await db.account.update({ where: { id: owner.accountId }, data: { sides: ["person", "business"] as never } });
+    t.tokens.set(owner.token, { kind: "user", accountId: owner.accountId, sides: ["person", "business"] as never });
+    const businessId = nid();
+    await db.business.create({ data: { id: businessId, accountId: owner.accountId, name: "Studio", business: "Studio", since: NOW } });
+    const cw = await t.http().post("/v1/wishes").set(bearer(owner.token)).send(draftBody);
+    note(`B client wish (a draft of the business, set by row): ${cw.status}`);
+    const id = cw.body.id as string;
+    await db.wish.update({ where: { id }, data: { businessId } });
+    const w = await db.wish.findUniqueOrThrow({ where: { id } });
+    note(`B wish businessId=${w.businessId === businessId} status=${w.status} ticket=${w.ticket}`);
+    const base = await t.http().get(`/v1/wishes/${id}`).set(bearer(owner.token));
+    const p = await save(owner, id, { version: base.body.version, content: { letter: { paras: ["For the client."] } } });
+    note(`B draft content: ${p.status}`);
+    await wishes.fulfilTicket(id, "keepsake" as never);
+    const sl = await t.http().post(`/v1/wishes/${id}/seal`).set(bearer(owner.token)).send({ version: await ver(id), opensAt: "2027-03-01T09:00", timeZone: "Europe/London" });
+    note(`B seal client wish: ${shape(sl)}`);
+    const before = await db.wish.findUniqueOrThrow({ where: { id } });
+    const mkAcct = async (contact: string) => { const a = await user(); await db.account.update({ where: { id: a.accountId }, data: { contact } }); return a; };
+    const member = await mkAcct(`member-${RUN}@example.com`); await db.login.create({ data: { id: nid(), contact: `member-${RUN}@example.com`, status: "active", businessId } });
+    const gone = await mkAcct(`gone-${RUN}@example.com`); await db.login.create({ data: { id: nid(), contact: `gone-${RUN}@example.com`, status: "removed", businessId } });
+    const stranger = await user();
+    note(`B owner edit: ${shape(await patch(owner, id, { name: "Ada O." }))}`);
+    note(`B member (login) edit: ${shape(await patch(member, id, { content: { letter: { paras: ["member words"] } } }))}`);
+    note(`B removed-login edit: ${shape(await patch(gone, id, { name: "x" }))}`);
+    note(`B stranger edit: ${shape(await patch(stranger, id, { name: "x" }))}`);
+    note(`B stranger add-photos: ${(await t.http().post(`/v1/wishes/${id}/add-photos`).set(bearer(stranger.token)).send({ files: [await file(stranger.accountId)], result: null })).status}`);
+    note(`B member add-photos: ${(await t.http().post(`/v1/wishes/${id}/add-photos`).set(bearer(member.token)).send({ files: [await file(owner.accountId)], result: null })).status}`);
+    const after = await db.wish.findUniqueOrThrow({ where: { id } });
+    for (const k of ["ticket", "no", "accountId", "businessId", "styleSlug", "kind", "occasion", "keep", "passcodeHash"] as const) if (JSON.stringify((before as any)[k]) !== JSON.stringify((after as any)[k])) note(`B CHANGED ${k}`);
+    note(`B clientWish row no same as wish no: ${(await db.clientWish.findMany({ where: { wishId: id } })).map((c) => c.no === after.no).join(",")}`);
+    note(`B jobs: ${(await db.job.findMany({ where: { subjectId: id } })).map((j) => j.type + ":" + j.status).join(" ")}`);
+
+    // G: gather on a sealed wish
+    const u = await user();
+    const r = await t.http().post("/v1/wishes").set(bearer(u.token)).send(draftBody);
+    const gid = r.body.id as string;
+    await save(u, gid, { version: r.body.version, content: { letter: { paras: ["x"] } } });
+    await wishes.fulfilTicket(gid, "keepsake" as never);
+    await t.http().post(`/v1/wishes/${gid}/seal`).set(bearer(u.token)).send({ version: await ver(gid), opensAt: "2027-03-01T09:00", timeZone: "Europe/London" });
+    const gOn = await t.http().post(`/v1/wishes/${gid}/gather/on`).set(bearer(u.token)).send({});
+    note(`G gather on: ${gOn.status}`);
+    const g0 = await t.http().get(`/v1/wishes/${gid}/gather`).set(bearer(u.token));
+    const gslug = (await db.wishGather.findFirst({ where: { wishId: gid } }))?.slug;
+    note(`G gather slug present: ${!!gslug}`);
+    await db.wishGatherFriend.create({ data: { id: nid(), wishId: gid, name: "Friend", email: `f-${RUN}@example.com` } });
+    const fv = await file(u.accountId, { purpose: "voice_note" });
+    const qr = await db.qrCard.create({ data: { id: nid(), wishId: gid, kind: "wish" as never, status: "ready" as never } }).catch((e) => { note(`G qr create fail ${String(e).slice(0, 80)}`); return null; });
+    const snap = async () => JSON.stringify({ g: await db.wishGather.findMany({ where: { wishId: gid } }), f: await db.wishGatherFriend.count({ where: { wishId: gid } }), v: await db.wishGatherVoice.count(), q: await db.qrCard.findMany({ where: { wishId: gid } }), l: await db.wishLink.findMany({ where: { wishId: gid } }) });
+    const s0 = await snap();
+    note(`G edit: ${shape(await patch(u, gid, { name: "Renamed", content: { letter: { paras: ["new words"] } }, opensAt: "2027-03-09T09:00", timeZone: "Europe/London" }))}`);
+    note(`G gather+friends+QR+link unchanged: ${s0 === (await snap())}`);
+    note(`G gather read after edit: ${(await t.http().get(`/v1/wishes/${gid}/gather`).set(bearer(u.token))).status} (before ${g0.status})`);
+    note(`G public gather page: ${(await t.http().get(`/v1/g/${gslug}`)).status}`);
+  });
+});

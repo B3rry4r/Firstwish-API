@@ -425,7 +425,7 @@ export class ReportsService {
     const by = new Map(rows.map((r) => [r.id, r]));
     const weeks = await this.weekOf(rows.filter((r) => r.reason === "this-is-me"), now);
     return ids.map((id) => by.get(id)).filter((r): r is NonNullable<typeof r> => !!r).map((r) => this.shape({
-      id: r.id, queue: r.reason === "this-is-me" ? "takedown" : "report", reason: r.reason, status: r.status, createdAt: r.createdAt, accountId: r.accountId, photo: null,
+      id: r.id, wishNo: r.wishNo ?? undefined, queue: r.reason === "this-is-me" ? "takedown" : "report", reason: r.reason, status: r.status, createdAt: r.createdAt, accountId: r.accountId, photo: null,
       what: `${r.note || (r.reason === "this-is-me" ? "Asked for this wish to come down" : `Reported as ${r.reason}`)}${weeks.get(r.id) ?? ""}`, who: r.accountName ?? "",
       wishId: r.wishId, wishState: r.wishStatus ? stateOf({ status: r.wishStatus, erasedAt: r.wishErased }) : "", slug: r.slug ?? "", note: r.note ?? "",
       contact: r.reporterContact ?? "", reporterContact: r.reporterContact, forName: r.wishName ?? "", from: r.accountName ?? "", whoLine: r.wishKind ? `${r.wishKind} wish${r.wishNo ? ` ${r.wishNo}` : ""}` : "",
@@ -447,14 +447,14 @@ export class ReportsService {
     return out;
   }
 
-  private shape(r: { id: string; queue: string; reason: string; status: string; createdAt: Date; accountId: string | null; photo: string | null; what: string; who: string; wishId: string | null; wishState: string; slug: string; note: string; contact: string; reporterContact?: string | null; forName: string; from: string; whoLine?: string; decision: string | null; decidedAt: Date | null; decidedBy: string | null; decided: Obj | null }, now: Date): Obj {
+  private shape(r: { wishNo?: string; id: string; queue: string; reason: string; status: string; createdAt: Date; accountId: string | null; photo: string | null; what: string; who: string; wishId: string | null; wishState: string; slug: string; note: string; contact: string; reporterContact?: string | null; forName: string; from: string; whoLine?: string; decision: string | null; decidedAt: Date | null; decidedBy: string | null; decided: Obj | null }, now: Date): Obj {
     const due = new Date(r.createdAt.getTime() + REPORT_HOURS * HOUR_MS);
     const open = r.status === "open";
     const at = toWireInstant(r.createdAt);
     return {
       id: r.id, queue: r.queue, reason: r.reason, status: r.status, at, createdAt: at, dueAt: toWireInstant(due), late: open && now.getTime() > due.getTime(),
       minutesLeft: open ? Math.max(0, Math.ceil((due.getTime() - now.getTime()) / 60_000)) : 0, accountId: r.accountId, personId: "", wishId: r.wishId,
-      wishState: r.wishState, slug: r.slug, note: r.note, contact: r.contact, reporterContact: r.reporterContact ?? null, what: r.what, who: r.who,
+      wishState: r.wishState, wish: r.wishNo ?? "", slug: r.slug, note: r.note, contact: r.contact, reporterContact: r.reporterContact ?? null, what: r.what, who: r.who,
       whoLine: r.whoLine ?? "", forName: r.forName, from: r.from, photo: r.photo, decision: r.decision, decided: r.decided,
       decidedAt: r.decidedAt ? toWireInstant(r.decidedAt) : null, decidedBy: r.decidedBy,
     };

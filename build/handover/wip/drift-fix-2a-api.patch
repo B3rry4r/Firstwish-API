@@ -1,10 +1,11 @@
-# base 8e57540 (API ccr at branch time); head c8bfc7d (builder done; fix round 1 running); apply: git checkout -b drift-fix-2a 8e57540 && git apply --index <this file minus this line>
+# base 8e57540 (API ccr at branch time); head eb98c8b (builder + fix rounds 1 and 2 done; T2 verifier re-check running; merges AFTER lock-order); apply: git checkout -b drift-fix-2a 8e57540 && git apply --index --binary <this file minus this line>
 diff --git a/src/modules/wishes/tests/df2a-sealed-edit.spec.ts b/src/modules/wishes/tests/df2a-sealed-edit.spec.ts
 new file mode 100644
-index 0000000..3783441
+index 0000000..cbe55c9
 --- /dev/null
 +++ b/src/modules/wishes/tests/df2a-sealed-edit.spec.ts
-@@ -0,0 +1,63 @@
+@@ -0,0 +1,122 @@
++import { IdGenerator } from "../../../common/ports/ids.port";
 +import { boot } from "../../concierge/tests/kit";
 +
 +const NOW = new Date("2027-03-08T09:00:00.000Z");
@@ -67,6 +68,64 @@ index 0000000..3783441
 +    expect(r.status).toBe(409);
 +    expect(r.body.error.code).toBe("wish_locked");
 +  });
++
++  /* round 2: a sealed wish after an edit is still a wish the SEAL would have accepted (same status, code and words) */
++  const nid = () => k.t.app.get(IdGenerator).id();
++  const fileOf = async (accountId: string, over: Record<string, unknown> = {}) => {
++    const fid = nid();
++    await k.db.storedFile.create({ data: { cleanAt: new Date(), id: fid, ownerAccountId: accountId, purpose: "wish_photo", objectKey: `k/${fid}`, contentType: "image/jpeg", bytes: 10n, status: "ready", variants: {}, driver: "r2", ...over } as never });
++    return fid;
++  };
++  it("a 90 second clip on a Moment ticket (no clip slots) is refused as the seal refuses it", async () => {
++    const { u, id } = await make("sealed");
++    await k.db.wish.update({ where: { id }, data: { ticket: "moment" } });
++    const clip = await fileOf(u.id, { purpose: "video_clip", lengthMs: 90000 });
++    const r = await patch(u, id, { content: { story: { clips: [{ clipId: clip }] } } });
++    expect(r.status).toBe(422);
++    expect(r.body.error.fields.clips).toBeDefined();
++    expect(await k.db.wishFile.count({ where: { wishId: id } })).toBe(0);
++  });
++  it("a name of nothing or spaces, and a wish with every part removed, are refused as the seal refuses them", async () => {
++    const { u, id } = await make("sealed");
++    for (const name of ["", "   "]) {
++      const r = await patch(u, id, { name });
++      expect(r.status).toBe(422);
++      expect(r.body.error.fields.name).toBe("Who is it for?");
++    }
++    const r = await patch(u, id, { content: { letter: null } });
++    expect(r.status).toBe(422);
++    expect(r.body.error.fields.content).toBe("Write at least one part of the wish.");
++    expect((await k.db.wish.findUniqueOrThrow({ where: { id } })).name).toBe("Ada");
++  });
++  it("an open date more than five years ahead is refused with the seal's words", async () => {
++    const { u, id } = await make("sealed");
++    const r = await patch(u, id, { opensAt: "2099-01-01T09:00", timeZone: "Europe/London" });
++    expect(r.status).toBe(422);
++    expect(r.body.error.fields.opensAt).toMatch(/at most 5 years/);
++  });
++  it("the wedding day of a sealed wish cannot move; the same value and the maker's own notes still save", async () => {
++    const { u, id } = await make("sealed");
++    const r = await patch(u, id, { makerNote: { wedding: "2030-01-01" } });
++    expect(r.status).toBe(409);
++    expect(r.body.error.code).toBe("wish_locked");
++    expect((await k.db.wish.findUniqueOrThrow({ where: { id } })).weddingDate).toBeNull();
++    expect((await patch(u, id, { makerNote: { at: "name" } })).status).toBe(200);
++    expect((await patch(u, id, { makerNote: { wedding: null } })).status).toBe(200);
++  });
++  it("after a good edit the ticket, number, link, extras, owner, business, keep and secret are exactly as before", async () => {
++    const { u, id } = await make("sealed");
++    await k.db.wish.update({ where: { id }, data: { no: "FW-DF2A-9", keep: "month", adds: ["extra.portrait-video"] as never, passcodeHash: "hash-x" } });
++    await k.db.wishLink.create({ data: { id: nid(), slug: `df2a-${id.slice(-8)}`, wishId: id, active: true } });
++    const pick = async () => {
++      const w = await k.db.wish.findUniqueOrThrow({ where: { id } });
++      const links = await k.db.wishLink.findMany({ where: { wishId: id }, orderBy: { slug: "asc" } });
++      return JSON.stringify({ t: w.ticket, no: w.no, adds: w.adds, a: w.accountId, b: w.businessId, keep: w.keep, p: w.passcodeHash, s: w.styleSlug, k: w.kind, o: w.occasion, links: links.map((l) => [l.slug, l.active]) });
++    };
++    const before = await pick();
++    const r = await patch(u, id, { name: "Ada Two", content: { letter: { paras: ["Another line."] } }, opensAt: "2027-03-25T10:00", timeZone: "Africa/Lagos" });
++    expect(r.status).toBe(200);
++    expect(await pick()).toBe(before);
++  });
 +});
 diff --git a/src/modules/wishes/tests/wishes.contract.spec.ts b/src/modules/wishes/tests/wishes.contract.spec.ts
 index 22aa982..c8c025e 100644
@@ -120,10 +179,47 @@ index 22aa982..c8c025e 100644
    });
  });
 diff --git a/src/modules/wishes/wishes.service.ts b/src/modules/wishes/wishes.service.ts
-index fcc9dae..55e8ce2 100644
+index fcc9dae..afd8dce 100644
 --- a/src/modules/wishes/wishes.service.ts
 +++ b/src/modules/wishes/wishes.service.ts
-@@ -583,7 +583,16 @@ export class WishesService {
+@@ -488,6 +488,36 @@ export class WishesService {
+     if (words) throw AppError.validation({ clips: words }, words);
+   }
+ 
++  /**
++   * DF2A: the ONE set of checks a wish must pass to be a sealed wish: a name, a secret held for an opening that asks for one, at least one
++   * part of the wish written, and (step "clips") the clips within the ticket it ends with and the extras it holds. The seal runs it on the draft
++   * (the clips step after the ticket is drawn, so it is called twice there) and a sealed edit runs it on the RESULT of the edit, in the same
++   * transaction: a sealed wish after an edit is still a wish the seal would have accepted, refused with the same status, code and words.
++   */
++  private async assertSealable(
++    tx: Tx, book: EntitlementsRow,
++    w: { id: string; name: string | null; content: unknown; passcodeHash: string | null; ticket: string | null; adds: unknown },
++    step: "content" | "clips",
++  ): Promise<void> {
++    if (step === "clips") { await this.checkClips(tx, book, { id: w.id, ticket: w.ticket, adds: w.adds }); return; } // IL1a
++    const missing: Record<string, string> = {};
++    if (!w.name?.trim()) missing.name = "Who is it for?";
++    // IK1: an opening that asks for a secret is never sealed without one (it would open for anyone)
++    const need = secretOpening(w.content);
++    if (need && !w.passcodeHash) throw AppError.validation({ [SECRET_WORDS[need].field]: SECRET_WORDS[need].words }, SECRET_WORDS[need].words);
++    if (!hasBody(w.content as Obj | null)) missing.content = "Write at least one part of the wish.";
++    if (Object.keys(missing).length) throw AppError.validation(missing, "This wish is not ready to seal.");
++  }
++
++  /** The one rule for an open time (the seal and a sealed edit): not past, a minute or more ahead, at most MAX_YEARS_AHEAD years. */
++  private checkOpenTime(at: Date, now: Date): void {
++    if (at.getTime() < now.getTime()) throw AppError.validation({ opensAt: "That time has already passed. Choose a time from now on." });
++    if (at.getTime() < now.getTime() + MINUTE) throw AppError.validation({ opensAt: "The open time must be at least a minute from now." });
++    const limit = new Date(now);
++    limit.setUTCFullYear(limit.getUTCFullYear() + MAX_YEARS_AHEAD);
++    if (at.getTime() > limit.getTime()) throw AppError.validation({ opensAt: `The open time can be at most ${MAX_YEARS_AHEAD} years from now.` });
++  }
++
+   /** OW1: `friends` is how many pictures friends have given that have arrived: they count against the photo limit with the owner's own. */
+   private checkLimits(book: EntitlementsRow, content: Obj, refs: { role: string }[], w: Wish, friends = 0): void {
+     const lim = this.limitsOf(book, w.ticket, w.adds, w.conciergeOrderId !== null);
+@@ -583,7 +613,20 @@ export class WishesService {
        await this.owned(tx, accountId, id, biz, viaOrder);
        await this.lifecycle.lock(tx, id);
        const cur = await tx.wish.findUniqueOrThrow({ where: { id } });
@@ -137,11 +233,15 @@ index fcc9dae..55e8ce2 100644
 +        if (fixed.some((k) => input[k] !== undefined) || (input.content && Object.prototype.hasOwnProperty.call(input.content, "opening"))) {
 +          throw AppError.conflict("wish_locked", "This wish is sealed, so its kind, style and opening can no longer be changed. Its words, pictures and open date can.");
 +        }
++        // the wedding day sets the term end (weddingDate), so it may be saved only as it already stands
++        if (wedding !== undefined && (wedding.date?.toISOString() ?? null) !== (cur.weddingDate?.toISOString() ?? null)) {
++          throw AppError.conflict("wish_locked", "This wish is sealed, so the wedding day can no longer be changed. Its words, pictures and open date can.");
++        }
 +      }
        if (cur.version !== input.version) {
          throw new AppError(409, "stale_version", "This wish changed somewhere else. Load it again.", { version: String(cur.version) });
        }
-@@ -641,10 +650,17 @@ export class WishesService {
+@@ -641,7 +684,10 @@ export class WishesService {
        const tz = zone ?? cur.timeZone;
        if (zone !== undefined) data.timeZone = zone;
        if (input.opensAt !== undefined) {
@@ -153,22 +253,22 @@ index fcc9dae..55e8ce2 100644
          else {
            const at = parseOpening(input.opensAt, tz);
            if (!at) throw AppError.validation({ opensAt: "Use a date and time, for example 2027-02-14T09:00." });
-+          if (sealed) {
-+            const now = this.clock.now();
-+            if (at.getTime() < now.getTime() + MINUTE) throw AppError.validation({ opensAt: "The open time must be at least a minute from now." });
-+          }
-           data.opensAt = at;
-         }
-       } else if (cur.opensAt && tz !== cur.timeZone) data.opensAt = this.moveZone(cur.opensAt, cur.timeZone, tz);
-@@ -669,6 +685,7 @@ export class WishesService {
+@@ -669,6 +715,14 @@ export class WishesService {
        }
        const done = await tx.wish.updateMany({ where: { id, version: input.version }, data });
        if (done.count !== 1) throw new AppError(409, "stale_version", "This wish changed somewhere else. Load it again.");
-+      if (sealed && data.opensAt instanceof Date) await this.scheduleOpening(tx, id, data.opensAt);
++      if (sealed) {
++        // a sealed wish after an edit must still be one the seal would accept: the same checks, on the result of the edit (inside this transaction)
++        if (data.opensAt instanceof Date) this.checkOpenTime(data.opensAt, this.clock.now());
++        const after = { id, name: (data.name as string | undefined) ?? cur.name, content: data.content ?? cur.content, passcodeHash: cur.passcodeHash, ticket: cur.ticket, adds: cur.adds };
++        await this.assertSealable(tx, book, after, "content");
++        await this.assertSealable(tx, book, after, "clips");
++        if (data.opensAt instanceof Date) await this.scheduleOpening(tx, id, data.opensAt);
++      }
        const saved = await tx.wish.findUniqueOrThrow({ where: { id }, select: { version: true, updatedAt: true } });
        return { version: saved.version, updatedAt: toWireInstant(saved.updatedAt) };
      });
-@@ -701,7 +718,7 @@ export class WishesService {
+@@ -701,7 +755,7 @@ export class WishesService {
        await this.owned(tx, accountId, id, biz, viaOrder);
        await this.lifecycle.lock(tx, id);
        const cur = await tx.wish.findUniqueOrThrow({ where: { id } });
@@ -177,3 +277,48 @@ index fcc9dae..55e8ce2 100644
        const content = { ...((cur.content ?? {}) as Obj) };
        const story = { ...((content.story ?? {}) as Obj) };
        const photos = Array.isArray(story.photos) ? [...(story.photos as Obj[])] : [];
+@@ -713,6 +767,7 @@ export class WishesService {
+       }
+       content.story = { ...story, photos };
+       const stored = await this.applyContent(tx, accountId, biz, book, cur, content);
++      if (stateOf(cur) === "sealed") await this.assertSealable(tx, book, { ...cur, content: stored }, "clips"); // a sealed wish stays one the seal would accept
+       await tx.wish.update({ where: { id }, data: { content: stored, version: { increment: 1 } } });
+       return tx.wish.findUniqueOrThrow({ where: { id } });
+     });
+@@ -874,13 +929,7 @@ export class WishesService {
+       }
+       if (plan && w.ticket) throw AppError.conflict("already_ticketed", "This wish already has a ticket, so nothing is drawn from the plan for it.");
+       if (!w.ticket && !input.usePass && !plan && !viaOrder) throw new AppError(402, "payment_required", "Pay for this wish first.");
+-      const missing: Record<string, string> = {};
+-      if (!w.name?.trim()) missing.name = "Who is it for?";
+-      // IK1: an opening that asks for a secret is never sealed without one (it would open for anyone)
+-      const need = secretOpening(w.content);
+-      if (need && !w.passcodeHash) throw AppError.validation({ [SECRET_WORDS[need].field]: SECRET_WORDS[need].words }, SECRET_WORDS[need].words);
+-      if (!hasBody(w.content as Obj | null)) missing.content = "Write at least one part of the wish.";
+-      if (Object.keys(missing).length) throw AppError.validation(missing, "This wish is not ready to seal.");
++      await this.assertSealable(tx, book, w, "content");
+       const now = this.clock.now();
+       const zone = input.timeZone ?? w.timeZone;
+       const opensAt = this.openTime(input, w, zone, now);
+@@ -900,7 +949,7 @@ export class WishesService {
+       const ended = await tx.wish.findUniqueOrThrow({ where: { id }, select: { kind: true, ticket: true, adds: true, styleSlug: true, styleTakenLevel: true } });
+       if (!ended.styleSlug) throw AppError.validation({ style: "Choose a style before sealing." }, "Choose a style before sealing.");
+       await this.checkStyleTaking(tx, book, { id, ...ended }, ended.styleSlug, true);
+-      await this.checkClips(tx, book, { id, ticket: ended.ticket, adds: ended.adds }); // IL1a
++      await this.assertSealable(tx, book, { ...w, ticket: ended.ticket, adds: ended.adds }, "clips"); // IL1a
+       const no = await this.issueNumber(tx);
+       // ZB3: a client wish shares its wish's number once the wish has one.
+       await tx.clientWish.updateMany({ where: { wishId: id }, data: { no } });
+@@ -935,11 +984,7 @@ export class WishesService {
+       if (!at) throw AppError.validation({ opensAt: "Use a date and time, for example 2027-02-14T09:00." });
+     } else if (at) at = this.moveZone(at, w.timeZone, zone);
+     if (!at) throw AppError.validation({ opensAt: "Choose when it opens, or open it now." });
+-    if (at.getTime() < now.getTime()) throw AppError.validation({ opensAt: "That time has already passed. Choose a time from now on." });
+-    if (at.getTime() < now.getTime() + MINUTE) throw AppError.validation({ opensAt: "The open time must be at least a minute from now." });
+-    const limit = new Date(now);
+-    limit.setUTCFullYear(limit.getUTCFullYear() + MAX_YEARS_AHEAD);
+-    if (at.getTime() > limit.getTime()) throw AppError.validation({ opensAt: `The open time can be at most ${MAX_YEARS_AHEAD} years from now.` });
++    this.checkOpenTime(at, now);
+     return at;
+   }
+ 

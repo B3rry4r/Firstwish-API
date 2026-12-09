@@ -1952,4 +1952,17 @@ For the owner: the four "Needs you" jobs and the one QA pass of human-confirm.md
   6970-6972. B5 (the GSAP letter-spacing family: Cinema, Aso-ebi, plus The Question, Constellation and Lullaby tweens, and the
   Reel played wish) is NOT started: next free heavy slot. B4 is running on `studio-text`. Merge order at the end: b3 and b5 into
   studio-text, one full matrix on all 43 styles on the merged head, then V-STUDIO-TEXT.
+- 9 Dec (evening), DRIFT-2 part A back (report notes/design-drift/REPORT-2A.md; pictures $S/build/dd2apics, 61 pairs per
+  width): 60 screen states at 390 and 1440 against the design build, all 23 admin routes included. Classes: regression 3,
+  addition 19, same-role rename 5, owner-change 1 (ledger entry ready in the report: no "Sample data" banner on staff screens,
+  R8), same structure 15. The Studio editor's controls are equal (62 of 62 at 390, 67 of 67 at 1440). THE THREE REGRESSIONS,
+  all from 16 Nov when the screens were wired to the server and the server did not give the data: (1) /admin/payments lost the
+  State chips Paid, Failed, Refund started, Refunded with counts (52cc3a8); (2) /app/pro/wishes/[id] lost "Shoot in the Vault"
+  and the "of N" on Favourites (8a45a25); (3) /admin/team lost "What each role may open" (d89f9ab). No ruling for any. Also a
+  bug: /admin/wishes logs a duplicate React key. NOT RENDERED: style review with a live submission, moderation with a flagged
+  photo, the Studio "From creators" row, a creator header with a picture, a Concierge order after payment, dark mode; the design
+  has no /w, /r, /g server pages to compare. These go to the whole live test.
+  LEAD RULING: the server gives the data and the designed parts come back on real data: DRIFT-FIX-3 (prompts/DRIFT-FIX-3.md),
+  one builder, branches `drift-fix-3` in both repos, prefix df3, ports 6960-6962; part 1 is verified as T2 (money shown to
+  staff). SPAWNED. With this, every screen has been compared with the design once (first pass, 2BC, 2A).
 

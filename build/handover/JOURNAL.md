@@ -2035,4 +2035,27 @@ For the owner: the four "Needs you" jobs and the one QA pass of human-confirm.md
   (web branch `studio-text-b5` from 6934fec; prefix st3g, ports 6920-6922; Cinema, Aso-ebi, The Question tweens and the Reel
   played wish; Constellation and Lullaby folders belong to B3). Running: B4 (`studio-text`, 381fe7c so far), B3
   (`studio-text-b3`, b8facf7 so far), B5, DRIFT-FIX-1D round 1. Waiting: V-DRIFT-FIX-1D, SECTION-PAD.
+- 9 Dec (night), STUDIO-TEXT-3-B4 back: `studio-text` 381fe7c (merged the work branch ee256db as 6934fec with no conflict;
+  cherry-picked the two script fixes; Runway + Invitation still 142 of 142 on the merged head). Saved wip/studio-text-web.patch
+  and wip/studio-text-b3-web.patch (B3 in progress).
+  1. CHAPTER TITLES: NOT fixed, cause FOUND, in the rig (off limits to B4): components/app/studio/rig.ts:413-428 `inFrame`
+     (called at :503 for every `p.word === "title"`, so chapter titles too). Its `out()` says "out" at every size, because the
+     made draft's words (`.st-tailored-w`) are drawn 3px left of a clipping ancestor by their own -0.09em margin and the test
+     allows 0.5px; so the loop shrinks 14 times down to the 40% floor: 70 x 0.4 = 28px. inFrame came with QF4 (8942c20, 6 Dec).
+     Proof: a setProperty log shows rig.size called in a loop from 64.4px down to 28px. New cells: CHECK_MADE=1 (canvas and
+     reload; 19 cells at 390, 3 FAIL = the three chapters at 28.0px). -> added to bundle B3 (the rig) as C12.
+  2. The played-size cell now MEASURES the played page's own size (the wish played with no text setting) and expects 1.8 x at
+     180 or the held rule; it can fail (a sabotage of made/StudioHost.tsx:128 gives a FAIL line on Gallery). Gallery passes
+     (19.0 -> 34.2). Group Chat (31.2 -> 31.2), The Question (64.8 -> 64.8) and Midnight (83.7 -> 131.2 for 150.7) pass only by
+     the HELD rule, and the builder warns that rule passes any size not below own when the words are 75% of the frame wide.
+     LEAD RULING: that is too weak. What must hold is that the played wish shows what the Studio showed: the played ratio
+     (size at 180 / own on the played page) must equal the editor's ratio (canvas at 180 / canvas at 100) within 3%, and the same
+     at 60. Sent back as B4b.
+  3. studio-lib ticks the rights box; alone on the merged head: held 20 ok, title 13 ok, reload 22 ok, bars 27 ok, canvas 31 ok,
+     positions 146 ok (first run timed out). check-end-card: ONE FAIL that matters: Gele at 1440 as a visitor (last:false,
+     shut:false), 3 of 3 on the merged head, all yes on b5e5d40 and on ee256db alone: an interaction of the branch with the merge,
+     not bisected. Sent back as B4b (must be found before any merge).
+  4. Runway word35 at 360: 6, 6, 7 on the base and 7, 6, 6 on the head: noise.
+  Still open in the Preview: "cannot reach the words (no element)" on Midnight and The Question (B3 has Cap Toss, Midnight,
+  Milestone on its list; The Question added).
 

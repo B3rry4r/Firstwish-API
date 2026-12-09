@@ -1,0 +1,1721 @@
+# base ee256db (web work branch, local); head b8facf7; apply with: git apply --index --binary
+diff --git a/components/app/studio/Canvas.tsx b/components/app/studio/Canvas.tsx
+index 9ecfd6b..efa1ad5 100644
+--- a/components/app/studio/Canvas.tsx
++++ b/components/app/studio/Canvas.tsx
+@@ -1,6 +1,6 @@
+ "use client";
+ 
+-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
++import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+ import type { SceneAsk, Theme } from "@/lib/engine/types";
+ import Play, { Guard } from "@/components/app/studio/Stage";
+ import { Rig, type Hit } from "@/components/app/studio/rig";
+@@ -86,6 +86,8 @@ export default function Canvas({ sheet, onRig, onSeen, onSceneSeen, onFound, bar
+ 
+   /* ---------- the rig on the playing style ---------- */
+   const hostKey = `${st.base}|${wish.kind}|${wish.occasion}|${board}|${W}x${H}`;
++  /* one theme object while its values are the same: a style may key work on it (a new object each render is not a change) */
++  const hostTheme = useMemo(() => ({ ...st.theme, ...(S.peek && !S.peek.scene ? S.peek.theme : {}) }), [st.theme, S.peek]);
+   const going = useRef(0);
+   /* the scene asked of a style that shows one at a time: held there while it is worked on (the host's `at`) */
+   const [ask, setAsk] = useState<SceneAsk>({ scene, seq: 0, hold: true });
+@@ -507,7 +509,7 @@ export default function Canvas({ sheet, onRig, onSeen, onSceneSeen, onFound, bar
+         <div className="fs-art" style={{ width: W, height: H, "--z": view.z } as React.CSSProperties} data-coach="canvas">
+           <div ref={hostBox} className="fs-art-host" inert={!S.editing}>
+             <MadeProvider value={{ style: st, edit: true, editing: S.editing || undefined, onText: typed }}>
+-              <Play guard={hostKey} key={hostKey} wish={wish} style={st.base} embedded theme={{ ...st.theme, ...(S.peek && !S.peek.scene ? S.peek.theme : {}) }} preview startOpen={scene !== "opening"} at={ask} onScene={heard} edit />
++              <Play guard={hostKey} key={hostKey} wish={wish} style={st.base} embedded theme={hostTheme} preview startOpen={scene !== "opening"} at={ask} onScene={heard} edit />
+             </MadeProvider>
+           </div>
+           {over}
+diff --git a/components/app/studio/Tools.tsx b/components/app/studio/Tools.tsx
+index 7cfd58a..4282ed4 100644
+--- a/components/app/studio/Tools.tsx
++++ b/components/app/studio/Tools.tsx
+@@ -1,7 +1,7 @@
+ "use client";
+ 
+ import { SizedImg } from "@/components/SizedImg";
+-import { useRef, useState } from "react";
++import { useEffect, useRef, useState } from "react";
+ import { Switch } from "@/components/app/ui";
+ import Glyph from "@/components/app/studio/Glyph";
+ import { Colour, FilePick, Menu, Num, Row, Seg, Slider, Tile } from "@/components/app/studio/kit";
+@@ -212,6 +212,14 @@ const MaskPv = ({ k }: { k: string }) => {
+ const CASES: { key: Case; name: string }[] = [{ key: "own", name: "As typed" }, { key: "upper", name: "AB" }, { key: "lower", name: "ab" }, { key: "title", name: "Ab" }];
+ export function TextTool() {
+   const { S, info, l, set, a, put } = useSelected();
++  /* a word that already fills its frame cannot grow: the rig marks how far it shows (data-fs-held), so a bigger size never looks dead */
++  const [held, setHeld] = useState(0);
++  const layerKey = S.sel?.layer ?? "", sceneKey = S.sel?.scene ?? S.scene;
++  useEffect(() => {
++    if (!!a || !S.rig) { setHeld(0); return; }
++    const t = window.setTimeout(() => { const el = S.rig?.layers(sceneKey, layerKey)[0]; setHeld(Number(el?.getAttribute("data-fs-held")) || 0); }, 220);
++    return () => window.clearTimeout(t);
++  }, [S.rig, S.st, sceneKey, layerKey, !!a, l.size]);
+   if (!info) return null;
+   const mine = !!a;
+   /* every setting reads and writes the added thing, or the style's own words (as far as the scope reaches) */
+@@ -222,6 +230,7 @@ export function TextTool() {
+   const font = mine ? a!.font : l.font;
+   const sizeV = mine ? a!.size ?? 28 : l.size ?? 100;
+   const bound = !!a?.bind;
++
+   return (
+     <>
+       {mine && (
+@@ -253,7 +262,8 @@ export function TextTool() {
+       </div>
+       <Menu label="Another face" className="wide" value={font && !["display", "body", "script"].includes(font) ? font : ""} groups={[{ name: "Display", items: FACES.filter((f) => f.role === "display").map((f) => ({ key: f.key, name: f.name })) }, { name: "Body", items: FACES.filter((f) => f.role === "body").map((f) => ({ key: f.key, name: f.name })) }, { name: "Script", items: FACES.filter((f) => f.role === "script").map((f) => ({ key: f.key, name: f.name })) }]}
+         onChange={(k) => ch({ font: k })} show={FACES.find((f) => f.key === font)?.name ?? "Another face"} />
+-      <Slider label="Size" value={sizeV} min={mine ? 8 : 50} max={mine ? 140 : 240} say={mine ? `${sizeV} px` : `${sizeV}%`} onChange={(size) => ch({ size }, "size")} />
++      <Slider label="Size" value={sizeV} min={mine ? 8 : 50} max={mine ? 140 : 240} say={mine ? `${sizeV} px` : held ? `${sizeV}%, shows ${held}%` : `${sizeV}%`} onChange={(size) => ch({ size }, "size")} />
++      {held ? <p className="fs-hint fs-held">These words already fill the frame, so they show at {held}%. Your {sizeV}% is kept and shows if the words get shorter.</p> : null}
+       <Slider label="Weight" value={v("weight") ?? 400} min={300} max={800} step={100} say={`${v("weight") ?? 400}`} onChange={(weight) => ch({ weight }, "weight")} />
+       <div className="fs-field"><span className="fs-field-l"><span>Case and slant</span></span>
+         <div className="fs-segrow">
+diff --git a/components/app/studio/rig.ts b/components/app/studio/rig.ts
+index 91c46bc..29d3c67 100644
+--- a/components/app/studio/rig.ts
++++ b/components/app/studio/rig.ts
+@@ -16,6 +16,8 @@ import type { MotionControls, SceneAsk, Theme, WishData } from "@/lib/engine/typ
+ import { POLAROID_PAPER } from "@/styles/studio-colours";
+ import { isKitTransition, playMove, playTransition } from "@/components/app/studio/kit-motion";
+ import { startLive } from "@/components/app/studio/live-motion";
++import { fitWords, ownWrites } from "@/lib/engine/fit-words";
++import { fontOf } from "@/components/app/studio/paint";
+ import {
+   ALL, SHAPES, TORN, barOf, colourOf, rgb, hasMotion, isDark, isFull, isLive, isMark, layerEdit, markKey, pair, parseColours, parseMark, scenesOf, sortOfWord, spanOf,
+   type Between, type Found, type Hold, type LayerEdit, type SceneEdit, type SceneInfo, type StudioStyle, type Texture,
+@@ -301,10 +303,23 @@ export class Rig {
+   private set(el: HTMLElement, prop: string, value: string, important = false) {
+     let m = this.was.get(el); if (!m) { m = new Map(); this.was.set(el, m); }
+     if (!m.has(prop)) m.set(prop, el.style.getPropertyValue(prop));
++    if (/^(font-|letter-spacing|line-height|text-transform)/.test(prop)) el.setAttribute("data-fs-set", "");   // a style's own fit measures without these (lib/engine/fit-words.ts)
+     el.style.setProperty(prop, value, important ? "important" : "");
+   }
++  /* The size of a word is written by ONE owner. Words a package fits to their box (lib/engine/fit-words.ts) are sized by that fit, which takes
++     the creator's percent from data-fs-pct and gives (its own size, long-name fit included) x percent; every other word gets the inline size
++     here. Two writers of one property made a bigger creator size shrink to a floor and a smaller one scale the shrunk value. */
++  private fitted = new Set<HTMLElement>();
++  private heldEls = new Set<HTMLElement>();
++  private size(x: HTMLElement, own: number, pct: number, important = false) {
++    if (x.dataset.fitBase !== undefined) { x.dataset.fsPct = String(pct); this.fitted.add(x); fitWords(x); return; }
++    this.set(x, "font-size", `${(own * pct) / 100}px`, important);
++  }
+   clear() {
+-    this.was.forEach((m, el) => { m.forEach((v, p) => { if (v) el.style.setProperty(p, v); else el.style.removeProperty(p); }); el.removeAttribute("data-fs-hidden"); });
++    this.fitted.forEach((x) => { delete x.dataset.fsPct; if (x.isConnected && x.dataset.fitBase !== undefined) fitWords(x); });
++    this.fitted.clear();
++    this.heldEls.forEach((x) => x.removeAttribute("data-fs-held")); this.heldEls.clear();
++    this.was.forEach((m, el) => { const own = ownWrites.get(el); m.forEach((v, p) => { v = own?.get(p) ?? v; if (v) el.style.setProperty(p, v); else el.style.removeProperty(p); }); ownWrites.delete(el); el.removeAttribute("data-fs-hidden"); el.removeAttribute("data-fs-set"); });
+     this.was.clear();
+     this.loops.forEach((a) => a.cancel()); this.loops = [];
+     this.lives.forEach((f) => f()); this.lives = [];
+@@ -357,9 +372,9 @@ export class Rig {
+     if (!(frame > 0)) return;
+     /* too big: a word of its own that wraps inside itself (more than one line), or any line wider than the share of the frame (and of its box) */
+     const tooBig = () => words.some((x) => {
+-      let box: HTMLElement = x;
+-      while (box.parentElement && getComputedStyle(box).display.startsWith("inline")) box = box.parentElement;
+-      const room = Math.min(frame * 0.88, box.getBoundingClientRect().width || frame);
++      /* the room is the frame's margin, and the box of a parent that clips what runs past it (a box that only lays the words out does not hold them back) */
++      let room = frame * 0.88;
++      for (let e = x.parentElement; e && e !== this.host; e = e.parentElement) if (/hidden|clip/.test(getComputedStyle(e).overflowX)) room = Math.min(room, e.getBoundingClientRect().width || room);
+       const r = document.createRange(); r.selectNodeContents(x);
+       const rects = Array.from(r.getClientRects()).filter((b) => b.width > 0);
+       /* a second line sits a good part of a line lower; letters that move a little (an entrance) are still one line */
+@@ -380,19 +395,18 @@ export class Rig {
+       }
+       return rects.some((b) => b.width > room + 0.5) || widest > frame * 0.88 + 0.5 || (single && lines > 1);
+     });
+-    let at = pct;
+-    const shrink = (floor: number) => {
+-      for (let i = 0; i < 30 && at > floor && tooBig(); i++) {
+-        at = Math.max(floor, at * 0.93);
+-        words.forEach((x, j) => this.set(x, "font-size", `${(px[j] * at) / 100}px`, true));   // a package sizes a long name with !important
+-      }
+-    };
+-    shrink(40);
+-    /* still too wide at the floor (a long two-word name): let its words break onto a second line, then shrink a little more, never below a quarter */
+-    if (tooBig()) {
+-      words.forEach((x) => { if (/\s/.test((x.textContent ?? "").trim())) { this.set(x, "white-space", "normal"); this.set(x, "text-wrap", "balance"); } });
+-      shrink(25);
+-    }
++    /* the largest size from the style's own (100) up to the creator's that fits: a size never goes below the style's own, and a bigger setting is never smaller than a smaller one */
++    const apply = (v: number) => words.forEach((x, j) => this.size(x, px[j], v, true));   // a package sizes a long name with !important
++    const fits = (v: number) => { apply(v); return !tooBig(); };
++    words[0].removeAttribute("data-fs-held");
++    if (fits(pct)) return;
++    /* the style's own size is still too wide (a long two-word name): its words may break onto a second line, never smaller than its own */
++    if (!fits(100)) words.forEach((x) => { if (/\s/.test((x.textContent ?? "").trim())) { this.set(x, "white-space", "normal"); this.set(x, "text-wrap", "balance"); } });
++    let lo = 100, hi = pct;
++    for (let i = 0; i < 9; i++) { const mid = (lo + hi) / 2; if (fits(mid)) lo = mid; else hi = mid; }
++    apply(lo);
++    /* the frame holds this word at `lo` percent: the creator's size stays stored, and the Text panel says so (Tools.tsx reads data-fs-held) */
++    if (lo < pct - 0.5) { words[0].setAttribute("data-fs-held", String(Math.floor(lo))); this.heldEls.add(words[0]); }
+   }
+   /* the editor's cover name (MED8): a title whose text runs past the frame is made smaller until it sits inside it, never below 40%. It
+      measures the text itself against the frame (both on screen), so a package's own !important size is overridden, not obeyed. */
+@@ -409,7 +423,7 @@ export class Rig {
+       return bs.length > 0 && bs.some((b) => b.left < f.left + f.width * 0.04 || b.right > f.right - f.width * 0.04 || boxes.some((x) => b.left < x.left - 0.5 || b.right > x.right + 0.5));
+     };
+     let at = 100;
+-    for (let i = 0; i < 14 && at > 40 && out(); i++) { at = Math.max(40, at * 0.92); words.forEach((x, j) => this.set(x, "font-size", `${(px[j] * at) / 100}px`, true)); }
++    for (let i = 0; i < 14 && at > 40 && out(); i++) { at = Math.max(40, at * 0.92); words.forEach((x, j) => this.size(x, px[j], at, true)); }
+   }
+   private dress(p: Part, l: LayerEdit, look: Theme) {
+     const el = p.el, sort = sortOfWord(p.word);
+@@ -417,14 +431,15 @@ export class Rig {
+       const words = [el, ...Array.from(el.querySelectorAll<HTMLElement>(TEXTY))].filter((x) => x === el || hasText(x));
+       if (l.size && l.size !== 100) {
+         const px = words.map((x) => parseFloat(getComputedStyle(x).fontSize) || 16);
+-        words.forEach((x, i) => this.set(x, "font-size", `${(px[i] * l.size!) / 100}px`));
++        words.forEach((x, i) => this.size(x, px[i], l.size!, true));   // a package may size its name with !important (the house scroll styles do)
+         /* a bigger title stays inside the frame with a margin (ST6): a line wider than the share of the frame it may take is brought back to it */
+         if (l.size > 100) this.keepMargin(words, px, l.size);
+       }
+-      const f = pair(l.font);
+-      if (f) words.forEach((x) => { this.set(x, "font-family", f.display); this.set(x, "font-style", f.italic ? "italic" : "normal"); });
++      /* a face: a pairing of an earlier draft, or what the Text panel writes (the look's body or script face, or one of the faces it lists) */
++      const pr = pair(l.font), f = pr ? { css: pr.display, italic: pr.italic } : l.font ? fontOf(look, l.font) : null;
++      if (f) words.forEach((x) => { this.set(x, "font-family", f.css, true); this.set(x, "font-style", f.italic ? "italic" : "normal", true); });
+       const c = colourOf(look, l.colour);
+-      if (c) words.forEach((x) => this.set(x, "color", c));
++      if (c) words.forEach((x) => this.set(x, "color", c, true));
+       /* a backing: a soft panel drawn on the text itself, so it moves with it (lib/studio-read.ts measures the words on it) */
+       if (l.backing) {
+         const [r, g, b] = rgb(colourOf(look, l.backing.colour) ?? l.backing.colour);
+@@ -442,11 +457,11 @@ export class Rig {
+     /* opacity as a filter, so a package that drives opacity itself (a film's fades) is left alone */
+     if (sort === "words") {
+       const words = [el, ...Array.from(el.querySelectorAll<HTMLElement>(TEXTY))].filter((x) => x === el || hasText(x));
+-      if (l.weight) words.forEach((x) => this.set(x, "font-weight", String(l.weight)));
+-      if (l.italic !== undefined) words.forEach((x) => this.set(x, "font-style", l.italic ? "italic" : "normal"));
+-      if (l.kase && l.kase !== "own") words.forEach((x) => this.set(x, "text-transform", l.kase === "upper" ? "uppercase" : l.kase === "lower" ? "lowercase" : "capitalize"));
+-      if (l.track !== undefined) words.forEach((x) => this.set(x, "letter-spacing", `${l.track}em`));
+-      if (l.lineH) this.set(el, "line-height", String(l.lineH));
++      if (l.weight) words.forEach((x) => this.set(x, "font-weight", String(l.weight), true));
++      if (l.italic !== undefined) words.forEach((x) => this.set(x, "font-style", l.italic ? "italic" : "normal", true));
++      if (l.kase && l.kase !== "own") words.forEach((x) => this.set(x, "text-transform", l.kase === "upper" ? "uppercase" : l.kase === "lower" ? "lowercase" : "capitalize", true));
++      if (l.track !== undefined) words.forEach((x) => this.set(x, "letter-spacing", `${l.track}em`, true));   // the house scroll styles fix their name's spacing with !important
++      if (l.lineH) this.set(el, "line-height", String(l.lineH), true);
+       const fx = l.textFx;
+       if (fx) {
+         const sh: string[] = [];
+@@ -481,7 +496,7 @@ export class Rig {
+         if (look.scale && look.scale !== 1 && sortOfWord(p.word) === "words" && !l.size) {
+           const words = [p.el, ...Array.from(p.el.querySelectorAll<HTMLElement>(TEXTY))].filter((x) => x === p.el || hasText(x));
+           const px = words.map((x) => parseFloat(getComputedStyle(x).fontSize) || 16);
+-          words.forEach((x, i) => this.set(x, "font-size", `${px[i] * look.scale!}px`));
++          words.forEach((x, i) => this.size(x, px[i], look.scale! * 100, true));
+           /* the same margin as a grown title of its own (ST6): a long name never runs past the frame */
+           if (look.scale > 1) this.keepMargin(words, px, look.scale * 100);
+         }
+diff --git a/components/engine/made/nodes.tsx b/components/engine/made/nodes.tsx
+index f3db112..4a12759 100644
+--- a/components/engine/made/nodes.tsx
++++ b/components/engine/made/nodes.tsx
+@@ -41,7 +41,8 @@ function MadeText(p: MadeNodeProps) {
+   const f = a.font ? fontOf(look, a.font) : { css: (display ? look.display : look.body) ?? "Georgia,serif", italic: display ? !!look.italic : false };
+   let size = (a.size ?? ROLE_SIZE[role]) * k;
+   /* a long name never breaks inside a word: the line shrinks until its longest word fits */
+-  if (display) { const longest = Math.max(...list.join(" ").split(/\s+/).map((w) => w.length)); size = Math.min(size, box.w / Math.max(1, longest * 0.64)); }
++  /* (a line of the creator's own typing keeps the size they chose: the controls would otherwise stop at the width of the box) */
++  if (display && a.bind) { const longest = Math.max(...list.join(" ").split(/\s+/).map((w) => w.length)); size = Math.min(size, box.w / Math.max(1, longest * 0.64)); }
+   size = Math.max(MIN, size);
+   const fx = a.textFx ?? {};
+   const ink = paint(look, a.colour, role === "label" ? "accent" : role === "caption" ? "muted" : "ink");
+diff --git a/components/styles/film/harvest-light/shots.tsx b/components/styles/film/harvest-light/shots.tsx
+index 69c208f..b80d71d 100644
+--- a/components/styles/film/harvest-light/shots.tsx
++++ b/components/styles/film/harvest-light/shots.tsx
+@@ -11,6 +11,7 @@ import React, { createContext, useContext, useLayoutEffect, useRef } from "react
+ import type { ChapterContent, WishData } from "@/lib/engine/types";
+ import { roman } from "./reel";
+ import type { Row, Say, Shot } from "./reel";
++import { withoutCreatorText } from "@/lib/engine/fit-words";
+ 
+ export type Box = { w: number; h: number; u: number; cw: number; tw: number };
+ export const BoxContext = createContext<Box>({ w: 390, h: 844, u: 1, cw: 390, tw: 306 });
+@@ -109,10 +110,12 @@ function useFit<T extends HTMLElement>(size: number, floor: number): React.RefOb
+   useLayoutEffect(() => {
+     const el = ref.current;
+     if (!el) return;
+-    el.style.fontSize = px(size);
+-    let widest = 0;
+-    el.querySelectorAll<HTMLElement>(".st-harvest-light-word").forEach((w) => (widest = Math.max(widest, w.offsetWidth)));
+-    if (widest > box.tw) el.style.fontSize = px(Math.max(floor, (size * box.tw) / widest - 0.5));
++    withoutCreatorText(el, () => {
++      el.style.fontSize = px(size);
++      let widest = 0;
++      el.querySelectorAll<HTMLElement>(".st-harvest-light-word").forEach((w) => (widest = Math.max(widest, w.offsetWidth)));
++      if (widest > box.tw) el.style.fontSize = px(Math.max(floor, (size * box.tw) / widest - 0.5));
++    });
+   });
+   return ref;
+ }
+diff --git a/components/styles/film/milestone/Opening.tsx b/components/styles/film/milestone/Opening.tsx
+index b4e3d77..3529c3b 100644
+--- a/components/styles/film/milestone/Opening.tsx
++++ b/components/styles/film/milestone/Opening.tsx
+@@ -18,6 +18,7 @@ import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from
+ import { gsap } from "gsap";
+ import type { OpeningProps } from "@/lib/engine/types";
+ import "./opening.css";
++import { withoutCreatorText } from "@/lib/engine/fit-words";
+ 
+ type Vars = React.CSSProperties & Record<`--st-milestone-${string}`, string | number>;
+ const DIGITS = "01234567890".split("");
+@@ -361,15 +362,17 @@ export default function Opening({ wish, opening, unlock, error, embedded, left,
+     const el = name.current;
+     if (!el || !el.parentElement) return;
+     const W = el.parentElement.clientWidth;
+-    let size = Math.max(22, (L.low ? 96 : 92) * L.u);
+-    el.style.whiteSpace = "nowrap";
+-    for (let n = 0; n < 50; n++) {
+-      el.style.fontSize = size.toFixed(1) + "px";
+-      if (el.scrollWidth <= W + 1 || size <= 22) break;
+-      size *= 0.93;
+-    }
+-    /* a name too long for one line even at its smallest is let onto two */
+-    el.style.whiteSpace = el.scrollWidth > W + 1 ? "normal" : "nowrap";
++    withoutCreatorText(el, () => {
++      let size = Math.max(22, (L.low ? 96 : 92) * L.u);
++      el.style.whiteSpace = "nowrap";
++      for (let n = 0; n < 50; n++) {
++        el.style.fontSize = size.toFixed(1) + "px";
++        if (el.scrollWidth <= W + 1 || size <= 22) break;
++        size *= 0.93;
++      }
++      /* a name too long for one line even at its smallest is let onto two */
++      el.style.whiteSpace = el.scrollWidth > W + 1 ? "normal" : "nowrap";
++    });
+   }, [who, box, L.low, L.u]);
+ 
+   const vars: Vars = { "--st-milestone-oh": box.h + "px", "--st-milestone-ou": L.u.toFixed(4), "--st-milestone-opad": L.pad.toFixed(1) + "px", "--st-milestone-oband": L.band.toFixed(1) + "px" };
+diff --git a/components/styles/film/milestone/shots.tsx b/components/styles/film/milestone/shots.tsx
+index 444d7c3..11b285a 100644
+--- a/components/styles/film/milestone/shots.tsx
++++ b/components/styles/film/milestone/shots.tsx
+@@ -10,6 +10,7 @@ import { Anchor } from "@/components/engine/controls";
+ import React, { createContext, useContext, useLayoutEffect, useRef } from "react";
+ import { gsap } from "gsap";
+ import { useFitWords } from "@/lib/engine/use-fit-words";
++import { withoutCreatorText } from "@/lib/engine/fit-words";
+ import type { Photo, StyleProps, WishData } from "@/lib/engine/types";
+ import type { Stage } from "./stage";
+ import { fill, geared, loose, place, show } from "./counter";
+@@ -157,6 +158,7 @@ function lettersOut(tl: gsap.core.Timeline, blocks: HTMLElement[], at: number) {
+ 
+ /* step the type down until the block fits its space; never under 14px */
+ function fit(el: HTMLElement, max: number, room?: { w: number; h: number }) {
++  withoutCreatorText(el, () => {
+   const box = el.parentElement;
+   if (!box) return;
+   const W = room ? room.w : box.clientWidth;
+@@ -167,6 +169,7 @@ function fit(el: HTMLElement, max: number, room?: { w: number; h: number }) {
+     if ((el.offsetHeight <= H + 1 && el.scrollWidth <= W + 1) || size <= 14) break;
+     size = Math.max(14, size * 0.94);
+   }
++});
+ }
+ 
+ /* ---------- the ground and the counter, as shots use them ---------- */
+diff --git a/components/styles/film/runway/Scene.tsx b/components/styles/film/runway/Scene.tsx
+index b72b956..ee97983 100644
+--- a/components/styles/film/runway/Scene.tsx
++++ b/components/styles/film/runway/Scene.tsx
+@@ -214,7 +214,10 @@ export default function Scene({ wish, embedded, still, tier, theme, renderEnding
+   }, [opened, inView]);
+ 
+   /* The stage: one canvas, made once and kept for the whole show. It takes the theme's colours. */
+-  const tint = useMemo(() => ({ ground: (theme && theme.ground) || OWN.ground, ink: (theme && theme.ink) || OWN.ink, accent: (theme && theme.accent) || OWN.accent }), [theme]);
++  /* keyed on the three colours, not on the theme object: a host that makes a new theme object each render (the Studio does) must not remake the stage and bump
++     `run`, which re-keys the View and throws away every word on screen (and with it whatever a creator's settings wrote on them) */
++  const tGround = theme && theme.ground, tInk = theme && theme.ink, tAccent = theme && theme.accent;
++  const tint = useMemo(() => ({ ground: tGround || OWN.ground, ink: tInk || OWN.ink, accent: tAccent || OWN.accent }), [tGround, tInk, tAccent]);
+   const photoKey = wish.photos.map((p) => p.src.length + ":" + p.src.slice(-24)).join("|");
+   const lit = wish.opening.id !== "open";
+   useIso(() => {
+diff --git a/components/styles/film/runway/views.tsx b/components/styles/film/runway/views.tsx
+index 44171d9..49e331f 100644
+--- a/components/styles/film/runway/views.tsx
++++ b/components/styles/film/runway/views.tsx
+@@ -14,6 +14,7 @@ import { coverMark, lookMark, wordsMark } from "./house";
+ import type { Box } from "./house";
+ import type { Stage } from "./stage";
+ import { QUICK, WALK, namesOf, two } from "./plan";
++import { withoutCreatorText } from "@/lib/engine/fit-words";
+ import type { Shot, Words } from "./plan";
+ import Close from "./endings/close";
+ 
+@@ -145,6 +146,17 @@ function Cover({ shot, wish, fonts }: { shot: Extract<Shot, { k: "cover" }>; wis
+   const names = namesOf(wish);
+   const lock = useLockup(names, f.colW - 36 * f.u, Math.max(60, room - 92 * f.u), fonts);
+   const scene = useContext(MarkContext);
++  /* The name is drawn by the lock-up's own rows, each fitted to the column in px. The creator's size is written on the title (the h1): the rows follow it
++     when they are set in em of the title's OWN size (read with the creator's settings off), so a bigger size is a bigger name and no setting is the same px. */
++  const head = useRef<HTMLHeadingElement>(null);
++  useIso(() => {
++    const h = head.current;
++    if (!h) return;
++    let own = 0;
++    withoutCreatorText(h, () => { own = parseFloat(getComputedStyle(h).fontSize) || 0; });
++    if (!own) return;
++    h.querySelectorAll<HTMLElement>(".st-runway-nl").forEach((el, n) => { if (lock[n]) el.style.fontSize = `${lock[n].size / own}em`; });
++  });
+   useShot(ref, (tl, q) => {
+     const st = cue.stage();
+     if (st) {
+@@ -167,7 +179,7 @@ function Cover({ shot, wish, fonts }: { shot: Extract<Shot, { k: "cover" }>; wis
+         <p className="st-runway-eyebrow st-runway-wipe" data-layer="eyebrow">
+           {wish.cover.eyebrow}
+         </p>
+-        <h1 className="st-runway-name" aria-label={names.join(" & ")} data-layer="title">
++        <h1 ref={head} className="st-runway-name" aria-label={names.join(" & ")} data-layer="title">
+           {lock.map((r, n) => (
+             <span key={n} className="st-runway-nl" style={{ fontSize: r.size }}>
+               <Letters text={r.text} />
+diff --git a/components/styles/scroll/ink-and-wash/engine.ts b/components/styles/scroll/ink-and-wash/engine.ts
+index ee8295b..aca984b 100644
+--- a/components/styles/scroll/ink-and-wash/engine.ts
++++ b/components/styles/scroll/ink-and-wash/engine.ts
+@@ -9,6 +9,7 @@ import type { Stage, Stroke, World } from "./stage";
+ import type { Bloom, Look, Ridge } from "./paper";
+ import { bloomFor, ridgesFor, sealRule, strokeFor } from "./world";
+ import { write } from "./brush";
++import { withoutCreatorText } from "@/lib/engine/fit-words";
+ 
+ const K = "st-ink-and-wash-";
+ /* how far a line of text has soaked in, 0 to 1: the mask in the stylesheet reads it */
+@@ -218,7 +219,7 @@ export class Engine {
+     });
+ 
+     /* type that must fit its line: the name is as large as the widest word allows */
+-    for (const f of sheet.querySelectorAll<HTMLElement>("[data-fit]")) {
++    withoutCreatorText(sheet, () => { for (const f of sheet.querySelectorAll<HTMLElement>("[data-fit]")) {
+       const max = Number(f.dataset.fit) * u;
+       const min = Number(f.dataset.min ?? 34) * u;
+       f.style.fontSize = max + "px";
+@@ -226,7 +227,7 @@ export class Engine {
+       for (const wd of f.querySelectorAll<HTMLElement>("." + K + "w")) wide = Math.max(wide, wd.offsetWidth);
+       const room = f.clientWidth;
+       if (wide > room && wide > 0) f.style.fontSize = Math.max(min, Math.floor((max * room) / wide) - 1) + "px";
+-    }
++    } });
+ 
+     const seen = new Set<string>();
+     const ridges: Ridge[] = [];
+diff --git a/components/styles/stage/constellation/views.tsx b/components/styles/stage/constellation/views.tsx
+index 91ca89d..44e5eef 100644
+--- a/components/styles/stage/constellation/views.tsx
++++ b/components/styles/stage/constellation/views.tsx
+@@ -12,6 +12,7 @@ import Envelope from "./endings/envelope";
+ import { billed, roman } from "./plan";
+ import type { Row, Say, Stop } from "./plan";
+ import type { Rect, Spot } from "./world";
++import { withoutCreatorText } from "@/lib/engine/fit-words";
+ 
+ type Of<K extends Stop["k"]> = Extract<Stop, { k: K }>;
+ 
+@@ -53,8 +54,12 @@ function Medals({ wish, spot }: { wish: WishData; spot: Spot }) {
+ const place = (r: Rect): React.CSSProperties => ({ left: r.x, top: r.y, width: r.w, height: r.h });
+ 
+ /* type steps down until the block fits its zone, and no word is wider than its column */
++/* measured on the style's own type: the creator's size, spacing and case (data-fs-set) are taken off for the measure (STUDIO-TEXT-3, C6) */
+ function fit(outer: HTMLElement | null, inner: HTMLElement | null, most: number, lift: number, grow: number) {
+   if (!outer || !inner) return;
++  withoutCreatorText(outer, () => fitOwn(outer, inner, most, lift, grow));
++}
++function fitOwn(outer: HTMLElement, inner: HTMLElement, most: number, lift: number, grow: number) {
+   const within = (k: number, share: number) => {
+     outer.style.setProperty("--st-constellation-k", k.toFixed(3));
+     return inner.offsetHeight <= outer.clientHeight * share + 1 && !Array.from(inner.querySelectorAll("p, h1, h2, h3, dd, dt")).some((t) => t.scrollWidth > outer.clientWidth + 2);
+diff --git a/components/styles/stage/invitation/faces.tsx b/components/styles/stage/invitation/faces.tsx
+index a9d353e..25a80bc 100644
+--- a/components/styles/stage/invitation/faces.tsx
++++ b/components/styles/stage/invitation/faces.tsx
+@@ -11,6 +11,7 @@ import type { Photo, WishData } from "@/lib/engine/types";
+ import type { Leaf, Row } from "./plan";
+ import { roman } from "./plan";
+ import { initialsOf } from "./frame";
++import { fitWords, withoutCreatorText } from "@/lib/engine/fit-words";
+ 
+ /* words, each behind its own mask, so a line can rise into place */
+ export function Words({ text }: { text: string }) {
+@@ -102,12 +103,20 @@ export function CoverFace({ wish, photo, inner, u, tall }: { wish: WishData; pho
+   useLayoutEffect(() => {
+     const el = head.current;
+     if (!el) return;
+-    let px = size;
+-    el.style.fontSize = px + "px";
+-    while (el.scrollWidth > el.clientWidth + 1 && px > 22) {
+-      px -= 1;
++    /* the style's own fit is measured without the creator's text settings (size, spacing, ...), which are put back after. The shown size is this own size
++       times the creator's percent, and the Studio rig hands that percent to fitWords (the title carries data-fit-base): the own size is the base it works from. */
++    let own = "";
++    withoutCreatorText(el, () => {
++      let px = size;
+       el.style.fontSize = px + "px";
+-    }
++      while (el.scrollWidth > el.clientWidth + 1 && px > 22) {
++        px -= 1;
++        el.style.fontSize = px + "px";
++      }
++      own = el.style.fontSize;
++    });
++    el.dataset.fitBase = own;
++    if (el.dataset.fsPct) fitWords(el);
+   });
+   return (
+     <div className="st-invitation-cover">
+@@ -116,7 +125,7 @@ export function CoverFace({ wish, photo, inner, u, tall }: { wish: WishData; pho
+       <div className="st-invitation-arch-box">
+         {photo >= 0 ? <Plate wish={wish} n={photo} cls="st-invitation-arch" eager /> : <div className="st-invitation-arch st-invitation-arch-bare" data-in="plate" data-layer="arch" data-name="Arch with the crest" data-colours="Edge:--st-invitation-hair, Foil:--st-invitation-gold, Foil light:--st-invitation-gold-hi"><Crest wish={wish} /><i className="st-invitation-gild" aria-hidden="true" /></div>}
+       </div>
+-      <h1 ref={head} className="st-invitation-names" data-layer="title">
++      <h1 ref={head} className="st-invitation-names" data-layer="title" data-fit-base="">
+         {list.map((n, i) => (
+           <React.Fragment key={i}>
+             {i > 0 ? <span className="st-invitation-amp" data-in="chars"><span className="st-invitation-c"><i>&amp;</i></span></span> : null}
+diff --git a/components/styles/stage/invitation/moves.ts b/components/styles/stage/invitation/moves.ts
+index 1470528..71bcc90 100644
+--- a/components/styles/stage/invitation/moves.ts
++++ b/components/styles/stage/invitation/moves.ts
+@@ -23,13 +23,17 @@ export function hide(face: HTMLElement): void {
+   if (marked.length) gsap.killTweensOf(marked);
+ }
+ 
++/* the properties the tweens below set, and the only ones cleared before they run: a word may carry the creator's text settings as inline style (size,
++   spacing, line height, case, face: components/app/studio/rig.ts) and clearing "all" would empty them */
++const TWEENED = "transform,clipPath,opacity,visibility";
++
+ /* everything in place at once: for a panel already read, a jump from the maker, or a phone that asked for less */
+ export function showNow(face: HTMLElement): void {
+   const marked = all(face, "[data-in]");
+   const inner = all(face, ".st-invitation-w > i, .st-invitation-c > i, .st-invitation-plate > img, .st-invitation-gild");
+   if (marked.length + inner.length) {
+     gsap.killTweensOf(marked.concat(inner));
+-    gsap.set(marked.concat(inner), { clearProps: "all" });
++    gsap.set(marked.concat(inner), { clearProps: TWEENED });
+   }
+   face.classList.add("st-invitation-shown");
+ }
+@@ -42,7 +46,7 @@ export function comeIn(face: HTMLElement, light: boolean, at = 0, falling = fals
+   const inner = all(face, ".st-invitation-w > i, .st-invitation-c > i, .st-invitation-plate > img, .st-invitation-gild");
+   if (marked.length + inner.length) {
+     gsap.killTweensOf(marked.concat(inner));
+-    gsap.set(marked.concat(inner), { clearProps: "all" });
++    gsap.set(marked.concat(inner), { clearProps: TWEENED });
+   }
+   let t = at;
+   for (const el of marked) {
+diff --git a/components/styles/stage/lullaby/Scene.tsx b/components/styles/stage/lullaby/Scene.tsx
+index ce7423b..4a2e18f 100644
+--- a/components/styles/stage/lullaby/Scene.tsx
++++ b/components/styles/stage/lullaby/Scene.tsx
+@@ -21,6 +21,7 @@ import Candle from "./endings/candle";
+ import { Veil } from "./Opening";
+ import Still from "./Still";
+ import "./lullaby.css";
++import { withoutCreatorText } from "@/lib/engine/fit-words";
+ 
+ type Vars = React.CSSProperties & Record<`--st-lullaby-${string}`, string | number>;
+ 
+@@ -183,6 +184,9 @@ function fitName(el: HTMLElement, u: number) {
+ 
+ /* words that do not fit their zone step down, never under 14px (the CSS holds that floor) */
+ function fitZone(el: HTMLElement) {
++  withoutCreatorText(el, () => fitZoneOwn(el));   /* the zone's step is measured on the style's own type (STUDIO-TEXT-3, C8) */
++}
++function fitZoneOwn(el: HTMLElement) {
+   let k = 1;
+   const set = () => el.style.setProperty("--st-lullaby-k", k.toFixed(2));
+   /* measured from the top of the zone; the words are set in its middle once they fit */
+diff --git a/components/styles/stage/mosaic/Scene.tsx b/components/styles/stage/mosaic/Scene.tsx
+index de6922a..3b08635 100644
+--- a/components/styles/stage/mosaic/Scene.tsx
++++ b/components/styles/stage/mosaic/Scene.tsx
+@@ -22,6 +22,7 @@ import Candle from "./endings/candle";
+ import Gift from "./endings/gift";
+ import "./type.css";
+ import "./mosaic.css";
++import { withoutCreatorText } from "@/lib/engine/fit-words";
+ 
+ type Vars = React.CSSProperties & Record<`--st-mosaic-${string}`, string | number>;
+ type Rect = { x: number; y: number; w: number; h: number };
+@@ -360,12 +361,14 @@ function Film({ wish, embedded, tier, theme, renderEnding, onEnding, opened, at:
+   const fit = useCallback(() => {
+     const el = tab.current;
+     if (!el) return;
+-    let k = 1;
+-    el.style.setProperty("--st-mosaic-k", "1");
+-    while (k > 0.72 && el.scrollHeight > el.clientHeight + 1) {
+-      k -= 0.04;
+-      el.style.setProperty("--st-mosaic-k", k.toFixed(2));
+-    }
++    withoutCreatorText(el, () => {   /* measured on the style's own type (STUDIO-TEXT-3) */
++      let k = 1;
++      el.style.setProperty("--st-mosaic-k", "1");
++      while (k > 0.72 && el.scrollHeight > el.clientHeight + 1) {
++        k -= 0.04;
++        el.style.setProperty("--st-mosaic-k", k.toFixed(2));
++      }
++    });
+   }, []);
+ 
+   /* coming to a stop: the tile lifts off the wall sharp, the wall drops out of focus, the tablet turns over */
+diff --git a/components/styles/stage/owambe/Plates.tsx b/components/styles/stage/owambe/Plates.tsx
+index 13c1687..c11c580 100644
+--- a/components/styles/stage/owambe/Plates.tsx
++++ b/components/styles/stage/owambe/Plates.tsx
+@@ -16,6 +16,7 @@ import Envelope from "./endings/envelope";
+ import Names from "./endings/names";
+ import { billed, everyone, monogram } from "./edit";
+ import type { Beat, Part, Row, Words } from "./edit";
++import { withoutCreatorText } from "@/lib/engine/fit-words";
+ 
+ /* compact: a wide box too short for the usual banners (a letterbox of about 390 x 180) */
+ export type Frame = { w: number; h: number; u: number; tall: boolean; light: boolean; compact: boolean };
+@@ -343,12 +344,14 @@ export function View({ beat, wish, renderEnding, onEnding, again, fonts, scene }
+     const el = root.current;
+     if (!el) return;
+     /* the names are the largest thing on the cover, so they give way first when the banner is short */
+-    const cloth = el.querySelector<HTMLElement>(".st-owambe-body");
+-    cloth?.style.setProperty("--st-owambe-fit", "1");
+-    fit(el.querySelector<HTMLElement>(".st-owambe-names"), "--st-owambe-namefit", 0.3, cloth);
+-    fit(el.querySelector<HTMLElement>(".st-owambe-body"), "--st-owambe-fit", 0.5);
+-    fit(el.querySelector<HTMLElement>(".st-owambe-sashbody"), "--st-owambe-fit", 0.4);
+-    fit(el.querySelector<HTMLElement>(".st-owambe-band"), "--st-owambe-fit", 0.4);
++    withoutCreatorText(el, () => {   /* measured on the style's own type (STUDIO-TEXT-3) */
++      const cloth = el.querySelector<HTMLElement>(".st-owambe-body");
++      cloth?.style.setProperty("--st-owambe-fit", "1");
++      fit(el.querySelector<HTMLElement>(".st-owambe-names"), "--st-owambe-namefit", 0.3, cloth);
++      fit(el.querySelector<HTMLElement>(".st-owambe-body"), "--st-owambe-fit", 0.5);
++      fit(el.querySelector<HTMLElement>(".st-owambe-sashbody"), "--st-owambe-fit", 0.4);
++      fit(el.querySelector<HTMLElement>(".st-owambe-band"), "--st-owambe-fit", 0.4);
++    });
+   });
+ 
+   useLayoutEffect(() => {
+diff --git a/components/styles/stories/first-day/cards.tsx b/components/styles/stories/first-day/cards.tsx
+index 1572b19..c353076 100644
+--- a/components/styles/stories/first-day/cards.tsx
++++ b/components/styles/stories/first-day/cards.tsx
+@@ -11,6 +11,7 @@ import React, { useLayoutEffect, useRef } from "react";
+ import type { WishData } from "@/lib/engine/types";
+ import { ROOM } from "./edit";
+ import type { Card } from "./edit";
++import { withoutCreatorText } from "@/lib/engine/fit-words";
+ 
+ export type Reg = { el: HTMLDivElement; face: HTMLDivElement };
+ 
+@@ -198,6 +199,7 @@ function plates(face: HTMLElement) {
+    long ones still fit. A body that is set from its foot overflows upward, which scrollHeight cannot see, so
+    the height is measured from the first child to the last. */
+ function fit(face: HTMLElement) {
++  withoutCreatorText(face, () => {
+   face.querySelectorAll<HTMLElement>("[data-fit]").forEach((body) => {
+     const max = Number(body.dataset.fit) || 1;
+     const kids = Array.from(body.children).filter((c): c is HTMLElement => c instanceof HTMLElement);
+@@ -235,6 +237,7 @@ function fit(face: HTMLElement) {
+       set();
+     }
+   });
++});
+ }
+ 
+ function lines(face: HTMLElement) {
+diff --git a/components/styles/swipe/lookbook/pages.tsx b/components/styles/swipe/lookbook/pages.tsx
+index 1a3e12f..13471c0 100644
+--- a/components/styles/swipe/lookbook/pages.tsx
++++ b/components/styles/swipe/lookbook/pages.tsx
+@@ -12,6 +12,7 @@ import { two } from "./edit";
+ import type { Box, Lay, Rect } from "./layout";
+ import type { Rig } from "./pose";
+ import { rigOf } from "./pose";
++import { withoutCreatorText } from "@/lib/engine/fit-words";
+ 
+ const P = "st-lookbook-";
+ type Vars = React.CSSProperties & Record<`--st-lookbook-${string}`, string | number>;
+@@ -85,6 +86,7 @@ export function Heart({ on }: { on: boolean }) {
+ 
+ /* shrink a zone's type until it fits its box; type never goes under 14px (the CSS holds that floor) */
+ function fit(root: HTMLElement): void {
++  withoutCreatorText(root, () => {
+   /* a figure that runs past its column is drawn in */
+   root.querySelectorAll<HTMLElement>("[data-fitnum]").forEach((el) => {
+     el.style.fontSize = "";
+@@ -127,6 +129,7 @@ function fit(root: HTMLElement): void {
+       el.style.setProperty("--st-lookbook-k", k.toFixed(2));
+     }
+   });
++});
+ }
+ 
+ type Props = {
+diff --git a/components/styles/swipe/mixtape/panels.tsx b/components/styles/swipe/mixtape/panels.tsx
+index a52da24..e6a23d8 100644
+--- a/components/styles/swipe/mixtape/panels.tsx
++++ b/components/styles/swipe/mixtape/panels.tsx
+@@ -14,6 +14,7 @@ import { billed, markOf } from "./edit";
+ import type { Row, Track } from "./edit";
+ import Candle from "./endings/candle";
+ import Envelope from "./endings/envelope";
++import { withoutCreatorText } from "@/lib/engine/fit-words";
+ 
+ /* where a screen wants the record: its centre and width, the tonearm, and the sleeve it slides out of */
+ export type Pose = { x: number; y: number; d: number; arm: number; armOn: number; hx: number; hy: number; home: boolean };
+@@ -64,6 +65,7 @@ function roomIn(outer: HTMLElement): number {
+ }
+ 
+ function fit(outer: HTMLElement) {
++  withoutCreatorText(outer, () => {
+   const inner = outer.firstElementChild;
+   if (!(inner instanceof HTMLElement)) return;
+   outer.style.overflowY = "";
+@@ -82,10 +84,12 @@ function fit(outer: HTMLElement) {
+     else hi = mid;
+   }
+   if (!ok(lo)) outer.style.overflowY = "auto";
++});
+ }
+ 
+ /* On an upright screen the sleeve takes the room the words do not need: few words, a bigger photo. */
+ function arrange(panel: HTMLElement) {
++  withoutCreatorText(panel, () => {
+   const media = panel.querySelector<HTMLElement>(".st-mixtape-media");
+   const copy = panel.querySelector<HTMLElement>("[data-fit]");
+   const more = panel.querySelector<HTMLElement>("[data-more]");
+@@ -107,6 +111,7 @@ function arrange(panel: HTMLElement) {
+   };
+   /* The cover lists its sides, like the back of a sleeve, when that does not cost the name its size. */
+   if (!more || lay(true) < 0.999) lay(false);
++});
+ }
+ 
+ /* ---------- the entrance ---------- */
+diff --git a/components/styles/swipe/tailored/panels.tsx b/components/styles/swipe/tailored/panels.tsx
+index d56b62d..d111fe7 100644
+--- a/components/styles/swipe/tailored/panels.tsx
++++ b/components/styles/swipe/tailored/panels.tsx
+@@ -12,7 +12,7 @@ import React, { useLayoutEffect, useRef } from "react";
+ import { gsap } from "gsap";
+ import { SplitText } from "gsap/SplitText";
+ import type { WishData } from "@/lib/engine/types";
+-import { fitWords } from "@/lib/engine/fit-words";
++import { fitWords, withoutCreatorText } from "@/lib/engine/fit-words";
+ import type { Track } from "./edit";
+ 
+ gsap.registerPlugin(SplitText);
+@@ -79,6 +79,7 @@ export function blinds(el: HTMLElement, p: number, n: number): void {
+    a step at a time until nothing spills and, where a share is given (data-fill), until the words take no more
+    than that share of the box. Past the floor it scrolls. */
+ function fit(el: HTMLElement): void {
++  withoutCreatorText(el, () => {
+   const floor = Number(el.dataset.fit) || 0.6;
+   const fill = Number(el.dataset.fill) || 0;
+   let k = Number(el.dataset.grow) || 1;
+@@ -96,6 +97,7 @@ function fit(el: HTMLElement): void {
+     el.style.setProperty("--st-tailored-k", k.toFixed(3));
+   }
+   if (spills()) el.setAttribute("data-over", "");
++});
+ }
+ 
+ /* the chalk marks of a pattern: drawn first, under everything, different on each plate */
+diff --git a/lib/engine/fit-words.ts b/lib/engine/fit-words.ts
+index e13e8e5..cc0e195 100644
+--- a/lib/engine/fit-words.ts
++++ b/lib/engine/fit-words.ts
+@@ -30,20 +30,33 @@ function scaleOf(el: HTMLElement): number {
+   return el.offsetWidth > 0 && r.width > 0 ? r.width / el.offsetWidth : 1;
+ }
+ 
+-/* the scale given to the element's size (1 = unchanged) */
++/* the scale given to the element's size (1 = unchanged).
++   ONE owner of the size at a time: when the Studio gives these words a size of the creator's (data-fs-pct, in %), this function is the one
++   that writes it: the size is (the size the style gives these words, long-name fit included) x pct / 100. The Studio rig never writes a
++   font-size of its own on an element this has fitted (components/app/studio/rig.ts, `size`). */
+ export function fitWords(el: HTMLElement, floor = FIT_FLOOR): number {
+   /* the size the element is given (by its stylesheet or by React's inline style) comes back first; what this function set last time is not taken for it */
+   if (!(el.dataset.fitSet && el.style.fontSize === el.dataset.fitSet)) el.dataset.fitBase = el.style.fontSize;
+   el.style.fontSize = el.dataset.fitBase || "";
+   delete el.dataset.fitSet;
++  const pct = parseFloat(el.dataset.fsPct || "") || 100;
+   const cs = getComputedStyle(el);
++  const own = parseFloat(cs.fontSize) || 16;
++  const give = (k: number) => {
++    if (k === 1 && pct === 100) return;
++    el.style.fontSize = `${((own * k * pct) / 100).toFixed(2)}px`;
++    el.dataset.fitSet = el.style.fontSize;
++  };
+   const room = el.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0);
+-  if (room <= 0) return 1;
++  if (room <= 0) { give(1); return 1; }
++  /* the creator's letter spacing is the creator's, not the style's: the style's own fit is measured without it (else a wide spacing would shrink the size they set) */
++  const ls = el.style.getPropertyValue("letter-spacing"), lp = el.style.getPropertyPriority("letter-spacing");
++  if (el.dataset.fsPct && ls) el.style.removeProperty("letter-spacing");
+   const widest = longestWordWidth(el);
+-  if (!widest || widest <= room + 1.5) return 1; /* (a box sized to its own text reads a pixel short: that is not overflow) */
++  if (el.dataset.fsPct && ls) el.style.setProperty("letter-spacing", ls, lp);
++  if (!widest || widest <= room + 1.5) { give(1); return 1; } /* (a box sized to its own text reads a pixel short: that is not overflow) */
+   const k = Math.max(floor, (room / widest) * 0.98);
+-  el.style.fontSize = `${((parseFloat(cs.fontSize) || 16) * k).toFixed(2)}px`;
+-  el.dataset.fitSet = el.style.fontSize;
++  give(k);
+   return k;
+ }
+ 
+@@ -51,3 +64,26 @@ export function clearFit(el: HTMLElement): void {
+   if (el.dataset.fitSet && el.style.fontSize === el.dataset.fitSet) el.style.fontSize = el.dataset.fitBase || "";
+   delete el.dataset.fitSet;
+ }
++
++/* A style's own fit (a loop that steps its size variable down until nothing spills, a width measure) must see the style's own type: the creator's
++   size, spacing, face and case sit on the words as inline settings (components/app/studio/rig.ts marks them data-fs-set), and measured with those on,
++   the fit would drive the style's size to its floor and the creator's percent would then multiply that floor. `withoutCreatorText` takes them off
++   for the length of `run` and puts them back after; whatever size the style wrote meanwhile is its own and is what the Studio gives back to the
++   word when the creator's settings are cleared (ownWrites). */
++const TEXT_PROPS = ["font-size", "letter-spacing", "line-height", "text-transform", "font-family", "font-weight", "font-style"];
++export const ownWrites = new WeakMap<HTMLElement, Map<string, string>>();
++export function withoutCreatorText(root: ParentNode | null | undefined, run: () => void): void {
++  const saved: [HTMLElement, string, string, string][] = [];
++  const all = root ? [...(root instanceof HTMLElement && root.hasAttribute("data-fs-set") ? [root] : []), ...Array.from(root.querySelectorAll<HTMLElement>("[data-fs-set]"))] : [];
++  all.forEach((el) => TEXT_PROPS.forEach((p) => {
++    const v = el.style.getPropertyValue(p);
++    if (v) { saved.push([el, p, v, el.style.getPropertyPriority(p)]); el.style.removeProperty(p); }
++  }));
++  try { run(); } finally {
++    saved.forEach(([el, p, v, pr]) => {
++      const mine = el.style.getPropertyValue(p);
++      if (mine) { let m = ownWrites.get(el); if (!m) ownWrites.set(el, (m = new Map())); m.set(p, mine); }
++      el.style.setProperty(p, v, pr);
++    });
++  }
++}
+diff --git a/package.json b/package.json
+index cea23d3..9d3e52b 100644
+--- a/package.json
++++ b/package.json
+@@ -17,7 +17,9 @@
+     "gates:test": "python3 -m unittest discover -s scripts/gates/tests -p \"test_*.py\"",
+     "live:up": "node scripts/live/stack.mjs up",
+     "live:down": "node scripts/live/stack.mjs down",
+-    "live:drive": "node scripts/live/drive.mjs"
++    "live:drive": "node scripts/live/drive.mjs",
++    "check:studio-text": "node scripts/check-studio-text.mjs",
++    "check:studio-text-more": "node scripts/check-studio-text-more.mjs"
+   },
+   "dependencies": {
+     "@rive-app/react-canvas": "^4.39.0",
+diff --git a/scripts/check-played-layout.mjs b/scripts/check-played-layout.mjs
+index 2296904..abc6512 100644
+--- a/scripts/check-played-layout.mjs
++++ b/scripts/check-played-layout.mjs
+@@ -143,7 +143,7 @@ for (const [st, slug, which] of cases) for (const size of SIZES) for (const sche
+   const [w, h] = VIEWS[size]; const key = `${st} ${which} ${w}x${h} ${scheme}`; n++;
+   const ctx = await br.newContext({ viewport: { width: w, height: h }, colorScheme: scheme, hasTouch: w < 900 && h < 900 });
+   const pg = await ctx.newPage(); let errs = 0; pg.on("pageerror", () => errs++);
+-  const found = new Map(); let looks = 0;
++  const found = new Map(); let looks = 0, title = null, prevT = null;
+   try {
+     await pg.goto(`${WEB}/w/${slug}`, { waitUntil: "domcontentloaded" });
+     const t0 = Date.now(); let k = 0, shot = 0;
+@@ -156,6 +156,8 @@ for (const [st, slug, which] of cases) for (const size of SIZES) for (const sche
+       if (k < 3) continue; /* the first moments are the page arriving: its words rise into place */
+       const r = await pg.evaluate(LOOK).catch(() => null); if (!r) continue; looks++;
+       for (const b of r.bad) found.set(b, (found.get(b) || 0) + 1);
++      /* TITLES=1: the title's box and computed size, read at the first look that has one and agrees with the look before it (a stage still moving is not read), printed with the cell */
++      if (env.TITLES && !title) { const t1 = await pg.evaluate(() => { const e = document.querySelector('.fe-host [data-layer="title"]'); if (!e) return null; const b = e.getBoundingClientRect(); if (!b.width) return null; const d = Array.from(e.querySelectorAll(".st-runway-nl, .st-invitation-name")).map((x) => Math.round(x.getBoundingClientRect().width * 10) / 10); return { x: +b.x.toFixed(1), y: +b.y.toFixed(1), w: +b.width.toFixed(1), h: +b.height.toFixed(1), fs: getComputedStyle(e).fontSize, ls: getComputedStyle(e).letterSpacing, drawn: d }; }).catch(() => null); if (t1 && prevT && ["x", "y", "w", "h"].every((q) => Math.abs(t1[q] - prevT[q]) < 0.2) && t1.fs === prevT.fs) title = t1; prevT = t1; }
+       if (PICS && (k === 3 || k === 9)) await pg.screenshot({ path: `${PICS}/${st}-${which}-${w}x${h}-${scheme}-${k}.png` }).catch(() => {});
+       if (k % 2 === 0) { if (!(await pg.evaluate(TAP))) await pg.mouse.click(w / 2, h * 0.55); }
+     }
+@@ -165,6 +167,7 @@ for (const [st, slug, which] of cases) for (const size of SIZES) for (const sche
+   for (const [b, c] of [...found]) if (c < 2 && !b.startsWith("error")) found.delete(b);
+   rows.push({ key, bad: [...found.keys()], errs, looks });
+   console.log(`${key}: ${found.size ? `FAIL ${found.size}` : "ok"}${looks < 4 ? ` (only ${looks} looks)` : ""}`);
++  if (env.TITLES) console.log(`TITLE ${key} ${JSON.stringify(title)}`);
+ }
+ await br.close();
+ const failed = rows.filter((r) => r.bad.length);
+diff --git a/scripts/check-studio-text-more.mjs b/scripts/check-studio-text-more.mjs
+new file mode 100644
+index 0000000..cab4d41
+--- /dev/null
++++ b/scripts/check-studio-text-more.mjs
+@@ -0,0 +1,200 @@
++/* STUDIO-TEXT-2 item 6: the rest of the Text panel's controls on a style's own words, read from computed styles on the canvas, after a reload and in the full-screen
++   Preview: weight, italic, lines up (align), outline, shadow, glow, highlight, and the opacity under More. Needs the live stack.
++     CHECK_STYLES=Pinboard,Runway,"Studio Noir" node scripts/check-studio-text-more.mjs     (default: those three)   exit 1 when a cell fails */
++import { signUpThroughScreens } from "./live/auth-flow.mjs";
++import { clearCodeLimits, stack } from "./live/standin.mjs";
++import { loadPlaywright } from "./live/flows/w4-maker1.mjs";
++import { sql } from "./studio-lib.mjs";
++import { call, signUp, settle } from "./live/flows/w3-api.mjs";
++import { codeFor } from "./live/standin.mjs";
++import crypto from "node:crypto";
++
++const env = process.env, W = Number(env.CHECK_W || 390), PICS = env.CHECK_PICS || "", QUICK = !!env.CHECK_QUICK, ALL = !!env.CHECK_ALL;
++const ONLY = (env.CHECK_STYLES || "Pinboard,Runway,Studio Noir").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean);
++const [SHARD_I, SHARD_N] = (env.CHECK_SHARD || "0/1").split("/").map(Number);
++/* the Preview and the played made wish are read for the styles whose names the fit touches (lib/engine/fit-words.ts users) and the four scroll styles
++   with the !important name; CHECK_DEEP=all reads them for every style (about 5 minutes a style) */
++const DEEP_BASES = ["pinboard", "status", "screening", "milestone", "aso-ebi", "tailored", "boarding-pass", "lookbook", "before-and-after", "noir", "letter", "golden", "grace"];
++const DEEP = (base) => env.CHECK_DEEP === "all" || DEEP_BASES.includes(base);
++const SIZES = [60, 100, 140, 180], TRACKS = [0, 10, 30], LINEH = [90, 180];
++let cells = 0, passed = 0, failed = 0;
++const cell = (c, m) => { cells++; if (c) passed++; else failed++; console.log(`${c ? "ok  " : "FAIL"} ${m}`); return !!c; };
++const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
++const near = (a, b, tol = 0.025) => Math.abs(a - b) <= Math.max(0.6, Math.abs(b) * tol);
++const app = `http://127.0.0.1:${stack().webPort}`;
++const pw = loadPlaywright();
++
++/* what the words on screen are drawn with: the one element of this word and this place, in the editor canvas or a played host */
++const READ = ([root, scene, word, n, added]) => {
++  const host = document.querySelector(`${root} .fe-host`); if (!host) return { gone: "no host" };
++  let el = null;
++  if (added) el = (document.querySelector(root) ?? host).querySelector(`[data-added="${added}"]`);
++  else {
++    /* the words in the order the Studio numbers them (components/app/studio/rig.ts parts): every outermost marked box of the scene that is on show
++       (a style may keep a hidden copy or a second box of the same scene), then the marked words a style keeps outside its scenes */
++    const mark = scene === "cover" || scene === "ending" ? `[data-part="${scene}"]` : `[data-chapter="${CSS.escape(scene)}"]`;
++    let zones = scene === "opening" ? [] : Array.from(host.querySelectorAll(mark));
++    zones = zones.filter((e) => !zones.some((o) => o !== e && o.contains(e)));
++    const on = zones.filter((e) => e.getClientRects().length > 0);
++    if (on.length) zones = on;
++    let all = scene === "opening" ? Array.from(host.querySelectorAll("[data-layer]")).filter((e) => !e.closest("[data-part],[data-chapter]"))
++      : zones.flatMap((z) => [...(z.hasAttribute("data-layer") ? [z] : []), ...Array.from(z.querySelectorAll("[data-layer]"))]);
++    if (scene !== "opening" && host.querySelector("[data-part],[data-chapter]")) all = all.concat(Array.from(host.querySelectorAll("[data-layer]")).filter((e) => !e.closest("[data-part],[data-chapter]")));
++    all = all.filter((e) => e.getAttribute("data-layer") === word && !e.closest("[data-added],[data-fs-behind]"));
++    el = all[n - 1] ?? null;
++  }
++  if (!el) return { gone: "no element" };
++  if (added) el = el.querySelector(".mk-text,.fsn-text") ?? el;   /* the words themselves, inside the thing's box */
++  const cs = getComputedStyle(el), fr = host.getBoundingClientRect(), r = document.createRange(); r.selectNodeContents(el);
++  const rects = Array.from(r.getClientRects()).filter((b) => b.width > 0);
++  const k = fr.width / (host.offsetWidth || fr.width);
++  const px = parseFloat(cs.fontSize), lh = parseFloat(cs.lineHeight);
++  return { size: px, track: cs.letterSpacing === "normal" ? 0 : parseFloat(cs.letterSpacing) / px, lineH: Number.isFinite(lh) ? lh / px : null, face: cs.fontFamily, kase: cs.textTransform, colour: cs.color, weight: cs.fontWeight, ital: cs.fontStyle, align: cs.textAlign, stroke: parseFloat(cs.webkitTextStrokeWidth) || 0, shadow: cs.textShadow, back: cs.backgroundImage, opa: cs.filter, scale: k,
++    widest: rects.length ? Math.max(...rects.map((b) => b.width)) / fr.width : 0, frame: fr.width, text: (el.textContent || "").trim().slice(0, 24) };
++};
++
++async function creator(i) {
++  const b = await pw.chromium.launch();
++  const c = await b.newContext({ viewport: { width: W, height: W < 600 ? 844 : 900 }, hasTouch: W < 600, isMobile: W < 600 });
++  const p = await c.newPage(); p.setDefaultTimeout(60000); p.setDefaultNavigationTimeout(120000);
++  const errs = []; p.on("pageerror", (e) => errs.push(String(e.message).slice(0, 160)));
++  const email = `tx${i}${Date.now().toString(36)}@example.com`;
++  try { clearCodeLimits(email); } catch { /* none */ }
++  await signUpThroughScreens(p, app, email, "Ada");
++  await p.goto(`${app}/app/creator`, { waitUntil: "load" }); await sleep(1500);
++  await p.fill("input[type=text], input:not([type])", `ada${Math.random().toString(36).slice(2, 8)}`);
++  await p.getByRole("button", { name: "Open profile" }).click(); await sleep(2500);
++  await p.goto(`${app}/app/creator/studio`, { waitUntil: "load" }); await sleep(3000);   /* the studio makes the creator's state on first sight */
++  sql(`UPDATE creator_state SET plan = 'creator', credits = 30, "reviewsLeft" = 50, "periodEndsAt" = now() + interval '20 days', renews = now() + interval '20 days', "on" = true WHERE "accountId" = (SELECT id FROM account WHERE contact = '${email}')`);
++  return { b, p, email, errs };
++}
++
++/* a slider by its label, to an exact value: a press near it, then the arrow keys for what is left */
++async function slide(p, label, v) {
++  const el = p.getByRole("slider", { name: label, exact: true }).first();
++  await el.scrollIntoViewIfNeeded(); const bb = await el.boundingBox(); if (!bb) throw new Error(`no slider ${label}`);
++  const mn = +await el.getAttribute("aria-valuemin"), mx = +await el.getAttribute("aria-valuemax"), to = Math.max(mn, Math.min(mx, v));
++  await p.mouse.click(bb.x + 4 + ((to - mn) / (mx - mn)) * (bb.width - 8), bb.y + bb.height / 2);
++  let now = +await el.getAttribute("aria-valuenow");
++  for (let g = 0; now !== to && g < 60; g++) { await el.focus(); await p.keyboard.press(now < to ? "ArrowRight" : "ArrowLeft"); now = +await el.getAttribute("aria-valuenow"); }
++  await sleep(900);
++  return now;
++}
++const radio = async (p, group, name) => { const g = p.getByRole("radiogroup", { name: group, exact: true }).first(); await g.scrollIntoViewIfNeeded(); await g.getByRole("radio", { name: new RegExp(`${name}$`) }).first().click(); await sleep(900); };
++
++/* the face a Face button shows on its own "Aa" */
++const faceSample = (p, name) => p.getByRole("radiogroup", { name: "Face", exact: true }).first().getByRole("radio", { name: new RegExp(`${name}$`) }).first().locator("b").evaluate((b) => getComputedStyle(b).fontFamily);
++/* press the inks of the look one after another until the words are drawn in another colour */
++async function inkChange(p, read, c0) {
++  const g = p.getByRole("radiogroup", { name: "From the look", exact: true }).first(); await g.scrollIntoViewIfNeeded();
++  const n = await g.getByRole("radio").count(); let got = null;
++  for (let i = 0; i < n && i < 6; i++) { await g.getByRole("radio").nth(i).click(); await sleep(900); got = await read(); if (got.colour !== c0) break; }
++  return got;
++}
++async function startOf(p, index) {
++  await p.goto(`${app}/app/creator/studio/new`, { waitUntil: "load" }); await p.waitForSelector(".fs-set-go", { timeout: 60000 }); await sleep(2500);
++  await p.locator(".fs-set-go").nth(index + 1).click();   /* [0] is the blank style */
++  await p.waitForURL(/studio\/[0-9a-f-]{36}/, { timeout: 40000 });
++  await ready(p);
++  return p.url().match(/studio\/([0-9a-f-]{36})/)[1];
++}
++async function ready(p) { await p.waitForSelector(".fs-strip-list [role=tab]", { timeout: 60000 }); for (let i = 0; i < 40; i++) { if (await p.locator(".fs-art .fe-host [data-layer]").count()) break; await sleep(1000); } await sleep(4000); }
++const docOf = (id) => JSON.parse(sql(`SELECT document::text FROM studio_style WHERE id = '${id}'`) || "{}");
++
++/* the words of the cover (or of every scene) the Layers list offers: [{ scene tab index, row index, name }] */
++const shut = async (p) => { for (const n of [/^Done$/, /^Close Layers/, /^Close Add/]) { const b = p.getByRole("button", { name: n }); if (await b.count()) { await b.first().click().catch(() => {}); await sleep(500); } } };
++async function wordRows(p, tabs) {
++  const out = [];
++  for (const t of tabs) {
++    await shut(p);
++    await p.locator(".fs-strip-list [role=tab]").nth(t).click(); await sleep(2500);
++    if (!(await p.locator("ul.fs-layers").count())) { await p.getByRole("button", { name: "Layers", exact: true }).click(); await sleep(1200); }
++    const rows = await p.$$eval("ul.fs-layers > li", (l) => l.map((li, i) => ({ i, words: !!li.querySelector(".fs-lthumb.is-words"), name: (li.querySelector(".fs-lname")?.textContent || "").trim() })).filter((r) => r.words));
++    for (const r of rows) out.push({ tab: t, ...r });
++  }
++  return out;
++}
++const pick = (rows) => {
++  const tl = (r) => /title|name|head|ada|who/i.test(r.name);
++  const first = rows.find(tl) ?? rows[0], second = rows.find((r) => r !== first && !tl(r) && /words|line|text|message|note|quote|body/i.test(r.name)) ?? rows.find((r) => r !== first);
++  return [first && { ...first, role: "title" }, second && { ...second, role: "lines" }].filter(Boolean);
++};
++
++async function select(p, row) {
++  await shut(p);
++  await p.locator(".fs-strip-list [role=tab]").nth(row.tab).click(); await sleep(2000);
++  if (!(await p.locator("ul.fs-layers").count())) { await p.getByRole("button", { name: "Layers", exact: true }).click(); await sleep(1000); }
++  await p.locator("ul.fs-layers > li").nth(row.i).locator(".fs-lmain").click(); await sleep(800);
++  await p.getByRole("button", { name: /^Close Layers/ }).click().catch(() => {}); await sleep(600);
++  await openText(p);
++}
++/* the Text panel: opened by the Text button unless a selection has opened it already */
++const openText = async (p) => { if (!(await p.getByRole("slider", { name: "Size", exact: true }).count())) { await p.getByRole("button", { name: "Text", exact: true }).click(); await sleep(1000); } };
++
++
++/* get a played wish to the words: pass its opening (its button, or its pull), tap on until they are drawn */
++async function reachWords(p, root, find) {
++  let got = null;
++  for (let i = 0; i < 24; i++) {
++    const door = p.getByRole("button", { name: /^Open it/ }); if (await door.count()) await door.first().click({ timeout: 3000 }).catch(() => {});
++    await sleep(2500); got = await p.evaluate(READ, find); if (!got.gone && !(await p.locator(`${root} .fe-open`).count())) break;
++    const gate = p.locator(`${root} .fe-open [data-layer="button"], ${root} .fe-open button, ${root} button[class*="-gift-btn"], ${root} button[class*="-open"]`).first();
++    if (await gate.count()) await gate.click({ timeout: 3000 }).catch(() => {});
++    const op = await p.evaluate((r) => { const e = document.querySelector(`${r} .fe-open`); if (!e) return null; const b = e.getBoundingClientRect(); return { x: b.x + b.width / 2, y0: b.y + b.height * 0.1, y1: b.y + b.height * 0.97 }; }, root);
++    if (op) { await p.mouse.move(op.x, op.y0); await p.mouse.down(); await p.mouse.move(op.x, op.y0 + 20, { steps: 4 }); await p.mouse.move(op.x, op.y1, { steps: 18 }); await p.mouse.up(); }
++  }
++  await sleep(1500); return p.evaluate(READ, find);
++}
++async function playPreview(p, find) { await p.getByRole("button", { name: "Preview, full screen" }).click(); return reachWords(p, ".fs-full-dev", find); }
++const first = await creator(0);
++await first.p.goto(`${app}/app/creator/studio/new`, { waitUntil: "load" }); await first.p.waitForSelector(".fs-set-go", { timeout: 60000 }); await sleep(2000);
++const labels = await first.p.$$eval(".fs-set-go", (l) => l.map((e) => (e.getAttribute("aria-label") || "").replace(/^Start from /, "").replace(/\. .*$/, "")));
++await first.b.close();
++const starters = labels.slice(1).map((name, index) => ({ name, index })).filter((s) => ONLY.includes(s.name.toLowerCase()));
++let who = null;
++const toggle = async (p, name) => { const sw = p.getByRole("switch", { name, exact: true }).first(); await sw.scrollIntoViewIfNeeded(); await sw.click(); await sleep(900); };
++for (const st of starters) {
++  if (who) await who.b.close(); who = await creator(st.index); const p = who.p;
++  let sid; try { sid = await startOf(p, st.index); } catch (e) { cell(false, `${st.name}: the editor did not open`); continue; }
++  const tabs = await p.locator(".fs-strip-list [role=tab]").count();
++  const rows = await wordRows(p, [Math.min(1, tabs - 1)]); const t = pick(rows)[0];
++  if (!t) { cell(false, `${st.name}: no words on the cover`); continue; }
++  const L = `${st.name}/title:${t.name}`;
++  try {
++    await select(p, t);
++    await slide(p, "Size", 100); await slide(p, "Size", 60);
++    let where = null;
++    for (let k = 0; k < 12 && !where; k++) { await sleep(700); const sc = docOf(sid).scenes ?? {}; for (const [scene, v] of Object.entries(sc)) for (const key of Object.keys(v.layers ?? {})) if (/#/.test(key) && v.layers[key].size === 60) where = [".fs-art", scene, key.split("#")[0], +key.split("#")[1] || 1]; }
++    if (!where) { cell(false, `${L}: the setting was not saved on a layer`); continue; }
++    await slide(p, "Size", 100);
++    const g0 = await p.evaluate(READ, where);
++    await slide(p, "Weight", 700);
++    const lead = async (name) => { const g = p.getByRole("radiogroup", { name: "Lines up", exact: true }).first(); await g.scrollIntoViewIfNeeded(); await g.getByRole("radio").nth(name).click(); await sleep(900); };
++    await p.getByRole("button", { name: "Italic", exact: true }).click(); await sleep(900);
++    await lead(0);
++    await toggle(p, "Outline"); await toggle(p, "Shadow"); await toggle(p, "Glow"); await toggle(p, "Highlight");
++    const check = (g, where_) => {
++      if (g.gone) { cell(false, `${L}: ${where_} cannot reach the words (${g.gone})`); return; }
++      cell(+g.weight >= 700, `${L}: ${where_} weight 700 reads ${g.weight}`);
++      cell(g.ital === "italic", `${L}: ${where_} italic reads ${g.ital}`);
++      cell(/left|start/.test(g.align), `${L}: ${where_} lines up at the start reads ${g.align} (before: ${g0.align})`);
++      cell(g.stroke > 0, `${L}: ${where_} outline reads ${g.stroke}px`);
++      cell(g.shadow && g.shadow !== "none", `${L}: ${where_} shadow and glow read ${String(g.shadow).slice(0, 40)}`);
++      cell(g.back && g.back !== "none", `${L}: ${where_} highlight reads ${String(g.back).slice(0, 30)}`);
++    };
++    await sleep(2500); check(await p.evaluate(READ, where), "canvas");
++    /* opacity: the More pane */
++    const more = p.getByRole("button", { name: /^More/ }).first();
++    if (await more.count()) { await more.click(); await sleep(900); const op = p.getByRole("slider", { name: "Opacity", exact: true }).first(); if (await op.count()) { await slide(p, "Opacity", 50); const g = await p.evaluate(READ, where); cell(/opacity\(0?\.5|opacity\(50%/.test(g.opa), `${L}: canvas opacity 50 reads ${g.opa}`); } else cell(false, `${L}: no Opacity slider under More`); }
++    else cell(false, `${L}: no More button`);
++    await sleep(2500);
++    await p.reload({ waitUntil: "load" }); await ready(p); await p.locator(".fs-strip-list [role=tab]").nth(t.tab).click(); await sleep(2500);
++    const ar = await p.evaluate(READ, where); check(ar, "after a reload"); cell(/opacity\(0?\.5|opacity\(50%/.test(ar.opa), `${L}: after a reload opacity 50 reads ${ar.opa}`);
++    const pv = await playPreview(p, [".fs-full-dev", where[1], where[2], where[3]]); check(pv, "Preview"); cell(/opacity\(0?\.5|opacity\(50%/.test(pv.opa), `${L}: Preview opacity 50 reads ${pv.opa}`);
++    await p.keyboard.press("Escape"); await sleep(800);
++  } catch (e) { cell(false, `${L}: the drive stopped (${String(e.message).split("\n").slice(0, 3).join(" ").slice(0, 300)})`); }
++  try { sql(`DELETE FROM studio_style WHERE id = '${sid}'`); } catch { /* stays */ }
++}
++if (who) await who.b.close();
++console.log(`cells ${cells} pass ${passed} fail ${failed}`);
++process.exit(failed ? 1 : 0);
+diff --git a/scripts/check-studio-text.mjs b/scripts/check-studio-text.mjs
+new file mode 100644
+index 0000000..7d7922a
+--- /dev/null
++++ b/scripts/check-studio-text.mjs
+@@ -0,0 +1,390 @@
++/* STUDIO-TEXT: the creator's text controls really change the words. For EVERY house style a creator can start from (read from the
++   Start page, which lists the registry; none named here) x the style's own words on its cover (its title, and its lines) plus one text the
++   creator adds, drives the REAL Studio controls and reads what the words are drawn with (computed style):
++     size 60, 100, 140, 180 (%; an added text: px, to the control's own top)   each one lands at (the size at 100) x size/100, and a larger
++       size is never smaller than a smaller one (nothing snaps back); the one thing allowed to hold a size back is the frame's margin, and
++       it never takes it below the size at 100
++     letter spacing 0, 0.1, 0.3 em    line height    face (Body, Script)    case (capitals, lower)    colour
++   and then the same settings are read again after a reload, in the full-screen Preview, and on the played made wish.
++   Needs the live stack (node scripts/live/stack.mjs up --built).  A style or a word it cannot reach is a FAIL line, never a skip.
++     node scripts/check-studio-text.mjs
++       CHECK_STYLES=Pinboard,Status   only these starters (names as the Start page shows them)   CHECK_SHARD=1/3   every third style, from the first
++       CHECK_W=390   CHECK_ALL=1   every scene's words, not the cover's only   CHECK_PICS=<folder>   pictures   CHECK_QUICK=1   no Preview, no played wish
++   Prints a line a cell and, last, "cells N pass P fail F". Exit 1 when any cell fails. */
++import { signUpThroughScreens } from "./live/auth-flow.mjs";
++import { clearCodeLimits, stack } from "./live/standin.mjs";
++import { loadPlaywright } from "./live/flows/w4-maker1.mjs";
++import { sql } from "./studio-lib.mjs";
++import { call, signUp, settle } from "./live/flows/w3-api.mjs";
++import { codeFor } from "./live/standin.mjs";
++import crypto from "node:crypto";
++
++const env = process.env, W = Number(env.CHECK_W || 390), PICS = env.CHECK_PICS || "", QUICK = !!env.CHECK_QUICK, ALL = !!env.CHECK_ALL;
++const ONLY = (env.CHECK_STYLES || "").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean);
++const [SHARD_I, SHARD_N] = (env.CHECK_SHARD || "0/1").split("/").map(Number);
++/* the Preview and the played made wish are read for the styles whose names the fit touches (lib/engine/fit-words.ts users) and the four scroll styles
++   with the !important name; CHECK_DEEP=all reads them for every style (about 5 minutes a style) */
++const DEEP_BASES = ["pinboard", "status", "screening", "milestone", "aso-ebi", "tailored", "boarding-pass", "lookbook", "before-and-after", "noir", "letter", "golden", "grace"];
++const DEEP = (base) => env.CHECK_DEEP === "all" || DEEP_BASES.includes(base);
++const SIZES = [60, 100, 140, 180], TRACKS = [0, 10, 30], LINEH = [90, 180];
++let cells = 0, passed = 0, failed = 0;
++const cell = (c, m) => { cells++; if (c) passed++; else failed++; console.log(`${c ? "ok  " : "FAIL"} ${m}`); return !!c; };
++const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
++const near = (a, b, tol = 0.025) => Math.abs(a - b) <= Math.max(0.6, Math.abs(b) * tol);
++const app = `http://127.0.0.1:${stack().webPort}`;
++const pw = loadPlaywright();
++
++/* what the words on screen are drawn with: the one element of this word and this place, in the editor canvas or a played host */
++const READ = ([root, scene, word, n, added]) => {
++  const host = document.querySelector(`${root} .fe-host`); if (!host) return { gone: "no host" };
++  let el = null;
++  if (added) el = (document.querySelector(root) ?? host).querySelector(`[data-added="${added}"]`);
++  else {
++    /* the words in the order the Studio numbers them (components/app/studio/rig.ts parts): every outermost marked box of the scene that is on show
++       (a style may keep a hidden copy or a second box of the same scene), then the marked words a style keeps outside its scenes */
++    const mark = scene === "cover" || scene === "ending" ? `[data-part="${scene}"]` : `[data-chapter="${CSS.escape(scene)}"]`;
++    let zones = scene === "opening" ? [] : Array.from(host.querySelectorAll(mark));
++    zones = zones.filter((e) => !zones.some((o) => o !== e && o.contains(e)));
++    const on = zones.filter((e) => e.getClientRects().length > 0);
++    if (on.length) zones = on;
++    let all = scene === "opening" ? Array.from(host.querySelectorAll("[data-layer]")).filter((e) => !e.closest("[data-part],[data-chapter]"))
++      : zones.flatMap((z) => [...(z.hasAttribute("data-layer") ? [z] : []), ...Array.from(z.querySelectorAll("[data-layer]"))]);
++    if (scene !== "opening" && host.querySelector("[data-part],[data-chapter]")) all = all.concat(Array.from(host.querySelectorAll("[data-layer]")).filter((e) => !e.closest("[data-part],[data-chapter]")));
++    all = all.filter((e) => e.getAttribute("data-layer") === word && !e.closest("[data-added],[data-fs-behind]"));
++    el = all[n - 1] ?? null;
++  }
++  if (!el) return { gone: "no element" };
++  if (added) el = el.querySelector(".mk-text,.fsn-text") ?? el;   /* the words themselves, inside the thing's box */
++  const cs = getComputedStyle(el), fr = host.getBoundingClientRect(), r = document.createRange(); r.selectNodeContents(el);
++  const rects = Array.from(r.getClientRects()).filter((b) => b.width > 0);
++  const k = fr.width / (host.offsetWidth || fr.width);
++  const px = parseFloat(cs.fontSize), lh = parseFloat(cs.lineHeight);
++  return { size: px, dressed: el.hasAttribute("data-fs-set"), on: el.getClientRects().length > 0 && getComputedStyle(el).visibility !== "hidden", track: cs.letterSpacing === "normal" ? 0 : parseFloat(cs.letterSpacing) / px, lineH: Number.isFinite(lh) ? lh / px : null, face: cs.fontFamily, kase: cs.textTransform, colour: cs.color, heldAt: Number(el.getAttribute("data-fs-held")) || 0, scale: k,
++    base: parseFloat(el.dataset.fitBase || "") || 0, widest: rects.length ? Math.max(...rects.map((b) => b.width)) / fr.width : 0, frame: fr.width, text: (el.textContent || "").trim().slice(0, 24) };
++};
++
++async function creator(i) {
++  const b = await pw.chromium.launch();
++  const c = await b.newContext({ viewport: { width: W, height: W < 600 ? 844 : 900 }, hasTouch: W < 600, isMobile: W < 600 });
++  const p = await c.newPage(); p.setDefaultTimeout(60000); p.setDefaultNavigationTimeout(120000);
++  const errs = []; p.on("pageerror", (e) => errs.push(String(e.message).slice(0, 160)));
++  const email = `tx${i}${Date.now().toString(36)}@example.com`;
++  try { clearCodeLimits(email); } catch { /* none */ }
++  await signUpThroughScreens(p, app, email, "Ada");
++  await p.goto(`${app}/app/creator`, { waitUntil: "load" }); await sleep(1500);
++  await p.fill("input[type=text], input:not([type])", `ada${Math.random().toString(36).slice(2, 8)}`);
++  await p.getByRole("button", { name: "Open profile" }).click(); await sleep(2500);
++  await p.goto(`${app}/app/creator/studio`, { waitUntil: "load" }); await sleep(3000);   /* the studio makes the creator's state on first sight */
++  sql(`UPDATE creator_state SET plan = 'creator', credits = 30, "reviewsLeft" = 50, "periodEndsAt" = now() + interval '20 days', renews = now() + interval '20 days', "on" = true WHERE "accountId" = (SELECT id FROM account WHERE contact = '${email}')`);
++  return { b, p, email, errs };
++}
++
++/* a slider by its label, to an exact value: a press near it, then the arrow keys for what is left */
++async function slide(p, label, v) {
++  const el = p.getByRole("slider", { name: label, exact: true }).first();
++  await el.scrollIntoViewIfNeeded(); const bb = await el.boundingBox(); if (!bb) throw new Error(`no slider ${label}`);
++  const mn = +await el.getAttribute("aria-valuemin"), mx = +await el.getAttribute("aria-valuemax"), to = Math.max(mn, Math.min(mx, v));
++  await p.mouse.click(bb.x + 4 + ((to - mn) / (mx - mn)) * (bb.width - 8), bb.y + bb.height / 2);
++  let now = +await el.getAttribute("aria-valuenow");
++  for (let g = 0; now !== to && g < 60; g++) { await el.focus(); await p.keyboard.press(now < to ? "ArrowRight" : "ArrowLeft"); now = +await el.getAttribute("aria-valuenow"); }
++  await sleep(900);
++  return now;
++}
++const radio = async (p, group, name) => { const g = p.getByRole("radiogroup", { name: group, exact: true }).first(); await g.scrollIntoViewIfNeeded(); await g.getByRole("radio", { name: new RegExp(`${name}$`) }).first().click(); await sleep(900); };
++
++/* the face a Face button shows on its own "Aa" */
++const faceSample = (p, name) => p.getByRole("radiogroup", { name: "Face", exact: true }).first().getByRole("radio", { name: new RegExp(`${name}$`) }).first().locator("b").evaluate((b) => getComputedStyle(b).fontFamily);
++/* press the inks of the look one after another until the words are drawn in another colour */
++async function inkChange(p, read, c0) {
++  const g = p.getByRole("radiogroup", { name: "From the look", exact: true }).first(); await g.scrollIntoViewIfNeeded();
++  const n = await g.getByRole("radio").count(); let got = null;
++  for (let i = 0; i < n && i < 6; i++) { await g.getByRole("radio").nth(i).click(); await sleep(900); got = await read(); if (got.colour !== c0) break; }
++  return got;
++}
++async function startOf(p, index) {
++  await p.goto(`${app}/app/creator/studio/new`, { waitUntil: "load" }); await p.waitForSelector(".fs-set-go", { timeout: 60000 }); await sleep(2500);
++  await p.locator(".fs-set-go").nth(index + 1).click();   /* [0] is the blank style */
++  await p.waitForURL(/studio\/[0-9a-f-]{36}/, { timeout: 40000 });
++  await ready(p);
++  return p.url().match(/studio\/([0-9a-f-]{36})/)[1];
++}
++async function ready(p) { await p.waitForSelector(".fs-strip-list [role=tab]", { timeout: 60000 }); for (let i = 0; i < 40; i++) { if (await p.locator(".fs-art .fe-host [data-layer]").count()) break; await sleep(1000); } await sleep(4000); }
++const docOf = (id) => JSON.parse(sql(`SELECT document::text FROM studio_style WHERE id = '${id}'`) || "{}");
++
++/* the words of the cover (or of every scene) the Layers list offers: [{ scene tab index, row index, name }] */
++const shut = async (p) => { for (const n of [/^Done$/, /^Close Layers/, /^Close Add/]) { const b = p.getByRole("button", { name: n }); if (await b.count()) { await b.first().click().catch(() => {}); await sleep(500); } } };
++async function wordRows(p, tabs) {
++  const out = [];
++  for (const t of tabs) {
++    await shut(p);
++    await p.locator(".fs-strip-list [role=tab]").nth(t).click(); await sleep(2500);
++    if (!(await p.locator("ul.fs-layers").count())) { await p.getByRole("button", { name: "Layers", exact: true }).click(); await sleep(1200); }
++    const rows = await p.$$eval("ul.fs-layers > li", (l) => l.map((li, i) => ({ i, words: !!li.querySelector(".fs-lthumb.is-words"), name: (li.querySelector(".fs-lname")?.textContent || "").trim() })).filter((r) => r.words));
++    for (const r of rows) out.push({ tab: t, ...r });
++  }
++  return out;
++}
++const pick = (rows) => {
++  const tl = (r) => /title|name|head|ada|who/i.test(r.name);
++  const first = rows.find(tl) ?? rows[0], second = rows.find((r) => r !== first && !tl(r) && /words|line|text|message|note|quote|body/i.test(r.name)) ?? rows.find((r) => r !== first);
++  return [first && { ...first, role: "title" }, second && { ...second, role: "lines" }].filter(Boolean);
++};
++
++async function select(p, row) {
++  await shut(p);
++  await p.locator(".fs-strip-list [role=tab]").nth(row.tab).click(); await sleep(2000);
++  if (!(await p.locator("ul.fs-layers").count())) { await p.getByRole("button", { name: "Layers", exact: true }).click(); await sleep(1000); }
++  await p.locator("ul.fs-layers > li").nth(row.i).locator(".fs-lmain").click(); await sleep(800);
++  await p.getByRole("button", { name: /^Close Layers/ }).click().catch(() => {}); await sleep(600);
++  await openText(p);
++}
++/* the Text panel: opened by the Text button unless a selection has opened it already */
++const openText = async (p) => { if (!(await p.getByRole("slider", { name: "Size", exact: true }).count())) { await p.getByRole("button", { name: "Text", exact: true }).click(); await sleep(1000); } };
++
++
++/* NODE IDENTITY: while the Studio holds the creator's settings, the title is the SAME node for `ms` (the rig writes onto the node on screen; a style that
++   re-makes its words every few hundred ms makes those writes land on nodes that are already gone). Counts the title nodes removed from the host and says
++   whether the node is still the one that was there at the start. Only the Studio canvas (`hold`) is a cell, and only for Runway (a fail line): a played show
++   (Preview, the made wish) moves on from its cover on its own, which takes the title away once, so there the count is only told (a "note" line), as it is for every other style. */
++async function identity(p, root, where, L, base, hold = false, ms = 4000) {
++  const r = await p.evaluate(async ([root, ms]) => {
++    const host = document.querySelector(`${root} .fe-host`); if (!host) return { gone: "no host" };
++    const t0 = host.querySelector('[data-layer="title"]'); if (!t0) return { gone: "no title" };
++    let removed = 0;
++    const mo = new MutationObserver((ms) => { for (const m of ms) m.removedNodes.forEach((n) => { if (n.nodeType === 1 && (n.matches('[data-layer="title"]') || n.querySelector('[data-layer="title"]'))) removed++; }); });
++    mo.observe(host, { childList: true, subtree: true });
++    await new Promise((r) => setTimeout(r, ms)); mo.disconnect();
++    return { removed, same: host.querySelector('[data-layer="title"]') === t0 && t0.isConnected };
++  }, [root, ms]);
++  if (r.gone) { if (hold && base === "runway") cell(false, `${L}: ${where} title identity cannot be read (${r.gone})`); return; }
++  const msg = `${L}: ${where} the title is the same node across ${ms / 1000}s (${r.removed} removals, same node ${r.same})`;
++  if (hold && base === "runway") cell(r.removed === 0 && r.same, msg); else console.log(`note ${msg}`);
++}
++
++/* The played made wish: the creator's style, as saved, sent in and approved the way a person's is (the staff decision is a stand-in staff account of
++   this stack's own database), a wish made on it and sealed, and the receiver's page of it. Answers the page's address, or the words why not. */
++const API = `http://127.0.0.1:${stack().apiPort}`, tagP = Math.random().toString(36).slice(2, 7);
++const idem = () => `0192e5a0-${Math.random().toString(16).slice(2, 6).padEnd(4, "0")}-7000-8000-${Date.now().toString(16).padStart(12, "0")}`;
++let staffTok = null, owner = null;
++async function staffToken() {
++  if (staffTok) return staffTok;
++  const mail = `tx-staff-${tagP}@example.test`;
++  sql(`INSERT INTO staff_account (id, email, name, roles, status, "updatedAt") VALUES ('${crypto.randomUUID()}', '${mail}', 'T X', ARRAY['owner']::"StaffAccountRoles"[], 'active', now()) ON CONFLICT DO NOTHING`);
++  clearCodeLimits();
++  await fetch(`${API}/v1/admin/auth/code`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: mail }) });
++  const v = await fetch(`${API}/v1/admin/auth/verify`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: mail, code: codeFor(mail) }) });
++  return (staffTok = (await v.json()).accessToken);
++}
++async function playedWish(doc, name, retry = false) {
++  const st = await staffToken();
++  if (!owner) {
++    const tok = await signUp(`txo-${tagP}@example.test`, "Owner X");
++    const mk = await call(tok, "POST", "/me/creator", { handle: `txo${tagP}`, creator: true, space: "creator", here: "styles" });
++    if (mk.status >= 300) return { why: `creator ${mk.status}` };
++    const me = (await call(tok, "GET", "/me")).json; await call(tok, "GET", "/studio/me");
++    sql(`UPDATE creator_state SET plan = 'creator', credits = 500, "reviewsLeft" = 500, "periodEndsAt" = now() + interval '20 days', renews = now() + interval '20 days', "on" = true WHERE "accountId" = '${me.id}'`);
++    owner = { tok };
++  }
++  const tok = owner.tok;
++  /* the style goes in as saved; when the automatic Readable check sends it back for the BASE look's quiet words (not what is measured here), it goes in
++     again with those words set to black, then to white. A 401 on the staff side signs the staff account in again (its sign-in is short). */
++  let d0 = null, sub = null, ok = false, last = "", rv = null;
++  for (const muted of [null, "#000000", "#ffffff"]) {
++    const d = muted ? { ...doc, theme: { ...(doc.theme ?? {}), muted, ink: muted } } : doc;
++    d0 = await call(tok, "POST", "/studio/styles", { style: { ...d, name: muted ? `${name}${muted === "#000000" ? "k" : "w"}` : name, rights: { confirmed: true }, id: undefined, status: undefined } });
++    if (d0.status === 401 && !retry) { owner = null; return playedWish(doc, name, true); }   /* the owner's sign-in ran out: sign in again */
++    if (d0.status >= 300) return { why: `style ${d0.status} ${JSON.stringify(d0.json).slice(0, 120)}` };
++    sub = await call(tok, "POST", `/studio/styles/${d0.json.id}/submissions`);
++    if (sub.status >= 300) return { why: `submit ${sub.status} ${JSON.stringify(sub.json).slice(0, 120)}` };
++    ok = false;
++    for (let i = 0; i < 40 && !ok; i++) {
++      const r = await fetch(`${API}/v1/admin/styles/review/${sub.json.submission.id}/decide`, { method: "POST", headers: { Authorization: `Bearer ${staffTok ?? st}`, "Content-Type": "application/json" }, body: JSON.stringify({ decision: "approve", reason: "Plays well" }) });
++      ok = r.status < 300;
++      if (!ok) {
++        last = (await r.text()).slice(0, 100);
++        if (r.status === 401) { staffTok = null; await staffToken(); }
++        else if (/check/i.test(last) && (await call(tok, "GET", `/studio/styles/${d0.json.id}`)).json?.status === "returned") { rv = null; break; }   /* the automatic checks sent it back: another try with the quiet words recoloured */
++        await sleep(1000);
++      }
++    }
++    if (ok) break;
++  }
++  if (!ok) {
++    const rr = await fetch(`${API}/v1/admin/styles/review/${sub.json.submission.id}`, { headers: { Authorization: `Bearer ${staffTok}` } }).then((r) => r.json()).catch(() => ({}));
++    const sj = rr.submission ?? rr; return { why: `approval ${last.slice(0, 90)} | note: ${String(sj.note ?? "").slice(0, 160)} | failed: ${(sj.checks ?? []).filter((c) => !c.pass).map((c) => c.key + " " + String(c.detail).slice(0, 100)).join("; ")}` };
++  }
++  const kind = doc.made?.kinds?.[0] ?? "love"; let w = null;
++  for (const occasion of ["birthday", "wedding", "anniversary", "graduation", "thank-you", "new-baby", "farewell"]) { w = await call(tok, "POST", "/wishes", { from: "Driver", kind, name, occasion, studio: "", style: `studio-${d0.json.id}` }); if (w.status < 300) break; }
++  if (w.status >= 300) return { why: `wish ${w.status} ${JSON.stringify(w.json).slice(0, 140)}` };
++  const id = w.json.id;
++  const pa = await call(tok, "PATCH", `/wishes/${id}`, { version: w.json.version, content: { cover: { from: "Driver", title: `For ${name}` }, note: { from: "Driver", text: "Happy birthday, with love." }, letter: { paras: ["Happy birthday."], line: "Always" } }, step: 5 });
++  if (pa.status >= 300) return { why: `patch ${pa.status} ${JSON.stringify(pa.json).slice(0, 140)}` };
++  const pay = await call(tok, "POST", "/payments", { purpose: "ticket", ticket: "signature", subjectId: id, way: "card" }, { "idempotency-key": idem() });
++  if (pay.status >= 300) return { why: `pay ${pay.status} ${JSON.stringify(pay.json).slice(0, 140)}` };
++  await settle(pay.json.payment.reference, pay.json.payment.amountKobo);
++  const g = await call(tok, "GET", `/wishes/${id}`);
++  const se = await call(tok, "POST", `/wishes/${id}/seal`, { version: g.json.version, openNow: true });
++  if (se.status >= 300) return { why: `seal ${se.status} ${JSON.stringify(se.json).slice(0, 140)}` };
++  const gw = (await call(tok, "GET", `/wishes/${id}`)).json;
++  return { id, slug: gw.slug ?? gw.link ?? gw.code ?? null, keys: Object.keys(gw).join(",") };
++}
++
++/* get a played wish to the words: pass its opening (its button, or its pull), tap on until they are drawn */
++async function reachWords(p, root, find) {
++  let got = null, seen = null;
++  /* a stepped style plays on from its cover by itself, and the rig dresses only the scene on show: while the opening is passed the words are read every 300 ms and the freshest read taken while they were on screen is kept (ST3-B3) */
++  const nap = async (ms) => { for (let t = 0; t < ms; t += 300) { await sleep(300); const g = await p.evaluate(READ, find).catch(() => null); if (g && !g.gone && g.on && (g.dressed || !seen?.dressed) && !(await p.locator(`${root} .fe-open`).count())) seen = g; } };
++  for (let i = 0; i < 24; i++) {
++    const turn = p.getByRole("button", { name: /watch it in portrait/i }); if (await turn.count()) { await turn.first().click({ timeout: 3000 }).catch(() => {}); await sleep(1500); }   /* a landscape-only style asks the phone to turn first (ST3) */
++    const door = p.getByRole("button", { name: /^Open it/ }); if (await door.count()) await door.first().click({ timeout: 3000 }).catch(() => {});
++    await nap(2400); got = await p.evaluate(READ, find); if (!got.gone && !(await p.locator(`${root} .fe-open`).count())) break;
++    const gate = p.locator(`${root} .fe-open [data-layer="button"], ${root} .fe-open button, ${root} button[class*="-gift-btn"], ${root} button[class*="-open"]`).first();
++    if (await gate.count()) await gate.click({ timeout: 3000 }).catch(() => {});
++    const op = await p.evaluate((r) => { const e = document.querySelector(`${r} .fe-open`); if (!e) return null; const b = e.getBoundingClientRect(); return { x: b.x + b.width / 2, y0: b.y + b.height * 0.1, y1: b.y + b.height * 0.97 }; }, root);
++    if (!op && got.gone && i >= 8) { const hb = await p.evaluate((r) => { const h = document.querySelector(`${r} .fe-host`); if (!h) return null; const b = h.getBoundingClientRect(); return { x: b.x + b.width * 0.88, y: b.y + b.height * 0.5 }; }, root); if (hb) await p.mouse.click(hb.x, hb.y).catch(() => {}); }   /* a style that plays one scene at a time: tap on to the next */
++    if (op) { await p.mouse.move(op.x, op.y0); await p.mouse.down(); await p.mouse.move(op.x, op.y0 + 20, { steps: 4 }); await p.mouse.move(op.x, op.y1, { steps: 18 }); await p.mouse.up(); }
++  }
++  /* a stepped style plays on from its cover by itself (Gold Card, Cap Toss, Midnight, Milestone): the rig dresses the scene on show only, so the read taken when the opening was passed is kept when the later one is of a scene that has moved on (ST3-B3) */
++  await sleep(1500); const late = await p.evaluate(READ, find);
++  return seen && (late.gone || !late.on || (seen.dressed && !late.dressed)) ? seen : late;
++}
++async function playPreview(p, find) { await p.getByRole("button", { name: "Preview, full screen" }).click(); return reachWords(p, ".fs-full-dev", find); }
++
++/* ---------------------------------------------------------------------------------------------------------------- */
++const first = await creator(0);
++await first.p.goto(`${app}/app/creator/studio/new`, { waitUntil: "load" }); await first.p.waitForSelector(".fs-set-go", { timeout: 60000 }); await sleep(2000);
++const labels = await first.p.$$eval(".fs-set-go", (l) => l.map((e) => (e.getAttribute("aria-label") || "").replace(/^Start from /, "").replace(/\. .*$/, "")));
++await first.b.close();
++const starters = labels.slice(1).map((name, index) => ({ name, index })).filter((s, k) => (!ONLY.length || ONLY.includes(s.name.toLowerCase())) && k % SHARD_N === SHARD_I);
++console.log(`starters: ${starters.length} of ${labels.length - 1} (${starters.map((s) => s.name).join(", ").slice(0, 200)})`);
++cell(labels.length > 2, `the Start page lists the registry's styles (${labels.length - 1})`);
++
++let who = null, made = 0;
++for (const st of starters) {
++  if (!who || made >= 6) { if (who) await who.b.close(); who = await creator(st.index); made = 0; }
++  const p = who.p; made++;
++  let sid;
++  try { sid = await startOf(p, st.index); } catch (e) { cell(false, `${st.name}: the editor did not open (${String(e.message).split("\n")[0]})`); continue; }
++  const base = sql(`SELECT document->>'base' FROM studio_style WHERE id = '${sid}'`);
++  const tabs = await p.locator(".fs-strip-list [role=tab]").count();
++  const rows = await wordRows(p, ALL ? Array.from({ length: tabs }, (_, k) => k) : [Math.min(1, tabs - 1)]);   /* the tab after the opening is the cover */
++  let targets = ALL ? rows.map((r) => ({ ...r, role: "words" })) : pick(rows);
++  if (!targets.length) { cell(false, `${st.name} (${base}): no words on the cover to select`); continue; }
++  console.log(`-- ${st.name} (${base}): ${targets.map((t) => t.role + "=" + t.name).join(", ")}`);
++  const tag = (t) => `${st.name}/${t.role}:${t.name}`;
++  let doneTitle = false;
++  for (const t of targets) {
++    const L = tag(t);
++    try {
++      await select(p, t);
++      /* the first edit tells which layer of which scene this is (the document keeps the layer by its mark) */
++      const before = JSON.stringify(docOf(sid).scenes ?? {});
++      await slide(p, "Size", 100); await slide(p, "Size", 60);
++      let where = null;
++      for (let k = 0; k < 12 && !where; k++) { await sleep(700); const sc = docOf(sid).scenes ?? {}; for (const [scene, v] of Object.entries(sc)) for (const key of Object.keys(v.layers ?? {})) if (/#/.test(key) && v.layers[key].size === 60) where = [".fs-art", scene, key.split("#")[0], +key.split("#")[1] || 1]; }
++      if (!where) { cell(false, `${L}: the size setting was not saved on a layer of the style`); continue; }
++      const here = where;
++      let own = null;
++      /* the size sweep: the style's own size is the one at 100 */
++      const sizes = {};
++      for (const s of [100, 60, 140, 180, 100]) {
++        await slide(p, "Size", s); const g = await p.evaluate(READ, here);
++        if (g.gone) { cell(false, `${L}: cannot reach the words (${g.gone})`); break; }
++        if (own === null && s === 100) own = g.size;
++        g.hint = (await p.locator("p.fs-held").count()) ? (await p.locator("p.fs-held").first().textContent()) : "";
++        g.said = await p.getByRole("slider", { name: "Size", exact: true }).first().getAttribute("aria-valuetext");
++        sizes[s] = g;
++      }
++      if (own === null || !sizes[180]) continue;
++      for (const s of SIZES) {
++        const g = sizes[s], want = (own * s) / 100, held = s > 100 && (g.widest >= 0.75 || g.heldAt > 0 || /shows \d+%/.test(g.said ?? ""));   /* held by the frame's margin, never below the size at 100 */
++        cell(near(g.size, want) || (held && g.size >= own * 0.96 - 0.6 && g.size <= want + 0.6), `${L}: canvas size ${s}% is ${g.size.toFixed(1)}px, wanted ${want.toFixed(1)}px (the style's own ${own.toFixed(1)}px)${held ? " [held by the frame margin]" : ""}`);
++      }
++      cell(sizes[60].size < own + 0.5 && sizes[60].size <= sizes[140].size + 0.5 && sizes[100].size <= sizes[140].size + 0.5 && sizes[140].size <= sizes[180].size + 0.5 && sizes[100].size >= sizes[60].size - 0.5, `${L}: canvas sizes grow with the setting (60 ${sizes[60].size.toFixed(1)}, 100 ${sizes[100].size.toFixed(1)}, 140 ${sizes[140].size.toFixed(1)}, 180 ${sizes[180].size.toFixed(1)} px)`);
++      cell(sizes[100].size >= own - 0.6 && sizes[180].size > sizes[60].size, `${L}: nothing snaps back (100 again ${sizes[100].size.toFixed(1)}px, as at the start ${own.toFixed(1)}px)`);
++      /* the dead control: a size the frame cannot show says so (the hint under the slider and its own words), and says how far the words do show; a size that shows says nothing */
++      for (const s of [140, 180]) {
++        const g = sizes[s], want = (own * s) / 100, held = g.size < want - 0.6, shows = Math.round((g.size / own) * 100), said = +(/show at (\d+)%/.exec(g.hint ?? "")?.[1] ?? 0), told = +(/shows (\d+)%/.exec(g.said ?? "")?.[1] ?? 0);
++        cell(held ? Math.abs(said - shows) <= 3 && Math.abs(told - shows) <= 3 && /keeps?|kept/.test(g.hint) : !g.hint && !/shows/.test(g.said ?? ""), `${L}: size ${s}% ${held ? `is held at ${shows}% and the panel says "${(g.hint ?? "").slice(0, 60)}"` : "shows in full and the panel says nothing is held"}`);
++      }
++      await slide(p, "Size", 100);
++      for (const v of TRACKS) { await slide(p, "Letter spacing", v); const g = await p.evaluate(READ, here); cell(!g.gone && near(g.track, v / 100, 0.02) || (!g.gone && Math.abs(g.track - v / 100) < 0.004), `${L}: canvas letter spacing ${v / 100}em reads ${g.gone ? g.gone : g.track.toFixed(3) + "em"}`); }
++      for (const v of LINEH) { await slide(p, "Line spacing", v); const g = await p.evaluate(READ, here); cell(!g.gone && g.lineH != null && Math.abs(g.lineH - v / 100) < 0.03, `${L}: canvas line height ${v / 100} reads ${g.lineH == null ? g.gone : g.lineH.toFixed(2)}`); }
++      for (const name of ["Body", "Script"]) { const sample = await faceSample(p, name); await radio(p, "Face", name); const g = await p.evaluate(READ, here); cell(!g.gone && g.face === sample, `${L}: canvas face ${name} is the face the control shows (${String(g.face).slice(0, 40)} / ${String(sample).slice(0, 40)})`); }
++      for (const [name, css] of [["AB", "uppercase"], ["ab", "lowercase"]]) { await p.getByRole("radiogroup", { name: "Case", exact: true }).first().scrollIntoViewIfNeeded(); await p.getByRole("radiogroup", { name: "Case", exact: true }).first().getByRole("radio", { name, exact: true }).click(); await sleep(900); const g = await p.evaluate(READ, here); cell(!g.gone && g.kase === css, `${L}: canvas case ${name} reads ${g.kase}`); }
++      const c0 = (await p.evaluate(READ, here)).colour;
++      const gc = await inkChange(p, () => p.evaluate(READ, here), c0); cell(!gc.gone && gc.colour !== c0, `${L}: canvas colour changes with an ink of the look (${c0} to ${gc.colour})`);
++      /* the final state: 180, 0.3, then read again after a reload, in the Preview */
++      await radio(p, "Face", "Display");
++      await slide(p, "Size", 180); await slide(p, "Letter spacing", 30);
++      const fin = await p.evaluate(READ, here);
++      await sleep(2800);
++      const check = (g, s, ink = true) => { if (g.gone) { cell(false, `${L}: ${s} cannot reach the words (${g.gone})`); return; }
++        /* the played made wish lays the style out at its own width, so the style's own size there is not the editor's: where the words are fitted by the style (data-fit-base, lib/engine/fit-words.ts) that mark IS the own size of the page being read */
++        const o = s === "the played made wish" && g.base ? g.base : own;
++        cell(near(g.size, o * 1.8, 0.03) || (g.size >= o * 0.96 - 0.6 && (g.widest >= 0.75 || (g.heldAt > 0 && near(g.size, (o * g.heldAt) / 100, 0.05)))), `${L}: ${s} size 180% is ${g.size.toFixed(1)}px (own ${o.toFixed(1)}px)`); cell(Math.abs(g.track - 0.3) < 0.004, `${L}: ${s} letter spacing 0.3em reads ${g.track.toFixed(3)}em`); cell(g.kase === "lowercase" && (!ink || g.colour === gc.colour), `${L}: ${s} case and colour held (${g.kase}, ${g.colour})`); };
++      check(fin, "canvas (all set)");
++      if (t.role === "title") await identity(p, ".fs-art", "canvas", L, base, true);
++      if (PICS && t.role === "title") await p.screenshot({ path: `${PICS}/${st.name.replace(/\W+/g, "-")}-180-0.3-${W}.png` });
++      await p.reload({ waitUntil: "load" }); await ready(p);
++      await p.locator(".fs-strip-list [role=tab]").nth(t.tab).click(); await sleep(2500);
++      check(await p.evaluate(READ, here), "after a reload");
++      if (!QUICK && t.role === "title" && !doneTitle && DEEP(base)) {
++        doneTitle = true;
++        const pv = await playPreview(p, [".fs-full-dev", here[1], here[2], here[3]]);
++        check(pv, "Preview");
++        await identity(p, ".fs-full-dev", "Preview", L, base);
++        if (PICS) await p.screenshot({ path: `${PICS}/${st.name.replace(/\W+/g, "-")}-preview-${W}.png` });
++        await p.keyboard.press("Escape"); await sleep(800); await p.getByRole("button", { name: /^Close/ }).first().click().catch(() => {}); await sleep(600);
++        /* the played made wish */
++        /* what is sent in is the style as saved, without the colour this drive tried (a title in the accent can fail the Readable check, which is not what is measured here) and with both holds looked at */
++        const sent = docOf(sid); for (const sc of Object.values(sent.scenes ?? {})) for (const ly of Object.values(sc.layers ?? {})) delete ly.colour;
++        const pwish = await playedWish({ ...sent, holds: { portrait: "bars", landscape: "bars" } }, "Ada");
++        if (pwish.why || !pwish.slug) cell(false, `${L}: the played made wish could not be made (${pwish.why ?? "no address in " + pwish.keys})`);
++        else {
++          const pg = await p.context().newPage(); pg.setDefaultTimeout(60000);
++          await pg.goto(`${app}/${String(pwish.slug).replace(/^\/?/, "").replace(/^(?!w\/)/, "w/")}`, { waitUntil: "load" });
++          const pr = await reachWords(pg, "body", ["body", here[1], here[2], here[3]]);
++          if (pr.gone) console.log(`   played page ${pg.url().replace(app, "")} says: ${(await pg.evaluate(() => document.body.innerText)).replace(/\s+/g, " ").slice(0, 160)}`);
++          check(pr, "the played made wish", false);
++          await identity(pg, "body", "the played made wish", L, base);
++          if (PICS) await pg.screenshot({ path: `${PICS}/${st.name.replace(/\W+/g, "-")}-played-${W}.png` });
++          await pg.close();
++        }
++      }
++    } catch (e) { cell(false, `${L}: the drive stopped (${String(e.message).split("\n").slice(0, 4).join(" ").slice(0, 330)})`); }
++  }
++  /* a text the creator adds */
++  try {
++    await shut(p);
++    await p.locator(".fs-strip-list [role=tab]").nth(Math.min(1, tabs - 1)).click(); await sleep(2000);
++    await p.getByRole("button", { name: "Add", exact: true }).click(); await sleep(1500);
++    const had = await p.evaluate(() => Array.from(document.querySelectorAll(".fs-art [data-added]")).map((e) => e.getAttribute("data-added")));
++    await p.locator("button").filter({ hasText: /Heading$/ }).filter({ hasNotText: /Star/ }).first().click(); await sleep(1500);
++    await p.getByRole("button", { name: /^Close Add/ }).click().catch(() => {}); await sleep(600);
++    const id = await p.evaluate((had) => Array.from(document.querySelectorAll(".fs-art [data-added]")).map((e) => e.getAttribute("data-added")).filter((i) => !had.includes(i)).pop() ?? null, had);
++    const L = `${st.name}/added text`;
++    if (!id) cell(false, `${L}: the added text is not on the canvas`);
++    else {
++      await shut(p); await p.locator(`.fs-art [data-added="${id}"]`).click({ force: true }); await sleep(900); await openText(p);
++      const ar = [".fs-art", "", "", 0, id], rdA = () => p.evaluate(READ, ar);
++      const mx = +await p.getByRole("slider", { name: "Size", exact: true }).first().getAttribute("aria-valuemax");
++      const o = (await (async () => { await slide(p, "Size", 28); return rdA(); })()), px1 = o.size / 28;
++      for (const s of [20, 60, 100, 140]) { await slide(p, "Size", s); const g = await rdA(); cell(!g.gone && near(g.size, s * px1, 0.03), `${L}: canvas size ${s} reads ${g.gone ? g.gone : g.size.toFixed(1)}px, wanted ${(s * px1).toFixed(1)}px`); }
++      cell(mx >= 140, `${L}: the size control reaches ${mx}`);
++      for (const v of TRACKS) { await slide(p, "Letter spacing", v); const g = await rdA(); cell(!g.gone && Math.abs(g.track - v / 100) < 0.004, `${L}: canvas letter spacing ${v / 100}em reads ${g.gone ? g.gone : g.track.toFixed(3) + "em"}`); }
++      for (const v of LINEH) { await slide(p, "Line spacing", v); const g = await rdA(); cell(!g.gone && g.lineH != null && Math.abs(g.lineH - v / 100) < 0.03, `${L}: canvas line height ${v / 100} reads ${g.lineH == null ? g.gone : g.lineH.toFixed(2)}`); }
++      for (const name of ["Body", "Script"]) { const sample = await faceSample(p, name); await radio(p, "Face", name); const g = await rdA(); cell(!g.gone && g.face === sample, `${L}: canvas face ${name} is the face the control shows`); }
++      for (const [name, css] of [["AB", "uppercase"], ["ab", "lowercase"]]) { await p.getByRole("radiogroup", { name: "Case", exact: true }).first().getByRole("radio", { name, exact: true }).click(); await sleep(900); const g = await rdA(); cell(!g.gone && g.kase === css, `${L}: canvas case ${name} reads ${g.kase}`); }
++      const c0 = (await rdA()).colour; const gc = await inkChange(p, rdA, c0); cell(!gc.gone && gc.colour !== c0, `${L}: canvas colour changes with an ink of the look`);
++      await slide(p, "Size", 100); await slide(p, "Letter spacing", 30); await sleep(2800);
++      await p.reload({ waitUntil: "load" }); await ready(p); await p.locator(".fs-strip-list [role=tab]").nth(Math.min(1, tabs - 1)).click(); await sleep(2500);
++      const g = await rdA(); cell(!g.gone && near(g.size, 100 * px1, 0.03) && Math.abs(g.track - 0.3) < 0.004, `${L}: after a reload size 100 reads ${g.gone ? g.gone : g.size.toFixed(1) + "px"} and spacing ${g.gone ? "" : g.track.toFixed(3)}em`);
++    }
++  } catch (e) { cell(false, `${st.name}/added text: the drive stopped (${String(e.message).split("\n").slice(0, 4).join(" ").slice(0, 330)})`); }
++  try { sql(`DELETE FROM studio_style WHERE id = '${sid}'`); } catch { /* the draft stays */ }
++}
++if (who) { if (who.errs.length) console.log(`   page errors: ${who.errs.slice(0, 3).join(" | ")}`); await who.b.close(); }
++console.log(`cells ${cells} pass ${passed} fail ${failed}`);
++console.log(failed ? `FAILED ${failed}` : "ALL OK");
++process.exit(failed ? 1 : 0);
+diff --git a/scripts/pics-studio-text.mjs b/scripts/pics-studio-text.mjs
+new file mode 100644
+index 0000000..db336e4
+--- /dev/null
++++ b/scripts/pics-studio-text.mjs
+@@ -0,0 +1,270 @@
++/* STUDIO-TEXT-3 pictures: the Runway and Invitation titles in the Studio canvas and in the full-screen Preview at size 60, 100, 180 and spacing 0 and 0.3,
++   one picture each, to CHECK_PICS=<folder> (named <style>-<canvas|preview>-s<size>-t<spacing x10>-<W>.png). Reads the same stack as check-studio-text.mjs.
++     CHECK_W=390 (or 1280) CHECK_PICS=/dir CHECK_STYLES=Runway,Invitation node scripts/pics-studio-text.mjs */
++import { signUpThroughScreens } from "./live/auth-flow.mjs";
++import { clearCodeLimits, stack } from "./live/standin.mjs";
++import { loadPlaywright } from "./live/flows/w4-maker1.mjs";
++import { sql } from "./studio-lib.mjs";
++import { call, signUp, settle } from "./live/flows/w3-api.mjs";
++import { codeFor } from "./live/standin.mjs";
++import crypto from "node:crypto";
++
++const env = process.env, W = Number(env.CHECK_W || 390), PICS = env.CHECK_PICS || "", QUICK = !!env.CHECK_QUICK, ALL = !!env.CHECK_ALL;
++const ONLY = (env.CHECK_STYLES || "").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean);
++const [SHARD_I, SHARD_N] = (env.CHECK_SHARD || "0/1").split("/").map(Number);
++/* the Preview and the played made wish are read for the styles whose names the fit touches (lib/engine/fit-words.ts users) and the four scroll styles
++   with the !important name; CHECK_DEEP=all reads them for every style (about 5 minutes a style) */
++const DEEP_BASES = ["pinboard", "status", "screening", "milestone", "aso-ebi", "tailored", "boarding-pass", "lookbook", "before-and-after", "noir", "letter", "golden", "grace"];
++const DEEP = (base) => env.CHECK_DEEP === "all" || DEEP_BASES.includes(base);
++const SIZES = [60, 100, 140, 180], TRACKS = [0, 10, 30], LINEH = [90, 180];
++let cells = 0, passed = 0, failed = 0;
++const cell = (c, m) => { cells++; if (c) passed++; else failed++; console.log(`${c ? "ok  " : "FAIL"} ${m}`); return !!c; };
++const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
++const near = (a, b, tol = 0.025) => Math.abs(a - b) <= Math.max(0.6, Math.abs(b) * tol);
++const app = `http://127.0.0.1:${stack().webPort}`;
++const pw = loadPlaywright();
++
++/* what the words on screen are drawn with: the one element of this word and this place, in the editor canvas or a played host */
++const READ = ([root, scene, word, n, added]) => {
++  const host = document.querySelector(`${root} .fe-host`); if (!host) return { gone: "no host" };
++  let el = null;
++  if (added) el = (document.querySelector(root) ?? host).querySelector(`[data-added="${added}"]`);
++  else {
++    /* the words in the order the Studio numbers them (components/app/studio/rig.ts parts): every outermost marked box of the scene that is on show
++       (a style may keep a hidden copy or a second box of the same scene), then the marked words a style keeps outside its scenes */
++    const mark = scene === "cover" || scene === "ending" ? `[data-part="${scene}"]` : `[data-chapter="${CSS.escape(scene)}"]`;
++    let zones = scene === "opening" ? [] : Array.from(host.querySelectorAll(mark));
++    zones = zones.filter((e) => !zones.some((o) => o !== e && o.contains(e)));
++    const on = zones.filter((e) => e.getClientRects().length > 0);
++    if (on.length) zones = on;
++    let all = scene === "opening" ? Array.from(host.querySelectorAll("[data-layer]")).filter((e) => !e.closest("[data-part],[data-chapter]"))
++      : zones.flatMap((z) => [...(z.hasAttribute("data-layer") ? [z] : []), ...Array.from(z.querySelectorAll("[data-layer]"))]);
++    if (scene !== "opening" && host.querySelector("[data-part],[data-chapter]")) all = all.concat(Array.from(host.querySelectorAll("[data-layer]")).filter((e) => !e.closest("[data-part],[data-chapter]")));
++    all = all.filter((e) => e.getAttribute("data-layer") === word && !e.closest("[data-added],[data-fs-behind]"));
++    el = all[n - 1] ?? null;
++  }
++  if (!el) return { gone: "no element" };
++  if (added) el = el.querySelector(".mk-text,.fsn-text") ?? el;   /* the words themselves, inside the thing's box */
++  const cs = getComputedStyle(el), fr = host.getBoundingClientRect(), r = document.createRange(); r.selectNodeContents(el);
++  const rects = Array.from(r.getClientRects()).filter((b) => b.width > 0);
++  const k = fr.width / (host.offsetWidth || fr.width);
++  const px = parseFloat(cs.fontSize), lh = parseFloat(cs.lineHeight);
++  return { size: px, track: cs.letterSpacing === "normal" ? 0 : parseFloat(cs.letterSpacing) / px, lineH: Number.isFinite(lh) ? lh / px : null, face: cs.fontFamily, kase: cs.textTransform, colour: cs.color, heldAt: Number(el.getAttribute("data-fs-held")) || 0, scale: k,
++    widest: rects.length ? Math.max(...rects.map((b) => b.width)) / fr.width : 0, frame: fr.width, text: (el.textContent || "").trim().slice(0, 24) };
++};
++
++async function creator(i) {
++  const b = await pw.chromium.launch();
++  const c = await b.newContext({ viewport: { width: W, height: W < 600 ? 844 : 900 }, hasTouch: W < 600, isMobile: W < 600 });
++  const p = await c.newPage(); p.setDefaultTimeout(60000); p.setDefaultNavigationTimeout(120000);
++  const errs = []; p.on("pageerror", (e) => errs.push(String(e.message).slice(0, 160)));
++  const email = `tx${i}${Date.now().toString(36)}@example.com`;
++  try { clearCodeLimits(email); } catch { /* none */ }
++  await signUpThroughScreens(p, app, email, "Ada");
++  await p.goto(`${app}/app/creator`, { waitUntil: "load" }); await sleep(1500);
++  await p.fill("input[type=text], input:not([type])", `ada${Math.random().toString(36).slice(2, 8)}`);
++  await p.getByRole("button", { name: "Open profile" }).click(); await sleep(2500);
++  await p.goto(`${app}/app/creator/studio`, { waitUntil: "load" }); await sleep(3000);   /* the studio makes the creator's state on first sight */
++  sql(`UPDATE creator_state SET plan = 'creator', credits = 30, "reviewsLeft" = 50, "periodEndsAt" = now() + interval '20 days', renews = now() + interval '20 days', "on" = true WHERE "accountId" = (SELECT id FROM account WHERE contact = '${email}')`);
++  return { b, p, email, errs };
++}
++
++/* a slider by its label, to an exact value: a press near it, then the arrow keys for what is left */
++async function slide(p, label, v) {
++  const el = p.getByRole("slider", { name: label, exact: true }).first();
++  await el.scrollIntoViewIfNeeded(); const bb = await el.boundingBox(); if (!bb) throw new Error(`no slider ${label}`);
++  const mn = +await el.getAttribute("aria-valuemin"), mx = +await el.getAttribute("aria-valuemax"), to = Math.max(mn, Math.min(mx, v));
++  await p.mouse.click(bb.x + 4 + ((to - mn) / (mx - mn)) * (bb.width - 8), bb.y + bb.height / 2);
++  let now = +await el.getAttribute("aria-valuenow");
++  for (let g = 0; now !== to && g < 60; g++) { await el.focus(); await p.keyboard.press(now < to ? "ArrowRight" : "ArrowLeft"); now = +await el.getAttribute("aria-valuenow"); }
++  await sleep(900);
++  return now;
++}
++const radio = async (p, group, name) => { const g = p.getByRole("radiogroup", { name: group, exact: true }).first(); await g.scrollIntoViewIfNeeded(); await g.getByRole("radio", { name: new RegExp(`${name}$`) }).first().click(); await sleep(900); };
++
++/* the face a Face button shows on its own "Aa" */
++const faceSample = (p, name) => p.getByRole("radiogroup", { name: "Face", exact: true }).first().getByRole("radio", { name: new RegExp(`${name}$`) }).first().locator("b").evaluate((b) => getComputedStyle(b).fontFamily);
++/* press the inks of the look one after another until the words are drawn in another colour */
++async function inkChange(p, read, c0) {
++  const g = p.getByRole("radiogroup", { name: "From the look", exact: true }).first(); await g.scrollIntoViewIfNeeded();
++  const n = await g.getByRole("radio").count(); let got = null;
++  for (let i = 0; i < n && i < 6; i++) { await g.getByRole("radio").nth(i).click(); await sleep(900); got = await read(); if (got.colour !== c0) break; }
++  return got;
++}
++async function startOf(p, index) {
++  await p.goto(`${app}/app/creator/studio/new`, { waitUntil: "load" }); await p.waitForSelector(".fs-set-go", { timeout: 60000 }); await sleep(2500);
++  await p.locator(".fs-set-go").nth(index + 1).click();   /* [0] is the blank style */
++  await p.waitForURL(/studio\/[0-9a-f-]{36}/, { timeout: 40000 });
++  await ready(p);
++  return p.url().match(/studio\/([0-9a-f-]{36})/)[1];
++}
++async function ready(p) { await p.waitForSelector(".fs-strip-list [role=tab]", { timeout: 60000 }); for (let i = 0; i < 40; i++) { if (await p.locator(".fs-art .fe-host [data-layer]").count()) break; await sleep(1000); } await sleep(4000); }
++const docOf = (id) => JSON.parse(sql(`SELECT document::text FROM studio_style WHERE id = '${id}'`) || "{}");
++
++/* the words of the cover (or of every scene) the Layers list offers: [{ scene tab index, row index, name }] */
++const shut = async (p) => { for (const n of [/^Done$/, /^Close Layers/, /^Close Add/]) { const b = p.getByRole("button", { name: n }); if (await b.count()) { await b.first().click().catch(() => {}); await sleep(500); } } };
++async function wordRows(p, tabs) {
++  const out = [];
++  for (const t of tabs) {
++    await shut(p);
++    await p.locator(".fs-strip-list [role=tab]").nth(t).click(); await sleep(2500);
++    if (!(await p.locator("ul.fs-layers").count())) { await p.getByRole("button", { name: "Layers", exact: true }).click(); await sleep(1200); }
++    const rows = await p.$$eval("ul.fs-layers > li", (l) => l.map((li, i) => ({ i, words: !!li.querySelector(".fs-lthumb.is-words"), name: (li.querySelector(".fs-lname")?.textContent || "").trim() })).filter((r) => r.words));
++    for (const r of rows) out.push({ tab: t, ...r });
++  }
++  return out;
++}
++const pick = (rows) => {
++  const tl = (r) => /title|name|head|ada|who/i.test(r.name);
++  const first = rows.find(tl) ?? rows[0], second = rows.find((r) => r !== first && !tl(r) && /words|line|text|message|note|quote|body/i.test(r.name)) ?? rows.find((r) => r !== first);
++  return [first && { ...first, role: "title" }, second && { ...second, role: "lines" }].filter(Boolean);
++};
++
++async function select(p, row) {
++  await shut(p);
++  await p.locator(".fs-strip-list [role=tab]").nth(row.tab).click(); await sleep(2000);
++  if (!(await p.locator("ul.fs-layers").count())) { await p.getByRole("button", { name: "Layers", exact: true }).click(); await sleep(1000); }
++  await p.locator("ul.fs-layers > li").nth(row.i).locator(".fs-lmain").click(); await sleep(800);
++  await p.getByRole("button", { name: /^Close Layers/ }).click().catch(() => {}); await sleep(600);
++  await openText(p);
++}
++/* the Text panel: opened by the Text button unless a selection has opened it already */
++const openText = async (p) => { if (!(await p.getByRole("slider", { name: "Size", exact: true }).count())) { await p.getByRole("button", { name: "Text", exact: true }).click(); await sleep(1000); } };
++
++
++/* NODE IDENTITY: while the Studio holds the creator's settings, the title is the SAME node for `ms` (the rig writes onto the node on screen; a style that
++   re-makes its words every few hundred ms makes those writes land on nodes that are already gone). Counts the title nodes removed from the host and says
++   whether the node is still the one that was there at the start. Only the Studio canvas (`hold`) is a cell, and only for Runway (a fail line): a played show
++   (Preview, the made wish) moves on from its cover on its own, which takes the title away once, so there the count is only told (a "note" line), as it is for every other style. */
++async function identity(p, root, where, L, base, hold = false, ms = 4000) {
++  const r = await p.evaluate(async ([root, ms]) => {
++    const host = document.querySelector(`${root} .fe-host`); if (!host) return { gone: "no host" };
++    const t0 = host.querySelector('[data-layer="title"]'); if (!t0) return { gone: "no title" };
++    let removed = 0;
++    const mo = new MutationObserver((ms) => { for (const m of ms) m.removedNodes.forEach((n) => { if (n.nodeType === 1 && (n.matches('[data-layer="title"]') || n.querySelector('[data-layer="title"]'))) removed++; }); });
++    mo.observe(host, { childList: true, subtree: true });
++    await new Promise((r) => setTimeout(r, ms)); mo.disconnect();
++    return { removed, same: host.querySelector('[data-layer="title"]') === t0 && t0.isConnected };
++  }, [root, ms]);
++  if (r.gone) { if (hold && base === "runway") cell(false, `${L}: ${where} title identity cannot be read (${r.gone})`); return; }
++  const msg = `${L}: ${where} the title is the same node across ${ms / 1000}s (${r.removed} removals, same node ${r.same})`;
++  if (hold && base === "runway") cell(r.removed === 0 && r.same, msg); else console.log(`note ${msg}`);
++}
++
++/* The played made wish: the creator's style, as saved, sent in and approved the way a person's is (the staff decision is a stand-in staff account of
++   this stack's own database), a wish made on it and sealed, and the receiver's page of it. Answers the page's address, or the words why not. */
++const API = `http://127.0.0.1:${stack().apiPort}`, tagP = Math.random().toString(36).slice(2, 7);
++const idem = () => `0192e5a0-${Math.random().toString(16).slice(2, 6).padEnd(4, "0")}-7000-8000-${Date.now().toString(16).padStart(12, "0")}`;
++let staffTok = null, owner = null;
++async function staffToken() {
++  if (staffTok) return staffTok;
++  const mail = `tx-staff-${tagP}@example.test`;
++  sql(`INSERT INTO staff_account (id, email, name, roles, status, "updatedAt") VALUES ('${crypto.randomUUID()}', '${mail}', 'T X', ARRAY['owner']::"StaffAccountRoles"[], 'active', now()) ON CONFLICT DO NOTHING`);
++  clearCodeLimits();
++  await fetch(`${API}/v1/admin/auth/code`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: mail }) });
++  const v = await fetch(`${API}/v1/admin/auth/verify`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: mail, code: codeFor(mail) }) });
++  return (staffTok = (await v.json()).accessToken);
++}
++async function playedWish(doc, name, retry = false) {
++  const st = await staffToken();
++  if (!owner) {
++    const tok = await signUp(`txo-${tagP}@example.test`, "Owner X");
++    const mk = await call(tok, "POST", "/me/creator", { handle: `txo${tagP}`, creator: true, space: "creator", here: "styles" });
++    if (mk.status >= 300) return { why: `creator ${mk.status}` };
++    const me = (await call(tok, "GET", "/me")).json; await call(tok, "GET", "/studio/me");
++    sql(`UPDATE creator_state SET plan = 'creator', credits = 500, "reviewsLeft" = 500, "periodEndsAt" = now() + interval '20 days', renews = now() + interval '20 days', "on" = true WHERE "accountId" = '${me.id}'`);
++    owner = { tok };
++  }
++  const tok = owner.tok;
++  /* the style goes in as saved; when the automatic Readable check sends it back for the BASE look's quiet words (not what is measured here), it goes in
++     again with those words set to black, then to white. A 401 on the staff side signs the staff account in again (its sign-in is short). */
++  let d0 = null, sub = null, ok = false, last = "", rv = null;
++  for (const muted of [null, "#000000", "#ffffff"]) {
++    const d = muted ? { ...doc, theme: { ...(doc.theme ?? {}), muted, ink: muted } } : doc;
++    d0 = await call(tok, "POST", "/studio/styles", { style: { ...d, name: muted ? `${name}${muted === "#000000" ? "k" : "w"}` : name, rights: { confirmed: true }, id: undefined, status: undefined } });
++    if (d0.status === 401 && !retry) { owner = null; return playedWish(doc, name, true); }   /* the owner's sign-in ran out: sign in again */
++    if (d0.status >= 300) return { why: `style ${d0.status} ${JSON.stringify(d0.json).slice(0, 120)}` };
++    sub = await call(tok, "POST", `/studio/styles/${d0.json.id}/submissions`);
++    if (sub.status >= 300) return { why: `submit ${sub.status} ${JSON.stringify(sub.json).slice(0, 120)}` };
++    ok = false;
++    for (let i = 0; i < 40 && !ok; i++) {
++      const r = await fetch(`${API}/v1/admin/styles/review/${sub.json.submission.id}/decide`, { method: "POST", headers: { Authorization: `Bearer ${staffTok ?? st}`, "Content-Type": "application/json" }, body: JSON.stringify({ decision: "approve", reason: "Plays well" }) });
++      ok = r.status < 300;
++      if (!ok) {
++        last = (await r.text()).slice(0, 100);
++        if (r.status === 401) { staffTok = null; await staffToken(); }
++        else if (/check/i.test(last) && (await call(tok, "GET", `/studio/styles/${d0.json.id}`)).json?.status === "returned") { rv = null; break; }   /* the automatic checks sent it back: another try with the quiet words recoloured */
++        await sleep(1000);
++      }
++    }
++    if (ok) break;
++  }
++  if (!ok) {
++    const rr = await fetch(`${API}/v1/admin/styles/review/${sub.json.submission.id}`, { headers: { Authorization: `Bearer ${staffTok}` } }).then((r) => r.json()).catch(() => ({}));
++    const sj = rr.submission ?? rr; return { why: `approval ${last.slice(0, 90)} | note: ${String(sj.note ?? "").slice(0, 160)} | failed: ${(sj.checks ?? []).filter((c) => !c.pass).map((c) => c.key + " " + String(c.detail).slice(0, 100)).join("; ")}` };
++  }
++  const kind = doc.made?.kinds?.[0] ?? "love"; let w = null;
++  for (const occasion of ["birthday", "wedding", "anniversary", "graduation", "thank-you", "new-baby", "farewell"]) { w = await call(tok, "POST", "/wishes", { from: "Driver", kind, name, occasion, studio: "", style: `studio-${d0.json.id}` }); if (w.status < 300) break; }
++  if (w.status >= 300) return { why: `wish ${w.status} ${JSON.stringify(w.json).slice(0, 140)}` };
++  const id = w.json.id;
++  const pa = await call(tok, "PATCH", `/wishes/${id}`, { version: w.json.version, content: { cover: { from: "Driver", title: `For ${name}` }, note: { from: "Driver", text: "Happy birthday, with love." }, letter: { paras: ["Happy birthday."], line: "Always" } }, step: 5 });
++  if (pa.status >= 300) return { why: `patch ${pa.status} ${JSON.stringify(pa.json).slice(0, 140)}` };
++  const pay = await call(tok, "POST", "/payments", { purpose: "ticket", ticket: "signature", subjectId: id, way: "card" }, { "idempotency-key": idem() });
++  if (pay.status >= 300) return { why: `pay ${pay.status} ${JSON.stringify(pay.json).slice(0, 140)}` };
++  await settle(pay.json.payment.reference, pay.json.payment.amountKobo);
++  const g = await call(tok, "GET", `/wishes/${id}`);
++  const se = await call(tok, "POST", `/wishes/${id}/seal`, { version: g.json.version, openNow: true });
++  if (se.status >= 300) return { why: `seal ${se.status} ${JSON.stringify(se.json).slice(0, 140)}` };
++  const gw = (await call(tok, "GET", `/wishes/${id}`)).json;
++  return { id, slug: gw.slug ?? gw.link ?? gw.code ?? null, keys: Object.keys(gw).join(",") };
++}
++
++/* get a played wish to the words: pass its opening (its button, or its pull), tap on until they are drawn */
++async function reachWords(p, root, find) {
++  let got = null;
++  for (let i = 0; i < 24; i++) {
++    const door = p.getByRole("button", { name: /^Open it/ }); if (await door.count()) await door.first().click({ timeout: 3000 }).catch(() => {});
++    await sleep(2500); got = await p.evaluate(READ, find); if (!got.gone && !(await p.locator(`${root} .fe-open`).count())) break;
++    const gate = p.locator(`${root} .fe-open [data-layer="button"], ${root} .fe-open button, ${root} button[class*="-gift-btn"], ${root} button[class*="-open"]`).first();
++    if (await gate.count()) await gate.click({ timeout: 3000 }).catch(() => {});
++    const op = await p.evaluate((r) => { const e = document.querySelector(`${r} .fe-open`); if (!e) return null; const b = e.getBoundingClientRect(); return { x: b.x + b.width / 2, y0: b.y + b.height * 0.1, y1: b.y + b.height * 0.97 }; }, root);
++    if (!op && got.gone) { const hb = await p.evaluate((r) => { const h = document.querySelector(`${r} .fe-host`); if (!h) return null; const b = h.getBoundingClientRect(); return { x: b.x + b.width * 0.88, y: b.y + b.height * 0.5 }; }, root); if (hb) await p.mouse.click(hb.x, hb.y).catch(() => {}); }   /* a style that plays one scene at a time: tap on to the next */
++    if (op) { await p.mouse.move(op.x, op.y0); await p.mouse.down(); await p.mouse.move(op.x, op.y0 + 20, { steps: 4 }); await p.mouse.move(op.x, op.y1, { steps: 18 }); await p.mouse.up(); }
++  }
++  await sleep(1500); return p.evaluate(READ, find);
++}
++async function playPreview(p, find) { await p.getByRole("button", { name: "Preview, full screen" }).click(); return reachWords(p, ".fs-full-dev", find); }
++
++
++const first = await creator(0);
++await first.p.goto(`${app}/app/creator/studio/new`, { waitUntil: "load" }); await first.p.waitForSelector(".fs-set-go", { timeout: 60000 }); await sleep(2000);
++const labels = await first.p.$$eval(".fs-set-go", (l) => l.map((e) => (e.getAttribute("aria-label") || "").replace(/^Start from /, "").replace(/\. .*$/, "")));
++await first.b.close();
++const starters = labels.slice(1).map((name, index) => ({ name, index })).filter((s) => ONLY.includes(s.name.toLowerCase()));
++let shots = 0;
++for (const st of starters) {
++  const who = await creator(st.index), p = who.p;
++  const sid = await startOf(p, st.index);
++  const tabs = await p.locator(".fs-strip-list [role=tab]").count();
++  const rows = await wordRows(p, [Math.min(1, tabs - 1)]);
++  const t = pick(rows).find((r) => r.role === "title");
++  if (!t) { console.log(`FAIL ${st.name}: no title`); continue; }
++  const name = st.name.replace(/\W+/g, "-");
++  for (const size of [60, 100, 180]) for (const track of [0, 30]) {
++    if (shots) { await p.reload({ waitUntil: "load" }); await ready(p); }   /* the Preview closed the selection: start again from a fresh page */
++    await select(p, t);
++    await slide(p, "Size", size); await slide(p, "Letter spacing", track); await sleep(1500);
++    const tag = `${name}-s${size}-t${track / 10}-${W}`;
++    await p.screenshot({ path: `${PICS}/${name}-canvas-s${size}-t${track / 10}-${W}.png` }); shots++;
++    await p.getByRole("button", { name: "Preview, full screen" }).click();
++    let got = null;
++    got = await reachWords(p, ".fs-full-dev", [".fs-full-dev", "cover", "title", 1]);
++    await sleep(1500);
++    await p.screenshot({ path: `${PICS}/${name}-preview-s${size}-t${track / 10}-${W}.png` }); shots++;
++    console.log(`${tag}: preview title ${got.gone ? got.gone : got.size.toFixed(1) + "px, track " + got.track.toFixed(2) + "em"}`);
++    await p.keyboard.press("Escape"); await sleep(800); await p.getByRole("button", { name: /^Close/ }).first().click().catch(() => {}); await sleep(600);
++  }
++  await who.b.close();
++}
++console.log(`pictures ${shots}`);
++process.exit(0);

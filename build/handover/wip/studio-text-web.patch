@@ -1,4 +1,4 @@
-# base 6710b09 (the web work branch commit studio-text started from); head e334d91; apply with: git apply --index --binary
+# base ee256db (web work branch, local); head 381fe7c; apply with: git apply --index --binary
 diff --git a/components/app/studio/Canvas.tsx b/components/app/studio/Canvas.tsx
 index 9ecfd6b..efa1ad5 100644
 --- a/components/app/studio/Canvas.tsx
@@ -728,6 +728,50 @@ index 2296904..abc6512 100644
  }
  await br.close();
  const failed = rows.filter((r) => r.bad.length);
+diff --git a/scripts/check-studio-bars.mjs b/scripts/check-studio-bars.mjs
+index 889c59d..6b41d5d 100644
+--- a/scripts/check-studio-bars.mjs
++++ b/scripts/check-studio-bars.mjs
+@@ -6,7 +6,7 @@
+      node scripts/check-studio-bars.mjs        (BARS_PICS=<folder> keeps the pictures) */
+ import fs from "node:fs";
+ import { spawnSync } from "node:child_process";
+-import { openStudio, sql } from "./studio-lib.mjs";
++import { openStudio, sql, tickRights } from "./studio-lib.mjs";
+ import { loadPlaywright } from "./live/flows/w4-maker1.mjs";
+ const { call, signUp, settle } = await import("./live/flows/w3-api.mjs");
+ const { stack, codeFor, clearCodeLimits } = await import("./live/standin.mjs");
+@@ -64,7 +64,7 @@ for (const [vw, vh] of VIEWS) {
+ }
+ await p.setViewportSize({ width: 390, height: 844 }); await sleep(2500);
+ await p.getByRole("button", { name: "Submit", exact: true }).click(); await sleep(2500);
+-await p.getByRole("button", { name: /Submit for review/ }).last().click(); await sleep(5000);
++await tickRights(p); await p.getByRole("button", { name: /Submit for review/ }).last().click(); await sleep(5000);
+ const A = `http://127.0.0.1:${stack().apiPort}`;
+ const staffMail = `bars-${Math.random().toString(36).slice(2, 7)}@staff.example.test`;
+ sql(`INSERT INTO staff_account (id, email, name, roles, status, "updatedAt") VALUES (gen_random_uuid(), '${staffMail}', 'Check', ARRAY['owner']::"StaffAccountRoles"[], 'active'::"StaffAccountStatus", now())`);
+diff --git a/scripts/check-studio-positions.mjs b/scripts/check-studio-positions.mjs
+index ed0879d..96e26a0 100644
+--- a/scripts/check-studio-positions.mjs
++++ b/scripts/check-studio-positions.mjs
+@@ -10,7 +10,7 @@
+                                                           CHECK_TABLE=<file.md> writes the table as markdown) */
+ import fs from "node:fs";
+ import zlib from "node:zlib";
+-import { openStudio, sql } from "./studio-lib.mjs";
++import { openStudio, sql, tickRights } from "./studio-lib.mjs";
+ import { loadPlaywright } from "./live/flows/w4-maker1.mjs";
+ 
+ const { call, signUp, settle } = await import("./live/flows/w3-api.mjs");
+@@ -168,7 +168,7 @@ for (const [W, MODE] of WIDTHS.flatMap((w) => (process.env.CHECK_MODE ? [process
+   await p.evaluate(() => { window.__slow = false; }); await p.keyboard.press("Escape"); await p.getByRole("button", { name: /^Close/ }).first().click().catch(() => {}); await sleep(1000);
+   /* submit, approve as staff, switch it on, seal a wish in it */
+   await p.getByRole("button", { name: "Submit", exact: true }).click(); await sleep(2500);
+-  await p.getByRole("button", { name: /Submit for review/ }).last().click(); await sleep(5000);
++  await tickRights(p); await p.getByRole("button", { name: /Submit for review/ }).last().click(); await sleep(5000);
+   const A = `http://127.0.0.1:${stack().apiPort}`;
+   const staffMail = `pos-${Math.random().toString(36).slice(2, 7)}@staff.example.test`;
+   sql(`INSERT INTO staff_account (id, email, name, roles, status, "updatedAt") VALUES (gen_random_uuid(), '${staffMail}', 'Check', ARRAY['owner']::"StaffAccountRoles"[], 'active'::"StaffAccountStatus", now())`);
 diff --git a/scripts/check-studio-text-more.mjs b/scripts/check-studio-text-more.mjs
 new file mode 100644
 index 0000000..cab4d41
@@ -936,10 +980,10 @@ index 0000000..cab4d41
 +process.exit(failed ? 1 : 0);
 diff --git a/scripts/check-studio-text.mjs b/scripts/check-studio-text.mjs
 new file mode 100644
-index 0000000..513ff65
+index 0000000..d973583
 --- /dev/null
 +++ b/scripts/check-studio-text.mjs
-@@ -0,0 +1,385 @@
+@@ -0,0 +1,429 @@
 +/* STUDIO-TEXT: the creator's text controls really change the words. For EVERY house style a creator can start from (read from the
 +   Start page, which lists the registry; none named here) x the style's own words on its cover (its title, and its lines) plus one text the
 +   creator adds, drives the REAL Studio controls and reads what the words are drawn with (computed style):
@@ -1175,12 +1219,13 @@ index 0000000..513ff65
 +async function reachWords(p, root, find) {
 +  let got = null;
 +  for (let i = 0; i < 24; i++) {
++    const turn = p.getByRole("button", { name: /watch it in portrait/i }); if (await turn.count()) { await turn.first().click({ timeout: 3000 }).catch(() => {}); await sleep(1500); }   /* a landscape-only style asks the phone to turn first (ST3) */
 +    const door = p.getByRole("button", { name: /^Open it/ }); if (await door.count()) await door.first().click({ timeout: 3000 }).catch(() => {});
 +    await sleep(2500); got = await p.evaluate(READ, find); if (!got.gone && !(await p.locator(`${root} .fe-open`).count())) break;
 +    const gate = p.locator(`${root} .fe-open [data-layer="button"], ${root} .fe-open button, ${root} button[class*="-gift-btn"], ${root} button[class*="-open"]`).first();
 +    if (await gate.count()) await gate.click({ timeout: 3000 }).catch(() => {});
 +    const op = await p.evaluate((r) => { const e = document.querySelector(`${r} .fe-open`); if (!e) return null; const b = e.getBoundingClientRect(); return { x: b.x + b.width / 2, y0: b.y + b.height * 0.1, y1: b.y + b.height * 0.97 }; }, root);
-+    if (!op && got.gone) { const hb = await p.evaluate((r) => { const h = document.querySelector(`${r} .fe-host`); if (!h) return null; const b = h.getBoundingClientRect(); return { x: b.x + b.width * 0.88, y: b.y + b.height * 0.5 }; }, root); if (hb) await p.mouse.click(hb.x, hb.y).catch(() => {}); }   /* a style that plays one scene at a time: tap on to the next */
++    if (!op && got.gone && i >= 8) { const hb = await p.evaluate((r) => { const h = document.querySelector(`${r} .fe-host`); if (!h) return null; const b = h.getBoundingClientRect(); return { x: b.x + b.width * 0.88, y: b.y + b.height * 0.5 }; }, root); if (hb) await p.mouse.click(hb.x, hb.y).catch(() => {}); }   /* a style that plays one scene at a time: tap on to the next */
 +    if (op) { await p.mouse.move(op.x, op.y0); await p.mouse.down(); await p.mouse.move(op.x, op.y0 + 20, { steps: 4 }); await p.mouse.move(op.x, op.y1, { steps: 18 }); await p.mouse.up(); }
 +  }
 +  await sleep(1500); return p.evaluate(READ, find);
@@ -1256,9 +1301,10 @@ index 0000000..513ff65
 +      await slide(p, "Size", 180); await slide(p, "Letter spacing", 30);
 +      const fin = await p.evaluate(READ, here);
 +      await sleep(2800);
++      let playedOwn = 0;
 +      const check = (g, s, ink = true) => { if (g.gone) { cell(false, `${L}: ${s} cannot reach the words (${g.gone})`); return; }
-+        /* the played made wish lays the style out at its own width, so the style's own size there is not the editor's: where the words are fitted by the style (data-fit-base, lib/engine/fit-words.ts) that mark IS the own size of the page being read */
-+        const o = s === "the played made wish" && g.base ? g.base : own;
++        /* the played made wish lays the style out at its own width, so the style's own size there is not the editor's: it is MEASURED, by playing the same wish with none of the creator's text settings (playedOwn, below), never read from the product's data-fit-base stamp */
++        const o = s === "the played made wish" && playedOwn > 0 ? playedOwn : own;
 +        cell(near(g.size, o * 1.8, 0.03) || (g.size >= o * 0.96 - 0.6 && (g.widest >= 0.75 || (g.heldAt > 0 && near(g.size, (o * g.heldAt) / 100, 0.05)))), `${L}: ${s} size 180% is ${g.size.toFixed(1)}px (own ${o.toFixed(1)}px)`); cell(Math.abs(g.track - 0.3) < 0.004, `${L}: ${s} letter spacing 0.3em reads ${g.track.toFixed(3)}em`); cell(g.kase === "lowercase" && (!ink || g.colour === gc.colour), `${L}: ${s} case and colour held (${g.kase}, ${g.colour})`); };
 +      check(fin, "canvas (all set)");
 +      if (t.role === "title") await identity(p, ".fs-art", "canvas", L, base, true);
@@ -1283,6 +1329,17 @@ index 0000000..513ff65
 +          await pg.goto(`${app}/${String(pwish.slug).replace(/^\/?/, "").replace(/^(?!w\/)/, "w/")}`, { waitUntil: "load" });
 +          const pr = await reachWords(pg, "body", ["body", here[1], here[2], here[3]]);
 +          if (pr.gone) console.log(`   played page ${pg.url().replace(app, "")} says: ${(await pg.evaluate(() => document.body.innerText)).replace(/\s+/g, " ").slice(0, 160)}`);
++          /* the same wish with no text setting on the words: its drawn size is the played page's own size (what the held rule and the 180% are measured against) */
++          const bare = JSON.parse(JSON.stringify(sent)); for (const sc of Object.values(bare.scenes ?? {})) for (const ly of Object.values(sc.layers ?? {})) for (const k of ["size", "font", "kase", "track", "lineH", "weight", "italic", "textFx"]) delete ly[k];
++          const pw0 = await playedWish({ ...bare, holds: { portrait: "bars", landscape: "bars" } }, "Ada");
++          if (pw0.why || !pw0.slug) cell(false, `${L}: the played wish with no text setting could not be made (${pw0.why ?? "no address"})`);
++          else {
++            const pg0 = await p.context().newPage(); pg0.setDefaultTimeout(60000);
++            await pg0.goto(`${app}/${String(pw0.slug).replace(/^\/?/, "").replace(/^(?!w\/)/, "w/")}`, { waitUntil: "load" });
++            const p0 = await reachWords(pg0, "body", ["body", here[1], here[2], here[3]]);
++            await pg0.close();
++            if (p0.gone) cell(false, `${L}: the played page's own size cannot be measured (${p0.gone})`); else { playedOwn = p0.size; if (pr.base) cell(near(pr.base, playedOwn, 0.02), `${L}: the page's data-fit-base ${pr.base.toFixed(1)}px equals the measured own size ${playedOwn.toFixed(1)}px`); }
++          }
 +          check(pr, "the played made wish", false);
 +          await identity(pg, "body", "the played made wish", L, base);
 +          if (PICS) await pg.screenshot({ path: `${PICS}/${st.name.replace(/\W+/g, "-")}-played-${W}.png` });
@@ -1321,10 +1378,59 @@ index 0000000..513ff65
 +  } catch (e) { cell(false, `${st.name}/added text: the drive stopped (${String(e.message).split("\n").slice(0, 4).join(" ").slice(0, 330)})`); }
 +  try { sql(`DELETE FROM studio_style WHERE id = '${sid}'`); } catch { /* the draft stays */ }
 +}
++/* A MADE DRAFT'S CHAPTER TITLES (CHECK_MADE=1, or "Made draft" in CHECK_STYLES): a draft made from the Start page's brief (the engine's own chapters, "A few words",
++   "The photo story", "Voices"). With no setting the chapter's title is drawn at 70px (390 and 1280: the 6 Dec build); the creator's size, spacing and line height
++   then land on it in the canvas and after a reload. Canvas and after a reload only: the Studio Preview and the played wish of a made draft are NOT read here. */
++if (env.CHECK_MADE || ONLY.includes("made draft")) {
++  const m = await creator(9), p = m.p;
++  const chapTitle = (name) => p.evaluate((name) => { const host = document.querySelector(".fs-art .fe-host"); const e = host && Array.from(host.querySelectorAll('[data-layer="title"]')).find((x) => (x.textContent || "").trim() === name && x.getClientRects().length); if (!e) return { gone: "no title " + name }; const cs = getComputedStyle(e), px = parseFloat(cs.fontSize), lh = parseFloat(cs.lineHeight); return { size: px, track: cs.letterSpacing === "normal" ? 0 : parseFloat(cs.letterSpacing) / px, lineH: Number.isFinite(lh) ? lh / px : null, style: e.getAttribute("style") }; }, name);
++  try {
++    await p.goto(`${app}/app/creator/studio/new`, { waitUntil: "load" }); await sleep(2500);
++    await p.locator(".fs-brief-ex button").first().click(); await p.locator(".fs-ask-go").click();
++    await p.waitForURL(/studio\/[0-9a-f-]{36}/, { timeout: 40000 }); await ready(p);
++    const tabN = await p.locator(".fs-strip-list [role=tab]").count();
++    for (const [name, label] of [["A few words", /A few words/], ["The photo story", /photo story/], ["Voices", /Voices/]]) {
++      let tab = -1; for (let i = 0; i < tabN; i++) if (label.test(await p.locator(".fs-strip-list [role=tab]").nth(i).textContent())) { tab = i; break; }
++      if (tab < 0) { cell(false, `made draft ${name}: no scene tab`); continue; }
++      const L = `made draft chapter "${name}"`;
++      await shut(p); await p.locator(".fs-strip-list [role=tab]").nth(tab).click(); await sleep(3500);
++      const g0 = await chapTitle(name);
++      cell(!g0.gone && near(g0.size, 70, 0.01), `${L}: with no setting the title is drawn at 70px at ${W} (${g0.gone ?? g0.size.toFixed(1) + "px, inline " + g0.style})`);
++      if (g0.gone) continue;
++      const rows = await wordRows(p, [tab]); const row = rows.find((r) => r.name.toLowerCase() === "title") ?? rows.find((r) => /title/i.test(r.name));
++      if (!row) { cell(false, `made draft ${name}: no title row in Layers (${rows.map((r) => r.name).join(", ")})`); continue; }
++      await select(p, row);
++      for (const v of [60, 180]) { await slide(p, "Size", v); const g = await chapTitle(name); cell(!g.gone && (near(g.size, (70 * v) / 100, 0.03) || (v > 100 && g.size >= 70 * 0.96)), `${L}: canvas size ${v}% is ${g.gone ?? g.size.toFixed(1) + "px"}, wanted ${(70 * v) / 100}px`); }
++      await slide(p, "Letter spacing", 30); const gs = await chapTitle(name); cell(!gs.gone && Math.abs(gs.track - 0.3) < 0.004, `${L}: canvas letter spacing 0.3em reads ${gs.gone ?? gs.track.toFixed(3) + "em"}`);
++      await slide(p, "Line spacing", 180); const gl = await chapTitle(name); cell(!gl.gone && gl.lineH != null && Math.abs(gl.lineH - 1.8) < 0.03, `${L}: canvas line height 1.8 reads ${gl.gone ?? gl.lineH?.toFixed(2)}`);
++      await sleep(2800); await p.reload({ waitUntil: "load" }); await ready(p); await p.locator(".fs-strip-list [role=tab]").nth(tab).click(); await sleep(3000);
++      const gr = await chapTitle(name); cell(!gr.gone && Math.abs(gr.track - 0.3) < 0.004 && gr.size >= 70 * 0.96 && gr.lineH != null && Math.abs(gr.lineH - 1.8) < 0.03, `${L}: after a reload size ${gr.gone ?? gr.size.toFixed(1) + "px"}, spacing ${gr.track?.toFixed(3)}, line height ${gr.lineH?.toFixed(2)}`);
++    }
++  } catch (e) { cell(false, `made draft: the drive stopped (${String(e.message).split("\n").slice(0, 4).join(" ").slice(0, 330)})`); }
++  await m.b.close();
++}
 +if (who) { if (who.errs.length) console.log(`   page errors: ${who.errs.slice(0, 3).join(" | ")}`); await who.b.close(); }
 +console.log(`cells ${cells} pass ${passed} fail ${failed}`);
 +console.log(failed ? `FAILED ${failed}` : "ALL OK");
 +process.exit(failed ? 1 : 0);
+diff --git a/scripts/pics-chapter.mjs b/scripts/pics-chapter.mjs
+new file mode 100644
+index 0000000..47db2eb
+--- /dev/null
++++ b/scripts/pics-chapter.mjs
+@@ -0,0 +1,12 @@
++/* pictures of a made draft's chapter scenes in the Studio canvas (CHECK_W=390 or 1280, CHECK_PICS=<folder>, TAG=before|after): <TAG>-chapter-<scene>-<W>.png, and the title's size read */
++import { openStudio } from "./studio-lib.mjs";
++const W = Number(process.env.CHECK_W || 390), PICS = process.env.CHECK_PICS, TAG = process.env.TAG || "before";
++const s = await openStudio({ w: W, h: W < 600 ? 844 : 900, touch: W < 600 }); const p = s.p; await p.waitForTimeout(6000);
++for (const [name, re, file] of [["A few words", /A few words/, "words"], ["The photo story", /photo story/, "story"], ["Voices", /Voices/, "voices"]]) {
++  const n = await p.locator(".fs-strip-list [role=tab]").count();
++  for (let i = 0; i < n; i++) if (re.test(await p.locator(".fs-strip-list [role=tab]").nth(i).textContent())) { await p.locator(".fs-strip-list [role=tab]").nth(i).click(); break; }
++  await p.waitForTimeout(3500);
++  const r = await p.evaluate((name) => { const e = Array.from(document.querySelectorAll('.fs-art .fe-host [data-layer="title"]')).find((x) => (x.textContent || "").trim() === name); return e ? getComputedStyle(e).fontSize : "none"; }, name);
++  await p.screenshot({ path: `${PICS}/${TAG}-chapter-${file}-${W}.png` }); console.log(`${name} ${W}: title ${r}`);
++}
++await s.b.close(); process.exit(0);
 diff --git a/scripts/pics-studio-text.mjs b/scripts/pics-studio-text.mjs
 new file mode 100644
 index 0000000..db336e4
@@ -1601,3 +1707,22 @@ index 0000000..db336e4
 +}
 +console.log(`pictures ${shots}`);
 +process.exit(0);
+diff --git a/scripts/studio-lib.mjs b/scripts/studio-lib.mjs
+index 8949845..e3aa5ae 100644
+--- a/scripts/studio-lib.mjs
++++ b/scripts/studio-lib.mjs
+@@ -7,6 +7,14 @@ import { loadPlaywright } from "./live/flows/w4-maker1.mjs";
+ 
+ export const sql = (text) => { const r = spawnSync("psql", [stack().databaseUrl, "-qtA", "-v", "ON_ERROR_STOP=1", "-c", text], { encoding: "utf8" }); if (r.status) throw new Error(r.stderr); return r.stdout.trim(); };
+ 
++/* the Submit sheet asks for the rights box (fb07): ticked before "Submit for review", else that button does nothing and nothing after it is checked */
++export async function tickRights(p) {
++  const sw = p.locator("label.fs-rights").first(); await sw.scrollIntoViewIfNeeded().catch(() => {});
++  const box = p.getByRole("switch", { name: /I made this or have the right/ }).first();
++  if (await box.count()) { if ((await box.getAttribute("aria-checked")) !== "true") await box.click(); } else await sw.click();
++  await new Promise((r) => setTimeout(r, 700));
++}
++
+ export async function openStudio({ w = 390, h = 844, scheme = "light", app = `http://127.0.0.1:${stack().webPort}`, touch = true } = {}) {
+   const pw = loadPlaywright(); const b = await pw.chromium.launch();
+   const email = `sf1${w}${Date.now().toString(36)}@example.com`;

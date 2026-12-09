@@ -87,5 +87,7 @@ describe("DRIFT-FIX-2C: decided history and a thread's tie", () => {
     const own = await t.http().get(`/v1/support/threads/${tid}`).set(bearer(person.token));
     expect(own.body).not.toHaveProperty("joinedAt");
     expect(own.body).not.toHaveProperty("wishState");
+    expect(own.body).not.toHaveProperty("wishOpensAt");
+    expect(own.body).not.toHaveProperty("wishFor");
   });
 });

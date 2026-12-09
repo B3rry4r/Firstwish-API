@@ -324,6 +324,20 @@ describe("IC7: the buyer's files for a Concierge order", () => {
     expect((await buyerList(b3.auth, o3.id)).body.items).toEqual([]);
   });
 
+  it("DRIFT-FIX-2C: the four dates (paidAt, givenAt, deliveredAt, cancelledAt) are on the staff read; the buyer's own read does not carry them", async () => {
+    const b = await k.account();
+    const o = await paidOrder(b, makerA.id);
+    const staff = await http().get(`/v1/admin/concierge/orders/${o.id}`).set("Authorization", o.ops.auth);
+    expect(staff.status).toBe(200);
+    for (const key of ["paidAt", "givenAt", "deliveredAt", "cancelledAt"]) expect(staff.body).toHaveProperty(key);
+    expect(staff.body.paidAt).toEqual(expect.any(String));
+    const own = await http().get(`/v1/concierge-orders/${o.id}`).set("Authorization", b.auth);
+    expect(own.status).toBe(200);
+    for (const key of ["paidAt", "givenAt", "deliveredAt", "cancelledAt"]) expect(own.body).not.toHaveProperty(key);
+    const list = await http().get("/v1/concierge-orders").set("Authorization", b.auth);
+    for (const it of list.body.items as Record<string, unknown>[]) for (const key of ["paidAt", "givenAt", "deliveredAt", "cancelledAt"]) expect(it).not.toHaveProperty(key);
+  });
+
   it("the buyer's erase removes the files with the rest of the buyer's files, and nobody reads them after", async () => {
     const m = makerA;
     const owner = await k.staff(["owner"]);

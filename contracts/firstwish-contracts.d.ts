@@ -634,7 +634,11 @@ export interface ConciergeOrder {
     namesFileId?: string | null;
     nextDate?: Instant | null;
     occasion: string;
+    /** DRIFT-FIX-2C: staff reads only (never on the buyer's own read) */
     paidAt?: Instant | null;
+    givenAt?: Instant | null;
+    deliveredAt?: Instant | null;
+    cancelledAt?: Instant | null;
     paymentId?: string | null;
     /** HY4 (DEC-257): the provider reference of the order's payment; in the answer for ops and owner only */
     paymentReference?: string | null;

@@ -390,7 +390,7 @@ export class ConciergeService implements OnModuleInit {
     const page = toPage(rows, limit, (r) => ({ key: r.dueAt.toISOString(), id: r.id }));
     const orders = await this.db.conciergeOrder.findMany({ where: { id: { in: page.items.map((r) => r.id) } } });
     const byId = new Map(orders.map((o) => [o.id, o]));
-    const items = await this.wire(page.items.map((r) => byId.get(r.id)).filter((o): o is OrderRow => !!o), readsPayments(c));
+    const items = await this.wire(page.items.map((r) => byId.get(r.id)).filter((o): o is OrderRow => !!o), readsPayments(c), false, true);
     return { items, nextCursor: page.nextCursor };
   }
 
@@ -600,7 +600,7 @@ export class ConciergeService implements OnModuleInit {
     if (!UUID.test(id)) throw AppError.notFound();
     const row = await this.db.conciergeOrder.findFirst({ where: { id, ...where } });
     if (!row) throw AppError.notFound();
-    return (await this.wire([row], withPayment, withNames))[0];
+    return (await this.wire([row], withPayment, withNames, !where.accountId))[0]; // staff reads have no accountId in the scope; the buyer's own always do
   }
 
   private async page(where: { accountId?: string; makerId?: string; match?: Prisma.ConciergeOrderWhereInput }, q: { cursor?: string; limit?: number }, withPayment = false): Promise<Page<ConciergeOrder>> {
@@ -609,7 +609,7 @@ export class ConciergeService implements OnModuleInit {
     const { match, ...scope } = where;
     const rows = await this.db.conciergeOrder.findMany({ where: { ...scope, ...(match ? { AND: [match] } : {}), ...(pos ? { id: { lt: pos.id } } : {}) }, orderBy: { id: "desc" }, take: limit + 1 });
     const page = toPage(rows, limit, (r) => ({ key: 0, id: r.id }));
-    return { items: await this.wire(page.items, withPayment), nextCursor: page.nextCursor };
+    return { items: await this.wire(page.items, withPayment, false, !where.accountId), nextCursor: page.nextCursor };
   }
 
   /** G7: each name of the sheet with its wish's state. A wish is matched to the name it was made for, else the wishes left go to the names left in order. */
@@ -645,9 +645,9 @@ export class ConciergeService implements OnModuleInit {
    * The orders on the wire. `record` is the report: for each delivered wish whether it was opened (counted from the receiver's opens).
    * `names` (G7, one order read alone): the sheet's names, each with how far its wish has come: waiting (not made yet), ready (made and delivered), sent
    * (shown or shared), opened (the receiver opened it) or reacted (the receiver reacted or kept it), counted from the rows the API already records.
-   * `withPayment` (HY4) adds the payment's id and provider reference: only the staff roles that may read payments ask for it.
+   * `staff` adds paidAt, givenAt, deliveredAt and cancelledAt (staff reads only). `withPayment` (HY4) adds the payment's id and provider reference: only the staff roles that may read payments ask for it.
    */
-  private async wire(rows: OrderRow[], withPayment = false, withNames = false): Promise<ConciergeOrder[]> {
+  private async wire(rows: OrderRow[], withPayment = false, withNames = false, staff = false): Promise<ConciergeOrder[]> {
     if (!rows.length) return [];
     const ids = rows.map((r) => r.id);
     const now = this.clock.now();
@@ -683,7 +683,7 @@ export class ConciergeService implements OnModuleInit {
       const open = OPEN.includes(r.status);
       const dueAt = e?.dueAt ?? null;
       const at = (d: Date | null | undefined) => (d ? toWireInstant(d) : null);
-      const wire: ConciergeOrder & { dueAt: string | null; late: boolean; wishIds: string[]; paidAt: string | null; givenAt: string | null; deliveredAt: string | null; cancelledAt: string | null } = {
+      const wire: ConciergeOrder & { dueAt: string | null; late: boolean; wishIds: string[] } = {
         accountId: r.accountId,
         amount: Number(r.quoteKobo ?? e?.amountKobo ?? 0n),
         brief: r.brief,
@@ -715,10 +715,10 @@ export class ConciergeService implements OnModuleInit {
         to: toWireInstant(dueAt ?? r.createdAt),
         updatedAt: toWireInstant(r.updatedAt),
         dueAt: dueAt ? toWireInstant(dueAt) : null,
-        paidAt: at(e?.paidAt), givenAt: at(e?.givenAt), deliveredAt: at(e?.deliveredAt), cancelledAt: at(e?.cancelledAt),
         late: open && dueAt !== null && dueAt.getTime() < now.getTime(),
         wishIds: mine.map((m) => m.wishId),
       };
+      if (staff) Object.assign(wire, { paidAt: at(e?.paidAt), givenAt: at(e?.givenAt), deliveredAt: at(e?.deliveredAt), cancelledAt: at(e?.cancelledAt) }); // staff reads only: a buyer's own read keeps the base keys
       if (withPayment) {
         wire.paymentId = e?.paymentId ?? null;
         wire.paymentReference = e?.paymentId ? (refs.get(e.paymentId) ?? null) : null;

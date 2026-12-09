@@ -11,7 +11,7 @@ import { PayoutRunService } from "./payout-run.service";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** The staff row of a creator: the contract's Creator, plus the bank account with its number masked. */
-export type AdminCreator = Creator & { bank: { bankCode: string; accountNumber: string } | null };
+export type AdminCreator = Creator & { accountId: string; bank: { bankCode: string; accountNumber: string } | null };
 
 interface Row {
   id: string;
@@ -116,7 +116,8 @@ export class AdminCreatorsService {
         id: r.id,
         handle: r.handle ?? "",
         name: r.name ?? r.accountName ?? (r.handle ? `@${r.handle}` : ""),
-        person: r.accountId ?? r.person ?? "", // the account: /admin/people/<id> opens it
+        person: r.person ?? "",
+        accountId: r.accountId ?? "", // the account: /admin/people/<id> opens it
         line: r.line ?? "",
         href: r.handle ? `/creators/${r.handle}` : "",
         img: r.img,

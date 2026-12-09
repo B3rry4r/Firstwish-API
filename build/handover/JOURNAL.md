@@ -1252,4 +1252,21 @@ For the owner: the four "Needs you" jobs and the one QA pass of human-confirm.md
   with toAccountId" is accepted as on base and written to the sweep list, with the raw-500-on-deadlock answer. The flaky setup is fixed
   in the spec and proven with 6 loaded runs. Then a short re-check and merge.
   Running now: STUDIO-TEXT, DRIFT-FIX-2A round 1, DRIFT-FIX-2C, V-DRIFT-FIX-1, ERASE-LATE round 2.
+- 2026-12-09: V-DRIFT-FIX-1: MERGE (nothing introduced by the branch). Measured three ways (71113ca / 6710b09 / 6733ef8): left dock lists
+  43 of 43, scrolls inside itself, clear of the wish and the buttons, current marked; right dock is the design's own CSS (260 px, the
+  heading also wraps in the design with a long occasion); a real person's wish shows no dock, pill or switch and its menu equals the
+  base; chips show from every opener checked (tap in /app/styles, /app/styles/noir, a Home style card, a creator page) and change what
+  plays and the "Use this style" link; /sample, /styles, /showing and a real wish are pixel-identical to the base; overflow 0; no
+  console error; scope fence ok. The lead's "dark panel" note was wrong (all three builds show the same panel).
+  FOUND ON BASE, not from the branch: (a) THE CLOSE X IS GONE from the played wish: the design has it top right (to /showing); W7
+  46d2b21 removed it with no ruling; only "..." sits there now (/w/mine kept its X); (b) the style player opened from a Home style card
+  closed by itself after about 1.4 s (seen on the OLD Home; unknown on the restored one); (c) MED also in the design: the kind/occasion
+  sheet and the actions sheet do not trap focus or return it. LOW: weak focus colour on the dark dock; "Wish № N" never shows on house
+  wishes (deliberate). check-played-layout on 48 cells: 27 clean, the rest are text-fit variants, base not re-run (sweep row).
+  NOT RUN by the verifier: /t, maker preview, Studio Preview, render page, report and share flows, dark mode on /w/house-*.
+  MERGED drift-fix-1 into web ccr LOCALLY: 6717c7c (web tsc EXIT 0; export-seed-data no change). Web is still not pushed (R23).
+  wip/web-ccr-unpushed.patch = the whole unpushed web work (6710b09 -> 6717c7c); the two per-branch patches it replaces are deleted.
+  Cut DRIFT-FIX-1B (T1, web, branch drift-fix-1b from 6717c7c, ports 6940-6942, brief prompts/DRIFT-FIX-1B.md): the X back on every
+  played wish with "..." to its left; reproduce and fix the Home style player closing by itself; focus in the two sheets. Builder started.
+  Running now: STUDIO-TEXT, DRIFT-FIX-2A round 1, DRIFT-FIX-2C, ERASE-LATE round 2, DRIFT-FIX-1B.
 

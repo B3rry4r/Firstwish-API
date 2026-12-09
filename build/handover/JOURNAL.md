@@ -1910,4 +1910,11 @@ For the owner: the four "Needs you" jobs and the one QA pass of human-confirm.md
   not finished on a loaded machine, five latent two-writer pairs. All in SWEEP.md. No break found on: the played house wishes,
   Studio scroll width and console, check-played-layout 28 of 28. NOT RUN by part A: maker preview and feed card live, print
   card, emails preview, render page, df2c and pro checks (need the lead's seed).
+- 9 Dec (afternoon): merge check df2a ALL GREEN (api tsc, lint, gates, contracts equal, 56 suites 445 tests; web tsc, gates, lint,
+  test:client, build). API pushed (9043634), GitHub green on it. DRIFT-2 part A SPAWNED (prefix dd2a, ports 6960-6962; report
+  $S/build/design-drift-2a.md, pictures $S/build/dd2apics; parts B and C were done earlier: notes/design-drift/REPORT-2BC.md).
+  SECTION-PAD brief written (prompts/SECTION-PAD.md), not spawned: it goes to the 1D builder after its hand-back, or to a new
+  builder when a heavy slot frees. Running: STUDIO-TEXT-3-B12, STUDIO-TEXT-3 diagnosis part 2, DRIFT-FIX-1D (with the menu
+  clearance addition), DRIFT-2 part A. Web work branch local head ee256db (origin 6f4ac86 = live); saved as
+  wip/web-ccr-unpushed.patch.
 

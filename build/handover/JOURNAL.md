@@ -1364,3 +1364,12 @@ For the owner: the four "Needs you" jobs and the one QA pass of human-confirm.md
   team-dates, showing, stored-files, payments) running; push when it says EXIT 0, then read GitHub CI.
   Saved: notes/erase-late/r2-rev.spec.ts.txt (the reversed-order race spec: the red test for LOCK-ORDER).
   Running now: STUDIO-TEXT, DRIFT-FIX-2A round 2, V-DRIFT-FIX-2C, V-DRIFT-FIX-1B, merge check el.
+- 9 Dec, merge check `el` on the merged erase-late head: api tsc, lint, gates, contracts:export, contracts equal all EXIT 0; API specs
+  (always-run list + notices, wishes, accounts, gather, team-dates, showing, stored-files, payments) EXIT 0: 85 suites, 674 tests.
+  NOTE: the push (aeb9981) went out when the static half had passed and the spec half was still running, because the stop hook's standing
+  instruction is to push unpushed commits before a turn ends; the specs then passed. GitHub CI for aeb9981 is in progress: read it before
+  the release. wip/erase-late-api.patch can be deleted at the next records commit (the work is on origin).
+  LOCK-ORDER started (Sonnet, T2 builder; branch `lock-order` from aeb9981; ports 6980-6982, prefix lo; DEC-361/362 reserved for it because
+  the unmerged drift-fix-2c holds DEC-359/360). Brief: build/prompts/LOCK-ORDER.md.
+  Running now: STUDIO-TEXT, DRIFT-FIX-2A round 2, V-DRIFT-FIX-2C, V-DRIFT-FIX-1B, LOCK-ORDER. Waiting for a slot: DRIFT-FIX-2B, DRIFT-2
+  part A (render the admin and seeded screens), REGRESSION-SWEEP.

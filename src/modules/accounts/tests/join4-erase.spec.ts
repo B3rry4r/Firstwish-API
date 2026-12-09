@@ -3,6 +3,7 @@ import { UuidV7Maker } from "../../../common/ids/uuidv7";
 import { createTestApp, TestApp } from "../../../../test/kit/app";
 import { JobsService } from "../../jobs/jobs.service";
 import { ensureEntitlements } from "../../stored-files/tests/files-kit";
+import { NoticesService } from "../../notices/notices.service";
 import { WishLifecycleService } from "../../wishes/wish-lifecycle.service";
 import { AccountErasureService } from "../account-erasure.service";
 import { testWishNo, testSlug, RUN } from "../../../../test/kit/unique";
@@ -168,5 +169,42 @@ describe("Wave 4 join: erasing a business owner (J5) and no name left in a link 
     expect((await db.wishLink.findFirstOrThrow({ where: { wishId: b.id } })).slug).toBe(tail(b.slug));
     expect(await db.wishOpen.count({ where: { wishId: b.id } })).toBe(0);
     expect(await rowsHolding(NAME)).toEqual([]);
+  });
+
+  /** Queues the sender's three mails (sealed, opens, opened) and the receiver's notice for one wish: each holds the receiver's name and an address. */
+  async function queueMails(w: { id: string }, receiverAddress: string): Promise<string[]> {
+    await db.$transaction(async (tx) => {
+      const l = t.app.get(WishLifecycleService);
+      for (const template of ["sealed", "opens", "opened"] as const) await l.mailSender(tx, w.id, template);
+      await t.app.get(NoticesService).send(tx, { template: "receiver-notice", toEmail: receiverAddress, wishId: w.id, key: `receiver-notice:${w.id}`, data: { name: NAME, from: "Someone", wish_link: "x", link: "x", take_down_link: "x" } });
+    });
+    const keys = (await db.messageDelivery.findMany({ where: { OR: [{ idempotencyKey: { contains: w.id } }] }, select: { templateKey: true } })).map((d) => d.templateKey).sort();
+    expect(keys).toEqual(["opened", "opens", "receiver-notice", "sealed"]);
+    expect(await rowsHolding(NAME)).not.toEqual([]); // the mails do hold the name while the wish exists
+    return keys;
+  }
+
+  it("J8: erasing a wish, or its owner, leaves no delivery that holds the receiver's name or address, for every sender template and the receiver notice, queued or settled", async () => {
+    const addr = `j4m-${run}@example.com`;
+    // one wish erased on its own: its mails are queued, one is already failed
+    const solo = await owner(false);
+    const a = await wish(solo);
+    await queueMails(a, addr);
+    await db.messageDelivery.updateMany({ where: { idempotencyKey: { startsWith: `opened:${a.id}` } }, data: { status: "failed", error: `no wording for ${addr}` } });
+    await t.app.get(WishLifecycleService).eraseNow(a.id, "test.erase");
+    expect(await rowsHolding(NAME)).toEqual([]);
+    expect(await rowsHolding(addr)).toEqual([]);
+    // the queued ones are dropped by the send job, never sent
+    const sent = t.email.sent.length;
+    await t.app.get(JobsService).runDue(50);
+    expect(t.email.sent.length).toBe(sent);
+
+    // an owner erased: the same four mails on a sealed wish
+    const o = await owner(false);
+    const b = await wish(o);
+    await queueMails(b, addr);
+    await erase(o.accountId);
+    expect(await rowsHolding(NAME)).toEqual([]);
+    expect(await rowsHolding(addr)).toEqual([]);
   });
 });

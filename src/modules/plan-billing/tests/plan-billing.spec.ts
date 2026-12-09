@@ -9,12 +9,16 @@ import { PriceBookService } from "../../price-book/price-book.service";
 import { PlanBillingService, RENEW_RETRY_MS } from "../plan-billing.service";
 import { overageBlocks } from "../vault-overage";
 import { RUN } from "../../../../test/kit/unique";
+import { holdSettingLockForFile } from "../../../../test/kit/setting-lock";
 
 const ROOT = join(__dirname, "../../../..");
 const ids = new UuidV7Maker();
 const DAY = 86_400_000;
 const CARD = { code: "AUTH_standin_1", reusable: true, last4: "4081", brand: "visa", expMonth: "12", expYear: "2030" };
 let seq = 0;
+
+// The price book (its offer and its versions) is shared by every spec in the run: a file that changes the offer holds this lock, so this one reads a book that is not moving.
+holdSettingLockForFile();
 
 /** G6: Pro billing: the card saved with the first payment, renewal by charging it, three months ahead, the price lock, Vault overage bills. Stand-in provider only. */
 describe("G6 Pro billing", () => {

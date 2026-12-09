@@ -21,7 +21,15 @@ describe("seed: message templates", () => {
     db = t.app.get(PrismaService);
     runSeed();
   });
-  afterAll(async () => { await t.app.close(); });
+  let kept: Awaited<ReturnType<PrismaService["messageTemplate"]["findMany"]>> = [];
+  beforeAll(async () => {
+    kept = await db.messageTemplate.findMany({ where: { id: { in: [unedited, edited] } } });
+  });
+  // the run's database is shared: the two rows this file changes go back as they were, or a spec that sends the receipt later reads "staff wording"
+  afterAll(async () => {
+    for (const r of kept) await db.messageTemplate.update({ where: { id: r.id }, data: { body: r.body, subject: r.subject, editedAt: r.editedAt, version: r.version } });
+    await t.app.close();
+  });
 
   it("updates an unedited template to the seed wording, keeps a staff-edited one, and a second seed changes nothing", async () => {
     const seeded = await db.messageTemplate.findUniqueOrThrow({ where: { id: unedited } });

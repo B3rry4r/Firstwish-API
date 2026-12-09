@@ -97,6 +97,23 @@ const PERSONAL_BLANK = {
  * clears its saves, makes its link answer gone and drops its waiting jobs in that same transaction (ruling BB6).
  * Time moves it by jobs: open-wish, rest-wish, erase-wish, restore-window-end, erase-now (all by the clock port).
  */
+/**
+ * An erase leaves no name and no address in the mail log: every delivery tied to the wish (by its notice, by the wish id kept in its values,
+ * or by its key: sealed / opens / opened, receiver notices and the rest), queued, sent or failed, loses its address and values. A queued
+ * one then drops when the send job reaches it. Safe to repeat.
+ */
+export async function scrubWishDeliveries(tx: Pick<Prisma.TransactionClient, "$executeRaw">, wishIds: string[]): Promise<number> {
+  if (!wishIds.length) return 0;
+  return tx.$executeRaw`
+    UPDATE message_delivery SET "to" = '', vars = NULL,
+           error = CASE WHEN error IS NULL THEN NULL ELSE regexp_replace(error, '[^[:space:]<>"]+@[^[:space:]<>"]+', '[address]', 'g') END
+     WHERE ("to" <> '' OR vars IS NOT NULL)
+       AND (vars ->> 'wishId' = ANY(${wishIds}::text[])
+            OR id IN (SELECT "deliveryId" FROM notice WHERE "wishId" = ANY(${wishIds}::uuid[]) AND "deliveryId" IS NOT NULL)
+            OR EXISTS (SELECT 1 FROM unnest(${wishIds}::text[]) AS w
+                        WHERE "idempotencyKey" LIKE 'opened:' || w OR "idempotencyKey" LIKE 'sealed:' || w || ':%' OR "idempotencyKey" LIKE 'opens:' || w || ':%'))`;
+}
+
 @Injectable()
 export class WishLifecycleService implements OnModuleInit {
   constructor(
@@ -191,6 +208,7 @@ export class WishLifecycleService implements OnModuleInit {
       await tx.wishLink.updateMany({ where: { wishId: wish.id }, data: { active: false } });
       if (to === "erased") {
         await this.forgetLinkNames(tx, [wish.id]);
+        await scrubWishDeliveries(tx, [wish.id]);
         await forgetAiWords(tx, [wish.id]);
         await this.releaseFiles(tx, wish.id, now);
         // HU1 (AA2): what a link holder's keep payment kept about the payer (the email, on the payment only) goes with the wish

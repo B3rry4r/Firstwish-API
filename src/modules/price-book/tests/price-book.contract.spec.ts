@@ -49,6 +49,8 @@ describe("price book (contract)", () => {
     t.http().put(`/v1/admin/prices/${key}`).set(bearer(token)).send({ sku: key, reason: "Price review", ...body });
 
   let releaseSetting: () => Promise<void>;
+  let startVersion = 0;
+  let startPromotions: string[] = [];
   beforeAll(async () => {
     releaseSetting = await holdSettingLock();
     t = await createTestApp({ now: NOW });
@@ -56,6 +58,8 @@ describe("price book (contract)", () => {
     book = t.app.get(PriceBookService);
     const r = spawnSync(process.execPath, [join(ROOT, "scripts/seed.mjs")], { cwd: ROOT, env: process.env, encoding: "utf8" });
     if (r.status !== 0) throw new Error(`seed failed: ${r.stderr}`);
+    startVersion = (await db.priceBookVersion.aggregate({ _max: { version: true } }))._max.version ?? 0;
+    startPromotions = (await db.promotion.findMany({ select: { id: true } })).map((x) => x.id);
     for (const role of ["owner", "finance", "ops", "support"] as StaffRole[]) {
       staffIds[role] = ids.next();
       t.tokens.set(role, { kind: "staff", staffId: staffIds[role], roles: [role] });
@@ -64,8 +68,15 @@ describe("price book (contract)", () => {
     t.tokens.set("business", { kind: "user", accountId: ids.next(), sides: ["person", "business"] });
   });
   afterAll(async () => {
-    await t.close();
-    await releaseSetting();
+    try {
+      // the run's database is shared: the versions and offers this file made (the offer's end moved sooner) go, so a spec that runs after sees the seeded book (audit rows are append-only and stay)
+      await db.price.deleteMany({ where: { version: { gt: startVersion } } });
+      await db.priceBookVersion.deleteMany({ where: { version: { gt: startVersion } } });
+      await db.promotion.deleteMany({ where: { id: { notIn: startPromotions } } });
+    } finally {
+      await t.close();
+      await releaseSetting();
+    }
   });
 
   describe("E-125 GET /v1/price-book", () => {

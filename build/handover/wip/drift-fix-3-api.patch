@@ -1,0 +1,1183 @@
+# base 80686e5 (work branch, local); head 615ec47; apply with: git apply --index --binary
+diff --git a/.pipeline/decisions.json b/.pipeline/decisions.json
+index e075639..4362ab9 100644
+--- a/.pipeline/decisions.json
++++ b/.pipeline/decisions.json
+@@ -4747,6 +4747,26 @@
+       "confidence": "high",
+       "decidedAt": "2026-12-09T12:00:00Z",
+       "source": "build/prompts/LOCK-ORDER.md"
++    },
++    {
++      "id": "DEC-361",
++      "topic": "DRIFT-FIX-3: payment State chips, the wish's frames and Vault shoot, what each role may open",
++      "decision": "DRIFT-FIX-3 (owner ruling R24): (1) GET /v1/admin/payments takes group (paid, failed, refund-started, refunded: the four State chips; the mapping from the server's payment and refund states is written once in src/modules/refunds/payment-state-words.ts) and the list now reads a payment with a refund asked for and not yet sent as refund-waiting, as the one-payment read does; GET /v1/admin/payments/counts (E-313) answers {all, paid, failed, refundStarted, refunded} for the same q and flag, finance, ops, owner. (2) GET /v1/business/client-wishes/:id adds frames (how many frames the reveal holds) and vaultShoot (the Vault shoot the reveal came from, only while it exists in the caller's own business; every login of the business opens the Vault, so no narrower permission applies), only for a wish with a reveal. (3) GET /v1/admin/team/access (E-314, owner) answers one row per staff role with the sections it opens, read from the role table the staff guard reads. Additive; a waiting refund now reads refund-waiting in the list.",
++      "closes": [],
++      "approvedBy": "lead default, owner may override",
++      "confidence": "high",
++      "decidedAt": "2026-12-09T12:00:00Z",
++      "source": "build/prompts/DRIFT-FIX-3.md"
++    },
++    {
++      "id": "DEC-362",
++      "topic": "The registry is frozen again after DEC-361",
++      "decision": "The registry is re-frozen after DEC-361 by tools/pipeline/freeze.py.",
++      "closes": [],
++      "approvedBy": "lead default, owner may override",
++      "confidence": "high",
++      "decidedAt": "2026-12-09T12:00:00Z",
++      "source": "build/prompts/DRIFT-FIX-3.md"
+     }
+   ]
+ }
+diff --git a/.pipeline/registry.json b/.pipeline/registry.json
+index 7b91746..60127bb 100644
+--- a/.pipeline/registry.json
++++ b/.pipeline/registry.json
+@@ -1,6 +1,6 @@
+ {
+   "version": 1,
+-  "frozenAt": "2026-12-09T05:16:17Z",
++  "frozenAt": "2026-12-09T11:55:24Z",
+   "framework": "nestjs",
+   "generatedBy": "tools/pipeline/reconcile.py",
+   "resources": [
+@@ -3970,6 +3970,18 @@
+           ],
+           "supersedes": []
+         },
++        {
++          "name": "frames",
++          "type": "number",
++          "classes": [
++            "number"
++          ],
++          "nullable": true,
++          "provenance": [
++            "DEC-361"
++          ],
++          "supersedes": []
++        },
+         {
+           "name": "from",
+           "type": "string",
+@@ -4303,6 +4315,18 @@
+           ],
+           "supersedes": []
+         },
++        {
++          "name": "vaultShoot",
++          "type": "string",
++          "classes": [
++            "string"
++          ],
++          "nullable": true,
++          "provenance": [
++            "DEC-361"
++          ],
++          "supersedes": []
++        },
+         {
+           "name": "wish",
+           "type": "string",
+@@ -4493,7 +4517,9 @@
+               "via": "read:ClientWish"
+             }
+           ],
+-          "notes": []
++          "notes": [
++            "frames and vaultShoot by DEC-361: on this read only, only for a wish with a reveal, only in the caller's own business"
++          ]
+         },
+         {
+           "id": "E-32",
+@@ -12083,6 +12109,13 @@
+               "from": [
+                 "DEC-233"
+               ]
++            },
++            {
++              "name": "group",
++              "type": "string (optional; one of the four State chips: paid, failed, refund-started, refunded)",
++              "from": [
++                "DEC-361"
++              ]
+             }
+           ],
+           "response": {
+@@ -12098,7 +12131,8 @@
+           "notes": [
+             "body by DEC-189",
+             "body by DEC-233",
+-            "route by DEC-112"
++            "route by DEC-112",
++            "body by DEC-361"
+           ]
+         },
+         {
+@@ -12970,6 +13004,123 @@
+         }
+       ]
+     },
++    {
++      "name": "PaymentCounts",
++      "sourceScreens": [
++        "admin-payments"
++      ],
++      "sourceDeclarations": [],
++      "embedded": [],
++      "fields": [
++        {
++          "name": "all",
++          "type": "number",
++          "classes": [
++            "number"
++          ],
++          "nullable": false,
++          "provenance": [
++            "DEC-361"
++          ],
++          "supersedes": []
++        },
++        {
++          "name": "failed",
++          "type": "number",
++          "classes": [
++            "number"
++          ],
++          "nullable": false,
++          "provenance": [
++            "DEC-361"
++          ],
++          "supersedes": []
++        },
++        {
++          "name": "paid",
++          "type": "number",
++          "classes": [
++            "number"
++          ],
++          "nullable": false,
++          "provenance": [
++            "DEC-361"
++          ],
++          "supersedes": []
++        },
++        {
++          "name": "refunded",
++          "type": "number",
++          "classes": [
++            "number"
++          ],
++          "nullable": false,
++          "provenance": [
++            "DEC-361"
++          ],
++          "supersedes": []
++        },
++        {
++          "name": "refundStarted",
++          "type": "number",
++          "classes": [
++            "number"
++          ],
++          "nullable": false,
++          "provenance": [
++            "DEC-361"
++          ],
++          "supersedes": []
++        }
++      ],
++      "endpoints": [
++        {
++          "id": "E-313",
++          "method": "GET",
++          "path": "/v1/admin/payments/counts",
++          "auth": [
++            {
++              "kind": "staff role",
++              "roles": [
++                "finance",
++                "ops",
++                "owner"
++              ]
++            }
++          ],
++          "body": [
++            {
++              "name": "q",
++              "type": "string (optional; a reference, a wish number or the payer's email)",
++              "from": [
++                "DEC-361"
++              ]
++            },
++            {
++              "name": "flag",
++              "type": "string (optional; such as refund_due)",
++              "from": [
++                "DEC-361"
++              ]
++            }
++          ],
++          "response": {
++            "entity": "PaymentCounts",
++            "cardinality": "single",
++            "note": "the number on each State chip for the same search and flag as the list (DF3, DEC-361)"
++          },
++          "sources": [
++            {
++              "src": "DEC-361",
++              "via": "ruling:DEC-361"
++            }
++          ],
++          "notes": [
++            "body by DEC-361"
++          ]
++        }
++      ]
++    },
+     {
+       "name": "Payout",
+       "sourceScreens": [
+@@ -19316,7 +19467,34 @@
+           "supersedes": []
+         }
+       ],
+-      "endpoints": []
++      "endpoints": [
++        {
++          "id": "E-314",
++          "method": "GET",
++          "path": "/v1/admin/team/access",
++          "auth": [
++            {
++              "kind": "staff role",
++              "roles": [
++                "owner"
++              ]
++            }
++          ],
++          "body": [],
++          "response": {
++            "entity": "RoleAccess",
++            "cardinality": "list",
++            "note": "one row per staff role: the sections it opens, from the role table the staff guard reads (the owner: every section the table names), as {items, nextCursor: null} (DEC-361)"
++          },
++          "sources": [
++            {
++              "src": "DEC-361",
++              "via": "ruling:DEC-361"
++            }
++          ],
++          "notes": []
++        }
++      ]
+     },
+     {
+       "name": "RoyaltyAccrual",
+diff --git a/.pipeline/registry.lock.json b/.pipeline/registry.lock.json
+index c29b4d3..1a99b45 100644
+--- a/.pipeline/registry.lock.json
++++ b/.pipeline/registry.lock.json
+@@ -1,8 +1,8 @@
+ {
+- "frozenAt": "2026-12-09T05:16:17Z",
+- "registrySha256": "694fc55de72fea9e3716305ccd9db1c5c523b83e10d33a2116294b08062b1d37",
+- "resources": 108,
+- "endpoints": 311,
++ "frozenAt": "2026-12-09T11:55:24Z",
++ "registrySha256": "80cc9147a11ecff046e0478c01ddf375a2da9d18df9128889979594f69db4fac",
++ "resources": 109,
++ "endpoints": 313,
+  "decision": "DEC-362",
+  "note": "Written by tools/pipeline/freeze.py. reconcile.py refuses to run while this file exists unless called with --reopen \"<ruling ids>\"; after a reopen, freeze again with a new decision."
+ }
+diff --git a/.pipeline/schema-map.json b/.pipeline/schema-map.json
+index 8139b7a..7d3e4c3 100644
+--- a/.pipeline/schema-map.json
++++ b/.pipeline/schema-map.json
+@@ -619,6 +619,13 @@
+     "Wish": "CA2: the wishes are on ConciergeOrderWish"
+    }
+   },
++  "ContactReveal": {
++   "class": "view",
++   "reason": "a person's phone and email, answered once to staff with a reason (FB1, DEC-201)",
++   "of": [
++    "Account"
++   ]
++  },
+   "Creator": {
+    "class": "table",
+    "reason": "the public creator profile, 1:1 with an account (DEC-76); credits, plan and signed are written by payment fulfilment (E-91, E-93, E-94)",
+@@ -1276,6 +1283,14 @@
+     }
+    }
+   },
++  "PaymentCounts": {
++   "class": "view",
++   "reason": "the number on each State chip of the staff payments screen: counted from Payment and Refund on each read, stored nowhere",
++   "of": [
++    "Payment",
++    "Refund"
++   ]
++  },
+   "Payout": {
+    "class": "table",
+    "reason": "written by E-114, E-115 and server:royalties-payouts",
+@@ -1669,6 +1684,16 @@
+     "wishId": "Cascade"
+    }
+   },
++  "SampleWish": {
++   "class": "config",
++   "reason": "the designed sample wishes the style previews play, one per kind and occasion, served by GET /v1/sample-wishes (IJ1, DEC-309); seeded once from the web, then owned here; never a wish (DEC-310)",
++   "seedFrom": {
++    "repo": "Firstwish-web",
++    "file": "lib/engine/adapt.ts (sampleContent for each kind and occasion of lib/catalog.ts, SAMPLE_PHOTOS)",
++    "export": "scripts/export-seed-data.mjs (the first export only; owned here after)",
++    "data": "prisma/seed-data/SampleWish.json"
++   }
++  },
+   "SavedReply": {
+    "class": "config",
+    "reason": "support saved replies that staff keep",
+@@ -2428,23 +2453,6 @@
+   "WishTransition": {
+    "class": "table",
+    "reason": "written by server:wish-lifecycle (every state change of a wish, with the job run that made it)"
+-  },
+-  "ContactReveal": {
+-   "class": "view",
+-   "reason": "a person's phone and email, answered once to staff with a reason (FB1, DEC-201)",
+-   "of": [
+-    "Account"
+-   ]
+-  },
+-  "SampleWish": {
+-   "class": "config",
+-   "reason": "the designed sample wishes the style previews play, one per kind and occasion, served by GET /v1/sample-wishes (IJ1, DEC-309); seeded once from the web, then owned here; never a wish (DEC-310)",
+-   "seedFrom": {
+-    "repo": "Firstwish-web",
+-    "file": "lib/engine/adapt.ts (sampleContent for each kind and occasion of lib/catalog.ts, SAMPLE_PHOTOS)",
+-    "export": "scripts/export-seed-data.mjs (the first export only; owned here after)",
+-    "data": "prisma/seed-data/SampleWish.json"
+-   }
+   }
+  },
+  "joinTables": {
+diff --git a/contracts/firstwish-contracts.d.ts b/contracts/firstwish-contracts.d.ts
+index 2089076..a732b31 100644
+--- a/contracts/firstwish-contracts.d.ts
++++ b/contracts/firstwish-contracts.d.ts
+@@ -1,5 +1,5 @@
+ // Firstwish API contracts for the web app. Generated by `npm run contracts:export`; do not edit.
+-// Registry sha256 694fc55de72fea9e3716305ccd9db1c5c523b83e10d33a2116294b08062b1d37.
++// Registry sha256 80cc9147a11ecff046e0478c01ddf375a2da9d18df9128889979594f69db4fac.
+ /** A UUIDv7 id issued by the server. */
+ export type Id = string;
+ /** An instant on the wire: ISO-8601 UTC ("2026-11-15T14:30:00.000Z"). */
+@@ -465,6 +465,10 @@ export interface ClientWish {
+     occasion: string;
+     openedAt?: Instant | null;
+     reveal?: Record<string, unknown> | null;
++    /** DF3: how many frames the reveal holds (the pictures of the sent set); only on the one-wish read, only for a wish with a reveal */
++    frames?: number;
++    /** DF3: the Vault shoot the reveal came from, when it still exists in the caller's own business (the Vault opens it for every login of the business); only on the one-wish read */
++    vaultShoot?: string | null;
+     /** HR4: the day (date only) the wish a removed draft took goes back to the business's pack: the day its restore window ends; absent unless the draft is removed and waiting */
+     returnsToPackOn?: DateOnly | null;
+     sample?: boolean | null;
+@@ -1584,8 +1588,18 @@ export interface RevealPlay {
+ }
+ /** RoleAccess: config. the Team access table: which admin sections each staff role opens (DEC-112); seeded */
+ export interface RoleAccess {
+-    role: unknown;
+-    sections: unknown[];
++    /** a staff role (owner, ops, moderator, reviewer, support, finance, maker) */
++    role: string;
++    /** the admin section paths the role opens, from the one table the staff guard reads (the owner opens every section the table names), sorted */
++    sections: string[];
++}
++/** PaymentCounts: view. the number on each State chip of the staff payments screen, for one search and flag (DF3) */
++export interface PaymentCounts {
++    all: number;
++    paid: number;
++    failed: number;
++    refundStarted: number;
++    refunded: number;
+ }
+ /** RoyaltyAccrual: table. written by server:royalties-payouts on each paid wish in a creator's style */
+ export interface RoyaltyAccrual {
+@@ -3337,11 +3351,23 @@ export interface GetAdminPaymentsQuery {
+     q?: string;
+     /** string (optional; a payment's state, refund-started or refund-waiting) */
+     state?: string;
++    /** string (optional; one of the four State chips: paid, failed, refund-started, refunded) */
++    group?: string;
+     cursor?: string;
+     limit?: number;
+ }
+ export type GetAdminPaymentsHeaders = Record<string, never>;
+ export type GetAdminPaymentsResponse = PaginatedList<Payment>;
++/** E-313 GET /v1/admin/payments/counts. Auth: finance,ops,owner. */
++export type GetAdminPaymentsCountsParams = Record<string, never>;
++export interface GetAdminPaymentsCountsQuery {
++    /** string (optional; a reference, a wish number or the payer's email) */
++    q?: string;
++    /** string (optional; such as refund_due) */
++    flag?: string;
++}
++export type GetAdminPaymentsCountsHeaders = Record<string, never>;
++export type GetAdminPaymentsCountsResponse = PaymentCounts;
+ /** E-85 GET /v1/admin/payments/:reference. Auth: finance,ops,owner. */
+ export interface GetAdminPaymentsByReferenceParams {
+     reference: string;
+@@ -3349,6 +3375,11 @@ export interface GetAdminPaymentsByReferenceParams {
+ export type GetAdminPaymentsByReferenceQuery = Record<string, never>;
+ export type GetAdminPaymentsByReferenceHeaders = Record<string, never>;
+ export type GetAdminPaymentsByReferenceResponse = Payment;
++/** E-314 GET /v1/admin/team/access. Auth: owner. */
++export type GetAdminTeamAccessParams = Record<string, never>;
++export type GetAdminTeamAccessQuery = Record<string, never>;
++export type GetAdminTeamAccessHeaders = Record<string, never>;
++export type GetAdminTeamAccessResponse = PaginatedList<RoleAccess>;
+ /** E-86 POST /v1/admin/payments/:reference/refund. Auth: finance,ops,owner. */
+ export interface PostAdminPaymentsByReferenceRefundParams {
+     reference: string;
+@@ -6618,6 +6649,18 @@ export interface EndpointContracts {
+         headers: GetAdminShowingDecidedHeaders;
+         response: GetAdminShowingDecidedResponse;
+     };
++    "E-313": {
++        params: GetAdminPaymentsCountsParams;
++        query: GetAdminPaymentsCountsQuery;
++        headers: GetAdminPaymentsCountsHeaders;
++        response: GetAdminPaymentsCountsResponse;
++    };
++    "E-314": {
++        params: GetAdminTeamAccessParams;
++        query: GetAdminTeamAccessQuery;
++        headers: GetAdminTeamAccessHeaders;
++        response: GetAdminTeamAccessResponse;
++    };
+     "E-312": {
+         params: GetAdminStylesReviewDecidedParams;
+         query: GetAdminStylesReviewDecidedQuery;
+diff --git a/src/contracts/dto/payment.ts b/src/contracts/dto/payment.ts
+index e1c7324..27df4d0 100644
+--- a/src/contracts/dto/payment.ts
++++ b/src/contracts/dto/payment.ts
+@@ -2,7 +2,7 @@
+ import { Allow, IsIn, IsInt, IsObject, IsOptional, IsString, Max, Min } from "class-validator";
+ import { Type } from "class-transformer";
+ import { MinTrimmed } from "../../common/validation/decorators";
+-import type { PostPaymentsByReferenceDropParams, GetAdminPaymentsByReferenceParams, GetAdminPaymentsQuery, GetPaymentsByReferenceParams, GetPaymentsQuery, InternalFulfilmentConciergeSingleParams, InternalFulfilmentCreatorCreditPackParams, InternalFulfilmentCreatorExtraReviewParams, InternalFulfilmentCreatorPlanParams, InternalFulfilmentCreatorSignedParams, InternalFulfilmentExtraClip15sParams, InternalFulfilmentExtraClip60sParams, InternalFulfilmentExtraFivePhotosParams, InternalFulfilmentExtraPortraitVideoParams, InternalFulfilmentExtraPremiumStyleParams, InternalFulfilmentExtraQrCardParams, InternalFulfilmentKeepHalfParams, InternalFulfilmentKeepMonthParams, InternalFulfilmentKeepYearParams, InternalFulfilmentPassYearParams, InternalFulfilmentProPackParams, InternalFulfilmentProStarterParams, InternalFulfilmentProStudioParams, InternalFulfilmentTicketKeepsakeParams, InternalFulfilmentTicketMomentParams, InternalFulfilmentTicketPremiereParams, InternalFulfilmentTicketSignatureParams, InternalFulfilmentVaultBlockBulkParams, InternalFulfilmentVaultBlockParams, PostAdminPaymentsByReferenceRefundBody, PostAdminPaymentsByReferenceRefundParams, PostPaymentsBody } from "../types";
++import type { GetAdminPaymentsCountsQuery, PostPaymentsByReferenceDropParams, GetAdminPaymentsByReferenceParams, GetAdminPaymentsQuery, GetPaymentsByReferenceParams, GetPaymentsQuery, InternalFulfilmentConciergeSingleParams, InternalFulfilmentCreatorCreditPackParams, InternalFulfilmentCreatorExtraReviewParams, InternalFulfilmentCreatorPlanParams, InternalFulfilmentCreatorSignedParams, InternalFulfilmentExtraClip15sParams, InternalFulfilmentExtraClip60sParams, InternalFulfilmentExtraFivePhotosParams, InternalFulfilmentExtraPortraitVideoParams, InternalFulfilmentExtraPremiumStyleParams, InternalFulfilmentExtraQrCardParams, InternalFulfilmentKeepHalfParams, InternalFulfilmentKeepMonthParams, InternalFulfilmentKeepYearParams, InternalFulfilmentPassYearParams, InternalFulfilmentProPackParams, InternalFulfilmentProStarterParams, InternalFulfilmentProStudioParams, InternalFulfilmentTicketKeepsakeParams, InternalFulfilmentTicketMomentParams, InternalFulfilmentTicketPremiereParams, InternalFulfilmentTicketSignatureParams, InternalFulfilmentVaultBlockBulkParams, InternalFulfilmentVaultBlockParams, PostAdminPaymentsByReferenceRefundBody, PostAdminPaymentsByReferenceRefundParams, PostPaymentsBody } from "../types";
+ 
+ /** E-84 GET /v1/admin/payments (query). */
+ export class GetAdminPaymentsQueryDto implements GetAdminPaymentsQuery {
+@@ -17,6 +17,9 @@ export class GetAdminPaymentsQueryDto implements GetAdminPaymentsQuery {
+   state?: string;
+   @IsOptional()
+   @IsString()
++  group?: string;
++  @IsOptional()
++  @IsString()
+   cursor?: string;
+   @IsOptional()
+   @Type(() => Number)
+@@ -26,6 +29,16 @@ export class GetAdminPaymentsQueryDto implements GetAdminPaymentsQuery {
+   limit?: number;
+ }
+ 
++/** E-313 GET /v1/admin/payments/counts (query). */
++export class GetAdminPaymentsCountsQueryDto implements GetAdminPaymentsCountsQuery {
++  @IsOptional()
++  @IsString()
++  q?: string;
++  @IsOptional()
++  @IsString()
++  flag?: string;
++}
++
+ /** E-85 GET /v1/admin/payments/:reference (query). */
+ export class GetAdminPaymentsByReferenceQueryDto {}
+ export class GetAdminPaymentsByReferenceParamsDto implements GetAdminPaymentsByReferenceParams {
+diff --git a/src/contracts/dto/staff-account.ts b/src/contracts/dto/staff-account.ts
+index 0fe11fe..b6472c1 100644
+--- a/src/contracts/dto/staff-account.ts
++++ b/src/contracts/dto/staff-account.ts
+@@ -99,3 +99,6 @@ export class PostAdminTeamInviteBodyDto implements PostAdminTeamInviteBody {
+ 
+ /** E-271 GET /v1/admin/support/staff (query). */
+ export class GetAdminSupportStaffQueryDto {}
++
++/** E-314 GET /v1/admin/team/access (query). */
++export class GetAdminTeamAccessQueryDto {}
+diff --git a/src/contracts/endpoints.ts b/src/contracts/endpoints.ts
+index 9300a02..fe992b8 100644
+--- a/src/contracts/endpoints.ts
++++ b/src/contracts/endpoints.ts
+@@ -195,6 +195,8 @@ export const ENDPOINTS: readonly EndpointRow[] = [
+   { id: "E-155", method: "DELETE", path: "/v1/feed/wishes/:id/save", resource: "SavedWish", operation: "DeleteFeedWishesByIdSave", request: "DeleteFeedWishesByIdSaveBodyDto", rawBody: false, noContent: false },
+   { id: "E-310", method: "GET", path: "/v1/admin/moderation/decided", resource: "Report", operation: "GetAdminModerationDecided", request: "GetAdminModerationDecidedQueryDto", rawBody: false, noContent: false },
+   { id: "E-311", method: "GET", path: "/v1/admin/showing/decided", resource: "Report", operation: "GetAdminShowingDecided", request: "GetAdminShowingDecidedQueryDto", rawBody: false, noContent: false },
++  { id: "E-313", method: "GET", path: "/v1/admin/payments/counts", resource: "PaymentCounts", operation: "GetAdminPaymentsCounts", request: "GetAdminPaymentsCountsQueryDto", rawBody: false, noContent: false },
++  { id: "E-314", method: "GET", path: "/v1/admin/team/access", resource: "RoleAccess", operation: "GetAdminTeamAccess", request: "GetAdminTeamAccessQueryDto", rawBody: false, noContent: false },
+   { id: "E-312", method: "GET", path: "/v1/admin/styles/review/decided", resource: "Report", operation: "GetAdminStylesReviewDecided", request: "GetAdminStylesReviewDecidedQueryDto", rawBody: false, noContent: false },
+   { id: "E-308", method: "GET", path: "/v1/me/saved", resource: "SavedWish", operation: "GetMeSaved", request: "GetMeSavedQueryDto", rawBody: false, noContent: false },
+   { id: "E-156", method: "PUT", path: "/v1/feed/wishes/:id/save", resource: "SavedWish", operation: "PutFeedWishesByIdSave", request: "PutFeedWishesByIdSaveBodyDto", rawBody: false, noContent: false },
+diff --git a/src/contracts/types.ts b/src/contracts/types.ts
+index 2aafdfd..25cc9a1 100644
+--- a/src/contracts/types.ts
++++ b/src/contracts/types.ts
+@@ -441,6 +441,10 @@ export interface ClientWish {
+   occasion: string;
+   openedAt?: Instant | null;
+   reveal?: Record<string, unknown> | null;
++  /** DF3: how many frames the reveal holds (the pictures of the sent set); only on the one-wish read, only for a wish with a reveal */
++  frames?: number;
++  /** DF3: the Vault shoot the reveal came from, when it still exists in the caller's own business (the Vault opens it for every login of the business); only on the one-wish read */
++  vaultShoot?: string | null;
+   /** HR4: the day (date only) the wish a removed draft took goes back to the business's pack: the day its restore window ends; absent unless the draft is removed and waiting */
+   returnsToPackOn?: DateOnly | null;
+   sample?: boolean | null;
+@@ -1515,8 +1519,19 @@ export interface RevealPlay {
+ 
+ /** RoleAccess: config. the Team access table: which admin sections each staff role opens (DEC-112); seeded */
+ export interface RoleAccess {
+-  role: unknown;
+-  sections: unknown[];
++  /** a staff role (owner, ops, moderator, reviewer, support, finance, maker) */
++  role: string;
++  /** the admin section paths the role opens, from the one table the staff guard reads (the owner opens every section the table names), sorted */
++  sections: string[];
++}
++
++/** PaymentCounts: view. the number on each State chip of the staff payments screen, for one search and flag (DF3) */
++export interface PaymentCounts {
++  all: number;
++  paid: number;
++  failed: number;
++  refundStarted: number;
++  refunded: number;
+ }
+ 
+ /** RoyaltyAccrual: table. written by server:royalties-payouts on each paid wish in a creator's style */
+@@ -3326,12 +3341,25 @@ export interface GetAdminPaymentsQuery {
+   q?: string;
+   /** string (optional; a payment's state, refund-started or refund-waiting) */
+   state?: string;
++  /** string (optional; one of the four State chips: paid, failed, refund-started, refunded) */
++  group?: string;
+   cursor?: string;
+   limit?: number;
+ }
+ export type GetAdminPaymentsHeaders = Record<string, never>;
+ export type GetAdminPaymentsResponse = PaginatedList<Payment>;
+ 
++/** E-313 GET /v1/admin/payments/counts. Auth: finance,ops,owner. */
++export type GetAdminPaymentsCountsParams = Record<string, never>;
++export interface GetAdminPaymentsCountsQuery {
++  /** string (optional; a reference, a wish number or the payer's email) */
++  q?: string;
++  /** string (optional; such as refund_due) */
++  flag?: string;
++}
++export type GetAdminPaymentsCountsHeaders = Record<string, never>;
++export type GetAdminPaymentsCountsResponse = PaymentCounts;
++
+ /** E-85 GET /v1/admin/payments/:reference. Auth: finance,ops,owner. */
+ export interface GetAdminPaymentsByReferenceParams {
+   reference: string;
+@@ -3340,6 +3368,12 @@ export type GetAdminPaymentsByReferenceQuery = Record<string, never>;
+ export type GetAdminPaymentsByReferenceHeaders = Record<string, never>;
+ export type GetAdminPaymentsByReferenceResponse = Payment;
+ 
++/** E-314 GET /v1/admin/team/access. Auth: owner. */
++export type GetAdminTeamAccessParams = Record<string, never>;
++export type GetAdminTeamAccessQuery = Record<string, never>;
++export type GetAdminTeamAccessHeaders = Record<string, never>;
++export type GetAdminTeamAccessResponse = PaginatedList<RoleAccess>;
++
+ /** E-86 POST /v1/admin/payments/:reference/refund. Auth: finance,ops,owner. */
+ export interface PostAdminPaymentsByReferenceRefundParams {
+   reference: string;
+@@ -5979,6 +6013,8 @@ export interface EndpointContracts {
+   "E-139": { params: PostAdminShowingListedByNoUnlistParams; body: PostAdminShowingListedByNoUnlistBody; headers: PostAdminShowingListedByNoUnlistHeaders; response: PostAdminShowingListedByNoUnlistResponse };
+   "E-310": { params: GetAdminModerationDecidedParams; query: GetAdminModerationDecidedQuery; headers: GetAdminModerationDecidedHeaders; response: GetAdminModerationDecidedResponse };
+   "E-311": { params: GetAdminShowingDecidedParams; query: GetAdminShowingDecidedQuery; headers: GetAdminShowingDecidedHeaders; response: GetAdminShowingDecidedResponse };
++  "E-313": { params: GetAdminPaymentsCountsParams; query: GetAdminPaymentsCountsQuery; headers: GetAdminPaymentsCountsHeaders; response: GetAdminPaymentsCountsResponse };
++  "E-314": { params: GetAdminTeamAccessParams; query: GetAdminTeamAccessQuery; headers: GetAdminTeamAccessHeaders; response: GetAdminTeamAccessResponse };
+   "E-312": { params: GetAdminStylesReviewDecidedParams; query: GetAdminStylesReviewDecidedQuery; headers: GetAdminStylesReviewDecidedHeaders; response: GetAdminStylesReviewDecidedResponse };
+   "E-308": { params: GetMeSavedParams; query: GetMeSavedQuery; headers: GetMeSavedHeaders; response: GetMeSavedResponse };
+   "E-140": { params: GetShowingParams; query: GetShowingQuery; headers: GetShowingHeaders; response: GetShowingResponse };
+diff --git a/src/modules/pro-business/client-wishes.service.ts b/src/modules/pro-business/client-wishes.service.ts
+index 7daf4d0..b15c90a 100644
+--- a/src/modules/pro-business/client-wishes.service.ts
++++ b/src/modules/pro-business/client-wishes.service.ts
+@@ -95,7 +95,20 @@ export class ClientWishesService implements OnModuleInit {
+     const r = await this.prisma.clientWish.findFirst({ where: { id, businessId }, include: WITH_WISH });
+     if (!r) throw AppError.notFound();
+     const returns = await this.returnDays([r.wishId]);
+-    return { ...clientWishWire(r), ...(r.wishId && returns.has(r.wishId) ? { returnsToPackOn: returns.get(r.wishId) } : {}) };
++    return { ...clientWishWire(r), ...(await this.revealOf(businessId, r)), ...(r.wishId && returns.has(r.wishId) ? { returnsToPackOn: returns.get(r.wishId) } : {}) };
++  }
++
++  /**
++   * DF3: for a wish that carries a reveal, how many frames the reveal holds and the Vault shoot it came from. Both are read inside the
++   * caller's own business only (the wish and the shoot are both looked up with its id), so another business never sees a shoot id; the
++   * shoot is named only while it still exists, so the page never links to a shoot the Vault would refuse. Every login of the business
++   * opens the Vault (the Vault's own guard is the same ProAccess), so there is no narrower permission to follow.
++   */
++  private async revealOf(businessId: string, r: { id: string; reveal: unknown; shoot: string | null }): Promise<{ frames?: number; vaultShoot?: string | null }> {
++    if (r.reveal === null || r.reveal === undefined) return {};
++    const access = await this.prisma.$queryRaw<{ n: number }[]>`SELECT jsonb_array_length("fileIds")::int AS n FROM reveal_access WHERE "wishId" = ${r.id}::uuid AND "businessId" = ${businessId}::uuid LIMIT 1`;
++    const shoot = r.shoot && UUID.test(r.shoot) ? await this.prisma.shoot.findFirst({ where: { id: r.shoot, businessId }, select: { id: true } }) : null;
++    return { ...(access[0] ? { frames: access[0].n } : {}), vaultShoot: shoot?.id ?? null };
+   }
+ 
+   /**
+diff --git a/src/modules/refunds/admin-payments.service.ts b/src/modules/refunds/admin-payments.service.ts
+index 62d412c..0903183 100644
+--- a/src/modules/refunds/admin-payments.service.ts
++++ b/src/modules/refunds/admin-payments.service.ts
+@@ -9,6 +9,7 @@ import { maskEmail } from "../../common/normalise/mask-email";
+ import { PaymentsService, refundDueWords } from "../payments/payments.service";
+ import { readOptions } from "../payments/payment-options";
+ import { refundView } from "./refund-wire";
++import { PAYMENT_GROUPS, PAYMENT_GROUP_KEYS, type PaymentGroup } from "./payment-state-words";
+ 
+ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+ const FLAG = /^[a-z][a-z0-9_]{0,63}$/;
+@@ -22,6 +23,17 @@ export interface AdminPaymentsQuery {
+   flag?: string;
+   /** Only payments reading as this state: a payment's own state, or "refund-started" or "refund-waiting" (what the row says). */
+   state?: string;
++  /** DF3: only payments in one of the four State chips: paid, failed, refund-started or refunded (payment-state-words.ts). */
++  group?: string;
++}
++
++/** DF3: how many payments each State chip holds for the same search and flag, and how many there are in all. */
++export interface AdminPaymentCounts {
++  all: number;
++  paid: number;
++  failed: number;
++  refundStarted: number;
++  refunded: number;
+ }
+ 
+ /** The states a payment can read as (its status as the wire spells it, then the two a refund gives it). */
+@@ -63,13 +75,9 @@ export class AdminPaymentsService {
+   ) {}
+ 
+   async list(q: AdminPaymentsQuery): Promise<Page<AdminPayment>> {
+-    const where: Prisma.PaymentWhereInput[] = [];
+-    if (q.flag !== undefined) {
+-      if (!FLAG.test(q.flag)) throw AppError.validation({ flag: "Not a flag name." });
+-      where.push({ flags: { has: q.flag } });
+-    }
+-    if (q.q !== undefined && q.q.trim() !== "") where.push(await this.search(q.q.trim()));
++    const where = await this.base(q);
+     if (q.state !== undefined) where.push(await this.stateWhere(q.state));
++    if (q.group !== undefined) where.push(await this.groupWhere(q.group));
+     if (q.cursor !== undefined) {
+       const c = decodeCursor(q.cursor);
+       if (typeof c.key !== "string" || !UUID.test(c.id)) throw AppError.validation({ cursor: "Must be a cursor from a previous page." });
+@@ -78,9 +86,36 @@ export class AdminPaymentsService {
+     const rows = await this.db.payment.findMany({ where: { AND: where }, orderBy: { id: "desc" }, take: q.limit + 1 });
+     const page = toPage(rows, q.limit, (p) => ({ key: "id", id: p.id }));
+     const refunds = await this.openRefunds(page.items.map((p) => p.id));
++    const waiting = await this.waitingRefunds(page.items.map((p) => p.id), refunds);
+     const people = await this.people(page.items);
+     const wishes = await this.wishNumbers(page.items);
+-    return { items: page.items.map((p) => this.present(p, people, refunds.has(p.id), wishes)), nextCursor: page.nextCursor };
++    return { items: page.items.map((p) => this.present(p, people, refunds.has(p.id), wishes, waiting.has(p.id))), nextCursor: page.nextCursor };
++  }
++
++  /** The search and the flag: what every read of the list (rows and counts) starts from. */
++  private async base(q: Pick<AdminPaymentsQuery, "q" | "flag">): Promise<Prisma.PaymentWhereInput[]> {
++    const where: Prisma.PaymentWhereInput[] = [];
++    if (q.flag !== undefined) {
++      if (!FLAG.test(q.flag)) throw AppError.validation({ flag: "Not a flag name." });
++      where.push({ flags: { has: q.flag } });
++    }
++    if (q.q !== undefined && q.q.trim() !== "") where.push(await this.search(q.q.trim()));
++    return where;
++  }
++
++  /** DF3: the rows of one State chip: every state the chip holds (payment-state-words.ts). */
++  private async groupWhere(group: string): Promise<Prisma.PaymentWhereInput> {
++    if (!PAYMENT_GROUP_KEYS.includes(group as PaymentGroup)) throw AppError.validation({ group: `Must be one of ${PAYMENT_GROUP_KEYS.join(", ")}.` });
++    return { OR: await Promise.all(PAYMENT_GROUPS[group as PaymentGroup].map((s) => this.stateWhere(s))) };
++  }
++
++  /** DF3: the number on each State chip for this search and flag, counted in the database by the same filters the rows use. */
++  async counts(q: Pick<AdminPaymentsQuery, "q" | "flag">): Promise<AdminPaymentCounts> {
++    const base = await this.base(q);
++    const n = async (extra?: Prisma.PaymentWhereInput) => this.db.payment.count({ where: { AND: extra ? [...base, extra] : base } });
++    const of = async (g: PaymentGroup) => n(await this.groupWhere(g));
++    const [all, paid, failed, refundStarted, refunded] = await Promise.all([n(), of("paid"), of("failed"), of("refund-started"), of("refunded")]);
++    return { all, paid, failed, refundStarted, refunded };
+   }
+ 
+   /** HQ-staff: a state filter as the list's own rows read: a refund sent or waiting takes the row's state over its status. */
+@@ -152,6 +187,12 @@ export class AdminPaymentsService {
+     return { OR: [{ providerReference: q }, { subjectId: { in: wishes.map((w) => w.id) } }] };
+   }
+ 
++  /** DF3: of these payments, the ones with a refund asked for and not yet sent, and none sent: the list reads them "refund-waiting" as the one payment does. */
++  private async waitingRefunds(ids: string[], started: Set<string>): Promise<Set<string>> {
++    const rows = await this.db.refund.findMany({ where: { paymentId: { in: ids }, status: { in: ["requested", "approved"] } }, select: { paymentId: true } });
++    return new Set(rows.map((r) => r.paymentId).filter((id) => !started.has(id)));
++  }
++
+   private async openRefunds(ids: string[]): Promise<Set<string>> {
+     const rows = await this.db.refund.findMany({ where: { paymentId: { in: ids }, status: "sent" }, select: { paymentId: true } });
+     return new Set(rows.map((r) => r.paymentId));
+@@ -169,14 +210,14 @@ export class AdminPaymentsService {
+     return new Map(wishes.flatMap((w) => (w.no ? [[w.id, w.no] as [string, string]] : [])));
+   }
+ 
+-  private present(p: Payment, people: Map<string, { contact: string | null; name: string | null }>, refundStarted: boolean, wishes: Map<string, string>): AdminPayment {
++  private present(p: Payment, people: Map<string, { contact: string | null; name: string | null }>, refundStarted: boolean, wishes: Map<string, string>, refundWaiting = false): AdminPayment {
+     const v = this.payments.view(p);
+     const who = p.accountId ? people.get(p.accountId) : undefined;
+     const contact = who?.contact ?? p.payerContact ?? null;
+     const wish = p.subjectId ? wishes.get(p.subjectId) : undefined;
+     return {
+       ...v,
+-      state: refundStarted ? PAYMENT_STATE_STARTED : v.state,
++      state: refundStarted ? PAYMENT_STATE_STARTED : refundWaiting ? PAYMENT_STATE_WAITING : v.state,
+       idempotencyKey: p.idempotencyKey,
+       accountId: p.accountId,
+       businessId: p.businessId,
+diff --git a/src/modules/refunds/payment-state-words.ts b/src/modules/refunds/payment-state-words.ts
+new file mode 100644
+index 0000000..936a8f6
+--- /dev/null
++++ b/src/modules/refunds/payment-state-words.ts
+@@ -0,0 +1,21 @@
++/**
++ * DF3: the four words the staff payments screen shows as State chips (Paid, Failed, Refund started, Refunded), and which server
++ * states each one holds. This is the ONE place the mapping is written: the list's filter, the counts and the spec all read it.
++ * A payment that has only started, is waiting for the payer, or was never finished (abandoned) is in none of the four: it shows
++ * under All only.
++ */
++export const PAYMENT_GROUPS = {
++  paid: ["succeeded"],
++  failed: ["failed"],
++  "refund-started": ["refund-started", "refund-waiting"],
++  refunded: ["refunded", "partly-refunded"],
++} as const;
++
++export type PaymentGroup = keyof typeof PAYMENT_GROUPS;
++export const PAYMENT_GROUP_KEYS = Object.keys(PAYMENT_GROUPS) as PaymentGroup[];
++
++/** The group a payment's state (as the staff list reads it) is in, or null when it is in none of the four. */
++export function groupOfState(state: string): PaymentGroup | null {
++  for (const g of PAYMENT_GROUP_KEYS) if ((PAYMENT_GROUPS[g] as readonly string[]).includes(state)) return g;
++  return null;
++}
+diff --git a/src/modules/refunds/refunds.controller.ts b/src/modules/refunds/refunds.controller.ts
+index fa6329e..f72703a 100644
+--- a/src/modules/refunds/refunds.controller.ts
++++ b/src/modules/refunds/refunds.controller.ts
+@@ -3,6 +3,8 @@ import { IsOptional, IsString, MaxLength } from "class-validator";
+ import {
+   type GetAdminLedgerResponse,
+   type GetAdminPaymentsResponse,
++  type GetAdminPaymentsCountsResponse,
++  GetAdminPaymentsCountsQueryDto,
+   PostAdminPaymentsByReferenceRefundBodyDto,
+   PostAdminPaymentsByReferenceRefundParamsDto,
+   GetAdminPaymentsByReferenceParamsDto,
+@@ -39,6 +41,12 @@ export class AdminPaymentsQueryDto extends CursorQueryDto {
+   @IsString()
+   @MaxLength(32)
+   state?: string;
++
++  /** DF3: one of the four State chips: paid, failed, refund-started, refunded. */
++  @IsOptional()
++  @IsString()
++  @MaxLength(32)
++  group?: string;
+ }
+ 
+ /** E-63 with the day to show (YYYY-MM-DD); without it, the latest day checked. */
+@@ -64,6 +72,13 @@ export class AdminPaymentsController {
+     return this.payments.list(q) as unknown as Promise<GetAdminPaymentsResponse>;
+   }
+ 
++  /** E-313 (finance, ops, owner): the number on each State chip (all, paid, failed, refund started, refunded) for the same search and flag as the list. */
++  @AdminRoute(SECTION, "finance", "ops", "owner")
++  @Get("counts")
++  counts(@Query() q: GetAdminPaymentsCountsQueryDto): Promise<GetAdminPaymentsCountsResponse> {
++    return this.payments.counts(q);
++  }
++
+   /** E-85 (finance, ops, owner): one payment with its ledger rows, refunds and stored provider events. */
+   @AdminRoute(SECTION, "finance", "ops", "owner")
+   @Get(":reference")
+diff --git a/src/modules/refunds/tests/df3-payment-chips.spec.ts b/src/modules/refunds/tests/df3-payment-chips.spec.ts
+new file mode 100644
+index 0000000..bb92c65
+--- /dev/null
++++ b/src/modules/refunds/tests/df3-payment-chips.spec.ts
+@@ -0,0 +1,149 @@
++import { spawnSync } from "node:child_process";
++import { join } from "node:path";
++import { PrismaService } from "../../../common/db/prisma.service";
++import { UuidV7Maker } from "../../../common/ids/uuidv7";
++import { createTestApp, TestApp } from "../../../../test/kit/app";
++import { makeStaff, seedRoleTable } from "../../staff-accounts/tests/staff-kit";
++import { SettlementService } from "../../payments/settlement.service";
++import { RUN } from "../../../../test/kit/unique";
++import { PAYMENT_GROUPS, PAYMENT_GROUP_KEYS, groupOfState } from "../payment-state-words";
++
++const ROOT = join(__dirname, "../../../..");
++const NOW = new Date("2031-03-10T09:00:00.000Z");
++const ids = new UuidV7Maker();
++const auth = (token: string) => ({ authorization: `Bearer ${token}` });
++
++/* DF3: the four State chips of the staff payments screen, each with a count that equals the rows listed under it. */
++describe("DF3: payments State chips (group filter and counts)", () => {
++  let t: TestApp;
++  let db: PrismaService;
++  let settle: SettlementService;
++  const staff: Record<string, { id: string; token: string }> = {};
++  const who = `df3-${RUN}`;
++  let seq = 0;
++  const accounts = new Map<string, string>();
++
++  beforeAll(async () => {
++    t = await createTestApp({ now: NOW });
++    db = t.app.get(PrismaService);
++    settle = t.app.get(SettlementService);
++    const r = spawnSync(process.execPath, [join(ROOT, "scripts/seed.mjs")], { cwd: ROOT, env: process.env, encoding: "utf8" });
++    if (r.status !== 0) throw new Error(`seed failed: ${r.stderr}`);
++    await seedRoleTable(db);
++    for (const [name, roles] of [["finance", ["finance"]], ["financeB", ["finance"]], ["support", ["support"]]] as const) {
++      const s = await makeStaff(db, [...roles]);
++      const token = `df3-${s.id}`;
++      t.tokens.set(token, { kind: "staff", staffId: s.id, roles: [...roles] });
++      staff[name] = { id: s.id, token };
++    }
++  });
++  afterAll(() => t.close());
++
++  async function payment(status: "succeeded" | "failed" | "pending" | "abandoned" | "refunded", contact: string) {
++    const accountId = accounts.get(contact) ?? ids.next();
++    if (!accounts.has(contact)) {
++      accounts.set(contact, accountId);
++      await db.account.create({ data: { id: accountId, contact, name: "Ada", sides: ["person"], lastSide: "person" } });
++    }
++    const book = await db.price.findFirstOrThrow({ where: { sku: "ticket.keepsake" }, orderBy: { version: "desc" } });
++    const id = ids.next();
++    const reference = `fw-${id}`;
++    await db.payment.create({
++      data: {
++        id, accountId, payerContact: null, purpose: "ticket", subjectId: null, lines: [{ sku: "ticket.keepsake", name: "k", qty: 1, unitKobo: Number(book.listKobo), totalKobo: Number(book.listKobo) }],
++        amountKobo: book.listKobo, currency: "NGN", priceBookVersion: book.version, status: "pending", provider: "paystack", providerReference: reference, idempotencyKey: `${accountId}:${id}`, channel: "card",
++        options: { request: { purpose: "x" }, server: { fingerprint: id } },
++      },
++    });
++    if (status !== "pending") {
++      if (status === "succeeded" || status === "refunded") await settle.settle({ reference, status: "success", amountKobo: book.listKobo, currency: "NGN", paidAt: t.clock.now(), feeKobo: 100n });
++      if (status === "failed") await db.payment.update({ where: { id }, data: { status: "failed" } });
++      if (status === "abandoned") await db.payment.update({ where: { id }, data: { status: "abandoned" } });
++      if (status === "refunded") await db.payment.update({ where: { id }, data: { status: "refunded" } });
++    }
++    return { id, reference, total: book.listKobo };
++  }
++  const startRefund = (paymentId: string, amountKobo: bigint) => t.http().post("/v1/admin/refunds").set(auth(staff.finance.token)).send({ paymentId, amountKobo: Number(amountKobo), reason: "Customer asked, checked" });
++  const sendRefund = (id: string) => t.http().post(`/v1/admin/refunds/${id}/approve-refund`).set(auth(staff.financeB.token)).send({ reason: "Customer asked, checked" });
++  const rows = async (query: string) => {
++    const r = await t.http().get(`/v1/admin/payments?limit=50&${query}`).set(auth(staff.finance.token));
++    expect(r.status).toBe(200);
++    return r.body.items as { reference: string; state: string }[];
++  };
++  const counts = async (query = "") => {
++    const r = await t.http().get(`/v1/admin/payments/counts?${query}`).set(auth(staff.finance.token));
++    expect(r.status).toBe(200);
++    return r.body as { all: number; paid: number; failed: number; refundStarted: number; refunded: number };
++  };
++
++  it("the mapping is written once: each server state is in one group at most, and the four words own these states", () => {
++    expect(PAYMENT_GROUP_KEYS).toEqual(["paid", "failed", "refund-started", "refunded"]);
++    expect(PAYMENT_GROUPS).toEqual({ paid: ["succeeded"], failed: ["failed"], "refund-started": ["refund-started", "refund-waiting"], refunded: ["refunded", "partly-refunded"] });
++    const all = PAYMENT_GROUP_KEYS.flatMap((g) => [...PAYMENT_GROUPS[g]]);
++    expect(new Set(all).size).toBe(all.length);
++    expect(groupOfState("abandoned")).toBeNull();
++    expect(groupOfState("pending")).toBeNull();
++    expect(groupOfState("refund-waiting")).toBe("refund-started");
++  });
++
++  it("each chip's count equals the rows listed under it, with and without a search, and the rows read the state the chip names", async () => {
++    const tag = `${who}-${++seq}`;
++    const mk = (n: string) => `${tag}-${n}@example.com`;
++    const paid1 = await payment("succeeded", mk("a"));
++    await payment("succeeded", mk("a"));
++    await payment("failed", mk("a"));
++    await payment("abandoned", mk("a"));
++    await payment("pending", mk("a"));
++    const waiting = await payment("succeeded", mk("a"));
++    expect((await startRefund(waiting.id, waiting.total)).status).toBe(201);
++    const sent = await payment("succeeded", mk("a"));
++    const s = await startRefund(sent.id, sent.total);
++    expect((await sendRefund(s.body.id)).status).toBe(200);
++    await payment("refunded", mk("a"));
++    await payment("succeeded", mk("other"));
++    // the search narrows to one payer: the other payer's paid payment is not counted
++    const q = `q=${encodeURIComponent(mk("a"))}`;
++    const c = await counts(q);
++    expect(c).toEqual({ all: 8, paid: 2, failed: 1, refundStarted: 2, refunded: 1 });
++    const under = async (g: string, extra = "") => (await rows(`${extra}group=${g}`)).length;
++    expect(await under("paid", `${q}&`)).toBe(c.paid);
++    expect(await under("failed", `${q}&`)).toBe(c.failed);
++    expect(await under("refund-started", `${q}&`)).toBe(c.refundStarted);
++    expect(await under("refunded", `${q}&`)).toBe(c.refunded);
++    expect((await rows(q)).length).toBe(c.all);
++    // the rows say what the chip says
++    const started = await rows(`${q}&group=refund-started`);
++    expect(started.map((r) => r.state).sort()).toEqual(["refund-started", "refund-waiting"]);
++    expect((await rows(`${q}&group=paid`)).every((r) => r.state === "succeeded")).toBe(true);
++    expect((await rows(`${q}&group=refunded`)).map((r) => r.state)).toEqual(["refunded"]);
++    // a narrower search narrows the counts the same way
++    const one = await counts(`q=${encodeURIComponent(paid1.reference)}`);
++    expect(one).toEqual({ all: 1, paid: 1, failed: 0, refundStarted: 0, refunded: 0 });
++    expect(await under("paid", `q=${encodeURIComponent(paid1.reference)}&`)).toBe(1);
++    // the whole list: a chip's count equals its rows with no search too
++    const whole = await counts();
++    expect(await under("paid")).toBe(Math.min(whole.paid, 50));
++    expect(whole.all).toBeGreaterThanOrEqual(c.all + 1);
++  });
++
++  it("a flag (Refund due is one) stays its own control: the counts follow it", async () => {
++    const tag = `${who}-${++seq}`;
++    const mk = `${tag}@example.com`;
++    const due = await payment("succeeded", mk);
++    await payment("succeeded", mk);
++    await db.payment.update({ where: { id: due.id }, data: { flags: ["df3_mark"] } });
++    const q = `q=${encodeURIComponent(mk)}`;
++    expect(await counts(`${q}&flag=df3_mark`)).toEqual({ all: 1, paid: 1, failed: 0, refundStarted: 0, refunded: 0 });
++    expect((await rows(`${q}&flag=df3_mark&group=paid`)).length).toBe(1);
++    expect(await counts(q)).toMatchObject({ all: 2, paid: 2 });
++  });
++
++  it("permission is unchanged: a role without payments is refused on the list and the counts; a bad group is 422", async () => {
++    expect((await t.http().get("/v1/admin/payments/counts").set(auth(staff.support.token))).status).toBe(403);
++    expect((await t.http().get("/v1/admin/payments?group=paid").set(auth(staff.support.token))).status).toBe(403);
++    expect((await t.http().get("/v1/admin/payments/counts")).status).toBe(401);
++    const bad = await t.http().get("/v1/admin/payments?group=nonsense").set(auth(staff.finance.token));
++    expect(bad.status).toBe(422);
++    expect((await t.http().get("/v1/admin/payments/counts?flag=Bad Flag").set(auth(staff.finance.token))).status).toBe(422);
++  });
++});
+diff --git a/src/modules/role-access/role-access.service.ts b/src/modules/role-access/role-access.service.ts
+index 910d514..dfaa026 100644
+--- a/src/modules/role-access/role-access.service.ts
++++ b/src/modules/role-access/role-access.service.ts
+@@ -14,7 +14,7 @@ export class RoleAccessService {
+     const rows = await db.roleAccess.findMany();
+     return rows
+       .filter((r) => typeof r.role === "string")
+-      .map((r) => ({ role: r.role, sections: Array.isArray(r.sections) ? r.sections.filter((s) => typeof s === "string") : [] }));
++      .map((r) => ({ role: r.role as string, sections: Array.isArray(r.sections) ? r.sections.filter((s) => typeof s === "string") : [] }));
+   }
+ 
+   /** True when one of these roles opens the section. The owner opens every section. */
+@@ -39,6 +39,11 @@ export function sectionsOf(table: readonly RoleAccess[], roles: readonly StaffRo
+   if (roles.length === 0) return [];
+   const every = roles.includes("owner");
+   const out = new Set<string>();
+-  for (const r of table) if (every || roles.includes(r.role as StaffRole)) for (const s of r.sections) out.add(s as string);
++  for (const r of table) if (every || roles.includes(r.role as StaffRole)) for (const s of r.sections) out.add(s);
+   return [...out].sort();
+ }
++
++/** DF3: what each role may open, for the Team screen: one row per role, from the same table `opens` reads (`sectionsOf` per role: the owner opens every section the table names). */
++export function accessByRole(table: readonly RoleAccess[], roles: readonly StaffRole[]): RoleAccess[] {
++  return roles.map((role) => ({ role, sections: sectionsOf(table, [role]) }));
++}
+diff --git a/src/modules/staff-accounts/staff-accounts.controller.ts b/src/modules/staff-accounts/staff-accounts.controller.ts
+index 0d9cdd8..a733d18 100644
+--- a/src/modules/staff-accounts/staff-accounts.controller.ts
++++ b/src/modules/staff-accounts/staff-accounts.controller.ts
+@@ -22,6 +22,7 @@ import {
+   PostAdminTeamByIdRemoveParamsDto,
+   PostAdminTeamInviteBodyDto,
+   type GetAdminTeamResponse,
++  type GetAdminTeamAccessResponse,
+   type StaffAccount,
+   type StaffAuthResult,
+ } from "../../contracts";
+@@ -103,6 +104,13 @@ export class StaffAccountsController {
+     return this.team.team(q);
+   }
+ 
++  /** E-314 (owner): what each role may open, from the role table the guard reads. */
++  @AdminRoute("/admin/team", "owner")
++  @Get("team/access")
++  access(): Promise<GetAdminTeamAccessResponse> {
++    return this.team.roleAccess();
++  }
++
+   /** E-181 */
+   @AdminRoute("/admin/team", "owner")
+   @Post("team/invite")
+diff --git a/src/modules/staff-accounts/staff-accounts.service.ts b/src/modules/staff-accounts/staff-accounts.service.ts
+index dc2b14f..95a5f73 100644
+--- a/src/modules/staff-accounts/staff-accounts.service.ts
++++ b/src/modules/staff-accounts/staff-accounts.service.ts
+@@ -15,10 +15,11 @@ import type {
+   PostAdminStaffAccountsByIdSuspendBody,
+   PostAdminTeamByIdRemoveBody,
+   PostAdminTeamInviteBody,
++  RoleAccess,
+   StaffAccount,
+ } from "../../contracts";
+ import { AuditActor, AuditService, requireReason } from "../audit/audit.service";
+-import { RoleAccessService, sectionsOf } from "../role-access/role-access.service";
++import { accessByRole, RoleAccessService, sectionsOf } from "../role-access/role-access.service";
+ import { StaffAuthService } from "./staff-auth.service";
+ import { isRemoved, STAFF_ROLES, staffToWire } from "./staff-view";
+ 
+@@ -101,6 +102,11 @@ export class StaffAccountsService implements OnApplicationBootstrap {
+     return { items: page.items.map((r) => staffToWire(r, sectionsOf(table, r.roles))), nextCursor: page.nextCursor };
+   }
+ 
++  /** E-314 (DF3): what each role may open, read from the one role table the staff guard checks (never a second list). */
++  async roleAccess(): Promise<Page<RoleAccess>> {
++    return { items: accessByRole(await this.access.all(), STAFF_ROLES), nextCursor: null };
++  }
++
+   /** E-177: change a member's roles. The last active owner cannot be demoted. */
+   async changeRoles(id: string, body: PatchAdminStaffAccountsByIdBody, actor: AuditActor): Promise<StaffAccount> {
+     const reason = requireReason(body.reason);
+diff --git a/src/modules/staff-accounts/tests/df3-role-access.spec.ts b/src/modules/staff-accounts/tests/df3-role-access.spec.ts
+new file mode 100644
+index 0000000..27a57df
+--- /dev/null
++++ b/src/modules/staff-accounts/tests/df3-role-access.spec.ts
+@@ -0,0 +1,56 @@
++import { RoleAccessService, accessByRole } from "../../role-access/role-access.service";
++import { STAFF_ROLES } from "../staff-view";
++import { createStaffApp, StaffApp, tokenFor } from "./staff-kit";
++
++/* DF3: what each role may open, as the Team screen reads it, is the table the guard checks: never a second list. */
++describe("DF3: GET /v1/admin/team/access", () => {
++  let t: StaffApp;
++  let access: RoleAccessService;
++  beforeAll(async () => {
++    t = await createStaffApp();
++    access = t.app.get(RoleAccessService);
++  });
++  afterAll(() => t.close());
++
++  const read = (token: string) => t.http().get("/v1/admin/team/access").set("authorization", `Bearer ${token}`);
++
++  it("one row per staff role; each row equals what the guard's own check (opens) says, section by section", async () => {
++    const { token } = await tokenFor(t, ["owner"]);
++    const r = await read(token);
++    expect(r.status).toBe(200);
++    expect(r.body.nextCursor).toBeNull();
++    const rows = r.body.items as { role: string; sections: string[] }[];
++    expect(rows.map((x) => x.role)).toEqual([...STAFF_ROLES]);
++    const named = new Set((await access.all()).flatMap((x) => x.sections));
++    expect(named.size).toBeGreaterThan(5);
++    for (const row of rows) {
++      for (const section of [...named, ...(row.role === "owner" ? [] : ["/admin/not-a-section"])]) {
++        expect([row.role, section, row.sections.includes(section)]).toEqual([row.role, section, await access.opens([row.role as never], section)]);
++      }
++    }
++    // the owner opens every section the table names
++    expect(rows.find((x) => x.role === "owner")?.sections).toEqual([...named].sort());
++  });
++
++  it("it fails if the read and the table ever differ: a table with a role changed gives that role's new sections, the owner still every one", () => {
++    const table = [
++      { role: "support", sections: ["/admin", "/admin/support"] },
++      { role: "finance", sections: ["/admin", "/admin/payments"] },
++    ];
++    const rows = accessByRole(table, ["owner", "support", "finance", "maker"]);
++    expect(rows).toEqual([
++      { role: "owner", sections: ["/admin", "/admin/payments", "/admin/support"] },
++      { role: "support", sections: ["/admin", "/admin/support"] },
++      { role: "finance", sections: ["/admin", "/admin/payments"] },
++      { role: "maker", sections: [] },
++    ]);
++  });
++
++  it("owner only, as the team read is: another role is refused 403", async () => {
++    for (const role of ["ops", "finance", "support"] as const) {
++      const { token } = await tokenFor(t, [role]);
++      expect((await read(token)).status).toBe(403);
++    }
++    expect((await t.http().get("/v1/admin/team/access")).status).toBe(401);
++  });
++});
+diff --git a/src/modules/vault/tests/df3-wish-reveal.spec.ts b/src/modules/vault/tests/df3-wish-reveal.spec.ts
+new file mode 100644
+index 0000000..2483211
+--- /dev/null
++++ b/src/modules/vault/tests/df3-wish-reveal.spec.ts
+@@ -0,0 +1,57 @@
++import { useKit } from "./ab9-kit";
++
++/* DF3: the business's one-wish read gives the frames total and the Vault shoot, only to the business that owns both. */
++describe("DF3: client wish read: frames and the Vault shoot", () => {
++  const k = useKit();
++  const send = async () => {
++    const o = await k.owner();
++    const s = await k.shootWith(o, "proofs", 3);
++    const wish = await k.clientWish(o);
++    const sent = await k.post(`/v1/business/client-wishes/${wish}/send-reveal`, o.token, { shoot: s.shoot, set: "proofs", reveal: k.revealBody() });
++    expect(sent.status).toBe(200);
++    return { o, wish, ...s };
++  };
++
++  it("a reveal wish: frames equals the files sent, vaultShoot is its shoot, hearts count of frames", async () => {
++    const x = await send();
++    const r = await k.get(`/v1/business/client-wishes/${x.wish}`, x.o.token);
++    expect(r.status).toBe(200);
++    expect(r.body.frames).toBe(3);
++    expect(r.body.vaultShoot).toBe(x.shoot);
++    const [link] = await k.db.$queryRaw<{ code: string }[]>`SELECT code FROM reveal_access WHERE "wishId" = ${x.wish}::uuid`;
++    const mark = (position: number) => k.t.http().post(`/v1/r/${link.code}/favourites`).set("x-forwarded-for", `10.3.${position}.${Date.now() % 250}`).send({ position, marked: true });
++    expect((await mark(0)).status).toBe(200);
++    expect((await mark(2)).status).toBe(200);
++    const again = await k.get(`/v1/business/client-wishes/${x.wish}`, x.o.token);
++    expect(again.body.hearts.length).toBe(2);
++    expect(again.body.frames).toBe(3);
++  });
++
++  it("a login of the same business reads the same; a plain wish carries neither field", async () => {
++    const x = await send();
++    const member = await k.login(x.o);
++    expect((await k.get(`/v1/business/client-wishes/${x.wish}`, member.token)).body).toMatchObject({ frames: 3, vaultShoot: x.shoot });
++    const plain = await k.clientWish(x.o, "No Reveal");
++    const r = await k.get(`/v1/business/client-wishes/${plain}`, x.o.token);
++    expect(r.status).toBe(200);
++    expect(r.body.frames).toBeUndefined();
++    expect(r.body.vaultShoot).toBeUndefined();
++  });
++
++  it("another business's member gets 404 and never sees a shoot id", async () => {
++    const x = await send();
++    const other = await k.owner();
++    const r = await k.get(`/v1/business/client-wishes/${x.wish}`, other.token);
++    expect(r.status).toBe(404);
++    expect(JSON.stringify(r.body)).not.toContain(x.shoot);
++  });
++
++  it("a shoot that no longer exists is not named (no link the Vault would refuse)", async () => {
++    const x = await send();
++    await k.db.$executeRaw`UPDATE reveal_access SET "shootId" = "shootId" WHERE "wishId" = ${x.wish}::uuid`;
++    await k.db.$executeRaw`UPDATE client_wish SET shoot = ${"00000000-0000-7000-8000-000000000000"} WHERE id = ${x.wish}::uuid`;
++    const r = await k.get(`/v1/business/client-wishes/${x.wish}`, x.o.token);
++    expect(r.status).toBe(200);
++    expect(r.body.vaultShoot).toBeNull();
++  });
++});

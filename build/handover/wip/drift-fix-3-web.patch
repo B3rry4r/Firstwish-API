@@ -1,0 +1,497 @@
+# base ee256db (work branch, local); head 1488455; apply with: git apply --index --binary
+diff --git a/app/app/pro/wishes/[id]/page.tsx b/app/app/pro/wishes/[id]/page.tsx
+index fd19de0..9144585 100644
+--- a/app/app/pro/wishes/[id]/page.tsx
++++ b/app/app/pro/wishes/[id]/page.tsx
+@@ -61,6 +61,9 @@ function ClientWish() {
+     ...(wish?.ticket ? [["Ticket", TICKET[wish.ticket] ?? wish.ticket] as [string, string]] : []),
+   ];
+   const hearts = Array.isArray(w.hearts) ? w.hearts.length : 0;
++  /* the server gives the frames of the reveal and the Vault shoot it came from, only to this business; the row is drawn only with a shoot */
++  const frames = typeof w.frames === "number" ? w.frames : null;
++  const shoot = typeof w.vaultShoot === "string" && w.vaultShoot ? w.vaultShoot : "";
+ 
+   return (
+     <>
+@@ -72,9 +75,10 @@ function ClientWish() {
+           <p className="fp-detail-tag"><WishTag w={{ ...w, state: wish?.state, removedAt: wish?.removedAt ?? null }} />{w.madeOwn && <span className="fa-meta">Made their own</span>}</p>
+           {removed && <p className="fa-note" role="status" data-testid="removed-note">{backOn && source ? `Removed. It is back in ${source} on ${backOn} unless you restore it.` : "Removed."}</p>}
+           <dl className="fp-facts">{facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
+-          {(w.reveal || draft) && (
++          {(w.reveal || shoot || draft) && (
+             <div className="fp-rows-1">
+-              {w.reveal && <Row icon="heart" label="Favourites" value={String(hearts)} href={`/app/pro/favourites#r-${w.id}`} />}
++              {w.reveal && <Row icon="heart" label="Favourites" value={frames === null ? String(hearts) : `${hearts} of ${frames}`} href={`/app/pro/favourites#r-${w.id}`} />}
++              {shoot && <Row icon="lock" label="Shoot in the Vault" href={`/app/pro/vault/${shoot}`} />}
+               {draft && makerHref(w) && <Row icon="edit" label="Finish this wish" href={makerHref(w)} />}
+             </div>
+           )}
+diff --git a/components/admin/Wishes.tsx b/components/admin/Wishes.tsx
+index 5c64ee0..0b84845 100644
+--- a/components/admin/Wishes.tsx
++++ b/components/admin/Wishes.tsx
+@@ -1,6 +1,6 @@
+ "use client";
+ 
+-import { useEffect, useState } from "react";
++import { useEffect, useMemo, useState } from "react";
+ import { useSearchParams } from "next/navigation";
+ import { Chips, Nothing, Pill, Search, Table, day, WRAP, type Col, type Tone } from "@/components/admin/ui";
+ import { Read } from "@/components/admin/w13-ui";
+@@ -38,6 +38,18 @@ export default function WishesScreen() {
+   const key = `${term}|${state}`;
+   const read = useStaffRead(() => getWishes(term, state), key);
+   const more = useMore(read.data, key, (c) => getWishes(term, state, c));
++  /* the house wishes share a number and a link, so a row's key is its number and link, and a count when they repeat */
++  const keys = useMemo(() => {
++    const seen = new Map<string, number>();
++    const out = new Map<WishRow, string>();
++    for (const w of more.items) {
++      const base = `${w.no}|${w.link}|${w.person}`;
++      const n = (seen.get(base) ?? 0) + 1;
++      seen.set(base, n);
++      out.set(w, n > 1 ? `${base}#${n}` : base);
++    }
++    return out;
++  }, [more.items]);
+ 
+   return (
+     <Read read={read} eyebrow="Wishes" title="Wishes" lead="Find one by its number, its link or the sender's email."
+@@ -52,7 +64,7 @@ export default function WishesScreen() {
+       ) : (
+         <>
+           <p className="fo-count" aria-live="polite">{more.items.length} {more.items.length === 1 ? "wish" : "wishes"}{more.next ? " so far" : ""}</p>
+-          <Table label="Wishes" cols={cols} rows={more.items} rowKey={(w) => w.no} href={(w) => `/admin/wishes/${w.no}`} pageSize={1000} />
++          <Table label="Wishes" cols={cols} rows={more.items} rowKey={(w) => keys.get(w) ?? w.no} href={(w) => `/admin/wishes/${w.no}`} pageSize={1000} />
+           {more.err && <p className="fo-err" role="alert">{more.err}</p>}
+           {more.next && <div className="fo-au-more"><button type="button" className="btn ghost" disabled={more.busy} onClick={() => { void more.load(); }}>{more.busy ? "Loading" : "Show more"}</button></div>}
+         </>
+diff --git a/components/admin/c/Payments.tsx b/components/admin/c/Payments.tsx
+index f68e6ea..9a19cf9 100644
+--- a/components/admin/c/Payments.tsx
++++ b/components/admin/c/Payments.tsx
+@@ -12,7 +12,7 @@ import { formatKobo } from "@/lib/api";
+ import type { StaffAccount } from "@/lib/contracts/firstwish-contracts";
+ import { useStaffRead, useStaffSession } from "@/lib/staff-session";
+ import {
+-  PAY_STATE_WORD, PURPOSE_WORD, REFUND_STATE_WORD, checkDay, dayWord, getLedger, getPayment, listPayments, mayCheckDay, maySendRefund, mayStartRefund, isOwner, sendRefund, startRefund, type PaymentFilter,
++  PAY_STATE_WORD, PAYMENT_GROUPS, PURPOSE_WORD, REFUND_STATE_WORD, checkDay, dayWord, getLedger, getPayment, getPaymentCounts, listPayments, mayCheckDay, maySendRefund, mayStartRefund, isOwner, sendRefund, startRefund, type PaymentFilter, type PaymentGroup,
+ } from "@/lib/admin/c-live";
+ import { payState, refundDueFacts } from "@/lib/admin/refund-due";
+ import { GAP_WORD, type AdminPayment, type PaymentRefund } from "@/lib/admin/c-types";
+@@ -59,13 +59,17 @@ function List() {
+   const [typed, setTyped] = useState("");
+   const [q, setQ] = useState("");
+   const [flag, setFlag] = useState<PaymentFilter["flag"]>("");
++  const [group, setGroup] = useState<PaymentGroup>("");
+   useEffect(() => { const t = setTimeout(() => setQ(typed), 350); return () => clearTimeout(t); }, [typed]);
+   const [extra, setExtra] = useState<AdminPayment[]>([]);
+   const [next, setNext] = useState<string | null | undefined>(undefined);
+   const [more, setMore] = useState(false);
+   const [moreError, setMoreError] = useState("");
+-  const filter: PaymentFilter = { q, flag };
+-  const read = useStaffRead(async () => { const p = await listPayments(filter); setExtra([]); setNext(undefined); setMoreError(""); return p; }, `${q}|${flag}`);
++  const filter: PaymentFilter = { q, flag, group };
++  const read = useStaffRead(async () => { const p = await listPayments(filter); setExtra([]); setNext(undefined); setMoreError(""); return p; }, `${q}|${flag}|${group}`);
++  /* the number on each State chip, for this search and the Show choice (not for the chip itself) */
++  const counts = useStaffRead(() => getPaymentCounts({ q, flag }), `${q}|${flag}`);
++  const total = counts.data ? (group === "" ? counts.data.all : counts.data[PAYMENT_GROUPS.find((g) => g.key === group)?.count ?? "all"]) : undefined;
+   const loadMore = async (cursor: string) => {
+     if (more) return;
+     setMore(true); setMoreError("");
+@@ -75,6 +79,7 @@ function List() {
+     <>
+       <div className="fo-tools">
+         <Search value={typed} onChange={setTyped} label="Find a payment" placeholder="Reference, wish number, email" />
++        <Chips label="State" value={group} onChange={setGroup} options={[{ key: "" as const, name: "All", count: counts.data?.all }, ...PAYMENT_GROUPS.map((g) => ({ key: g.key, name: g.name, count: counts.data?.[g.count] }))]} />
+         <Chips label="Show" value={flag} onChange={setFlag} options={[{ key: "" as const, name: "All" }, { key: "refund_due" as const, name: "Refund due" }]} />
+       </div>
+       {read.forbidden ? <Refusal text={read.error} />
+@@ -83,10 +88,10 @@ function List() {
+         : (() => {
+             const rows = [...read.data.items, ...extra];
+             const cursor = next === undefined ? read.data.nextCursor : next;
+-            if (rows.length === 0) return <Nothing title="No payment found">{q ? <p style={WRAP}>Nothing matches “{q}”{flag ? " among refunds that are due" : ""}.</p> : <p>{flag ? "No payment is waiting for a refund." : "No payment has been taken yet."}</p>}</Nothing>;
++            if (rows.length === 0) return <Nothing title="No payment found">{q ? <p style={WRAP}>Nothing matches “{q}”{group ? ` in ${PAYMENT_GROUPS.find((g) => g.key === group)?.name.toLowerCase()}` : ""}{flag ? " among refunds that are due" : ""}.</p> : <p>{group ? `No payment is ${PAYMENT_GROUPS.find((g) => g.key === group)?.name.toLowerCase()} right now.` : flag ? "No payment is waiting for a refund." : "No payment has been taken yet."}</p>}</Nothing>;
+             return (
+               <>
+-                <p className="fo-count" aria-live="polite">{rows.length} {rows.length === 1 ? "payment" : "payments"} shown{read.loading ? " · updating" : ""}</p>
++                <p className="fo-count" aria-live="polite">{rows.length}{total !== undefined && total > rows.length ? ` of ${total}` : ""} {rows.length === 1 ? "payment" : "payments"} shown{read.loading ? " · updating" : ""}</p>
+                 <Table fit label="Payments" cols={cols} rows={rows} rowKey={(p) => p.reference} href={(p) => `/admin/payments?ref=${encodeURIComponent(p.reference)}`} initial={{ key: "at", down: true }} pageSize={10} />
+                 {cursor && <div className="fa-row"><button type="button" className="btn ghost" disabled={more} onClick={() => loadMore(cursor)}>{more ? "Loading" : "Show older payments"}</button></div>}
+                 {moreError && <p className="fo-err" role="alert">{moreError}</p>}
+diff --git a/components/admin/d/Team.tsx b/components/admin/d/Team.tsx
+index 99056a1..af5e8da 100644
+--- a/components/admin/d/Team.tsx
++++ b/components/admin/d/Team.tsx
+@@ -3,11 +3,12 @@
+ import { useState } from "react";
+ import { Toast } from "@/components/app/ui";
+ import { useToast } from "@/components/app/pro/ui";
+-import { Block, Chips, Pill, day, when } from "@/components/admin/ui";
++import { Block, Chips, Loading, Pill, Problem, day, when } from "@/components/admin/ui";
++import { SECTIONS } from "@/components/admin/nav";
+ import { Loaded, ReasonSheet } from "@/components/admin/staff-ui";
+ import { ROLE_WORD, type Role } from "@/lib/admin-types";
+ import type { StaffAccount } from "@/lib/contracts/firstwish-contracts";
+-import { changeRole, getTeam, inviteMember, removeMember } from "@/lib/staff-screens";
++import { changeRole, getRoleAccess, getTeam, inviteMember, removeMember } from "@/lib/staff-screens";
+ import { ApiError } from "@/lib/api";
+ import { mayDo, rolesOf, useStaffRead, useStaffSession } from "@/lib/staff-session";
+ 
+@@ -22,6 +23,34 @@ const roleWords = (m: StaffAccount) => { const r = rolesOf(m); return r.length ?
+ 
+ type Ask = { kind: "remove"; m: StaffAccount } | { kind: "role"; m: StaffAccount } | { kind: "invite" };
+ 
++const sectionName = (href: string) => SECTIONS.find((x) => x.href === href)?.label ?? href;
++
++/* what each role may open: the server reads it from the one role table its guard checks; the words for each role's line are here */
++function RoleAccessBlock() {
++  const read = useStaffRead(getRoleAccess, "role-access");
++  const byRole = new Map((read.data?.items ?? []).map((r) => [String(r.role), r.sections]));
++  return (
++    <div className="fo-d-gap">
++      <Block title="What each role may open">
++        {read.error ? <Problem text={read.error} again={read.again} /> : !read.data ? <Loading /> : (
++          <ul className="fo-d-roles">
++            {ROLES.map((r) => {
++              const open = byRole.get(r) ?? [];
++              const every = SECTIONS.every((x) => open.includes(x.href));
++              return (
++                <li key={r}>
++                  <div><b>{ROLE_WORD[r]}</b><em>{ROLE_LINE[r]}</em></div>
++                  <p>{every ? "Every section" : open.length ? open.map(sectionName).join(" · ") : "None"}</p>
++                </li>
++              );
++            })}
++          </ul>
++        )}
++      </Block>
++    </div>
++  );
++}
++
+ /* /admin/team: staff and their roles; invite, change a role and remove (owner only; the server's rules decide) */
+ export default function TeamScreen() {
+   const session = useStaffSession();
+@@ -87,6 +116,7 @@ export default function TeamScreen() {
+                   </Block>
+                 </div>
+               )}
++              <RoleAccessBlock />
+             </>
+           );
+         }}
+diff --git a/lib/admin/c-live.ts b/lib/admin/c-live.ts
+index 6d9f32e..9893ab9 100644
+--- a/lib/admin/c-live.ts
++++ b/lib/admin/c-live.ts
+@@ -5,7 +5,7 @@
+    read is narrowed here once into what the screens draw. Money is integer kobo all the way to the screen, where the client's
+    formatter (formatKobo in lib/api.ts) shows it. Nothing is kept in the browser. */
+ import type {
+-  AuditEntry, Business, GetAdminAuditResponse, GetAdminBusinessesResponse, GetAdminPricesResponse, Invoice, Login, PostAdminPaymentsByReferenceRefundBody, PostAdminReconciliationsBody,
++  AuditEntry, Business, GetAdminPaymentsCountsResponse, GetAdminAuditResponse, GetAdminBusinessesResponse, GetAdminPricesResponse, Invoice, Login, PostAdminPaymentsByReferenceRefundBody, PostAdminReconciliationsBody,
+   PostAdminRefundsByIdApproveRefundBody, Payment, Price, PutAdminPricesByKeyBody, Reconciliation, Refund, StaffAccount,
+ } from "@/lib/contracts/firstwish-contracts";
+ import { staffApi, rolesOf, type StaffRole } from "@/lib/staff-session";
+@@ -35,11 +35,21 @@ export const isOwner = (s: StaffAccount | null) => has(s, ["owner"]);
+ type WirePayment = Payment & { refundDue?: unknown; flags?: unknown; ledger?: unknown; refunds?: unknown; events?: unknown };
+ const payment = (o: WirePayment): AdminPayment => ({ ...o, flags: Array.isArray(o.flags) ? (o.flags as unknown[]).map(str) : [], refundDue: str(o.refundDue) });
+ 
+-export type PaymentFilter = { q: string; flag: "" | "refund_due" };
++export type PaymentGroup = "" | "paid" | "failed" | "refund-started" | "refunded";
++export type PaymentFilter = { q: string; flag: "" | "refund_due"; group?: PaymentGroup };
++/* the four State chips, in the designed words; which server states each holds is the server's (payment-state-words.ts) */
++export const PAYMENT_GROUPS: { key: Exclude<PaymentGroup, "">; name: string; count: keyof GetAdminPaymentsCountsResponse }[] = [
++  { key: "paid", name: "Paid", count: "paid" }, { key: "failed", name: "Failed", count: "failed" },
++  { key: "refund-started", name: "Refund started", count: "refundStarted" }, { key: "refunded", name: "Refunded", count: "refunded" },
++];
++
++/* GET /v1/admin/payments/counts?q=&flag=: the number on each State chip for this search */
++export const getPaymentCounts = (f: Pick<PaymentFilter, "q" | "flag">): Promise<GetAdminPaymentsCountsResponse> =>
++  staffApi<GetAdminPaymentsCountsResponse>("/payments/counts", { query: { q: f.q.trim() || undefined, flag: f.flag || undefined } });
+ 
+ /* GET /v1/admin/payments?q=&flag=&cursor= */
+ export async function listPayments(f: PaymentFilter, cursor?: string): Promise<PaymentPage> {
+-  const r = await staffApi<{ items: WirePayment[]; nextCursor: string | null }>("/payments", { query: { q: f.q.trim() || undefined, flag: f.flag || undefined, cursor, limit: 20 } });
++  const r = await staffApi<{ items: WirePayment[]; nextCursor: string | null }>("/payments", { query: { q: f.q.trim() || undefined, flag: f.flag || undefined, group: f.group || undefined, cursor, limit: 20 } });
+   return { items: (Array.isArray(r.items) ? r.items : []).map(payment), nextCursor: r.nextCursor ?? null };
+ }
+ 
+diff --git a/lib/contracts/firstwish-contracts.d.ts b/lib/contracts/firstwish-contracts.d.ts
+index 2089076..a732b31 100644
+--- a/lib/contracts/firstwish-contracts.d.ts
++++ b/lib/contracts/firstwish-contracts.d.ts
+@@ -1,5 +1,5 @@
+ // Firstwish API contracts for the web app. Generated by `npm run contracts:export`; do not edit.
+-// Registry sha256 694fc55de72fea9e3716305ccd9db1c5c523b83e10d33a2116294b08062b1d37.
++// Registry sha256 80cc9147a11ecff046e0478c01ddf375a2da9d18df9128889979594f69db4fac.
+ /** A UUIDv7 id issued by the server. */
+ export type Id = string;
+ /** An instant on the wire: ISO-8601 UTC ("2026-11-15T14:30:00.000Z"). */
+@@ -465,6 +465,10 @@ export interface ClientWish {
+     occasion: string;
+     openedAt?: Instant | null;
+     reveal?: Record<string, unknown> | null;
++    /** DF3: how many frames the reveal holds (the pictures of the sent set); only on the one-wish read, only for a wish with a reveal */
++    frames?: number;
++    /** DF3: the Vault shoot the reveal came from, when it still exists in the caller's own business (the Vault opens it for every login of the business); only on the one-wish read */
++    vaultShoot?: string | null;
+     /** HR4: the day (date only) the wish a removed draft took goes back to the business's pack: the day its restore window ends; absent unless the draft is removed and waiting */
+     returnsToPackOn?: DateOnly | null;
+     sample?: boolean | null;
+@@ -1584,8 +1588,18 @@ export interface RevealPlay {
+ }
+ /** RoleAccess: config. the Team access table: which admin sections each staff role opens (DEC-112); seeded */
+ export interface RoleAccess {
+-    role: unknown;
+-    sections: unknown[];
++    /** a staff role (owner, ops, moderator, reviewer, support, finance, maker) */
++    role: string;
++    /** the admin section paths the role opens, from the one table the staff guard reads (the owner opens every section the table names), sorted */
++    sections: string[];
++}
++/** PaymentCounts: view. the number on each State chip of the staff payments screen, for one search and flag (DF3) */
++export interface PaymentCounts {
++    all: number;
++    paid: number;
++    failed: number;
++    refundStarted: number;
++    refunded: number;
+ }
+ /** RoyaltyAccrual: table. written by server:royalties-payouts on each paid wish in a creator's style */
+ export interface RoyaltyAccrual {
+@@ -3337,11 +3351,23 @@ export interface GetAdminPaymentsQuery {
+     q?: string;
+     /** string (optional; a payment's state, refund-started or refund-waiting) */
+     state?: string;
++    /** string (optional; one of the four State chips: paid, failed, refund-started, refunded) */
++    group?: string;
+     cursor?: string;
+     limit?: number;
+ }
+ export type GetAdminPaymentsHeaders = Record<string, never>;
+ export type GetAdminPaymentsResponse = PaginatedList<Payment>;
++/** E-313 GET /v1/admin/payments/counts. Auth: finance,ops,owner. */
++export type GetAdminPaymentsCountsParams = Record<string, never>;
++export interface GetAdminPaymentsCountsQuery {
++    /** string (optional; a reference, a wish number or the payer's email) */
++    q?: string;
++    /** string (optional; such as refund_due) */
++    flag?: string;
++}
++export type GetAdminPaymentsCountsHeaders = Record<string, never>;
++export type GetAdminPaymentsCountsResponse = PaymentCounts;
+ /** E-85 GET /v1/admin/payments/:reference. Auth: finance,ops,owner. */
+ export interface GetAdminPaymentsByReferenceParams {
+     reference: string;
+@@ -3349,6 +3375,11 @@ export interface GetAdminPaymentsByReferenceParams {
+ export type GetAdminPaymentsByReferenceQuery = Record<string, never>;
+ export type GetAdminPaymentsByReferenceHeaders = Record<string, never>;
+ export type GetAdminPaymentsByReferenceResponse = Payment;
++/** E-314 GET /v1/admin/team/access. Auth: owner. */
++export type GetAdminTeamAccessParams = Record<string, never>;
++export type GetAdminTeamAccessQuery = Record<string, never>;
++export type GetAdminTeamAccessHeaders = Record<string, never>;
++export type GetAdminTeamAccessResponse = PaginatedList<RoleAccess>;
+ /** E-86 POST /v1/admin/payments/:reference/refund. Auth: finance,ops,owner. */
+ export interface PostAdminPaymentsByReferenceRefundParams {
+     reference: string;
+@@ -6618,6 +6649,18 @@ export interface EndpointContracts {
+         headers: GetAdminShowingDecidedHeaders;
+         response: GetAdminShowingDecidedResponse;
+     };
++    "E-313": {
++        params: GetAdminPaymentsCountsParams;
++        query: GetAdminPaymentsCountsQuery;
++        headers: GetAdminPaymentsCountsHeaders;
++        response: GetAdminPaymentsCountsResponse;
++    };
++    "E-314": {
++        params: GetAdminTeamAccessParams;
++        query: GetAdminTeamAccessQuery;
++        headers: GetAdminTeamAccessHeaders;
++        response: GetAdminTeamAccessResponse;
++    };
+     "E-312": {
+         params: GetAdminStylesReviewDecidedParams;
+         query: GetAdminStylesReviewDecidedQuery;
+diff --git a/lib/staff-screens.ts b/lib/staff-screens.ts
+index 39a8ff6..d03c0c2 100644
+--- a/lib/staff-screens.ts
++++ b/lib/staff-screens.ts
+@@ -5,7 +5,7 @@
+    is narrowed here once into what the screens draw; a part the server leaves out (its role does not open it) stays absent and the
+    screen does not draw it. Money is integer kobo all the way to the screen, where the client's formatter shows it. */
+ import type {
+-  AuditEntry, GetAdminAuditQuery, GetAdminAuditResponse, GetAdminTeamResponse, Numbers, NumbersTarget,
++  AuditEntry, GetAdminAuditQuery, GetAdminAuditResponse, GetAdminTeamAccessResponse, GetAdminTeamResponse, Numbers, NumbersTarget,
+   Overview, PatchAdminStaffAccountsByIdBody, PostAdminTeamByIdRemoveBody, PostAdminTeamInviteBody, PutAdminNumbersTargetsBody,
+   PutAdminSettingsSwitchesByKeyBody, Settings, StaffAccount,
+ } from "@/lib/contracts/firstwish-contracts";
+@@ -100,6 +100,8 @@ export type TeamPage = { items: StaffAccount[]; nextCursor: string | null };
+ /* removed members are left out by the server unless asked for (includeRemoved) */
+ export const getTeam = (cursor?: string, includeRemoved = false): Promise<TeamPage> =>
+   staffApi<GetAdminTeamResponse>("/team", { query: { cursor, limit: 50, includeRemoved: includeRemoved ? "true" : undefined } });
++/* what each role may open: one row per role, from the role table the server's guard reads */
++export const getRoleAccess = (): Promise<GetAdminTeamAccessResponse> => staffApi<GetAdminTeamAccessResponse>("/team/access");
+ /* every staff member the Team read gives (all pages), for the Audit's Who filter; removed members stay because their actions are in the log */
+ export async function getEveryMember(): Promise<StaffAccount[]> {
+   const out: StaffAccount[] = [];
+diff --git a/scripts/check-df3.mjs b/scripts/check-df3.mjs
+new file mode 100644
+index 0000000..e50cebc
+--- /dev/null
++++ b/scripts/check-df3.mjs
+@@ -0,0 +1,150 @@
++#!/usr/bin/env node
++// DRIFT-FIX-3 check, against a LOCAL API stack with stand-in providers (never the live site). It walks:
++//   (a) payments in each of the four State chips: each chip's count equals the rows listed under it, also after a search narrows the list;
++//   (b) a reveal wish from a Vault shoot with hearts: "N of M" (hearts of frames) equals the database, and the shoot id opens that shoot;
++//   (c) the team block: what the server says each role may open equals the role table in the database (the table the staff guard reads).
++// Needs: DF3_API (such as http://127.0.0.1:6960/v1), DF3_DB (the stack's database url), DF3_OUTBOX (the stack's stand-in mail file),
++// psql and ffmpeg on the path. Made-up example.com addresses only. Optional DF3_STATE: a file the ids are written to (for the pictures).
++import fs from "node:fs";
++import { createHmac, randomBytes } from "node:crypto";
++import { spawnSync } from "node:child_process";
++
++const API = process.env.DF3_API, DB = process.env.DF3_DB, BOX = process.env.DF3_OUTBOX;
++if (!API || !DB || !BOX) { console.error("Set DF3_API, DF3_DB and DF3_OUTBOX (a local stack's)."); process.exit(2); }
++if (!/^http:\/\/(127\.0\.0\.1|localhost)[:/]/.test(API)) { console.error("Local stack only."); process.exit(2); }
++const RUN = randomBytes(3).toString("hex");
++let bad = 0;
++const check = (name, ok, detail = "") => { console.log(`${ok ? "ok  " : "FAIL"} ${name}${ok ? "" : ` ${detail}`}`); if (!ok) bad++; };
++const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
++const uuid7 = () => { const t = Date.now().toString(16).padStart(12, "0"); const r = randomBytes(10).toString("hex"); return `${t.slice(0, 8)}-${t.slice(8)}-7${r.slice(0, 3)}-8${r.slice(3, 6)}-${r.slice(6, 18)}`; };
++const sql = (q) => { const r = spawnSync("psql", [DB, "-qtAc", q], { encoding: "utf8" }); if (r.status !== 0) throw new Error(`psql: ${r.stderr}`); return r.stdout.trim(); };
++async function call(token, method, path, body, headers = {}) {
++  const r = await fetch(API + path, { method, headers: { "content-type": "application/json", ...(token ? { authorization: `Bearer ${token}` } : {}), ...headers }, body: body === undefined ? undefined : JSON.stringify(body) });
++  const t = await r.text(); let json = null; try { json = JSON.parse(t); } catch { /* not json */ } return { status: r.status, json };
++}
++const mails = (to) => (fs.existsSync(BOX) ? fs.readFileSync(BOX, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l)).filter((m) => m.to === to) : []);
++async function code(to, n0, re) { for (let i = 0; i < 80; i++) { const a = mails(to); if (a.length > n0) { const x = re.exec(`${a[a.length - 1].subject ?? ""} ${a[a.length - 1].text ?? ""}`); if (x) return x[1]; } await sleep(200); } throw new Error(`no code for ${to}`); }
++const ip = () => `10.9.${Math.floor(Math.random() * 250)}.${Math.floor(Math.random() * 250)}`;
++
++async function staff(role, tag = "") {
++  const email = `df3-${RUN}-${role}${tag}@example.com`;
++  sql(`insert into staff_account (id, email, name, roles, status, "updatedAt") values ('${uuid7()}', '${email}', 'Staff ${role}', array['${role}']::"StaffAccountRoles"[], 'active', now())`);
++  const n0 = mails(email).length, h = { "x-forwarded-for": ip() };
++  await call(null, "POST", "/admin/auth/code", { email }, h);
++  const v = await call(null, "POST", "/admin/auth/verify", { email, code: await code(email, n0, /code: (\d{6})/) }, h);
++  if (v.status >= 300) throw new Error(`staff verify ${v.status}`);
++  return { email, token: v.json.accessToken };
++}
++async function person(tag) {
++  const email = `df3-${RUN}-${tag}@example.com`;
++  await call(null, "POST", "/auth/codes", { contact: email, mode: "up", via: "email" });
++  const v = await call(null, "POST", "/auth/codes/verify", { contact: email, code: await code(email, 0, /\b(\d{6})\b/) });
++  if (v.status >= 300) throw new Error(`verify ${v.status}`);
++  await call(v.json.accessToken, "PATCH", "/me", { name: "Ada Obi" });
++  return { email, token: v.json.accessToken };
++}
++const hook = (event, data) => { const body = JSON.stringify({ event, data }); return fetch(API + "/webhooks/paystack", { method: "POST", headers: { "content-type": "application/json", "x-paystack-signature": createHmac("sha512", "standin-paystack-secret").update(body).digest("hex") }, body }); };
++async function pay(tok, body) {
++  const p = await call(tok, "POST", "/payments", body, { "idempotency-key": uuid7() });
++  if (!p.json?.payment) throw new Error(`pay ${p.status} ${JSON.stringify(p.json).slice(0, 160)}`);
++  const ref = p.json.payment.reference;
++  return { ref, amount: p.json.payment.amountKobo, settle: async () => (await hook("charge.success", { id: Math.floor(Math.random() * 1e9), reference: ref, amount: p.json.payment.amountKobo, currency: "NGN", status: "success" })).status };
++}
++function jpg(i) {
++  const f = `/tmp/df3-${RUN}-${i}.jpg`;
++  spawnSync("ffmpeg", ["-hide_banner", "-loglevel", "error", "-y", "-f", "lavfi", "-i", `gradients=s=540x720:c0=0x${["cc4422", "22aa55", "3355cc", "aa22cc"][i % 4]}:c1=0xeeeeee:seed=${i}`, "-frames:v", "1", f]);
++  const b = fs.readFileSync(f); fs.rmSync(f); return b;
++}
++async function vaultFile(tok, i) {
++  const b = jpg(i);
++  const tk = await call(tok, "POST", "/uploads", { purpose: "vault", kind: "image", contentType: "image/jpeg", bytes: b.length, fileName: `frame-${i + 1}.jpg` });
++  if (tk.status >= 300) throw new Error(`ticket ${tk.status}`);
++  const u = new URL(tk.json.upload.url, API);
++  const where = u.pathname.startsWith("/v1/standin-storage/") ? `${new URL(API).origin}${u.pathname}${u.search}` : tk.json.upload.url;
++  const put = await fetch(where, { method: tk.json.upload.method, headers: Object.fromEntries(Object.entries(tk.json.upload.headers ?? {}).filter(([k]) => !/^content-length$/i.test(k))), body: b });
++  if (put.status >= 300) throw new Error(`put ${put.status}`);
++  const cf = await call(tok, "POST", `/uploads/${tk.json.id}/confirm`, { fileId: tk.json.id });
++  if (cf.status >= 300) throw new Error(`confirm ${cf.status}`);
++  return tk.json.id;
++}
++
++const out = {};
++// ---------- (a) payments in the four chips ----------
++const fin = await staff("finance"), fin2 = await staff("finance", "2"), sup = await staff("support"), owner = await staff("owner");
++const payer = await person("payer");
++const wishOf = async () => (await call(payer.token, "POST", "/wishes", { from: "Ada", kind: "love", name: "Tunde", occasion: "anniversary", studio: "", style: "noir" })).json.id;
++const mk = async () => { const w = await wishOf(); const p = await pay(payer.token, { purpose: "ticket", ticket: "signature", subjectId: w, way: "card" }); const s = await p.settle(); if (s !== 200) throw new Error(`settle ${s}`); return p; };
++const idOf = (ref) => sql(`select id from payment where "providerReference" = '${ref}'`);
++const paid = [await mk(), await mk()];
++const toRefundStarted = await mk(), toRefundWaiting = await mk(), toRefunded = await mk();
++const failedPay = await pay(payer.token, { purpose: "ticket", ticket: "signature", subjectId: await wishOf(), way: "card" });
++sql(`update payment set status = 'failed' where "providerReference" = '${failedPay.ref}'`);
++const REASON = "Customer asked, checked";
++const startRefund = (r, amount) => call(fin.token, "POST", "/admin/refunds", { paymentId: idOf(r), amountKobo: amount, reason: REASON });
++const sendRefund = (id) => call(fin2.token, "POST", `/admin/refunds/${id}/approve-refund`, { reason: REASON });
++const a = await startRefund(toRefundStarted.ref, toRefundStarted.amount); check("a refund starts", a.status === 201, a.status);
++check("a second finance person sends it", (await sendRefund(a.json.id)).status === 200);
++const b = await startRefund(toRefundWaiting.ref, toRefundWaiting.amount); check("a refund waits for a second person", b.status === 201, b.status);
++const c = await startRefund(toRefunded.ref, toRefunded.amount); await sendRefund(c.json.id);
++await hook("refund.processed", { id: Math.floor(Math.random() * 1e9), transaction_reference: toRefunded.ref, amount: toRefunded.amount, status: "processed" });
++const WORDS = { paid: "paid", failed: "failed", "refund-started": "refundStarted", refunded: "refunded" };
++async function walk(label, q) {
++  const qs = q ? `q=${encodeURIComponent(q)}&` : "";
++  const counts = await call(fin.token, "GET", `/admin/payments/counts?${qs}`);
++  check(`${label}: counts answer`, counts.status === 200, counts.status);
++  const all = await call(fin.token, "GET", `/admin/payments?${qs}limit=50`);
++  check(`${label}: All = rows listed`, counts.json.all === all.json.items.length, `${counts.json.all} vs ${all.json.items.length}`);
++  for (const [group, key] of Object.entries(WORDS)) {
++    const rows = await call(fin.token, "GET", `/admin/payments?${qs}group=${group}&limit=50`);
++    check(`${label}: ${group} count ${counts.json[key]} = rows ${rows.json.items.length}`, counts.json[key] === rows.json.items.length);
++  }
++  return counts.json;
++}
++const whole = await walk("all payments", "");
++check("each chip has a payment", whole.paid > 0 && whole.failed > 0 && whole.refundStarted > 0 && whole.refunded > 0, JSON.stringify(whole));
++const narrow = await walk("searched by the payer", payer.email);
++check("the search narrows the counts to this payer's eight", narrow.all === 6 && narrow.paid === 2 && narrow.failed === 1 && narrow.refundStarted === 2 && narrow.refunded === 1, JSON.stringify(narrow));
++const one = await walk("searched by one reference", paid[0].ref);
++check("one reference: one paid", one.all === 1 && one.paid === 1, JSON.stringify(one));
++check("a role without payments is refused", (await call(sup.token, "GET", "/admin/payments/counts")).status === 403);
++out.payments = { payer: payer.email, finance: fin.email, support: sup.email, owner: owner.email };
++
++// ---------- (b) a reveal wish from a Vault shoot, with hearts ----------
++const biz = await person("studio");
++check("business made", (await call(biz.token, "POST", "/me/business", { business: "Lens House", pro: { plan: "pack", business: "Lens House" } })).status < 300);
++const pp = await pay(biz.token, { purpose: "pro-plan", key: "studio", way: "card", title: "studio" }); await pp.settle();
++const shoot = await call(biz.token, "POST", "/business/shoots", { client: "Ada and Bola", title: "Wedding", date: "2026-12-01" });
++const files = []; for (let i = 0; i < 4; i++) files.push(await vaultFile(biz.token, i));
++for (let t = 0; t < 40; t++) { const r = await call(biz.token, "POST", `/business/shoots/${shoot.json.id}/files`, { shoot: shoot.json.id, set: "proofs", files }); if (r.status < 300) break; await sleep(500); }
++const rv = await call(biz.token, "POST", "/business/reveals", { shoot: shoot.json.id, set: "proofs", reveal: { client: "Ada and Bola", occasion: "Wedding", city: "Lagos", date: "2026-12-01", note: "", credits: [], booking: "", style: "noir" }, client: "Ada and Bola", kind: "photographers", occasion: "Wedding", day: "2026-12-09" }, { "idempotency-key": uuid7() });
++check("reveal sent", rv.status < 300, `${rv.status} ${JSON.stringify(rv.json).slice(0, 120)}`);
++const link = String(rv.json.link).split("/").pop();
++for (const pos of [0, 2]) await fetch(`${API}/r/${link}/favourites`, { method: "POST", headers: { "content-type": "application/json", "x-forwarded-for": ip() }, body: JSON.stringify({ position: pos, marked: true }) });
++const cwId = sql(`select c.id from client_wish c join reveal_access a on a."wishId" = c.id where a.code = '${link}'`);
++const dbHearts = Number(sql(`select cardinality(hearts) from reveal_access where code = '${link}'`));
++const dbFrames = Number(sql(`select jsonb_array_length("fileIds") from reveal_access where code = '${link}'`));
++const wishRead = await call(biz.token, "GET", `/business/client-wishes/${cwId}`);
++check(`N of M equals the database (${dbHearts} of ${dbFrames})`, wishRead.json.hearts.length === dbHearts && wishRead.json.frames === dbFrames && dbHearts === 2 && dbFrames === 4, JSON.stringify([wishRead.json.hearts, wishRead.json.frames]));
++check("the Vault row opens that shoot", wishRead.json.vaultShoot === shoot.json.id && (await call(biz.token, "GET", `/business/shoots/${wishRead.json.vaultShoot}`)).status === 200);
++const stranger = await person("stranger");
++await call(stranger.token, "POST", "/me/business", { business: "Other House", pro: { plan: "pack", business: "Other House" } });
++const sr = await call(stranger.token, "GET", `/business/client-wishes/${cwId}`);
++check("another business gets 404 and no shoot id", sr.status === 404 && !JSON.stringify(sr.json).includes(shoot.json.id));
++out.reveal = { business: biz.email, clientWish: cwId, shoot: shoot.json.id, hearts: dbHearts, frames: dbFrames };
++
++// ---------- (c) what each role may open ----------
++const acc = await call(owner.token, "GET", "/admin/team/access");
++check("team access answers for the owner", acc.status === 200, acc.status);
++const table = JSON.parse(sql(`select coalesce(json_object_agg(role #>> '{}', sections), '{}'::json) from role_access`));
++const roles = ["owner", "ops", "moderator", "reviewer", "support", "finance", "maker"];
++check("one row per role, in order", JSON.stringify(acc.json.items.map((r) => r.role)) === JSON.stringify(roles));
++const every = [...new Set(Object.values(table).flat())].sort();
++for (const r of acc.json.items) {
++  const want = r.role === "owner" ? every : [...(table[r.role] ?? [])].sort();
++  check(`${r.role} may open ${r.sections.length} sections, as the table says`, JSON.stringify([...r.sections].sort()) === JSON.stringify(want));
++}
++check("a role that is not the owner is refused", (await call(fin.token, "GET", "/admin/team/access")).status === 403);
++
++if (process.env.DF3_STATE) fs.writeFileSync(process.env.DF3_STATE, JSON.stringify(out));
++console.log(bad ? `FAILED ${bad}` : "ALL OK");
++process.exit(bad ? 1 : 0);

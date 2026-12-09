@@ -1969,4 +1969,16 @@ For the owner: the four "Needs you" jobs and the one QA pass of human-confirm.md
   progress by cause; sealed-wish edit checked four times). Running: STUDIO-TEXT-3-B4 (branch studio-text), STUDIO-TEXT-3-B3
   (branch studio-text-b3), DRIFT-FIX-1D, DRIFT-FIX-3. Waiting for a slot: V-DRIFT-FIX-1D (the sweep part B agent, with the
   "Tap to open" measurement), STUDIO-TEXT-3-B5, SECTION-PAD.
+- 9 Dec (evening), DRIFT-FIX-3 back: API `drift-fix-3` 615ec47, web 1488455 (one commit each; saved wip/drift-fix-3-{api,web}.patch).
+  Server: E-84 takes `group` (paid, failed, refund-started, refunded); new E-313 GET /admin/payments/counts; the mapping is
+  written once (src/modules/refunds/payment-state-words.ts); the staff list now reads a refund asked for but not sent as
+  "refund-waiting" (as the one-payment read did); GET /business/client-wishes/:id adds `frames` and `vaultShoot` (own business
+  only, null when the shoot is gone); new E-314 GET /admin/team/access (owner only) from the table the guard reads. No migration,
+  nothing moves money. 11 new specs (9 red on the base). Web: State chips with live counts beside "Refund due"; "Favourites N of
+  M" and "Shoot in the Vault"; "What each role may open"; unique row keys on /admin/wishes; scripts/check-df3.mjs ALL OK. Local
+  numbers: All 14, Paid 6, Failed 2, Refund started 4, Refunded 2, each equal to the rows shown, also after a search.
+  LEAD FINDING on the diff read: the builder numbered its decisions DEC-361 and DEC-362, which LOCK-ORDER already holds (two
+  entries with each id in .pipeline/decisions.json; no gate caught it). Fix round 1 to the builder: renumber to DEC-363/364,
+  re-freeze, re-export, copy to web. SWEEP row: a check that decision ids are unique.
+  V-DRIFT-FIX-3 SPAWNED (prompts/V-DRIFT-FIX-3.md; prefix vdf3, ports 6920-6922; part 1 at T2).
 

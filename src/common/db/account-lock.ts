@@ -1,6 +1,7 @@
 import { HttpStatus } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
 import { AppError } from "../errors/app-error";
+import { checkAccountLock, noteAccountLock } from "./lock-tracker";
 
 /** A transaction, or anything that can run raw SQL inside one. */
 export type LockDb = Pick<Prisma.TransactionClient, "$queryRaw">;
@@ -26,9 +27,11 @@ export function accountErased(): AppError {
  */
 export async function lockAccount(tx: LockDb, accountId: string, opts: { allowErased?: boolean } = {}): Promise<LockedAccount> {
   if (!UUID.test(accountId)) throw AppError.notFound();
+  checkAccountLock(tx, accountId); // LOCK-ORDER tripwire: an account after a wish row is the wrong order
   const rows = await tx.$queryRaw<LockedAccount[]>`SELECT id::text AS id, "erasedAt" FROM account WHERE id = ${accountId}::uuid FOR UPDATE`;
   const row = rows[0];
   if (!row) throw AppError.notFound();
+  noteAccountLock(tx, accountId);
   if (row.erasedAt && !opts.allowErased) throw accountErased();
   return row;
 }

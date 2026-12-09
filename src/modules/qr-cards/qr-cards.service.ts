@@ -1,4 +1,5 @@
 import { Injectable } from "@nestjs/common";
+import { lockWish } from "../../common/db/lock-order";
 import { Prisma } from "@prisma/client";
 import { lockAccount } from "../../common/db/account-lock";
 import { PrismaService } from "../../common/db/prisma.service";
@@ -59,7 +60,7 @@ export class QrCardsService {
         select: { id: true, ticket: true, adds: true },
       });
       if (wishes.length !== wishIds.length) throw AppError.notFound();
-      await tx.$queryRaw`SELECT id FROM wish WHERE id = ANY(${key}::uuid[]) ORDER BY id FOR UPDATE`;
+      await lockWish(tx, key);
       const book = await this.entitlements.row(tx);
       // an order's card is part of the order (the maker makes it), so the wish need not carry the card itself
       if (!forOrder && wishes.some((w) => !wishHas(book, w, "qrCard"))) throw new AppError(402, "payment_required", "This wish needs the QR card. Get the card to print it.");

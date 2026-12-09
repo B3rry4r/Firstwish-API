@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "frozenAt": "2026-12-08T23:23:16Z",
+  "frozenAt": "2026-12-09T03:20:30Z",
   "framework": "nestjs",
   "generatedBy": "tools/pipeline/reconcile.py",
   "resources": [

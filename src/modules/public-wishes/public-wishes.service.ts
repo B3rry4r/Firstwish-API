@@ -1,4 +1,5 @@
 import { brandIncluded } from "../pro-business/plan-view";
+import { retryOnDeadlock } from "../../common/db/retry-deadlock";
 import { HttpStatus, Injectable } from "@nestjs/common";
 import { scrypt, timingSafeEqual } from "node:crypto";
 import type { Prisma } from "@prisma/client";
@@ -398,13 +399,15 @@ export class PublicWishesService {
       return { times: { openedAt: t(row.openedAt), endsAt: t(row.endsAt) } };
     }
     let after: (() => Promise<void>) | null = null;
-    const done = await this.db.$transaction(async (tx) => {
+    // LOCK-ORDER: a lost deadlock (against an account erase) runs the whole open again; nothing of the first run is kept
+    const done = await retryOnDeadlock(() => this.db.$transaction(async (tx) => {
+      after = null;
       const m = await this.life.markOpened(tx, row.id, at);
       if (!m.opened && !m.openedAt) return "refused" as const;
       await this.insertOpen(tx, row, "read", m.opened, at, c);
       if (m.opened && this.openedHook) after = await this.openedHook(tx, row.id, at);
       return { times: { openedAt: t(m.openedAt), endsAt: t(m.endsAt) } };
-    });
+    }));
     // the mails to friends who asked go at once; a failure here is caught up by the queue, never by the receiver's open
     if (after) await (after as () => Promise<void>)().catch(() => undefined);
     return done;

@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { lockWish } from "../../common/db/lock-order";
 import { Inject, Injectable } from "@nestjs/common";
 import type { Payment } from "@prisma/client";
 import { PrismaService } from "../../common/db/prisma.service";
@@ -158,7 +159,7 @@ export class PaymentsService {
     const created = await this.db.$transaction(async (tx) => {
       // a payer with an account is lined up by the account lock, a link holder by the wish's own row
       if (accountId) await lockAccount(tx, accountId);
-      else await tx.$queryRaw`SELECT id FROM wish WHERE id = ${holder?.wishId}::uuid FOR UPDATE`;
+      else await lockWish(tx, holder?.wishId ?? "");
       const existing = await tx.payment.findUnique({ where: { idempotencyKey: storedKey } });
       if (existing) return { row: existing, fresh: false, sameThing: false };
       const now = this.clock.now();

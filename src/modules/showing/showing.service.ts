@@ -1,4 +1,5 @@
 import { Inject, Injectable, OnModuleInit } from "@nestjs/common";
+import { lockWish } from "../../common/db/lock-order";
 import { Prisma } from "@prisma/client";
 import { lockAccount } from "../../common/db/account-lock";
 import type { Env } from "../../common/env/env";
@@ -260,11 +261,12 @@ export class ShowingService implements OnModuleInit {
 
   /** Writes the public row for a wish (only what a stranger may see: no address, no account id). */
   private async list(tx: Tx, wishId: string, req: { id: string; screening: string }, now: Date): Promise<void> {
+    await lockWish(tx, wishId); // LOCK-ORDER: the wish row, then the read
     const rows = await tx.$queryRaw<{ id: string; no: string | null; kind: string; occasion: string; styleSlug: string; styleName: string | null; name: string | null; status: string; erasedAt: Date | null; passcodeHash: string | null; accountName: string | null; accountErased: Date | null; slug: string | null }[]>`
       SELECT w.id::text AS id, w.no, w.kind, w.occasion, w."styleSlug", (SELECT s.name FROM style s WHERE s.slug = w."styleSlug") AS "styleName", w.name, w.status::text AS status, w."erasedAt", w."passcodeHash",
              a.name AS "accountName", a."erasedAt" AS "accountErased",
              (SELECT slug FROM wish_link WHERE "wishId" = w.id AND active ORDER BY "createdAt" DESC LIMIT 1) AS slug
-        FROM wish w JOIN account a ON a.id = w."accountId" WHERE w.id = ${wishId}::uuid FOR UPDATE OF w`;
+        FROM wish w JOIN account a ON a.id = w."accountId" WHERE w.id = ${wishId}::uuid`;
     const w = rows[0];
     if (!w || w.erasedAt || w.accountErased || (w.status !== "live" && w.status !== "resting") || w.passcodeHash || !w.slug) {
       throw AppError.conflict("not_allowed", "This wish cannot be shown now.");
@@ -574,9 +576,13 @@ export class ShowingService implements OnModuleInit {
   private async ownedWish(tx: Tx, accountId: string, wishId: string): Promise<{ status: string; erasedAt: Date | null; passcodeHash: string | null }> {
     const rows = await tx.$queryRaw<{ status: string; erasedAt: Date | null; passcodeHash: string | null }[]>`
       SELECT status::text AS status, "erasedAt", "passcodeHash" FROM wish WHERE id = ${wishId}::uuid AND "accountId" = ${accountId}::uuid
-         AND ("conciergeOrderId" IS NULL OR EXISTS (SELECT 1 FROM concierge_order_wish d WHERE d."wishId" = wish.id)) FOR UPDATE`;
+         AND ("conciergeOrderId" IS NULL OR EXISTS (SELECT 1 FROM concierge_order_wish d WHERE d."wishId" = wish.id))`;
     if (!rows[0]) throw AppError.notFound("No such wish.");
-    return rows[0];
+    // LOCK-ORDER: the owner is the query condition (a stranger's wish is never locked); the row is read again under the lock
+    await lockWish(tx, wishId);
+    const fresh = await tx.$queryRaw<{ status: string; erasedAt: Date | null; passcodeHash: string | null }[]>`
+      SELECT status::text AS status, "erasedAt", "passcodeHash" FROM wish WHERE id = ${wishId}::uuid`;
+    return fresh[0] ?? rows[0];
   }
 
   /** The automatic screening of the files a wish holds: reject when one was refused, review while one waits for a person, else pass. */

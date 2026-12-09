@@ -3,6 +3,7 @@ import type { Request, Response } from "express";
 import { AppError, ErrorFields } from "./app-error";
 import { RateLimited } from "./rate-limited";
 import { requestIdOf } from "../http/request-id";
+import { isRetryableDbError } from "../db/retry-deadlock";
 
 export interface ErrorEnvelope {
   error: { code: string; message: string; fields?: ErrorFields; requestId: string; retryAfterSeconds?: number };
@@ -26,6 +27,10 @@ const CODES: Record<number, string> = {
   502: "bad_gateway",
   503: "service_unavailable",
 };
+
+/** DEC-361: 503 busy_try_again, with Retry-After: 1 and retryAfterSeconds: 1. */
+export const BUSY_CODE = "busy_try_again";
+const BUSY_MESSAGE = "That was busy for a moment and nothing was changed. Try again.";
 
 const MESSAGES: Record<number, string> = {
   400: "The request could not be read.",
@@ -58,6 +63,7 @@ export class ErrorEnvelopeFilter implements ExceptionFilter {
     }
     if (res.headersSent) return;
     res.setHeader("x-request-id", requestId);
+    if (body.error.code === BUSY_CODE) res.setHeader("Retry-After", "1");
     res.status(status).json(body);
   }
 
@@ -75,6 +81,13 @@ export class ErrorEnvelopeFilter implements ExceptionFilter {
       let message = MESSAGES[status] ?? exception.message;
       if (status === 404) message = `No route ${req.method} ${req.path}.`;
       return { status, body: envelope(code, message, requestId) };
+    }
+    // LOCK-ORDER (DEC-361): a lost deadlock or a serialization failure (Postgres 40P01 / 40001, Prisma P2034, or P2010 "Raw query failed"
+    // carrying either) changed nothing and a repeat works: a plain refusal with a retry hint, never a raw 500.
+    if (isRetryableDbError(exception)) {
+      const b = envelope(BUSY_CODE, BUSY_MESSAGE, requestId);
+      b.error.retryAfterSeconds = 1;
+      return { status: 503, body: b };
     }
     // U2: the database cannot answer (down, unreachable, pool timed out): 503, so nothing is let through on a guess.
     if (databaseUnavailable(exception)) {

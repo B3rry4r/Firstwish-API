@@ -1,0 +1,25 @@
+import fs from "node:fs";
+import { createRequire } from "node:module";
+const require = createRequire(import.meta.url);
+export const { chromium } = require("/opt/node-tools/node_modules/playwright");
+export const S = "/tmp/claude-0/-home-user/eafa830a-41bc-56b4-853f-17665575469b/scratchpad";
+export const OUTBOX = `${S}/build/stacks-rsb/rsb.outbox.jsonl`;
+export const WEB = "http://127.0.0.1:6991";
+export const API = "http://127.0.0.1:6990/v1";
+export const HEIGHT = { 360: 740, 390: 844, 1440: 900 };
+export const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+/* sign a made-up test account in through the web origin (cookie lands in the context) */
+export async function signIn(ctx, tag = "rsb") {
+  const mail = `${tag}-${Date.now()}-${Math.floor(Math.random() * 1e5)}@example.com`, r = ctx.request, base = `${WEB}/v1`;
+  await r.post(`${base}/auth/codes`, { data: { contact: mail, mode: "up", via: "email" } });
+  for (let i = 0; i < 80; i++) {
+    const m = fs.existsSync(OUTBOX) ? fs.readFileSync(OUTBOX, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l)).filter((x) => x.to === mail).pop() : null;
+    const code = m && /\b(\d{6})\b/.exec(m.text)?.[1];
+    if (code) {
+      const v = await r.post(`${base}/auth/codes/verify`, { data: { contact: mail, code } });
+      if (v.ok()) { const t = (await v.json()).accessToken; await r.patch(`${base}/me`, { data: { name: "Test Sam" }, headers: { authorization: `Bearer ${t}` } }); return { mail, token: t }; }
+    }
+    await wait(250);
+  }
+  return null;
+}

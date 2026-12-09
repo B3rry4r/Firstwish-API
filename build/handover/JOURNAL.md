@@ -1834,3 +1834,39 @@ For the owner: the four "Needs you" jobs and the one QA pass of human-confirm.md
   the other 26 styles, the three open questions (are the Mixtape and First Day faults on the work branch too, or did this
   branch break a wish with no creator setting; the held check's one fail; the title and reload checks) and the two tween cases.
   Running now: REGRESSION-SWEEP A and B, V-DRIFT-FIX-2A re-check, STUDIO-TEXT-3-B12, STUDIO-TEXT-3 diagnosis (second part).
+- 9 Dec (afternoon), GitHub full suite GREEN on 37a8bc0 (the LOCK-ORDER merge) and on 3567613.
+- 9 Dec (afternoon), REGRESSION-SWEEP part B back (report copied to `notes/regression-sweep/REPORT-B.md`, with the walker's
+  script and tables). THE HOME PLAYER MATRIX, all 43 styles opened from Now Showing at 360 and 390:
+  (i) the close X where it is (bottom centre): 14 TAPPABLE elements covered at 360 (13 at 390) and 123 rows of words (109);
+  (ii) the X at the top right (44px, 12px in): 0 tappable, 33 rows of words (31).
+  The tappable hits are the styles' own gate buttons: Quiet "Open", Pidgin Gist "Open am", Boarding Pass "Board", First Day "Sign
+  for me", Midnight "Sealed", Runway "Watch"; in play Grace and Gele "Or blow into the microphone", Group Chat "Read it again", a
+  Status control, Mosaic's nav. The walker could not open Quiet, Pidgin Gist, Boarding Pass, First Day or Midnight at all: a tap
+  on the middle of the button hits the X and closes the player. The lead looked at two pictures (Quiet, Pidgin Gist): the X is in
+  the middle of the button, and the "Tap to open" pill raised by DRIFT-FIX-1C now sits on the button's top edge. The agent classed
+  this "no HIGH"; the LEAD CLASSES IT HIGH (wishes of six styles are hard to open from Home on a phone; live since train 1
+  restored Home; the same collision is in the 16 Nov design build).
+  LEAD'S RULING, DRIFT-FIX-1D: the X goes to the TOP RIGHT in the Home player on phones too (where the wish link's X, `.ff-sp`
+  and the desktop rule already put it); the 1C pill rule is removed; the top-right word rows get the wish link's clearance for one
+  button; a repo check `check-home-player-x` (43 styles, every reachable state, 360 and 390: nothing under the X; each gate
+  button opens when tapped at its centre). This moves a control from where the design drew it, so the owner is told on the status
+  page (v63, published) and may choose the other fix (X stays, the wish plays in the space above it). Sent to the 1B/1C builder
+  (web branch `drift-fix-1d` from ac53581; prefix df1d, ports 6940-6942); the part B agent will verify with its own walker.
+  Other results of part B: the maker at 360 and 390 from kind to Sealed with stand-in pay, a draft left and reopened, a paid
+  draft: 0 console errors, 0 sideways scroll; the letter style shows the same words in the receiver link, the sender preview and
+  the maker preview; the render page opens for a status video and a keepsake. Not established: same words for film and swipe
+  styles (the walker found no typed phrase), pages and endings of ten styles its gestures could not move (Mixtape and Tinsel gates
+  did not open by any gesture: the 1D builder opens each by hand), light/dark and 1440 for the maker, the sound control.
+- 9 Dec (afternoon), V-DRIFT-FIX-2A on the merged heads (API 76fd6b7, web 5bb332c): VERDICT FIX, one HIGH. Held: its own races,
+  30 rounds each with and without stagger (edit against open, owner erase, take-down, a second edit, add-photos against open):
+  no 500, no deadlock, no lost update, exactly one open mail a round; a forced retry does nothing twice (writes are tx-bound, the
+  job schedule is an upsert); an erased caller gets 401 and nothing is written; check-df2a 86 of 86; a hand walk at 360 and 390
+  (name, words, open date changed and saved; the open job moved); the QR card row and link are unchanged by a sealed edit (the
+  earlier "cannot create the card" was the verifier's own bad insert). Spec saved in `notes/drift-fix-2a/`.
+  HIGH: a picture cannot be ADDED to a sealed wish from the maker: the ADD tile calls POST /v1/uploads, which answers 409
+  wish_sealed (stored-files.service.ts:172 allows a wish upload only for a draft, or a gather upload on a sealed wish).
+  LEAD'S RULING and fix round sent to the 2A builder: the upload gate follows the SAME rule as the sealed edit (one shared
+  predicate: whoever may edit this sealed, unopened wish may upload for it; every other caller and state answer as today); specs
+  for owner, opened, stranger, erased, removed, business member; a race of upload + add-photos against open; a browser cell.
+  Then the verifier checks only that.
+  Running now: REGRESSION-SWEEP part A, STUDIO-TEXT-3-B12, STUDIO-TEXT-3 diagnosis (second part), DRIFT-FIX-1D, DRIFT-FIX-2A fix.

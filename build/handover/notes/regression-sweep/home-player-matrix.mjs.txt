@@ -1,0 +1,139 @@
+/* Home player matrix: node matrix.mjs <width> [slug,slug]  -> build/rsb/matrix-<w>.jsonl (one line per style) */
+import fs from "node:fs";
+import { chromium, S, WEB, API, HEIGHT, wait, signIn } from "./lib.mjs";
+const W = +process.argv[2] || 360, H = HEIGHT[W];
+const only = (process.argv[3] || "").split(",").filter(Boolean);
+const OUT = `${S}/build/rsb/matrix-${W}.jsonl`, TMP = `${S}/build/rsb/tmp`;
+fs.mkdirSync(TMP, { recursive: true });
+const done = new Set(fs.existsSync(OUT) ? fs.readFileSync(OUT, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l).slug) : []);
+
+/* in the page: every visible word box and tappable that meets (i) the X now (.ff-x-player) and (ii) the top right place (44px, 12px in) */
+const MEASURE = () => {
+  const root = document.querySelector(".ff-player"); if (!root) return null;
+  const Wd = innerWidth, Ht = innerHeight;
+  const xb = root.querySelector(".ff-x-player"); const xr = xb.getBoundingClientRect();
+  const boxI = { l: xr.left, r: xr.right, t: xr.top, b: xr.bottom };
+  const boxII = { l: Wd - 12 - 44, r: Wd - 12, t: 12, b: 12 + 44 };
+  const vis = (el) => { let o = 1; for (let e = el; e && e !== document.body; e = e.parentElement) { const cs = getComputedStyle(e); if (cs.display === "none" || cs.visibility === "hidden") return 0; o *= +cs.opacity; } return o; };
+  const inter = (a, b) => { const w = Math.min(a.r, b.r) - Math.max(a.l, b.l), h = Math.min(a.b, b.b) - Math.max(a.t, b.t); return w > 0.5 && h > 0.5 ? { w: Math.round(w), h: Math.round(h) } : null; };
+  const cls = (e) => (e.tagName.toLowerCase() + (typeof e.className === "string" && e.className ? "." + e.className.trim().split(/\s+/).slice(0, 2).join(".") : ""));
+  const hits = [], texts = [], surfaces = [];
+  const els = root.querySelectorAll("*");
+  for (const e of els) {
+    if (e === xb || xb.contains(e)) continue;
+    const r = e.getBoundingClientRect(); if (r.width < 1 || r.height < 1) continue;
+    /* tappables */
+    const cs = getComputedStyle(e);
+    const tap = e.matches("button,a[href],input,textarea,select,summary,[role=button],[role=radio],[role=tab],[role=link],[tabindex]:not([tabindex='-1'])") || (cs.cursor === "pointer" && e.tagName !== "HTML");
+    if (tap && vis(e) > 0.05) {
+      const big = r.width * r.height > 0.5 * Wd * Ht;
+      if (big) { if (!surfaces.includes(cls(e))) surfaces.push(cls(e)); }
+      else {
+        const box = { l: r.left, r: r.right, t: r.top, b: r.bottom };
+        for (const [nm, bx] of [["i", boxI], ["ii", boxII]]) {
+          const o = inter(box, bx); if (!o) continue;
+          const cx = (Math.max(box.l, bx.l) + Math.min(box.r, bx.r)) / 2, cy = (Math.max(box.t, bx.t) + Math.min(box.b, bx.b)) / 2;
+          const stack = document.elementsFromPoint(cx, cy);
+          if (!stack.some((s) => s === e || e.contains(s))) continue;
+          hits.push({ which: nm, kind: "tap", el: cls(e), text: (e.getAttribute("aria-label") || e.textContent || "").trim().replace(/\s+/g, " ").slice(0, 40), ow: o.w, oh: o.h });
+        }
+      }
+    }
+    /* words: the text nodes of this element, by their own boxes */
+    for (const n of e.childNodes) {
+      if (n.nodeType !== 3 || !n.textContent.trim()) continue;
+      if (vis(e) < 0.05) break;
+      const rg = document.createRange(); rg.selectNodeContents(n);
+      for (const q of rg.getClientRects()) {
+        if (q.width < 1 || q.height < 1) continue;
+        const box = { l: q.left, r: q.right, t: q.top, b: q.bottom };
+        if (box.r > 0 && box.l < Wd && box.b > 0 && box.t < Ht) texts.push(n.textContent.trim().replace(/\s+/g, " ").slice(0, 30));
+        for (const [nm, bx] of [["i", boxI], ["ii", boxII]]) {
+          const o = inter(box, bx); if (!o) continue;
+          const txt = n.textContent.trim().replace(/\s+/g, " ").slice(0, 40);
+          if (!hits.some((h) => h.which === nm && h.kind === "word" && h.text === txt && h.el === cls(e))) hits.push({ which: nm, kind: "word", el: cls(e), text: txt, ow: o.w, oh: o.h });
+        }
+      }
+    }
+  }
+  const sc = []; for (const e of els) if (e.scrollHeight > e.clientHeight + 4 && /auto|scroll/.test(getComputedStyle(e).overflowY)) sc.push(Math.round(e.scrollTop));
+  const ending = !!root.querySelector("[class*='ending'],[class*='-end'],[class*='fe-ans'],[class*='reply']");
+  return { hits, sig: [...new Set(texts.filter((t) => t.length > 1))].sort().join("|") + "#" + sc.join(",") + "#" + (root.querySelector(".fe-host")?.getAttribute("data-opened") ?? ""), surfaces, ending, gate: !!root.querySelector(".fe-gate-tap,.fe-open"), err: !!root.querySelector(".ff-player-err"), sw: document.documentElement.scrollWidth - Wd, texts: texts.slice(0, 6) };
+};
+const OVERLAY = (a) => { const d = document.createElement("div"); d.id = "rsb-ov"; d.style.cssText = "position:fixed;inset:0;z-index:99999;pointer-events:none"; for (const [b, c] of a) { const e = document.createElement("div"); e.style.cssText = `position:absolute;left:${b.l}px;top:${b.t}px;width:${b.r - b.l}px;height:${b.b - b.t}px;outline:3px solid ${c};background:${c}33`; d.appendChild(e); } document.body.appendChild(d); };
+
+const br = await chromium.launch();
+const ctx = await br.newContext({ viewport: { width: W, height: H }, hasTouch: true });
+const acct = await signIn(ctx, `rsbm${W}`); if (!acct) { console.log("no sign in"); process.exit(2); }
+const p = await ctx.newPage(); const errs = [];
+p.on("console", (m) => { if (m.type() === "error" && !/_next\/hmr|WebSocket/.test(m.text())) errs.push(m.text().slice(0, 160)); });
+p.on("pageerror", (e) => errs.push("pageerror " + e.message.slice(0, 160)));
+const styles = (await (await fetch(`${API}/styles?limit=50`)).json()).items.filter((s) => s.on !== false);
+await p.goto(`${WEB}/app`, { waitUntil: "domcontentloaded" }); await wait(4000);
+const watch = () => p.locator('button.ff-open[aria-label^="Watch "]');
+/* load the whole feed: scroll the last card into view until no more arrive */
+let last = -1;
+for (let i = 0; i < 40; i++) { const n = await p.locator("article.ff-item").count(); if (n === last && i > 3) break; last = n; await p.locator("article.ff-item").last().scrollIntoViewIfNeeded().catch(() => {}); await wait(1200); }
+console.log(`${W}: feed holds ${await watch().count()} watch cards of ${await p.locator("article.ff-item").count()} items; styles ${styles.length}`);
+
+async function shot(tag, hits) {
+  const bx = await p.evaluate(() => { const r = document.querySelector(".ff-x-player").getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom }; });
+  await p.evaluate(OVERLAY, [[bx, "#ff0000"], [{ l: W - 56, r: W - 12, t: 12, b: 56 }, "#0066ff"]]);
+  const f = `${TMP}/${tag}.jpg`; await p.screenshot({ path: f, type: "jpeg", quality: 60 }).catch(() => {});
+  await p.evaluate(() => document.getElementById("rsb-ov")?.remove()); return f;
+}
+let seen = new Set();
+async function advance(prev) {
+  const acts = [
+    async () => { await wait(1600); },
+    async () => { await p.mouse.wheel(0, Math.round(H * 0.7)); },
+    async () => { await p.mouse.move(W / 2, H * 0.7); await p.mouse.down(); await p.mouse.move(W / 2, H * 0.3, { steps: 8 }); await p.mouse.up(); },
+    async () => { await p.mouse.click(W * 0.8, H * 0.45); },
+    async () => { await p.mouse.click(W * 0.5, H * 0.45); },
+  ];
+  for (let a = 0; a < acts.length; a++) {
+    await acts[a](); await wait(1300);
+    const m = await p.evaluate(MEASURE).catch(() => null);
+    if (!m) return { gone: true };
+    if (m.sig !== prev && !seen.has(m.sig)) return { m, how: ["wait", "wheel", "swipe", "tap-right", "tap-centre"][a] };
+  }
+  return { stuck: true };
+}
+for (const s of styles) {
+  if (only.length && !only.includes(s.slug)) continue;
+  if (done.has(s.slug)) continue;
+  errs.length = 0;
+  const row = { slug: s.slug, w: W, states: [], errors: [], note: "" };
+  const btn = p.locator(`button.ff-open[aria-label^="Watch ${s.name}, played by"]`).first();
+  if (!(await btn.count())) { row.note = "no Watch card in the Home feed for this style"; fs.appendFileSync(OUT, JSON.stringify(row) + "\n"); continue; }
+  await btn.scrollIntoViewIfNeeded().catch(() => {}); await wait(500);
+  await btn.click({ force: true }).catch(() => {});
+  await p.waitForSelector(".ff-player .fe-host", { timeout: 10000 }).catch(() => {});
+  await wait(2200);
+  let m = await p.evaluate(MEASURE).catch(() => null);
+  if (!m) { row.note = "player did not open"; fs.appendFileSync(OUT, JSON.stringify(row) + "\n"); continue; }
+  let n = 0, stuck = 0, prev = ""; seen = new Set();
+  const record = async (label, how) => {
+    const f = m.hits.length ? await shot(`${W}-${s.slug}-${n}`, m.hits) : "";
+    row.states.push({ n, label, how, ending: m.ending, gate: m.gate, texts: m.texts, surfaces: m.surfaces, sw: m.sw, hits: m.hits, pic: f });
+    n++;
+  };
+  await record(m.gate ? "gate" : "first", "open");
+  prev = m.sig; seen.add(m.sig);
+  if (m.gate) { const gb = p.locator(".ff-player .fe-open button:visible").first(); if (await gb.count()) await gb.click({ force: true }).catch(() => {}); else await p.mouse.click(W / 2, H * 0.42); await wait(3200); m = await p.evaluate(MEASURE).catch(() => null); if (m && m.sig !== prev) { await record("after gate", "tap"); prev = m.sig; seen.add(prev); } }
+  for (let i = 0; i < 18 && m; i++) {
+    const r = await advance(prev);
+    if (r.gone) { row.note += "player closed itself; "; break; }
+    if (r.stuck) { stuck++; if (stuck >= 1) break; continue; }
+    m = r.m; prev = m.sig; seen.add(prev); await record(`s${n}`, r.how);
+    if (m.ending) { const r2 = await advance(prev); if (r2.stuck || r2.gone) break; m = r2.m; prev = m.sig; seen.add(prev); await record(`s${n}`, r2.how); }
+  }
+  row.errors = [...new Set(errs)];
+  fs.appendFileSync(OUT, JSON.stringify(row) + "\n");
+  console.log(`${W} ${s.slug}: ${row.states.length} states, hits ${row.states.reduce((a, x) => a + x.hits.length, 0)}, errors ${row.errors.length}`);
+  await p.keyboard.press("Escape"); await wait(700);
+  if (await p.locator(".ff-player").count()) { await p.mouse.click(W / 2, H - 40); await wait(600); }
+  if (await p.locator(".ff-player").count()) { await p.reload({ waitUntil: "domcontentloaded" }); await wait(3500); for (let i = 0; i < 25; i++) { await p.locator("article.ff-item").last().scrollIntoViewIfNeeded().catch(() => {}); await wait(900); } }
+}
+await br.close();
+console.log("DONE");

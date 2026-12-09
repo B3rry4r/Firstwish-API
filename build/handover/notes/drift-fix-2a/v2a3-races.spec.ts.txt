@@ -1,0 +1,134 @@
+import { WishLifecycleService } from "../wish-lifecycle.service";
+import { WishesService } from "../wishes.service";
+import { boot, ids } from "../../concierge/tests/kit";
+
+const NOW = new Date("2027-03-08T09:00:00.000Z");
+const ROUNDS = 30;
+const out: string[] = [];
+const note = (s: string) => { out.push(s); process.stdout.write(s + "\n"); };
+
+describe("V2A3 races on the merged head", () => {
+  let k: Awaited<ReturnType<typeof boot>>; let life: WishLifecycleService; let wishes: WishesService;
+  beforeAll(async () => { k = await boot("v2a3", NOW); life = k.t.app.get(WishLifecycleService); wishes = k.t.app.get(WishesService); });
+  afterAll(async () => { require("fs").writeFileSync(process.env.V2A3_OUT ?? "/tmp/v2a3-out.txt", out.join("\n")); await k.t.close(); });
+  beforeEach(() => k.t.clock.set(NOW));
+  const delay = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  const make = async (over: Record<string, unknown> = {}) => {
+    const u = await k.account();
+    const id = await k.wish(u.id, { status: "sealed", name: "Ada", styleSlug: "noir", ticket: "keepsake", opensAt: new Date(NOW.getTime() - 60_000), content: { letter: { paras: ["Happy birthday."] } }, ...over });
+    return { u, id };
+  };
+  const ver = async (id: string) => (await k.db.wish.findUniqueOrThrow({ where: { id } })).version;
+  const edit = async (u: { auth: string }, id: string, name: string, v?: number) => k.t.http().patch(`/v1/wishes/${id}`).set("Authorization", u.auth).send({ version: v ?? await ver(id), name, content: { letter: { paras: [`words of ${name}`] } } });
+  const file = async (owner: string) => { const fid = (await k.db.storedFile.create({ data: { cleanAt: new Date(), ownerAccountId: owner, purpose: "wish_photo", objectKey: `k/${Math.random()}`, contentType: "image/jpeg", bytes: 10n, status: "ready", variants: {}, driver: "r2", id: ids.next() } as never })).id; return fid; };
+  const tally = (m: Record<string, number>, s: number | string) => { m[String(s)] = (m[String(s)] ?? 0) + 1; };
+  const mails = async (id: string) => (await k.db.notice.count({ where: { wishId: id } }));
+
+  for (const mode of ["nostagger", "stagger"]) {
+    const d = (i: number) => (mode === "stagger" ? (i % 8) * 3 : 0);
+    it(`${mode}: edit vs open`, async () => {
+      const seen: Record<string, number> = {}; let bad = 0, openMails: Record<string, number> = {};
+      for (let i = 0; i < ROUNDS; i++) {
+        const { u, id } = await make(); const m0 = await mails(id);
+        const [pr, op] = await Promise.allSettled([edit(u, id, `N${i}`), (async () => { await delay(d(i)); return k.db.$transaction((tx) => life.markOpened(tx, id, k.t.clock.now())); })()]);
+        const w = await k.db.wish.findUniqueOrThrow({ where: { id } });
+        tally(seen, pr.status === "fulfilled" ? pr.value.status : "THROW"); if (op.status === "rejected") tally(seen, "OPEN-THROW");
+        const letter = JSON.stringify(w.content);
+        const whole = (w.name === `N${i}`) === letter.includes(`words of N${i}`);
+        if (!whole || w.status !== "live") bad++;
+        tally(openMails, (await mails(id)) - m0);
+        const live = await k.db.wishTransition.count({ where: { wishId: id, to: "live" } as never }).catch(() => -1);
+        if (live !== 1) bad++;
+      }
+      note(`${mode} open: statuses=${JSON.stringify(seen)} bad=${bad} newNoticeRowsPerRound=${JSON.stringify(openMails)}`);
+      expect(bad).toBe(0); expect(Object.keys(seen).filter((s) => !["200", "409"].includes(s))).toEqual([]);
+    }, 300_000);
+
+    it(`${mode}: edit vs owner erase`, async () => {
+      const seen: Record<string, number> = {}; let bad = 0;
+      for (let i = 0; i < ROUNDS; i++) {
+        const { u, id } = await make();
+        const [pr, er] = await Promise.all([edit(u, id, `E${i}`), (async () => { await delay(d(i)); return k.t.http().post(`/v1/wishes/${id}/erase`).set("Authorization", u.auth).send({}); })()]);
+        tally(seen, pr.status); tally(seen, "erase" + er.status);
+        const w = await k.db.wish.findUniqueOrThrow({ where: { id } }); if (!w.erasedAt) bad++;
+      }
+      note(`${mode} erase: ${JSON.stringify(seen)} bad=${bad}`);
+      expect(bad).toBe(0); expect(Object.keys(seen).filter((s) => !["200", "404", "409", "erase200", "erase204"].includes(s))).toEqual([]);
+    }, 300_000);
+
+    it(`${mode}: edit vs take-down`, async () => {
+      const seen: Record<string, number> = {}; let bad = 0;
+      for (let i = 0; i < ROUNDS; i++) {
+        const { u, id } = await make();
+        const [pr, td] = await Promise.all([edit(u, id, `T${i}`), (async () => { await delay(d(i)); return k.t.http().delete(`/v1/wishes/${id}`).set("Authorization", u.auth); })()]);
+        tally(seen, pr.status); tally(seen, "down" + td.status);
+        const w = await k.db.wish.findUniqueOrThrow({ where: { id } }); if (w.status !== "removed") bad++;
+      }
+      note(`${mode} take-down: ${JSON.stringify(seen)} bad=${bad}`);
+      expect(bad).toBe(0); expect(Object.keys(seen).filter((s) => !["200", "404", "409", "down200", "down204"].includes(s))).toEqual([]);
+    }, 300_000);
+
+    it(`${mode}: edit vs second edit (lost update)`, async () => {
+      const seen: Record<string, number> = {}; let bad = 0;
+      for (let i = 0; i < ROUNDS; i++) {
+        const { u, id } = await make(); const v = await ver(id);
+        const [a, b] = await Promise.all([edit(u, id, `A${i}`, v), (async () => { await delay(d(i)); return edit(u, id, `B${i}`, v); })()]);
+        tally(seen, `${[a.status, b.status].sort().join("+")}`);
+        const w = await k.db.wish.findUniqueOrThrow({ where: { id } }); const c = JSON.stringify(w.content);
+        const pair = (w.name === `A${i}` && c.includes(`words of A${i}`)) || (w.name === `B${i}` && c.includes(`words of B${i}`));
+        if (!pair || w.version !== v + 1) bad++;
+      }
+      note(`${mode} second-edit: ${JSON.stringify(seen)} bad=${bad}`);
+      expect(bad).toBe(0); expect(Object.keys(seen)).toEqual(["200+409"]);
+    }, 300_000);
+
+    it(`${mode}: add-photos vs open`, async () => {
+      const seen: Record<string, number> = {}; let bad = 0;
+      for (let i = 0; i < ROUNDS; i++) {
+        const { u, id } = await make(); const f = await file(u.id);
+        const [pr, op] = await Promise.allSettled([k.t.http().post(`/v1/wishes/${id}/add-photos`).set("Authorization", u.auth).send({ files: [f], result: null }), (async () => { await delay(d(i)); return k.db.$transaction((tx) => life.markOpened(tx, id, k.t.clock.now())); })()]);
+        tally(seen, pr.status === "fulfilled" ? pr.value.status : "THROW"); if (op.status === "rejected") tally(seen, "OPEN-THROW");
+        const w = await k.db.wish.findUniqueOrThrow({ where: { id } }); const has = JSON.stringify(w.content).includes(f);
+        const status = pr.status === "fulfilled" ? pr.value.status : 0;
+        if (w.status !== "live" || (status === 200) !== has) bad++;
+      }
+      note(`${mode} add-photos: ${JSON.stringify(seen)} bad=${bad}`);
+      expect(bad).toBe(0); expect(Object.keys(seen).filter((s) => !["200", "409"].includes(s))).toEqual([]);
+    }, 300_000);
+  }
+
+  it("B forced retry: effects once", async () => {
+    const p2034 = () => Object.assign(new Error("injected"), { code: "P2034" });
+    const { u, id } = await make({ opensAt: new Date("2027-04-01T09:00:00.000Z") });
+    const v0 = await ver(id); const jobs0 = await k.db.job.count({ where: { subjectId: id } });
+    let calls = 0; const orig = (wishes as any).scheduleOpening.bind(wishes);
+    const spy = jest.spyOn(wishes as any, "scheduleOpening").mockImplementation(async (...a: any[]) => { await orig(...a); if (++calls === 1) throw p2034(); });
+    const r = await k.t.http().patch(`/v1/wishes/${id}`).set("Authorization", u.auth).send({ version: v0, name: "Retry", opensAt: "2027-05-01T09:00", timeZone: "UTC" });
+    spy.mockRestore();
+    const w = await k.db.wish.findUniqueOrThrow({ where: { id } }); const js = await k.db.job.findMany({ where: { subjectId: id } });
+    note(`B patch retry: status=${r.status} scheduleOpening calls=${calls} version ${v0}->${w.version} name=${w.name} opensAt=${w.opensAt?.toISOString()} jobs ${jobs0}->${js.length} [${js.map((j) => j.type + "@" + j.runAt.toISOString().slice(0, 10)).join(",")}]`);
+    expect(r.status).toBe(200); expect(w.version).toBe(v0 + 1); expect(calls).toBe(2);
+    // add-photos retry
+    const { u: u2, id: id2 } = await make(); const f = await file(u2.id); const v2 = await ver(id2);
+    let c2 = 0; const origS = (wishes as any).syncFiles.bind(wishes);
+    const spy2 = jest.spyOn(wishes as any, "syncFiles").mockImplementation(async (...a: any[]) => { await origS(...a); if (++c2 === 1) throw p2034(); });
+    const r2 = await k.t.http().post(`/v1/wishes/${id2}/add-photos`).set("Authorization", u2.auth).send({ files: [f], result: null });
+    spy2.mockRestore();
+    const w2 = await k.db.wish.findUniqueOrThrow({ where: { id: id2 } }); const wf = await k.db.wishFile.count({ where: { wishId: id2 } });
+    const occ = (JSON.stringify(w2.content).match(new RegExp(f, "g")) ?? []).length;
+    note(`B add-photos retry: status=${r2.status} syncFiles calls=${c2} version ${v2}->${w2.version} wish_file rows=${wf} photo occurrences in content=${occ}`);
+    expect(r2.status).toBe(200); expect(w2.version).toBe(v2 + 1); expect(occ).toBe(1);
+  }, 120_000);
+
+  it("C erased caller between read and locks", async () => {
+    const { u, id } = await make(); const v0 = await ver(id);
+    const before = JSON.stringify(await k.db.wish.findUniqueOrThrow({ where: { id } })); const jobs0 = await k.db.job.count({ where: { subjectId: id } });
+    const orig = (wishes as any).owned.bind(wishes); let n = 0;
+    const spy = jest.spyOn(wishes as any, "owned").mockImplementation(async (...a: any[]) => { const r = await orig(...a); if (++n === 1) await k.db.account.update({ where: { id: u.id }, data: { erasedAt: new Date() } }); return r; });
+    const r = await k.t.http().patch(`/v1/wishes/${id}`).set("Authorization", u.auth).send({ version: v0, name: "Erased caller", opensAt: "2027-05-01T09:00", timeZone: "UTC" });
+    spy.mockRestore();
+    const after = JSON.stringify(await k.db.wish.findUniqueOrThrow({ where: { id } }));
+    note(`C erased caller: status=${r.status} code=${r.body?.error?.code} wishUnchanged=${before === after} jobs ${jobs0}->${await k.db.job.count({ where: { subjectId: id } })}`);
+    expect(r.status).toBe(401); expect(before).toBe(after);
+  }, 60_000);
+});

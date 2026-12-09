@@ -1870,3 +1870,16 @@ For the owner: the four "Needs you" jobs and the one QA pass of human-confirm.md
   for owner, opened, stranger, erased, removed, business member; a race of upload + add-photos against open; a browser cell.
   Then the verifier checks only that.
   Running now: REGRESSION-SWEEP part A, STUDIO-TEXT-3-B12, STUDIO-TEXT-3 diagnosis (second part), DRIFT-FIX-1D, DRIFT-FIX-2A fix.
+- 9 Dec (afternoon), DRIFT-FIX-2A upload fix back: API `drift-fix-2a` 1837f57, web 450f1d6 (web: a check cell only). One rule
+  shared by the sealed edit and the upload gate: src/modules/wishes/wish-editable.ts `sealedAndUnopened` and `ownedWhere`, called
+  by patch, addPhotos, owned and stored-files' checkWish (174-175). Spec df2a-sealed-upload (6 tests, red on 76fd6b7): owner and
+  business member with a live login upload; opened 409; stranger 404 with the same words; removed or erased 409; erased caller
+  401; a member on a business DRAFT still 404. One old assertion changed on purpose (stored-files.contract.spec.ts:126-129: a clip
+  ticket on a sealed unopened wish now 201, 409 once opened). Race of upload + add-photos against the open, 20 rounds: no 500,
+  nothing attached to an opened wish. Abandoned uploads are swept as a draft's are (file-jobs.ts:68 after 24 h unconfirmed, ~105
+  after 7 days unattached). check-df2a 93 of 93; 56 suites, 445 tests; no contract change.
+  THE BUILDER'S WARNING (money): the server enforces NO photo count limit on a sealed save ("the shared seal check covers clips
+  only"). The verifier is resumed (prefix v2a4) to attack the gate and to bring FACTS on the limit: where it is defined, who
+  enforces it (server at seal, server on a sealed save, or only the web maker), whether a normal user can exceed it in the
+  browser, and whether a clip the ticket did not pay for can now be uploaded to a sealed wish. The lead rules after the facts.
+  Running now: REGRESSION-SWEEP part A, STUDIO-TEXT-3-B12, STUDIO-TEXT-3 diagnosis (second part), DRIFT-FIX-1D, V-DRIFT-FIX-2A.

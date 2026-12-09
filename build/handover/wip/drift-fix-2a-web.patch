@@ -1,4 +1,4 @@
-# base ac53581 (work branch, local); head 5bb332c; apply with: git apply --index --binary
+# base ac53581 (work branch, local); head 450f1d6; apply with: git apply --index --binary
 diff --git a/app/app/wishes/[id]/page.tsx b/app/app/wishes/[id]/page.tsx
 index 8a45156..be30ced 100644
 --- a/app/app/wishes/[id]/page.tsx
@@ -457,10 +457,10 @@ index 0000000..1a9e682
 +};
 diff --git a/scripts/check-df2a.mjs b/scripts/check-df2a.mjs
 new file mode 100644
-index 0000000..85bb99c
+index 0000000..0d85346
 --- /dev/null
 +++ b/scripts/check-df2a.mjs
-@@ -0,0 +1,197 @@
+@@ -0,0 +1,233 @@
 +/* DRIFT-FIX-2A check: the three restored parts, against a running web (WEB) that proxies a running API (API), with the stand-in mail outbox (OUTBOX).
 +     WEB=http://127.0.0.1:6911 API=http://127.0.0.1:6910 OUTBOX=<file> SEALED=<wish id> LIVE=<wish id> node scripts/check-df2a.mjs
 +   Exits 1 when any part is missing. Pass PICS=<dir> to also write pictures, ONLY=public to run only /showing and /styles/[slug] (no sign-in). Uses a test account of the local stack only. */
@@ -580,6 +580,42 @@ index 0000000..85bb99c
 +    ok(said.includes("You can still change its words, pictures and open date until it opens.") && !said.includes("cannot be changed"), "the Sealed screen says what is true: it can still change until it opens, and not \"cannot be changed\"");
 +    await sp.close();
 +  } catch (e) { ok(false, `edit mode checks did not run (${String(e.message).split("\n")[0].slice(0, 100)})`); }
++  /* round 3: the photos step of a sealed, unopened wish takes a new picture (the upload gate follows the sealed edit's rule); JPG=<a small jpeg file> */
++  try {
++    const pg = await ctx.newPage(); const errs = [];
++    pg.on("console", (m) => m.type() === "error" && errs.push(m.text().slice(0, 140))); pg.on("pageerror", (e) => errs.push(String(e).slice(0, 140)));
++    const held = async () => ((await read(token, SEALED)).content?.story?.photos ?? []).length;
++    const before = await held();
++    await pg.setViewportSize({ width: 360, height: 800 });
++    await pg.goto(`${WEB}/app/new?id=${SEALED}&at=photos&edit=1`, { waitUntil: "domcontentloaded" });
++    await pg.waitForSelector(".fm-photos", { timeout: 20000 });
++    const add = async (want) => {
++      await pg.setInputFiles("#fm-file", process.env.JPG);
++      const t0 = Date.now();
++      while (Date.now() - t0 < 30000 && (await held()) < want) await new Promise((r) => setTimeout(r, 500));
++      return held();
++    };
++    const one = await add(before + 1);
++    ok(one === before + 1, `edit mode, photos step: ADD takes a picture on a sealed wish (${before} -> ${one} held by the server)`);
++    await pg.waitForSelector(".fm-grid li", { timeout: 15000 });
++    const two = await add(before + 2);
++    ok(two === before + 2, `edit mode, photos step: a second picture through the tile of the grid (${one} -> ${two})`);
++    await pg.waitForTimeout(1500);
++    ok(!/try again|sealed; its files/i.test(await pg.locator(".fm-photos").innerText()), "edit mode, photos step: no refusal words on the step");
++    await pg.waitForFunction(() => /Saved/.test(document.querySelector(".fm-where")?.textContent ?? ""), null, { timeout: 15000 }).catch(() => {});
++    await pg.goto(`${WEB}/app/new?id=${SEALED}&at=photos&edit=1`, { waitUntil: "domcontentloaded" });
++    await pg.waitForSelector(".fm-grid li", { timeout: 20000 });
++    const shown = await pg.locator(".fm-grid li:has(button.fm-ph)").count();
++    ok(shown === two && (await held()) === two, `edit mode, photos step: after a reload the step shows ${shown} pictures and the wish holds ${await held()}`);
++    for (const w of [360, 390]) {
++      await pg.setViewportSize({ width: w, height: 800 });
++      await pg.waitForTimeout(300);
++      ok(await pg.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `edit mode, photos step: no sideways scroll at ${w}`);
++      if (w === 360) await shot(pg, "photos-added-360");
++    }
++    ok(errs.length === 0, `edit mode, photos step: zero console errors ${errs[0] ?? ""}`);
++    await pg.close();
++  } catch (e) { ok(false, `the photo add check did not run (${String(e.message).split("\n")[0].slice(0, 100)})`); }
 +  await ctx.close();
 +}
 +

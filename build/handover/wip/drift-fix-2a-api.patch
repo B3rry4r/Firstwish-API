@@ -1,4 +1,214 @@
-# base 37a8bc0 (work branch, local); head 76fd6b7; apply with: git apply --index --binary
+# base 37a8bc0 (work branch, local); head 1837f57; apply with: git apply --index --binary
+diff --git a/src/modules/stored-files/stored-files.module.ts b/src/modules/stored-files/stored-files.module.ts
+index d41174d..0c6e698 100644
+--- a/src/modules/stored-files/stored-files.module.ts
++++ b/src/modules/stored-files/stored-files.module.ts
+@@ -1,4 +1,5 @@
+ import { Module } from "@nestjs/common";
++import { PeopleModule } from "../people/people.module";
+ import { FileJobs } from "./file-jobs";
+ import { PhotoCleaner } from "./photo-cleaner";
+ import { ScreeningService } from "./screening.service";
+@@ -11,6 +12,7 @@ import { StoredFilesService } from "./stored-files.service";
+  * (E-158, ScreeningService.screenFile) and the file jobs (FileJobs, for the jobs frame).
+  */
+ @Module({
++  imports: [PeopleModule],
+   controllers: [StoredFilesController],
+   providers: [StoredFilesService, ScreeningService, SignedUrlsService, FileJobs, PhotoCleaner],
+   exports: [StoredFilesService, ScreeningService, SignedUrlsService, FileJobs, PhotoCleaner],
+diff --git a/src/modules/stored-files/stored-files.service.ts b/src/modules/stored-files/stored-files.service.ts
+index cb1c10c..1c881fb 100644
+--- a/src/modules/stored-files/stored-files.service.ts
++++ b/src/modules/stored-files/stored-files.service.ts
+@@ -53,6 +53,8 @@ import { friendPhotosArrived } from "../gather/gift-rules";
+ import { PhotoCleaner } from "./photo-cleaner";
+ import { dropFileHearts } from "../vault/vault-shared";
+ import { SHOWN_TO_BUYER } from "../wishes/wish-shown";
++import { ownedWhere, sealedAndUnopened } from "../wishes/wish-editable";
++import { BusinessOf } from "../people/business-of";
+ import { checkOrderRoom, lockOwnOpenOrder } from "./order-files";
+ import { clipRefusal, clipSlots, fillClipLengths, heldClipSkus, readClipLength, readHeldClips } from "../wish-extras/wish-clips";
+ 
+@@ -102,6 +104,7 @@ export class StoredFilesService {
+     @Inject(ENV) private readonly env: Env,
+     private readonly clipLength: ClipLengthPort,
+     private readonly cleaner: PhotoCleaner,
++    private readonly business: BusinessOf,
+   ) {}
+ 
+ 
+@@ -166,10 +169,13 @@ export class StoredFilesService {
+       return;
+     }
+     if (!isUuid(subjectId)) throw AppError.validation({ subjectId: "Must be a wish id." });
+-    const wish = await tx.wish.findFirst({ where: { AND: [{ id: subjectId, accountId: p.accountId }, SHOWN_TO_BUYER] }, select: { status: true, ticket: true, adds: true } });
+-    if (!wish) throw AppError.notFound("No such wish.");
++    // DRIFT-FIX-2A: whoever may edit a sealed wish nobody has opened (the sealed edit's own rule, wish-editable.ts) may upload a file for it; everyone else is
++    // answered as before: the wish must be the caller's own, and a draft (or, for a gather upload, a sealed wish)
++    const wish = await tx.wish.findFirst({ where: { AND: [{ id: subjectId }, ownedWhere(p.accountId, await this.business.find(p.accountId, tx)), SHOWN_TO_BUYER] }, select: { status: true, ticket: true, adds: true, accountId: true, erasedAt: true, openedAt: true } });
++    const editsSealed = wish !== null && !gather && sealedAndUnopened(wish);
++    if (!wish || (wish.accountId !== p.accountId && !editsSealed)) throw AppError.notFound("No such wish.");
+     // HS1: a friend's voice through the gather link may arrive while the wish is a draft or sealed and not yet open
+-    if (wish.status !== "draft" && !(gather && wish.status === "sealed")) throw AppError.conflict("wish_sealed", "This wish is sealed; its files cannot change.");
++    if (wish.status !== "draft" && !editsSealed && !(gather && wish.status === "sealed")) throw AppError.conflict("wish_sealed", "This wish is sealed; its files cannot change.");
+     if (rule.purpose === "video-clip") {
+       const e = await tx.entitlements.findFirst();
+       const tickets = (e?.tickets ?? {}) as Record<string, { clips?: unknown } | undefined>;
+diff --git a/src/modules/stored-files/tests/df2a-sealed-upload.spec.ts b/src/modules/stored-files/tests/df2a-sealed-upload.spec.ts
+new file mode 100644
+index 0000000..a1da9da
+--- /dev/null
++++ b/src/modules/stored-files/tests/df2a-sealed-upload.spec.ts
+@@ -0,0 +1,133 @@
++import { PrismaService } from "../../../common/db/prisma.service";
++import { TestApp } from "../../../../test/kit/app";
++import { RUN } from "../../../../test/kit/unique";
++import { WishLifecycleService } from "../../wishes/wish-lifecycle.service";
++import { filesApp, ids, JPEG, makeAccount, makeBusiness, stage } from "./files-kit";
++
++const auth = (token: string) => ({ authorization: `Bearer ${token}` });
++
++/** DRIFT-FIX-2A: whoever may edit a sealed wish nobody has opened may upload a picture for it; everyone else is answered as before. */
++describe("DF2A: uploading a picture for a sealed wish that has not opened", () => {
++  let t: TestApp;
++  let db: PrismaService;
++  let life: WishLifecycleService;
++  beforeAll(async () => {
++    ({ t, db } = await filesApp());
++    life = t.app.get(WishLifecycleService);
++  });
++  afterAll(() => t.close());
++
++  const sealedWish = async (accountId: string, over: Record<string, unknown> = {}) => {
++    const id = ids.next();
++    await db.wish.create({
++      data: {
++        id, accountId, status: "sealed", ticket: "keepsake", kind: "birthday", occasion: "birthday", styleSlug: "classic", timeZone: "Africa/Lagos",
++        name: "Ada", opensAt: new Date(Date.now() + 20 * 86_400_000), content: { letter: { paras: ["Happy birthday."] } }, ...over,
++      } as never,
++    });
++    return id;
++  };
++  const ticket = (token: string, wish: string) => t.http().post("/v1/uploads").set(auth(token)).send({ purpose: "photo", contentType: "image/jpeg", bytes: 100, subjectId: wish });
++  /** The whole upload: the ticket, the bytes, the confirm. */
++  const upload = async (token: string, wish: string): Promise<{ status: number; id?: string; body: { error?: { code: string } } }> => {
++    const r = await ticket(token, wish);
++    if (r.status !== 201) return { status: r.status, body: r.body as never };
++    const id = (r.body as { id: string }).id;
++    await stage(t, db, id, JPEG(100), "image/jpeg");
++    const c = await t.http().post(`/v1/uploads/${id}/confirm`).set(auth(token)).send({ fileId: id });
++    return { status: c.status, id, body: c.body as never };
++  };
++  const version = async (id: string) => (await db.wish.findUniqueOrThrow({ where: { id } })).version;
++
++  it("the owner uploads for a sealed unopened wish (201), and the file goes in through add-photos and through a save", async () => {
++    const u = await makeAccount(db, t);
++    const w = await sealedWish(u.id);
++    const a = await upload(u.token, w);
++    expect([a.status, a.body.error?.code]).toEqual([200, undefined]);
++    const add = await t.http().post(`/v1/wishes/${w}/add-photos`).set(auth(u.token)).send({ files: [a.id], result: null });
++    expect(add.status).toBe(200);
++    expect(await db.wishFile.count({ where: { wishId: w, fileId: a.id } })).toBe(1);
++    const b = await upload(u.token, w);
++    const save = await t.http().patch(`/v1/wishes/${w}`).set(auth(u.token)).send({ version: await version(w), content: { story: { photos: [{ photoId: a.id }, { photoId: b.id }] } } });
++    expect(save.status).toBe(200);
++    expect(await db.wishFile.count({ where: { wishId: w, role: "photo" } })).toBe(2);
++  });
++
++  it("the same call after the wish opened is 409 wish_sealed, as today", async () => {
++    const u = await makeAccount(db, t);
++    const w = await sealedWish(u.id, { opensAt: new Date(Date.now() - 60_000) });
++    await db.$transaction((tx) => life.markOpened(tx, w, new Date()));
++    const r = await ticket(u.token, w);
++    expect([r.status, r.body.error.code]).toEqual([409, "wish_sealed"]);
++  });
++
++  it("a stranger gets what a stranger gets for a draft that is not theirs (404); a removed or an erased wish is refused", async () => {
++    const u = await makeAccount(db, t);
++    const stranger = await makeAccount(db, t);
++    const draft = await sealedWish(u.id, { status: "draft", ticket: null });
++    const sealed = await sealedWish(u.id);
++    const onDraft = await ticket(stranger.token, draft);
++    const onSealed = await ticket(stranger.token, sealed);
++    expect(onDraft.status).toBe(404);
++    expect(onSealed.status).toBe(404);
++    expect(onSealed.body.error).toMatchObject({ code: "not_found", message: onDraft.body.error.message });
++    const removed = await sealedWish(u.id, { status: "removed" });
++    expect((await ticket(u.token, removed)).status).toBe(409);
++    const erased = await sealedWish(u.id, { status: "removed", erasedAt: new Date() });
++    expect((await ticket(u.token, erased)).status).toBe(409);
++  });
++
++  it("an erased caller is 401", async () => {
++    const u = await makeAccount(db, t);
++    const w = await sealedWish(u.id);
++    await db.account.update({ where: { id: u.id }, data: { erasedAt: new Date() } });
++    const r = await ticket(u.token, w);
++    expect([r.status, r.body.error.code]).toEqual([401, "account_erased"]);
++  });
++
++  it("a business wish: the member with a live login uploads, one whose login was removed does not", async () => {
++    const owner = await makeAccount(db, t, ["person", "business"]);
++    const biz = await makeBusiness(db, owner.id);
++    const client = await makeAccount(db, t);
++    const w = await sealedWish(client.id, { businessId: biz });
++    const member = await makeAccount(db, t);
++    const gone = await makeAccount(db, t);
++    for (const [m, status] of [[member, "active"], [gone, "removed"]] as const) {
++      const contact = `df2a-up-${RUN}-${m.id.slice(-12)}@example.com`;
++      await db.account.update({ where: { id: m.id }, data: { contact } });
++      await db.login.create({ data: { id: ids.next(), contact, status, businessId: biz } });
++    }
++    expect((await upload(member.token, w)).status).toBe(200);
++    expect((await ticket(gone.token, w)).status).toBe(404);
++    // the same member on a DRAFT of the business gets today's answer (404): only the sealed edit's own rule widens
++    const draft = await sealedWish(client.id, { businessId: biz, status: "draft", ticket: null });
++    expect((await ticket(member.token, draft)).status).toBe(404);
++    expect((await upload(owner.token, w)).status).toBe(200);
++  });
++
++  it("the upload and the save race the receiver's open (20 rounds): the picture is in the wish exactly when the save answered 200; no 500; none on an opened wish", async () => {
++    const seen: Record<string, number> = {};
++    for (let i = 0; i < 20; i++) {
++      const u = await makeAccount(db, t);
++      const w = await sealedWish(u.id, { opensAt: new Date(Date.now() - 60_000) });
++      const mine = (async () => {
++        const a = await upload(u.token, w);
++        if (a.status !== 200) return { up: a.status, add: 0 };
++        const add = await t.http().post(`/v1/wishes/${w}/add-photos`).set(auth(u.token)).send({ files: [a.id], result: null });
++        return { up: 200, add: add.status };
++      })();
++      const open = (async () => {
++        await new Promise((r) => setTimeout(r, i * 6));
++        await db.$transaction((tx) => life.markOpened(tx, w, new Date()));
++      })();
++      const [r] = await Promise.all([mine, open]);
++      const key = `${r.up}/${r.add}`;
++      seen[key] = (seen[key] ?? 0) + 1;
++      expect([409, 200]).toContain(r.up);
++      if (r.up === 200) expect([200, 409]).toContain(r.add);
++      expect(await db.wishFile.count({ where: { wishId: w, role: "photo" } })).toBe(r.add === 200 ? 1 : 0);
++      expect((await db.wish.findUniqueOrThrow({ where: { id: w } })).status).toBe("live");
++    }
++    process.stdout.write(`DF2A-UPLOAD-RACE upload/add: ${JSON.stringify(seen)}\n`);
++  }, 120_000);
++});
+diff --git a/src/modules/stored-files/tests/stored-files.contract.spec.ts b/src/modules/stored-files/tests/stored-files.contract.spec.ts
+index b4818da..b84f865 100644
+--- a/src/modules/stored-files/tests/stored-files.contract.spec.ts
++++ b/src/modules/stored-files/tests/stored-files.contract.spec.ts
+@@ -123,7 +123,10 @@ describe("E-182, E-184, E-183 uploads (contract)", () => {
+     expect((await ticket({ purpose: "clip", contentType: "video/mp4", bytes: 200 * MB + 1, subjectId: premiere })).status).toBe(422);
+     expect((await ticket({ purpose: "clip", contentType: "video/mp4", bytes: 200 * MB, subjectId: premiere })).status).toBe(201);
+     expect((await ticket({ purpose: "clip", contentType: "video/mp4", bytes: 10, subjectId: premiere }, other.token)).status).toBe(404);
++    // DRIFT-FIX-2A: a sealed wish nobody has opened may still take a file (the sealed edit's rule); once it has opened, 409
+     const sealed = await makeWish(db, me.id, "sealed", "premiere");
++    expect((await ticket({ purpose: "clip", contentType: "video/mp4", bytes: 10, subjectId: sealed })).status).toBe(201);
++    await db.wish.update({ where: { id: sealed }, data: { status: "live", openedAt: new Date() } });
+     expect((await ticket({ purpose: "clip", contentType: "video/mp4", bytes: 10, subjectId: sealed })).status).toBe(409);
+   });
+ 
 diff --git a/src/modules/wishes/tests/df2a-sealed-edit.spec.ts b/src/modules/wishes/tests/df2a-sealed-edit.spec.ts
 new file mode 100644
 index 0000000..cbe55c9
@@ -260,20 +470,51 @@ index 22aa982..c8c025e 100644
      expect((await add(w.id, [await file(u.accountId)])).status).toBe(409);
    });
  });
+diff --git a/src/modules/wishes/wish-editable.ts b/src/modules/wishes/wish-editable.ts
+new file mode 100644
+index 0000000..dabfb2b
+--- /dev/null
++++ b/src/modules/wishes/wish-editable.ts
+@@ -0,0 +1,15 @@
++import type { Prisma } from "@prisma/client";
++import { stateOf } from "./wish-state";
++
++/**
++ * DRIFT-FIX-2A: the one rule for "may this wish be changed after the seal". A sealed wish nobody has opened (it turns live at its first open) may
++ * still change its words, pictures and open date. Used by the sealed edit and add-photos (wishes.service) and by the upload gate (stored-files).
++ */
++export function sealedAndUnopened(w: { status: string; erasedAt: Date | null; openedAt: Date | null }): boolean {
++  return stateOf(w) === "sealed" && !w.openedAt;
++}
++
++/** The owner check as a query condition: the wish is the caller's own, or one of the caller's business (the one rule `owned` and the upload gate share). */
++export function ownedWhere(accountId: string, biz: string | null): Prisma.WishWhereInput {
++  return biz ? { OR: [{ accountId }, { businessId: biz }] } : { accountId };
++}
 diff --git a/src/modules/wishes/wishes.service.ts b/src/modules/wishes/wishes.service.ts
-index fcc9dae..9c02801 100644
+index fcc9dae..be67104 100644
 --- a/src/modules/wishes/wishes.service.ts
 +++ b/src/modules/wishes/wishes.service.ts
-@@ -3,6 +3,8 @@ import { ReceiverActivityService } from "../public-wishes/receiver-activity.serv
+@@ -3,6 +3,9 @@ import { ReceiverActivityService } from "../public-wishes/receiver-activity.serv
  import { Prisma, Wish } from "@prisma/client";
  import { randomBytes, scrypt } from "node:crypto";
  import { lockAccount, lockBusinessOwner } from "../../common/db/account-lock";
++import { ownedWhere, sealedAndUnopened } from "./wish-editable";
 +import { lockAccountsThenWish } from "../../common/db/lock-order";
 +import { retryOnDeadlock } from "../../common/db/retry-deadlock";
  import { PrismaService } from "../../common/db/prisma.service";
  import { AppError } from "../../common/errors/app-error";
  import { isUuidV7 } from "../../common/ids/uuidv7";
-@@ -488,6 +490,36 @@ export class WishesService {
+@@ -290,7 +293,7 @@ export class WishesService {
+   /** The wish when it is the caller's own or the caller's business's. `biz` is read before any transaction (a pool connection is never held while waiting for another). */
+   private async owned(db: PrismaService | Tx, accountId: string, id: string, biz: string | null, viaOrder = false): Promise<Wish> {
+     if (!isUuidV7(id)) throw AppError.notFound("No such wish.");
+-    const row = await db.wish.findFirst({ where: { AND: [{ id }, biz ? { OR: [{ accountId }, { businessId: biz }] } : { accountId }, ...(viaOrder ? [] : [SHOWN_TO_BUYER])] } });
++    const row = await db.wish.findFirst({ where: { AND: [{ id }, ownedWhere(accountId, biz), ...(viaOrder ? [] : [SHOWN_TO_BUYER])] } });
+     if (!row) throw AppError.notFound("No such wish.");
+     return row;
+   }
+@@ -488,6 +491,36 @@ export class WishesService {
      if (words) throw AppError.validation({ clips: words }, words);
    }
  
@@ -310,7 +551,7 @@ index fcc9dae..9c02801 100644
    /** OW1: `friends` is how many pictures friends have given that have arrived: they count against the photo limit with the owner's own. */
    private checkLimits(book: EntitlementsRow, content: Obj, refs: { role: string }[], w: Wish, friends = 0): void {
      const lim = this.limitsOf(book, w.ticket, w.adds, w.conciergeOrderId !== null);
-@@ -578,12 +610,24 @@ export class WishesService {
+@@ -578,12 +611,24 @@ export class WishesService {
      const hashed = given === null ? null : { exact: await hashPasscode(given), answer: normalAnswer(given) === given ? null : await hashPasscode(normalAnswer(given)) };
      const biz = await this.business.find(accountId);
      const book = await this.entitlements.row();
@@ -325,7 +566,7 @@ index fcc9dae..9c02801 100644
 -      if (stateOf(cur) !== "draft") throw AppError.conflict("wish_locked", "This wish is sealed, so its words can no longer be changed.");
 +      // DRIFT-FIX-2A: a SEALED wish nobody has opened yet (it turns live on its first open) may still change its words, pictures and open date.
 +      // The kind, occasion, style, extras, keep time, secret, owner and link never change after the seal, and nothing is charged or refunded.
-+      const sealed = stateOf(cur) === "sealed" && !cur.openedAt;
++      const sealed = sealedAndUnopened(cur);
 +      if (stateOf(cur) !== "draft" && !sealed) throw AppError.conflict("wish_locked", "This wish is sealed, so its words can no longer be changed.");
 +      if (sealed) {
 +        const fixed = ["kind", "occasion", "style", "keep", "passcode"] as const;
@@ -340,7 +581,7 @@ index fcc9dae..9c02801 100644
        if (cur.version !== input.version) {
          throw new AppError(409, "stale_version", "This wish changed somewhere else. Load it again.", { version: String(cur.version) });
        }
-@@ -641,7 +685,10 @@ export class WishesService {
+@@ -641,7 +686,10 @@ export class WishesService {
        const tz = zone ?? cur.timeZone;
        if (zone !== undefined) data.timeZone = zone;
        if (input.opensAt !== undefined) {
@@ -352,7 +593,7 @@ index fcc9dae..9c02801 100644
          else {
            const at = parseOpening(input.opensAt, tz);
            if (!at) throw AppError.validation({ opensAt: "Use a date and time, for example 2027-02-14T09:00." });
-@@ -669,9 +716,28 @@ export class WishesService {
+@@ -669,9 +717,28 @@ export class WishesService {
        }
        const done = await tx.wish.updateMany({ where: { id, version: input.version }, data });
        if (done.count !== 1) throw new AppError(409, "stale_version", "This wish changed somewhere else. Load it again.");
@@ -382,7 +623,7 @@ index fcc9dae..9c02801 100644
    }
  
    /** makerNote.wedding: a date (yyyy-mm-dd) or null. Answers undefined when the note does not say. */
-@@ -696,12 +762,10 @@ export class WishesService {
+@@ -696,12 +763,10 @@ export class WishesService {
      if (!ids.length || ids.length > 50 || !ids.every(isUuidV7)) throw AppError.validation({ files: "Send 1 to 50 file ids from your own uploads." });
      const biz = await this.business.find(accountId);
      const book = await this.entitlements.row();
@@ -394,11 +635,11 @@ index fcc9dae..9c02801 100644
 +      await this.lockToEdit(tx, accountId, id, biz, viaOrder);
        const cur = await tx.wish.findUniqueOrThrow({ where: { id } });
 -      if (stateOf(cur) !== "draft") throw AppError.conflict("wish_locked", "This wish is sealed, so its photos can no longer be changed.");
-+      if (stateOf(cur) !== "draft" && !(stateOf(cur) === "sealed" && !cur.openedAt)) throw AppError.conflict("wish_locked", "This wish is sealed, so its photos can no longer be changed.");
++      if (stateOf(cur) !== "draft" && !sealedAndUnopened(cur)) throw AppError.conflict("wish_locked", "This wish is sealed, so its photos can no longer be changed.");
        const content = { ...((cur.content ?? {}) as Obj) };
        const story = { ...((content.story ?? {}) as Obj) };
        const photos = Array.isArray(story.photos) ? [...(story.photos as Obj[])] : [];
-@@ -713,9 +777,10 @@ export class WishesService {
+@@ -713,9 +778,10 @@ export class WishesService {
        }
        content.story = { ...story, photos };
        const stored = await this.applyContent(tx, accountId, biz, book, cur, content);
@@ -410,7 +651,7 @@ index fcc9dae..9c02801 100644
      return this.wire(row, (await this.linksFor([id])).get(id));
    }
  
-@@ -874,13 +939,7 @@ export class WishesService {
+@@ -874,13 +940,7 @@ export class WishesService {
        }
        if (plan && w.ticket) throw AppError.conflict("already_ticketed", "This wish already has a ticket, so nothing is drawn from the plan for it.");
        if (!w.ticket && !input.usePass && !plan && !viaOrder) throw new AppError(402, "payment_required", "Pay for this wish first.");
@@ -425,7 +666,7 @@ index fcc9dae..9c02801 100644
        const now = this.clock.now();
        const zone = input.timeZone ?? w.timeZone;
        const opensAt = this.openTime(input, w, zone, now);
-@@ -900,7 +959,7 @@ export class WishesService {
+@@ -900,7 +960,7 @@ export class WishesService {
        const ended = await tx.wish.findUniqueOrThrow({ where: { id }, select: { kind: true, ticket: true, adds: true, styleSlug: true, styleTakenLevel: true } });
        if (!ended.styleSlug) throw AppError.validation({ style: "Choose a style before sealing." }, "Choose a style before sealing.");
        await this.checkStyleTaking(tx, book, { id, ...ended }, ended.styleSlug, true);
@@ -434,7 +675,7 @@ index fcc9dae..9c02801 100644
        const no = await this.issueNumber(tx);
        // ZB3: a client wish shares its wish's number once the wish has one.
        await tx.clientWish.updateMany({ where: { wishId: id }, data: { no } });
-@@ -935,11 +994,7 @@ export class WishesService {
+@@ -935,11 +995,7 @@ export class WishesService {
        if (!at) throw AppError.validation({ opensAt: "Use a date and time, for example 2027-02-14T09:00." });
      } else if (at) at = this.moveZone(at, w.timeZone, zone);
      if (!at) throw AppError.validation({ opensAt: "Choose when it opens, or open it now." });

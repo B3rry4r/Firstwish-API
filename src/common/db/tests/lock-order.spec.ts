@@ -74,6 +74,29 @@ describe("LOCK-ORDER", () => {
     await db.$transaction(async (tx) => { await lockAccount(tx, accountId); });
   });
 
+  it("the tripwire sees every way of locking a wish or an account row, not only the helpers", async () => {
+    const { accountId } = await person("blind");
+    const other = (await person("blind2")).accountId;
+    const w = await wishOf(accountId, `blind${RUN}`);
+    const wrong = /lock order: account after wish/;
+    // a wish row locked by a bare Prisma write, then an account
+    await expect(db.$transaction(async (tx) => { await tx.wish.update({ where: { id: w }, data: { version: { increment: 1 } } }); await lockAccount(tx, accountId); })).rejects.toThrow(wrong);
+    await expect(db.$transaction(async (tx) => { await tx.wish.updateMany({ where: { id: w }, data: { version: { increment: 1 } } }); await tx.account.update({ where: { id: accountId }, data: { name: "Bo" } }); })).rejects.toThrow(wrong);
+    // raw UPDATE, raw SELECT FOR UPDATE / FOR SHARE (with an alias and with OF), then an account written or locked in any way
+    await expect(db.$transaction(async (tx) => { await tx.$executeRaw`UPDATE wish SET version = version + 1 WHERE id = ${w}::uuid`; await tx.$queryRaw`SELECT id FROM account WHERE id = ${accountId}::uuid FOR UPDATE`; })).rejects.toThrow(wrong);
+    await expect(db.$transaction(async (tx) => { await tx.$queryRaw`SELECT x.id FROM wish x WHERE x.id = ${w}::uuid FOR SHARE`; await tx.account.updateMany({ where: { id: accountId }, data: { name: "Bo" } }); })).rejects.toThrow(wrong);
+    await expect(db.$transaction(async (tx) => { await tx.$queryRaw`SELECT w.id FROM wish w JOIN account a ON a.id = w."accountId" WHERE w.id = ${w}::uuid FOR UPDATE OF w`; await tx.account.delete({ where: { id: other } }); })).rejects.toThrow(wrong);
+    await expect(db.$transaction(async (tx) => { await lockWish(tx, w); await tx.$executeRaw`UPDATE account SET name = 'x' WHERE id = ${accountId}::uuid`; })).rejects.toThrow(wrong);
+    // the right order through the same statements passes: account (bare write), then wish (bare write), then the account again
+    await db.$transaction(async (tx) => {
+      await tx.account.update({ where: { id: accountId }, data: { name: "Ada" } });
+      await tx.wish.update({ where: { id: w }, data: { version: { increment: 1 } } });
+      await tx.account.update({ where: { id: accountId }, data: { name: "Ada" } });
+    });
+    // a join that only READS both tables locks nothing and is no wrong order
+    await db.$transaction(async (tx) => { await lockWish(tx, w); await tx.$queryRaw`SELECT w.id FROM wish w JOIN account a ON a.id = w."accountId" WHERE w.id = ${w}::uuid`; });
+  });
+
   it("the open (markOpened) and the resting job race an account erase of the wish's owner, 40 rounds each: caller deadlocks 0, erase 40 of 40, nothing left", async () => {
     const out = { writerOk: 0, writerDL: 0, writerOther: [] as string[], eraseFail: [] as string[], notErased: 0, nameLeft: 0 };
     for (let r = 0; r < ROUNDS; r++) {
@@ -128,6 +151,22 @@ describe("LOCK-ORDER", () => {
     expect(refused).toBe(ROUNDS);
   }, 400_000);
 
+  it("gather (the owner's order, a path that locks a wish and no account) races an account erase of the owner, 20 rounds: no 500, no 503, the erase completes", async () => {
+    const seen: Record<string, number> = {};
+    for (let r = 0; r < 20; r++) {
+      const u = await person(`gath${r}`);
+      const w = await wishOf(u.accountId, `log${RUN}x${r}`, { status: "draft", opensAt: null, sealedAt: null });
+      const auth = bearer(u.token);
+      expect((await t.http().get(`/v1/wishes/${w}/gather`).set(auth)).status).toBe(200);
+      const put = new Promise<{ status: number }>((res) => setTimeout(() => res(t.http().put(`/v1/wishes/${w}/gather/order`).set(auth).send({ ids: [] })), (r % 4) * 8));
+      const E = (async () => { await new Promise((x) => setTimeout(x, (r % 5) * 6)); await erasing.erase(u.accountId, { actor: { type: "system", id: null, requestId: "lo" }, reason: "lock order gather erase" }); })().then(() => "ok", () => "failed");
+      const [p, e] = await Promise.all([put, E]);
+      seen[String(p.status)] = (seen[String(p.status)] ?? 0) + 1;
+      expect(e).toBe("ok");
+    }
+    expect(Object.keys(seen).filter((k) => k !== "200" && k !== "404" && k !== "401")).toEqual([]);
+  }, 200_000);
+
   it("a lost deadlock (two raw transactions) answers the plain refusal: 503 busy_try_again with a retry hint, never 500", async () => {
     const a = (await person("dl1")).accountId;
     const b = (await person("dl2")).accountId;
@@ -157,6 +196,11 @@ describe("LOCK-ORDER", () => {
       const x = filter.toEnvelope(e, req, "req-2");
       expect([x.status, x.body.error.code]).toEqual([503, "busy_try_again"]);
     }
+    // the answer is decided by the database error's own code fields, never by its text: digits in a message change nothing
+    for (const m of ["order 40001 failed", "40P01", "deadlock detected", "could not serialize access"]) {
+      expect(filter.toEnvelope(new Error(m), req, "req-4").status).toBe(500);
+    }
+    expect(filter.toEnvelope({ code: "P2010", message: "Raw query failed. Code: `40001`", meta: { code: "23505" } }, req, "req-5").status).toBe(500);
     // an unrelated error stays what it was
     expect(filter.toEnvelope(new Error("boom"), req, "req-3").status).toBe(500);
   });

@@ -1,4 +1,4 @@
-# REGRESSION-SWEEP (audit; owner ruling R26 "What else is broken?"). Not yet spawned on 8 Dec: no free heavy slot.
+# REGRESSION-SWEEP part A (audit; owner ruling R26 "What else is broken?"). Spawned 9 Dec after release train 1; the head is web 6f4ac86 (live). Part B (the walks: Home player matrix, maker, six consumers) is REGRESSION-SWEEP-B.md.
 
 TASK REGRESSION-SWEEP | audit, read-only (no product code changes) | web | Budget 140 steps | Sonnet. Hand back ONCE, 20 lines.
 Read /home/user/Firstwish-API/build/common-rules.md first. $S = the session scratch folder (ask the lead for the path, ports and db prefix).

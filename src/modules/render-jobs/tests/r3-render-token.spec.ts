@@ -247,7 +247,8 @@ describe("R3: the render token and GET /v1/render/:token/wish", () => {
     const r1 = await rendering(erased.w, erased.a.auth);
     await k.db.wish.update({ where: { id: erased.w }, data: { erasedAt: NOW } });
     const res1 = await readWish(r1.token);
-    expect(res1.status).toBe(404);
+    // 404 from the read's own check, or 410 when the render's erase watcher (render-jobs.service.ts, every erasePollMs) ended the job first: either way nothing is returned
+    expect([404, 410]).toContain(res1.status);
     expect(JSON.stringify(res1.body)).not.toMatch(/secret words|files|url/);
 
     const paid = await wishFor({ content: { text: "paid words" } }, [SKU]);
@@ -264,7 +265,7 @@ describe("R3: the render token and GET /v1/render/:token/wish", () => {
     expect((await readWish(r3.token)).status).toBe(200);
     await k.db.refund.create({ data: { id: ids.next(), paymentId: pid, amountKobo: 100n, status: "sent", reason: "staff_decision", requestedBy: (await k.staff(["finance"])).id, createdAt: NOW } as never });
     const res2 = await readWish(r2.token);
-    expect(res2.status).toBe(404);
+    expect([404, 410]).toContain(res2.status);
     expect(JSON.stringify(res2.body)).not.toMatch(/paid words|files|url/);
     for (const x of [r1, r2, r3]) await x.finish();
   });

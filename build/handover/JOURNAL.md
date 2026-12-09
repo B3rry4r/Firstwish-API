@@ -1214,4 +1214,11 @@ For the owner: the four "Needs you" jobs and the one QA pass of human-confirm.md
   took the account first. The verifier re-check (same agent, resumed) races the money paths with an account erase, settles the flaky
   test against base under load, and re-proves the late-send guarantee with the new order. wip/erase-late-api.patch refreshed.
   Running now: STUDIO-TEXT, DRIFT-FIX-2A, V-DRIFT-FIX-1, V-ERASE-LATE re-check, merge check `hr` (web half).
+- 2026-12-09: merge check `hr` DONE, every step EXIT 0 (API: tsc, lint, gates, contracts export and equal, 172 of 172; web: tsc,
+  gates, lint, test:client, build). The Home restore is merged and checked: API pushed; WEB ccr 4af7034 is LOCAL ONLY (R23: pushed at
+  the release). wip/home-restore-api.patch deleted (pushed). wip/home-restore-web.patch is KEPT on purpose: it is the only copy of the
+  web merge outside this machine (apply on 6710b09) until the web branch is pushed at the release.
+  DRIFT-FIX-2C (admin, 4 items) builder started on the freed slot (ports 6900-6902, prefix df2c). Verifier worktrees vhr-* removed.
+  Running now: STUDIO-TEXT, DRIFT-FIX-2A, DRIFT-FIX-2C, V-DRIFT-FIX-1, V-ERASE-LATE re-check.
+  Waiting for a slot: DRIFT-FIX-2B, DRIFT-2 part A, REGRESSION-SWEEP.
 

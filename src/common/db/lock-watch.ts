@@ -75,7 +75,7 @@ export function watchTx<T extends object>(tx: T): T {
         };
       }
       if ((prop === "wish" || prop === "account") && v && typeof v === "object") {
-        return new Proxy(v as object, {
+        return new Proxy(v, {
           get(t2, p2) {
             const f = Reflect.get(t2, p2, t2) as unknown;
             if (typeof p2 === "string" && WRITES.has(p2) && typeof f === "function") {

@@ -1610,3 +1610,5 @@ For the owner: the four "Needs you" jobs and the one QA pass of human-confirm.md
   house wish with X and "...", the style gallery, the admin Decided screens, and the things that must not have changed). The release
   goes out when it says safe AND GitHub's full run on the merged API head is green.
   Running now: STUDIO-TEXT-2, V-DRIFT-FIX-2B, LOCK-ORDER round 1, T1-WALK.
+- 9 Dec (morning), GitHub CI GREEN on 63dea60 (the full suite on the merged API product head: erase-late + drift-fix-2c + the HC2
+  fix). Runs on 7020e99, 3a989de and 46a2653 (tests and records only on top) are in progress. The release now waits only for T1-WALK.

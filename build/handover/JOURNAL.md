@@ -1728,3 +1728,54 @@ For the owner: the four "Needs you" jobs and the one QA pass of human-confirm.md
 - 9 Dec (midday), RELEASE TRAIN 1 final heads: API bc452db (product = 63dea60: no product change since), web 6f4ac86
   (HOME-RESTORE, DRIFT-FIX-1, 1B, 1C, 2B, 2C). Merge check `t1s` running on both.
   Running now: STUDIO-TEXT-2, V-LOCK-ORDER re-check, merge check t1s.
+- 9 Dec (midday), RELEASE TRAIN 1 IS LIVE. Merge check `t1s` all EXIT 0 on API bc452db and web 6f4ac86 (API tsc, lint, gates,
+  contracts export and equal, always-run specs + int6 + r3-render-token + ab10-ie2 = 107 tests; web tsc, gates, lint,
+  test:client, next build). Web pushed (6710b09 -> 6f4ac86). `tools/release.sh`: api and worker both SUCCESS, health ok (db ok,
+  redis ok). ONE Vercel deployment dpl_BQecHQGK2tWe5Urv5qpP4WepmyuD at 6f4ac86, target production. Live check: 14 page loads
+  (7 pages at 390 and 1280), all the right status, overflow 0, no console error but the 404 page's own; /studio, /love,
+  /business/plans redirect 307; on the live /w/house-status the close X is at the top right next to the menu (x 332 and 280,
+  y 14, 44 wide). Status page v62 published (source `status-page.html`).
+  What went live: HOME-RESTORE, DRIFT-FIX-1, 1B, 1C, 2B, 2C (web); ERASE-LATE and the 2C reads (API); no migration, no seed.
+  The container RESTARTED a third time during the release (every process died; scratch and both clones survived). The Railway
+  upload had already finished; the Vercel build went on by itself. Lesson: after a restart read the release log and the live
+  site first, and detect the website switch from the live site (the chunk list of /w/house-status changed about 105 s after the
+  first look), not by polling Vercel (R23). Two `get_deployment` reads were used, both said BUILDING.
+- 9 Dec (midday), V-LOCK-ORDER re-check (read from its output file after the restart): VERDICT MERGE on b2f0ba3. Its four
+  findings closed by its own runs: take-down against an owner erase 30 rounds 0 errors (work branch: 25 x 500), against a second
+  take-down exactly one mail a round; staff resend tests pass; the filter decides by code (text holding "40001", a P2010 with
+  another code, P2002 and validation keep their old answers; a forced deadlock is a 503 busy_try_again with Retry-After 1); the
+  watch sees every statement shape its old detector saw. Attacks held: the watch changes no behaviour and is off outside test
+  mode; showing decide against an owner erase 3 x 200 + 17 x 404 (work branch 13 x 500), two decides 20 x 200 + 20 x 409 with
+  one audit row; no newly wrapped retry repeats a side effect (mail goes after the commit, outside the retry). Load: 200 wishes
+  8.6 s against 9.6 s for one owner, 5.8 s against 3.2 s for a business (under 3x).
+  Full suite on the head: 2184 tests, 16 failed, ALL in r5-chromium-renderer (ENOENT on the /tmp/fw-render work folder while
+  other agents' suites ran on the same machine; alone 38 of 38; GitHub runs it green). Sweep row: the render work folder is
+  shared by every test run on one machine.
+  Three LOW notes (not blocking): lock-tracker.ts appends to a file whenever LOCK_SEEN_OUT is set, also outside test mode; the
+  watch does not see `UPDATE wish w SET` with an alias, UPDATE ONLY, a CTE UPDATE or a nested relation update (one product site
+  has that shape, wishes/business-wishes.ts:14, and takes the owner account first: right order today); a bare markOpened still
+  throws a retryable 40001 when an erase moves the wish's owner (production's one caller retries).
+  NEXT for it: merge the work branch into `lock-order` (CI-R3 touched tests), merge into ccr, merge check, push, read GitHub;
+  then DRIFT-FIX-2A on top (its branches sit on old bases).
+- 9 Dec (midday), STUDIO-TEXT-2 back INCOMPLETE (read from its output file after the restart): web `studio-text` b5e5d40 (9
+  commits on b1d874d). The matrix now runs all 43 styles: 2944 cells, 2812 ok, 132 fail (run f3; logs in scratch build/st2).
+  Fixed: (1) the check script read the first box of a scene, now the shown outermost boxes (Boarding Pass and Quiet "cannot
+  reach" were the script's fault); (2) a style's own fit ran with the creator's size, spacing and face on, drove its size
+  variable to the floor, and the rig multiplied the floor: lib/engine/fit-words.ts `withoutCreatorText` (the rig marks
+  data-fs-set) is now used by the fits of Tailored, Mixtape, First Day, Lookbook, Milestone, Harvest Light, Ink and Wash;
+  (3) a size the frame cannot show says so in the Text panel ("Size: 180%, shows 171%" with a hint; the stored value stays);
+  (4) a second script, check-studio-text-more.mjs, for the rest of the Text panel (Pinboard and Noir pass 49 cells).
+  NOT fixed: (a) Runway (36 cells) and Invitation (24): the Studio has NO effect on their words at all (the rig never writes on
+  Runway's cover h1; cause not found; both are film/stage styles, so a remount or a second writer is likely); (b) Owambe 9,
+  Mosaic 6, Constellation 6, Screening 4, Milestone 4, Bloom 4, Status 3, Lullaby 3, Gold Card 3, Contact Sheet 3, Midnight 2,
+  Showroom 2, Cap Toss 2 and 1 each in 10 more: not analysed; (c) letter spacing tweened by GSAP (Cinema, Aso-ebi, The
+  Question): not looked at. Unproven: the script edits made after run f3 (the held-size mark, the played wish named "Ada").
+  Not run: check-studio-held, check-studio-title, check-studio-reload, the render page, base counts for check-played-layout
+  (on the head Mixtape and First Day at 390 show cut text: 3 and 5 fails, not compared with the base).
+  LEAD'S RULING, STUDIO-TEXT-3: two passes cut by style did not converge, so the third is cut BY CAUSE with the matrix as the
+  only acceptance. Step 1 (one agent, read-only on product, budget 60 steps): re-run the matrix on b5e5d40 once (all 43, the
+  final script), then sort every failing cell into causes with one proven example each (file:line), and say which cells are the
+  script's fault. Step 2: one builder per cause group (file-disjoint), Runway and Invitation first. Step 3: the matrix green on
+  43 of 43, the three other studio checks, check-played-layout against the base, then V-STUDIO-TEXT. It goes live only at
+  0 failing cells or with each remaining cell ruled by the lead in writing.
+  Running now: nothing (the restart ended every agent; the two that were running had finished).

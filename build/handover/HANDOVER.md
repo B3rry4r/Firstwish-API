@@ -25,13 +25,17 @@ where creators design styles, a social feed ("Now Showing"), Pro tools for photo
 requests unless the owner asks. If your session is given a different push branch, create it from `ccr-91b3ed11-fx445c` and
 record it at the top of JOURNAL.md (PROTOCOL.md section 2).
 
-## 2. State right now (8 Dec 2026, late: WORK IN FLIGHT, read this whole section)
+## 2. State right now (9 Dec 2026, midday: RELEASE TRAIN 1 IS LIVE; train 2 in work)
 
-- LIVE (unchanged since the single release): web https://firstwish.moxnafrica.com (Vercel dpl_BvopTVLyMCpp49CwzcF1eKq2abEK, web
-  eb95ceb); server https://api-production-693c69f8.up.railway.app from API 3d75664; render worker live.
-- Pushed heads: API = the commit holding this file; web 6710b09 (eb95ceb + CLAUDE.md + CI-green naming; nothing visible).
-- GitHub CI: web green. API: lint, types, gates, contracts, migrate, seed green; the FULL SUITE has 11 failures in 3 suites
-  (task CI-SUITE below). Read CI with `gh api "repos/B3rry4r/<repo>/actions/runs?head_sha=<sha>"`.
+- LIVE since 9 Dec (release train 1): web https://firstwish.moxnafrica.com (Vercel dpl_BQecHQGK2tWe5Urv5qpP4WepmyuD, web
+  6f4ac86); server https://api-production-693c69f8.up.railway.app and the render worker from the API tree at 993ff61
+  (product = 63dea60 + test-only commits). It carried: HOME-RESTORE, DRIFT-FIX-1, 1B, 1C, 2B, 2C (web), ERASE-LATE and the
+  2C server reads (API). No migration, no seed change. Live check green; status page v62 published.
+- Pushed heads: API = the commit holding this file; web 6f4ac86 (= live; nothing unpushed).
+- GitHub CI: web green. API: full suite green on 63dea60 and d889474; two flaky specs fixed in CI-R3 (bc452db); read the newest
+  run with `gh api "repos/B3rry4r/<repo>/actions/runs?head_sha=<sha>"`.
+- TRAIN 2 (the next single release): LOCK-ORDER (verifier says MERGE: merge it), then DRIFT-FIX-2A on top, STUDIO-TEXT (third
+  pass needed), DRIFT-FIX-1D (Home player X over style words), REGRESSION-SWEEP, DRIFT-2 part A, the design-lock gate.
 
 ### THE DESIGN REFERENCE (new, and the most important fact in this file)
 
@@ -59,20 +63,20 @@ THREE ways: design (71113ca), base, branch. Never brief a screen from a sentence
 
 | task | tier | branch (local only) | brief | saved so far | what is left |
 |---|---|---|---|---|---|
-| HOME-RESTORE | T1 | MERGED and CHECKED 9 Dec (merge check `hr` all EXIT 0): API pushed (merge bc95df2); web merged LOCALLY (inside web ccr 6717c7c, not pushed: R23) | `../prompts/HOME-RESTORE.md`, `HOME-RESTORE-R1.md` | `wip/web-ccr-unpushed.patch` (all unpushed web work, apply on web 6710b09) | rides release train 1 |
-| STUDIO-TEXT | T1 | `studio-text` web b1d874d (first pass INCOMPLETE: both causes fixed, matrix 35 of 43 styles, 94 failing cells; second pass STUDIO-TEXT-2 RUNNING) | `../prompts/STUDIO-TEXT.md`, `STUDIO-TEXT-2.md`, verifier `V-STUDIO-TEXT.md` | `wip/studio-text-web.patch` | STUDIO-TEXT-2 hand-back (ports 6970-6972, prefix st2); then V-STUDIO-TEXT; merge (TRAIN 2) |
+| HOME-RESTORE | T1 | LIVE 9 Dec (train 1) | `../prompts/HOME-RESTORE.md`, `HOME-RESTORE-R1.md` | - | owner retest |
+| STUDIO-TEXT | T1 | `studio-text` web b5e5d40 (second pass back INCOMPLETE: the matrix now covers 43 of 43 styles, 2944 cells, 2812 ok, 132 fail; Runway and Invitation ignore every Studio text control; about 20 styles have smaller faults; several fixes not re-run after the last script edits) | `../prompts/STUDIO-TEXT.md`, `STUDIO-TEXT-2.md`, verifier `V-STUDIO-TEXT.md`; the second pass's full hand-back in JOURNAL 9 Dec | `wip/studio-text-web.patch` (head b5e5d40) | THIRD PASS: cut by cause, not by style (see JOURNAL 9 Dec "STUDIO-TEXT-3"); then V-STUDIO-TEXT; merge (train 2) |
 | CI-INT6 | T1 | DONE 9 Dec: on ccr as fd4fc96 (HC2 follows the list's cursor) and 3a989de (erase-late and join4-erase run only their own jobs). Test-only | `../prompts/CI-INT6.md`; JOURNAL 9 Dec | - | read GitHub's full run on the pushed head until GREEN (it gates the release) |
 | CI-SUITE | T2 | merged 9 Dec (API 39f3f0e), merge check green, GitHub CI full suite GREEN on 7d52eea | - | - | done |
-| ERASE-LATE | T2 | MERGED and pushed (API ccr 8e8d03f, origin aeb9981; verifier: merge; merge check `el` EXIT 0, 85 suites 674 tests) | `../prompts/ERASE-LATE.md`, `V-ERASE-LATE.md`; rulings in JOURNAL 9 Dec; attack specs `notes/erase-late/*.txt` | - | read GitHub CI for aeb9981; goes out with train 1 |
+| ERASE-LATE | T2 | LIVE 9 Dec (train 1) | `../prompts/ERASE-LATE.md`, `V-ERASE-LATE.md`; rulings in JOURNAL 9 Dec; attack specs `notes/erase-late/*.txt` | - | - |
 | DESIGN-DRIFT | audit | none | `../prompts/DESIGN-DRIFT.md` | DONE: `notes/design-drift/REPORT.md` (0 HIGH, 2 MED, 7 LOW) | - |
-| DRIFT-FIX-1 | T1 | MERGED LOCALLY 9 Dec: web ccr 6717c7c (verifier: merge; web tsc 0; full merge check with the train) | `../prompts/DRIFT-FIX-1.md`, `V-DRIFT-FIX-1.md` | `wip/web-ccr-unpushed.patch` | rides release train 1 |
-| DRIFT-FIX-1B | T1 | MERGED LOCALLY 9 Dec: web ccr b444505 (verifier: fix, one medium; round 1 accepted on the lead's diff read and the layout counts) | `../prompts/DRIFT-FIX-1B.md`, verifier `V-DRIFT-FIX-1B.md`; JOURNAL 9 Dec | inside `wip/web-ccr-unpushed.patch` | rides release train 1 |
+| DRIFT-FIX-1 | T1 | LIVE 9 Dec (train 1) | `../prompts/DRIFT-FIX-1.md`, `V-DRIFT-FIX-1.md` | - | owner retest |
+| DRIFT-FIX-1B | T1 | LIVE 9 Dec (train 1) | `../prompts/DRIFT-FIX-1B.md`, verifier `V-DRIFT-FIX-1B.md`; JOURNAL 9 Dec | - | owner retest |
 | DRIFT-FIX-2A | T1 build, T2 verify | `drift-fix-2a` web 7bf8609 + API eb98c8b: VERIFIED (re-check: merge). WAITS for LOCK-ORDER, then merge (ccr must be merged into the branches first: they sit on old bases) | `../prompts/DRIFT-FIX-2A.md`, verifier `V-DRIFT-FIX-2A.md`; rounds in JOURNAL 9 Dec; specs `notes/drift-fix-2a/` | `wip/drift-fix-2a-{web,api}.patch` | after LOCK-ORDER merges: merge 2A, re-run the edit-versus-open race (15 of 20 deadlocked before), mcheck, train 2. OWNER QUESTION open: may a sealed wish change style |
-| DRIFT-FIX-2B | T1 | MERGED LOCALLY 9 Dec: web ccr 3b91bec (verifier: fix, one medium; round 1 accepted on the lead's diff read, 30 product lines; check-pro-reveal-frames 29 of 29, red 5 of 29 on the base; API untouched) | `../prompts/DRIFT-FIX-2B.md`, verifier `V-DRIFT-FIX-2B.md`; JOURNAL 9 Dec | inside `wip/web-ccr-unpushed.patch` | rides release train 1 |
-| DRIFT-FIX-1C | T0 | MERGED LOCALLY 9 Dec: web ccr 6f4ac86 (one CSS rule, app-feed.css:247-248; accepted on the lead's diff read and picture) | JOURNAL 9 Dec | inside `wip/web-ccr-unpushed.patch` | rides release train 1 |
+| DRIFT-FIX-2B | T1 | LIVE 9 Dec (train 1) | `../prompts/DRIFT-FIX-2B.md`, verifier `V-DRIFT-FIX-2B.md`; JOURNAL 9 Dec | - | owner retest |
+| DRIFT-FIX-1C | T0 | LIVE 9 Dec (train 1) | JOURNAL 9 Dec | - | owner retest |
 | DRIFT-FIX-1D | T1 | not started (train 2) | SWEEP.md row "Home player on a phone: the close X sits on bottom-centre WORDS of some styles"; JOURNAL 9 Dec (DRIFT-FIX-1C entry) | - | write the brief: 43 styles x play states in the Home player at 360 and 390 (a matrix like check-played-layout), move each style's bottom-centre words above the X in `.ff-player` on a phone; the X stays. OWNER may choose the other way (X at the top right) |
-| DRIFT-FIX-2C | T1 (+ roles) | MERGED 9 Dec in both repos: API merge 638ddb3, web merge 1d699cf (local, not pushed: R23). Merge check `t1a`/`t1b` | `../prompts/DRIFT-FIX-2C.md`, verifier `V-DRIFT-FIX-2C.md`; rounds in JOURNAL 9 Dec | web: inside `wip/web-ccr-unpushed.patch` | rides the next release (DEC-359/360) |
-| LOCK-ORDER | T2 | `lock-order` API b2f0ba3 (work branch merged in; 22 product files): fix round 1 of 2 BACK (take-down and staff resend reordered; filter by error code; test-mode statement watch `common/db/lock-watch.ts`; showing decide reordered). VERIFIER RE-CHECK RUNNING (prefix vlo2, ports 6980-6982) | `../prompts/LOCK-ORDER.md`, verifier `V-LOCK-ORDER.md`; verdict, round and re-check text in JOURNAL 9 Dec; the verifier's detector and race specs in `notes/lock-order/` | `wip/lock-order-api.patch` (head b2f0ba3) | verdict merge: merge into ccr, mcheck with the money and wish spec folders, push, read GitHub; then DRIFT-FIX-2A merges on top. Verdict fix: round 2 of 2, then the lead rules |
+| DRIFT-FIX-2C | T1 (+ roles) | LIVE 9 Dec (train 1; DEC-359/360) | `../prompts/DRIFT-FIX-2C.md`, verifier `V-DRIFT-FIX-2C.md`; rounds in JOURNAL 9 Dec | - | owner retest |
+| LOCK-ORDER | T2 | `lock-order` API b2f0ba3: VERIFIED 9 Dec (re-check verdict MERGE; three low notes in JOURNAL). NOT YET MERGED | `../prompts/LOCK-ORDER.md`, verifier `V-LOCK-ORDER.md`; JOURNAL 9 Dec; the verifier's detector and race specs in `notes/lock-order/` | `wip/lock-order-api.patch` (head b2f0ba3) | merge into ccr (merge ccr in first: CI-R3 touched tests), mcheck with the wish, account, moderation, showing and payments spec folders, push, read GitHub; then DRIFT-FIX-2A merges on top |
 | CI-R3 | T1 | DONE 9 Dec: merged d592945 + lead follow-up bc452db, pushed (r3 case 7 counts own rows; case 4 accepts 404 or 410; IE2 mixed-case id fixed). Test-only | JOURNAL 9 Dec | - | read GitHub's run on bc452db or newer |
 | DRIFT-2 | audit | none | `../prompts/DRIFT-2.md` | parts B+C DONE: `notes/design-drift/REPORT-2BC.md` (9 rebuild items, 4 ledger entries); part A NOT started | A: render admin and seeded screens when a heavy slot frees; the 3 "needs render" rows of REPORT-2BC go with it |
 | REGRESSION-SWEEP | audit | not started | (write from R26) | - | for every bundle merged since 6 Dec that touched `lib/engine/**`, `components/styles/**`, `components/engine/**`: check every consumer (played wish, maker preview, Studio canvas and Preview, render page, feed player) |
@@ -85,14 +89,11 @@ branch is merged. Ports in use by these tasks: 6970-6972 (studio-text), 6980-698
 
 ### Then
 
-ONE release (R23, R24: "fix with immediate effect and deploy"): when HOME-RESTORE, STUDIO-TEXT and CI-SUITE are merged and the
-merge check is green: push web, `tools/release.sh`, one Vercel deployment, `tools/livecheck.cjs`, status page v62, journal.
-Drift rebuilds found by DESIGN-DRIFT ride the same release if ready, else the next one. The static design gate already ran:
-`notes/design-drift/static-gate-71113ca-vs-6710b09.txt` lists 23 routes whose designed components are no longer rendered (/app feed parts;
-`app/Pay` on six routes; `pro/vault`; `admin/Wishes`, `admin/b/parts`; `site/LivePoster` on /showing and /styles; `site/WishFrames`;
-`app/pick` on sign-in and sign-up). Each is a candidate: owner-change (quote the ruling), regression (rebuild), or undrawn (ledger). The published status page (v61) still says
-"everything live". The v62 text is already in `status-page.html` (a "Wrong now" section) but is NOT published: publish it with the release
-(one publish, R23), after updating it with the drift list.
+Release train 1 went out on 9 Dec (see the top of this section). The next release is ONE release again (R23): when every train 2
+task above is merged and the merge check is green: push web, `tools/release.sh`, one Vercel deployment, watch the live site for
+the switch (the chunk list of /w/house-status changes; do not poll Vercel), `tools/livecheck.cjs`, status page v63, journal.
+The static design gate's first run is in `notes/design-drift/static-gate-71113ca-vs-6710b09.txt` (23 routes whose designed
+components were no longer rendered at 6710b09; Home and the items of DRIFT-FIX-1/2 are now rebuilt; DRIFT-2 part A covers the rest).
 
 ## 3. The owner's rules in force (exact words in `../rulings.md`)
 
@@ -169,7 +170,7 @@ touches `lib/`, re-run `WEB_REPO=/home/user/Firstwish-web node scripts/export-se
 2. The skills rework (R25): `notes/skills-rework/PLAN.md`. Once the new `design-lock` gates exist, install them in the web
    repo (pin 71113ca in `.pipeline-ui/design-ref.json`, ledger `design-changes.json` with the owner's own changes since 16 Nov)
    and add them to `tools/mcheck.sh` and web CI, so this class cannot return.
-3. ONE release; status page v62; journal; refresh this file.
+3. ONE release (train 1 went out 9 Dec; train 2 is the next one); status page; journal; refresh this file.
 4. The sweep: open rows in `../prompts/fixbatch/SWEEP.md` and `../sweeps/web.md`, `api.md` (one T1 bundle per repo + verifier).
 5. New features, briefs ready (T1, API + web): `../prompts/G10-PLANNER.md`, `G11-PREMIERE.md`, `G12-AI.md` (source list
    `notes/doc-gap/REPORT.md`). Studio "add, delete and reorder scenes" has no brief yet. Check ports, migration stamps and paths

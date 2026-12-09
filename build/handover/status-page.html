@@ -48,38 +48,48 @@ small{color:var(--muted)}
 <main>
 <header>
 <h1>Firstwish build status</h1>
-<p class="sub">Updated 8 Dec 2026 (late). Three things you found are wrong and are being fixed first: see "Wrong now". They go live together in one release. Then start at "Needs you".</p>
+<p class="sub">Updated 9 Dec 2026. Your Home tab is back to your design and is live, with five other fixes: see the top of "Live now". Studio text and the rest are still being fixed: see "Wrong now". Then "Needs you" has three questions.</p>
 </header>
 
 <section id="wrong" class="needs">
 <h2>Wrong now, being fixed</h2>
-<p class="lead">You found these. They are our mistakes. Each is being fixed and then checked by a separate checker against your design.</p>
+<p class="lead">Our mistakes, found by you or by the checkers. Each is fixed, then checked by a separate checker against your design. They go live together in the next release.</p>
 <ul>
-<li><span>Home tab is not your design. On 16 Nov, while screens were being connected to the server, a builder replaced your feed (tabs, story circles, one wish per screen, the action rail, cards) with a greeting and a list. It is being rebuilt exactly as designed, for normal and creator accounts.</span><span class="pill wait">Fixing</span></li>
-<li><span>Studio text: making a heading bigger makes it snap small; letter spacing does nothing. Caused by a fix on 7 Dec. Being fixed, with a test that tries every text control on every style.</span><span class="pill wait">Fixing</span></li>
-<li><span>Every other screen is being compared with your design (the 16 Nov version), side by side. Anything that drifted is rebuilt. The list with pictures comes here.</span><span class="pill wait">Checking</span></li>
-<li><span>Everything that shares code with a recent fix is being re-checked, so one fix cannot quietly break another screen again.</span><span class="pill wait">Queued</span></li>
-<li><span>A privacy bug found by the tests: after a wish is erased, one waiting message still held the name and address. Being fixed.</span><span class="pill wait">Fixing</span></li>
+<li><span>Studio text: making a heading bigger makes it snap small; letter spacing does nothing. The two causes are fixed, and a new test now tries every text control on all 43 styles: 2,812 of 2,944 checks pass. Still wrong: Runway and Invitation ignore the Studio text controls, and smaller faults remain on about 20 styles. A third pass is starting; it goes live only when every check passes.</span><span class="pill wait">Fixing</span></li>
+<li><span>A sealed wish that has not opened yet: you can change its words, pictures and open date, as your design shows. Built and checked. Goes live in the next release, with the fix on the next line.</span><span class="pill wait">Checked</span></li>
+<li><span>Two actions on the same wish in the same instant (for example a receiver opening it while its owner deletes their account) could show one of them an error page. Rare, but real. Fixed at the root (every part of the server takes its locks in one order) and passed its checker. Goes live in the next release.</span><span class="pill wait">Checked</span></li>
+<li><span>Home on a phone: the close X at the bottom of a played wish sits on a few words of some styles (the Gallery's chapter name, "Tap to continue" on Status, "Tap to turn" on Gold Card). No button is blocked. This is in your 16 Nov design too. Fix in work: those words move above the X on all 43 styles.</span><span class="pill wait">Fixing</span></li>
+<li><span>Boarding Pass style: a very long name is sometimes cut at the side. Found by our own test. On the fix list.</span><span class="pill wait">Queued</span></li>
+<li><span>Every remaining screen is still being compared with your design (the 16 Nov version), and everything that shares code with a recent fix is re-checked before the next release.</span><span class="pill wait">Checking</span></li>
 </ul>
-<p class="settle">This is what you need to settle: nothing to decide. Your skills are updated and sent to you in chat (eleven changed, one new: design-lock); save them when you are ready.</p>
+<p class="settle">This is what you need to settle: three questions, under "Needs you". Your skills are updated and were sent to you in chat (eleven changed, one new: design-lock); save them when you are ready.</p>
 </section>
 
 <section id="needs" class="needs">
 <h2>Needs you</h2>
-<p class="lead">No questions to answer. Only jobs only you can do.</p>
+<p class="lead">Three questions, each with what I do if you say nothing. Then jobs only you can do.</p>
 <ul>
+<li><span>Question: may a sealed wish change its STYLE before it opens? If yes, and the new style costs more or less, what happens to the money (pay the difference, refund the difference, or no change)? Until you answer, the style stays locked once a wish is sealed.</span><span class="pill wait">Answer</span></li>
+<li><span>Question: the close X of a wish opened from Home on a phone. Your design puts it at the bottom centre, where some styles also have words. I am keeping the X there and moving the words above it. Say so if you would rather have the X at the top right, as on a wish link.</span><span class="pill wait">Answer</span></li>
+<li><span>Question: Vault billing. Today the bill for extra space counts every upload, even photos a business uploaded and removed minutes later or never used. I will change it to bill only for files that are kept, unless you want a different rule.</span><span class="pill wait">Answer</span></li>
 <li><span>Make a Google account for hello@moxnafrica.com and set the Firstwish logo as its photo. Gmail then shows the logo on every email. 5 minutes.</span><span class="pill wait">When free</span></li>
 <li><span>In Paystack test mode: one refund and one creator payout. They have only run against stand-ins.</span><span class="pill wait">When free</span></li>
 <li><span>After Pro billing goes live: one Pro card renewal in Paystack test mode.</span><span class="pill muted">Later</span></li>
 <li><span>After the QR card goes live: print one and scan it with a phone.</span><span class="pill muted">Later</span></li>
 </ul>
-<p class="settle">This is what you need to settle: nothing to decide. The four jobs above, when you have time, and one retest pass of "Live now".</p>
+<p class="settle">This is what you need to settle: the three questions above. Then the four jobs, when you have time, and one retest pass of the new items at the top of "Live now".</p>
 </section>
 
 <section id="live">
 <h2>Live now: please retest</h2>
 <p class="lead">Each passed a separate checker and the full test run. Newest first.</p>
 <ul>
+<li><span>NEW, 9 Dec. Home tab is your design again: the tabs, story circles, one wish per screen, the action rail and the cards, for normal and creator accounts, on real data. A wish opened from Home on a phone shows "Tap to open" above the close X, no longer under it. It was replaced by a greeting and a list on 16 Nov by mistake.</span><span class="pill ok">Retest</span></li>
+<li><span>NEW, 9 Dec. Played Firstwish wishes: switch the kind and the occasion while watching; on a computer, "Watch it in" and "Make one like this" sit beside the wish. The style player has its kind and occasion chips back, and a style's gallery opens under the style.</span><span class="pill ok">Retest</span></li>
+<li><span>NEW, 9 Dec. The round close X is back at the top right of a played wish, next to the three dots. It takes you back where you came from. The menus keep keyboard focus. No word of any style is covered by the two buttons.</span><span class="pill ok">Retest</span></li>
+<li><span>NEW, 9 Dec. Admin: a "Decided" list under Moderation, Now Showing and Style review (what was decided, by whom, when); a concierge order shows its record, names and dates; Creators shows paid uses and the payout threshold; a support thread shows the wish and person it is tied to.</span><span class="pill ok">Retest</span></li>
+<li><span>NEW, 9 Dec. Business: start a shoot reveal by uploading the photos ("01 Frames"); a photo that fails says why and can be tried again; the client gets exactly the photos on your screen, in that order. The business Today screen shows "N favourites back" and the Vault note again.</span><span class="pill ok">Retest</span></li>
+<li><span>NEW, 9 Dec. Privacy: after a wish or an account is erased, no waiting email can still hold or send the name or address, even if the erase and the email happen in the same instant.</span><span class="pill ok">Retest</span></li>
 <li><span>Studio: everything moves where you drop it, stays inside the frame and keeps its place in Preview; the editor draws each scene exactly as the finished wish. An added picture lands on top; Bring to front, Send to back and Layers all match. Contrast Fix picks a colour that passes and the warning clears; editor and submit use the same measure.</span><span class="pill ok">Retest</span></li>
 <li><span>Full sweep done: all 89 confirmed bugs fixed in 21 groups, each checked by a second agent and kept fixed by a test. Includes wedding steps in the wish maker, Pro forms and people, the You page (Notices, Payments, receipts), creator payouts and bank details, account, and the feed.</span><span class="pill ok">Retest</span></li>
 <li><span>Long names and headlines fit on every played wish (they shrink, then break onto two lines).</span><span class="pill ok">Retest</span></li>
@@ -105,7 +115,6 @@ small{color:var(--muted)}
 <li><span>Sign-in on a shared network: a much higher limit per network, the true wait with a countdown, a help link, "Sign in or create your account".</span><span class="pill ok">Retest</span></li>
 <li><span>Studio "describe a style": examples fold into short chips; new input box.</span><span class="pill ok">Retest</span></li>
 <li><span>Tapping a creator opens their page and styles.</span><span class="pill ok">Retest</span></li>
-<li><span>Home: the social feed; house wishes on Now Showing.</span><span class="pill ok">Retest</span></li>
 <li><span>Make a wish: Skip goes to the next question. A link no longer makes an empty draft. The welcome date picker blocks past days.</span><span class="pill ok">Retest</span></li>
 <li><span>Sign-in codes: 10 an hour per address; the wait shows in minutes; the email says what it is for.</span><span class="pill ok">Retest</span></li>
 <li><span>Vault: choose photos, rename, download switch, favourites per person, "turn these photos into a wish".</span><span class="pill ok">Retest</span></li>
@@ -119,7 +128,7 @@ small{color:var(--muted)}
 <h2>Built, being checked</h2>
 <p class="lead">A separate checker tests each one. They go live together in the next release.</p>
 <ul>
-<li><span>The five items under "Wrong now" are in work. Three tiny notes are also on the tidy-up list (a doubled WATCH button on one opening, emoji counting in reactions, a brief "Follow" flash while signing in).</span><span class="pill muted">Empty</span></li>
+<li><span>The items under "Wrong now" are in work. Three tiny notes are also on the tidy-up list (a doubled WATCH button on one opening, emoji counting in reactions, a brief "Follow" flash while signing in).</span><span class="pill muted">Empty</span></li>
 </ul>
 </section>
 

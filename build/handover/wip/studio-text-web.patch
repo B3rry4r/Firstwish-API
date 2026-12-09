@@ -1,4 +1,4 @@
-# base 6710b09 (on origin web ccr if 6710b09, else apply wip/web-ccr-unpushed.patch first); head a4563fe (STUDIO-TEXT-2 still running: later commits are not in this file); apply: git checkout -b studio-text <that base> && git apply --index --binary <this file minus this line>
+# base 6710b09; head b5e5d40; apply with: git apply --index --binary
 diff --git a/components/app/studio/Tools.tsx b/components/app/studio/Tools.tsx
 index 7cfd58a..4282ed4 100644
 --- a/components/app/studio/Tools.tsx
@@ -742,7 +742,7 @@ index 0000000..cab4d41
 +process.exit(failed ? 1 : 0);
 diff --git a/scripts/check-studio-text.mjs b/scripts/check-studio-text.mjs
 new file mode 100644
-index 0000000..d3e56d9
+index 0000000..b334eca
 --- /dev/null
 +++ b/scripts/check-studio-text.mjs
 @@ -0,0 +1,360 @@
@@ -807,7 +807,7 @@ index 0000000..d3e56d9
 +  const rects = Array.from(r.getClientRects()).filter((b) => b.width > 0);
 +  const k = fr.width / (host.offsetWidth || fr.width);
 +  const px = parseFloat(cs.fontSize), lh = parseFloat(cs.lineHeight);
-+  return { size: px, track: cs.letterSpacing === "normal" ? 0 : parseFloat(cs.letterSpacing) / px, lineH: Number.isFinite(lh) ? lh / px : null, face: cs.fontFamily, kase: cs.textTransform, colour: cs.color, scale: k,
++  return { size: px, track: cs.letterSpacing === "normal" ? 0 : parseFloat(cs.letterSpacing) / px, lineH: Number.isFinite(lh) ? lh / px : null, face: cs.fontFamily, kase: cs.textTransform, colour: cs.color, heldAt: Number(el.getAttribute("data-fs-held")) || 0, scale: k,
 +    widest: rects.length ? Math.max(...rects.map((b) => b.width)) / fr.width : 0, frame: fr.width, text: (el.textContent || "").trim().slice(0, 24) };
 +};
 +
@@ -1021,7 +1021,7 @@ index 0000000..d3e56d9
 +      }
 +      if (own === null || !sizes[180]) continue;
 +      for (const s of SIZES) {
-+        const g = sizes[s], want = (own * s) / 100, held = s > 100 && (g.widest >= 0.75 || /shows \d+%/.test(g.said ?? ""));   /* held by the frame's margin, never below the size at 100 */
++        const g = sizes[s], want = (own * s) / 100, held = s > 100 && (g.widest >= 0.75 || g.heldAt > 0 || /shows \d+%/.test(g.said ?? ""));   /* held by the frame's margin, never below the size at 100 */
 +        cell(near(g.size, want) || (held && g.size >= own * 0.96 - 0.6 && g.size <= want + 0.6), `${L}: canvas size ${s}% is ${g.size.toFixed(1)}px, wanted ${want.toFixed(1)}px (the style's own ${own.toFixed(1)}px)${held ? " [held by the frame margin]" : ""}`);
 +      }
 +      cell(sizes[60].size < own + 0.5 && sizes[60].size <= sizes[140].size + 0.5 && sizes[100].size <= sizes[140].size + 0.5 && sizes[140].size <= sizes[180].size + 0.5 && sizes[100].size >= sizes[60].size - 0.5, `${L}: canvas sizes grow with the setting (60 ${sizes[60].size.toFixed(1)}, 100 ${sizes[100].size.toFixed(1)}, 140 ${sizes[140].size.toFixed(1)}, 180 ${sizes[180].size.toFixed(1)} px)`);
@@ -1043,7 +1043,7 @@ index 0000000..d3e56d9
 +      await slide(p, "Size", 180); await slide(p, "Letter spacing", 30);
 +      const fin = await p.evaluate(READ, here);
 +      await sleep(2800);
-+      const check = (g, s, ink = true) => { if (g.gone) { cell(false, `${L}: ${s} cannot reach the words (${g.gone})`); return; } cell(near(g.size, own * 1.8, 0.03) || (g.size >= own * 0.96 - 0.6 && g.widest >= 0.75), `${L}: ${s} size 180% is ${g.size.toFixed(1)}px (own ${own.toFixed(1)}px)`); cell(Math.abs(g.track - 0.3) < 0.004, `${L}: ${s} letter spacing 0.3em reads ${g.track.toFixed(3)}em`); cell(g.kase === "lowercase" && (!ink || g.colour === gc.colour), `${L}: ${s} case and colour held (${g.kase}, ${g.colour})`); };
++      const check = (g, s, ink = true) => { if (g.gone) { cell(false, `${L}: ${s} cannot reach the words (${g.gone})`); return; } cell(near(g.size, own * 1.8, 0.03) || (g.size >= own * 0.96 - 0.6 && (g.widest >= 0.75 || (g.heldAt > 0 && near(g.size, (own * g.heldAt) / 100, 0.05)))), `${L}: ${s} size 180% is ${g.size.toFixed(1)}px (own ${own.toFixed(1)}px)`); cell(Math.abs(g.track - 0.3) < 0.004, `${L}: ${s} letter spacing 0.3em reads ${g.track.toFixed(3)}em`); cell(g.kase === "lowercase" && (!ink || g.colour === gc.colour), `${L}: ${s} case and colour held (${g.kase}, ${g.colour})`); };
 +      check(fin, "canvas (all set)");
 +      if (PICS && t.role === "title") await p.screenshot({ path: `${PICS}/${st.name.replace(/\W+/g, "-")}-180-0.3-${W}.png` });
 +      await p.reload({ waitUntil: "load" }); await ready(p);
@@ -1058,7 +1058,7 @@ index 0000000..d3e56d9
 +        /* the played made wish */
 +        /* what is sent in is the style as saved, without the colour this drive tried (a title in the accent can fail the Readable check, which is not what is measured here) and with both holds looked at */
 +        const sent = docOf(sid); for (const sc of Object.values(sent.scenes ?? {})) for (const ly of Object.values(sc.layers ?? {})) delete ly.colour;
-+        const pwish = await playedWish({ ...sent, holds: { portrait: "bars", landscape: "bars" } }, `Ada${tagP}`.slice(0, 6));
++        const pwish = await playedWish({ ...sent, holds: { portrait: "bars", landscape: "bars" } }, "Ada");
 +        if (pwish.why || !pwish.slug) cell(false, `${L}: the played made wish could not be made (${pwish.why ?? "no address in " + pwish.keys})`);
 +        else {
 +          const pg = await p.context().newPage(); pg.setDefaultTimeout(60000);

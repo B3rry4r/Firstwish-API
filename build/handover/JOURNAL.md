@@ -1646,3 +1646,27 @@ For the owner: the four "Needs you" jobs and the one QA pass of human-confirm.md
   the reveal step, remove one, add one, Save: the client's files and the Vault's proofs both equal the screen). The two server
   items go to the sweep list (rows added): the dangling ids (server, T1) and abandoned uploads raising the billed peak (money, T2).
   Running now: STUDIO-TEXT-2, LOCK-ORDER round 1, T1-WALK, DRIFT-FIX-2B round 1 (second part).
+- 9 Dec (morning), T1-WALK (the pre-release walk of the merged heads, API 63dea60 + web b444505, on a local stack): SAFE TO RELEASE:
+  yes. Held: the repo's check scripts (kind switch 35 ok, df2c 31 ok, nav menu 4 ok, end card ok, played-close ok once the feed held
+  real content); Home as a normal and a creator account at 360, 390 and 1440, light and dark (tabs, 7 circles, 15 then 28 cards on
+  scroll, X returns to the same scroll place, no console errors, no overflow); a played house wish with X and "..."; the docks at
+  1440; the style gallery; the admin Decided screens; maker step 2; the public pages; the 404.
+  Two findings. (1) VISIBLE, also on live: in the Home player on a phone the close X (bottom centre: the design's own place,
+  app-feed.css:246, identical at 71113ca:244) sits on the opening's "Tap to open" pill (`.fe-gate-tap`, engine.css:211, drawn by
+  Host.tsx:109; added after the design by SW2b 7f6a317). Picture kept in scratch (w3-home-360.png). (2) The player THROWS on a
+  wish whose content document is the wrong shape (a local test seed's stub `{"letter":"words"}`; the production seed writes
+  `letter: { paras: [...] }`, so live has none): sweep row added (it must show its error state, not crash).
+  LEAD'S DECISION: fix (1) BEFORE the release, as DRIFT-FIX-1C (T0, web branch `drift-fix-1c` from b444505, sent to the 1B builder):
+  Home is the first thing the owner retests. Rule: in the Home player on a phone the pill sits above the X with at least 12px
+  between, the X does not move, everywhere else the pill is where it was; one rule in app-feed.css scoped to `.ff-player`; a cell in
+  check-played-close (red on b444505); the builder also lists everything pinned to the bottom centre of a played wish and says
+  which the X covers (stop if a tappable control is covered).
+- 9 Dec (morning), DRIFT-FIX-2B round 1 ACCEPTED on the lead's diff read (30 product lines: reveal/new/page.tsx and two lines in
+  components/app/pro/vault.tsx) and MERGED LOCALLY: web ccr 3b91bec (automatic merge; head a05df81). What it does: every Save
+  attaches the on-screen frames not yet in the shoot (a Set of attached ids; the server also dedupes, shoots.service.ts:261-265);
+  the reveal is sent the on-screen ids in on-screen order (the server keeps the order: reveals.service.ts:91-97, 208-218); X on a
+  frame already in the shoot calls DELETE /uploads/:id and the tile leaves only after the server said yes (else "<file> stays:
+  <why>"); the Cover pill and panel follow the first good tile. check-pro-reveal-frames: 5 of 29 red on 52171b4, 29 of 29 on the
+  head; check-pro-today 6 of 6; tsc, gates, lint, test:client, next build EXIT 0. It was planned for train 2 but is done and
+  checked, so it RIDES TRAIN 1 (one release, R23); the merge check is re-run once on the head that also holds DRIFT-FIX-1C.
+  Running now: STUDIO-TEXT-2, LOCK-ORDER round 1, DRIFT-FIX-1C.

@@ -1,4 +1,4 @@
-# base 6710b09 (origin web ccr); head b444505 (local web ccr: home-restore, drift-fix-1, drift-fix-2c, drift-fix-1b merged); apply: git checkout ccr-91b3ed11-fx445c && git apply --index --binary <this file minus this line>
+# base 6710b09 (origin web work branch); head 3b91bec; apply with: git apply --index --binary
 diff --git a/app/app/page.tsx b/app/app/page.tsx
 index 45004fe..44e72bb 100644
 --- a/app/app/page.tsx
@@ -19,6 +19,276 @@ index 45004fe..44e72bb 100644
 +  const [account] = useAccount();
 +  if (!account) return null;
 +  return <Feed account={account} />;
+ }
+diff --git a/app/app/pro/page.tsx b/app/app/pro/page.tsx
+index 8bc6dbc..4774017 100644
+--- a/app/app/pro/page.tsx
++++ b/app/app/pro/page.tsx
+@@ -7,7 +7,8 @@ import { Figure, ProGate, Row, WishThumb, standWord } from "@/components/app/pro
+ import { coming, short, type PlanKey } from "@/lib/pro-data";
+ import { planName, readApproved, readPeople, standOf, type Pro } from "@/lib/pro-api";
+ import { useLoad } from "@/lib/person";
+-import { GIB, bytesText, getStorage } from "@/lib/vault-api";
++import { VaultFigure } from "@/components/app/pro/vault";
++import { GIB, bytesText, getStorage, listShoots, shootStatus } from "@/lib/vault-api";
+ 
+ type Need = { key: string; icon: string; who: string; what: string; href: string };
+ 
+@@ -21,6 +22,8 @@ function Overview({ pro }: { pro: Pro }) {
+   /* the team routes answer the first business only: another one open shows no team here rather than the first one's */
+   const [team] = useLoad(async () => (pro.first && pro.owner ? { people: await readPeople(), approved: await readApproved() } : { people: [], approved: [] }), [pro.first, pro.owner]);
+   const [space] = useLoad(() => getStorage().catch(() => null), []);
++  /* the shoots with their hearts and finals: a client who sent favourites and has no finals yet needs you */
++  const [shoots] = useLoad(() => listShoots().catch(() => []), []);
+   const p = pro.plan;
+   const planKey: PlanKey = p.live && (p.plan === "starter" || p.plan === "studio") ? p.plan : "pack";
+   const name = (pro.brand.business || pro.business.business || pro.business.name).trim();
+@@ -30,16 +33,20 @@ function Overview({ pro }: { pro: Pro }) {
+     : <Figure label="Wishes left" value={String(p.pack)} fill={p.pack > 0 ? 1 : 0} href="/app/pro/plan" note={p.plan === "pack" || p.pack > 0 ? "Wish pack" : "No plan yet"} />;
+   /* the Vault page's own units: the bytes the server counts, not a whole GB rounded up */
+   const used = space.status === "ready" ? space.data?.used ?? null : null;
+-  const vault = <Figure label="Vault" value={used !== null ? bytesText(used) : String(p.vault.usedGb)} of={`of ${p.vault.allowedGb} GB`} fill={p.vault.allowedGb ? (used !== null ? used / GIB : p.vault.usedGb) / p.vault.allowedGb : 0} over={p.vault.usedGb > p.vault.allowedGb} href="/app/pro/vault" />;
++  const vault = space.status === "ready" && space.data
++    ? <VaultFigure v={space.data} href="/app/pro/vault" />
++    : <Figure label="Vault" value={used !== null ? bytesText(used) : String(p.vault.usedGb)} of={`of ${p.vault.allowedGb} GB`} fill={p.vault.allowedGb ? (used !== null ? used / GIB : p.vault.usedGb) / p.vault.allowedGb : 0} over={p.vault.usedGb > p.vault.allowedGb} href="/app/pro/vault" />;
+ 
+   /* at most three things, each one tap from done */
++  const favs: Need[] = (shoots.status === "ready" ? shoots.data : []).filter((s) => shootStatus(s) === "favourites" && s.finals.length === 0)
++    .map((s) => ({ key: `f${s.id}`, icon: "heart", who: s.client, what: `${s.hearts.length} favourites back`, href: `/app/pro/vault/${s.id}` }));
+   const unopened: Need[] = pro.wishes.filter((w) => w.reveal && !w.openedAt && standOf(w) === "live")
+     .map((w) => ({ key: `o${w.id}`, icon: "sealed", who: w.client, what: "Reveal not opened", href: `/app/pro/wishes/${w.id}` }));
+   const people = team.status === "ready" ? team.data.people : [];
+   const approved = team.status === "ready" ? team.data.approved : [];
+   const dates: Need[] = coming(people.map((x) => ({ id: x.id, name: x.name, phone: x.phone ?? "", team: x.team ?? "", birthday: x.birthday ?? "", start: x.start ?? "" }))).filter((c) => c.days <= 1 && !approved.includes(c.key))
+     .map((c) => ({ key: c.key, icon: "calendar", who: c.person.name, what: `${c.what === "Staff birthday" ? "Birthday" : "Work anniversary"} ${c.days === 0 ? "today" : "tomorrow"}`, href: "/app/pro/people" }));
+-  const needs = [unopened, dates].flatMap((l) => l.slice(0, 1)).concat([...unopened.slice(1), ...dates.slice(1)]).slice(0, 3);
++  const needs = [favs, unopened, dates].flatMap((l) => l.slice(0, 1)).concat([...favs.slice(1), ...unopened.slice(1), ...dates.slice(1)]).slice(0, 3);
+   const recent = pro.wishes.slice(0, 6);
+ 
+   return (
+diff --git a/app/app/pro/reveal/new/page.tsx b/app/app/pro/reveal/new/page.tsx
+index f2c6294..2d749c1 100644
+--- a/app/app/pro/reveal/new/page.tsx
++++ b/app/app/pro/reveal/new/page.tsx
+@@ -2,16 +2,17 @@
+ 
+ import { useEffect, useRef, useState } from "react";
+ import { useParams, useRouter } from "next/navigation";
+-import { Empty, Head } from "@/components/app/ui";
++import { Empty, Head, Toast } from "@/components/app/ui";
+ import Icon from "@/components/app/Icon";
+ import { SizedImg } from "@/components/SizedImg";
+ import { fit } from "@/lib/pics";
+ import { Trouble, Waiting } from "@/components/app/life/States";
+-import { Back, ProGate, Spent, copyText } from "@/components/app/pro/ui";
++import { Back, ProGate, Spent, copyText, useToast } from "@/components/app/pro/ui";
+ import { category } from "@/lib/catalog";
+ import { madeForKind, styleOf } from "@/lib/styles";
+ import Preview from "@/components/engine/Preview";
+-import { saysOf, bytesText } from "@/lib/vault-api";
++import { saysOf, bytesText, addToShoot, createShoot, removeFile, renameShoot, VAULT_KINDS } from "@/lib/vault-api";
++import { useUploads } from "@/components/app/pro/vault";
+ import { setBytes } from "@/components/app/pro/vault";
+ import { long, ymd, short, type Credit } from "@/lib/pro-data";
+ import { ApiError, idempotencyKey } from "@/lib/api";
+@@ -24,6 +25,10 @@ import { emailProblem } from "@/lib/pro-forms";
+ const ROLES = ["Made by", "Photographer", "Makeup", "Hair", "Styling", "Assistant", "Venue", "Film"];
+ const reveal = category("photographers");
+ const FINALS = "Your finals";
++/* the designed limits of a reveal made from frames sent here: at least 6, at most 15 */
++const MIN = 6, MAX = 15;
++/* a shoot that does not exist yet: the frames sent here make it when the reveal is saved */
++const FRESH = { id: "", client: "", title: "", date: "", proofs: [], finals: [], hearts: [], proofsReveal: null, finalsReveal: null } as unknown as Shoot;
+ const text = (v: unknown) => (typeof v === "string" ? v : "");
+ /* what already went out: the shoot's own mark, or what the server's "already sent" answer said (when, the link, and the client it went to) */
+ type Went = SentReveal & { url?: string; client?: string };
+@@ -39,11 +44,14 @@ function Body({ pro }: { pro: Pro }) {
+   const [chosen, setChosen] = useState<string>(() => (typeof window === "undefined" ? "" : new URLSearchParams(window.location.search).get("shoot") ?? ""));
+   const id = params?.id || chosen;
+   const set: ShootSet = typeof window !== "undefined" && new URLSearchParams(window.location.search).get("set") === "finals" ? "finals" : "proofs";
+-  const top = id ? <Back href={`/app/pro/vault/${id}`} label="Shoot" /> : <Back href="/app/pro/vault" label="Vault" />;
++  const [picking, setPicking] = useState(false);
++  const top = id ? <Back href={`/app/pro/vault/${id}`} label="Shoot" /> : picking ? <Back href="/app/pro/vault" label="Vault" /> : <Back href="/app/pro/wishes" label="Clients" />;
+   const u = pro.plan;
+   const plan = u.plan === "starter" || u.plan === "studio" ? u.plan : "pack";
+   if (!u.canMake) return <>{top}<Head eyebrow="Shoot Reveal" title="Send a reveal" /><Spent plan={plan} /></>;
+-  if (!id) return <>{top}<Head eyebrow="Shoot Reveal" title="Choose a shoot" /><Pick onPick={setChosen} /></>;
++  if (!id && picking) return <>{top}<Head eyebrow="Shoot Reveal" title="Choose a shoot" /><Pick onPick={setChosen} />
++    <p className="fa-note fp-left-note"><button type="button" className="fa-link" onClick={() => setPicking(false)}>Or send new frames</button></p></>;
++  if (!id) return <Compose key="frames" pro={pro} shoot={FRESH} set="proofs" top={top} opened={null} again={false} onPick={() => setPicking(true)} />;
+   return <Form key={`${id}-${set}`} pro={pro} id={id} set={set} top={top} />;
+ }
+ 
+@@ -102,15 +110,26 @@ function Went({ shoot, set, mark, late, onAgain }: { shoot: Shoot; set: ShootSet
+   );
+ }
+ 
+-function Compose({ pro, shoot, set, top, opened, again, onWent }: { pro: Pro; shoot: Shoot; set: ShootSet; top: React.ReactNode; opened: Went | null; again: boolean; onWent: (m: Went) => void }) {
++function Compose({ pro, shoot, set, top, opened, again, onWent, onPick }: { pro: Pro; shoot: Shoot; set: ShootSet; top: React.ReactNode; opened: Went | null; again: boolean; onWent?: (m: Went) => void; onPick?: () => void }) {
+   const router = useRouter();
++  /* no shoot yet: the frames are sent here (the Vault's own upload), and the shoot is made from them when the reveal is saved */
++  const fresh = !shoot.id;
++  const [toast, say] = useToast();
++  const up = useUploads(null, "proofs", () => {});
++  const frameInput = useRef<HTMLInputElement>(null);
++  const made = useRef<string>("");
++  /* the ids already in the shoot's proofs: every Save attaches the on-screen frames that are not */
++  const attached = useRef(new Set<string>());
++  const [dropE, setDropE] = useState<Record<string, string>>({});
++  const dropping = useRef(new Set<string>());
++  const previews = useRef(new Map<string, string>());
+   const finals = set === "finals";
+   const business = pro.brand.business || pro.business.business || pro.business.name;
+   /* a login of the business does not read its People (the server refuses it): the client is typed, from the shoot's own client name */
+   const login = roleHere() === "login";
+   const [people] = useLoad(() => (login ? Promise.resolve([]) : readPeople()), [login]);
+   const [client, setClient] = useState(shoot.client);
+-  const [occasion, setOccasion] = useState(finals ? FINALS : shoot.title);
++  const [occasion, setOccasion] = useState(finals ? FINALS : fresh ? (reveal?.occasions[0]?.name ?? "") : shoot.title);
+   const [city, setCity] = useState("");
+   const [date, setDate] = useState(shoot.date || ymd(new Date()));
+   const [opens, setOpens] = useState(() => ymd(new Date()));
+@@ -158,7 +177,8 @@ function Compose({ pro, shoot, set, top, opened, again, onWent }: { pro: Pro; sh
+   }, [finals, shoot.proofsReveal?.wish]);
+ 
+   /* G4: the files that go in the reveal. Every file of the set is chosen unless the link named some (?files=a,b from the shoot's Choose photos). */
+-  const all = shoot[set];
++  const sent = up.items.filter((i) => i.id && (i.state.s === "ready" || i.state.s === "checking"));
++  const all = fresh ? [] : shoot[set];
+   const [chosen, setChosen] = useState<string[]>(() => {
+     const named = typeof window === "undefined" ? [] : (new URLSearchParams(window.location.search).get("files") ?? "").split(",").filter(Boolean);
+     const ok = named.filter((n) => all.some((f) => f.id === n));
+@@ -172,15 +192,43 @@ function Compose({ pro, shoot, set, top, opened, again, onWent }: { pro: Pro; sh
+   const [names, setNames] = useState<string[]>(["", ""]);
+   const splits = /^(couple|family)/i.test(occasion.trim()) && !finals;
+   const named = names.map((n) => n.replace(/\s+/g, " ").trim()).filter(Boolean);
+-  const cover = files.find((f) => f.url)?.url ?? "";
++  const preview = (k: string, f: File) => { let u = previews.current.get(k); if (!u) { u = URL.createObjectURL(f); previews.current.set(k, u); } return u; };
++  useEffect(() => { const m = previews.current; return () => { for (const u of m.values()) URL.revokeObjectURL(u); m.clear(); }; }, []);
++  const first = up.items.find((i) => i.state.s !== "refused" && i.state.s !== "failed");
++  const cover = fresh ? (first ? preview(first.key, first.file) : "") : files.find((f) => f.url)?.url ?? "";
++  /* X: a frame already in the shoot goes the way the Vault's shoot page removes one (DELETE /uploads/:id); it leaves the screen only when the server said yes */
++  const takeOff = async (i: (typeof up.items)[number]) => {
++    if (!i.id || !attached.current.has(i.id)) { up.drop(i.key); return; }
++    if (dropping.current.has(i.key)) return;
++    dropping.current.add(i.key);
++    try { await removeFile(i.id); attached.current.delete(i.id); setDropE(({ [i.key]: _x, ...rest }) => rest); up.drop(i.key, true); }
++    catch (e) { setDropE((d) => ({ ...d, [i.key]: saysOf(e) })); }
++    finally { dropping.current.delete(i.key); }
++  };
++  const room = MAX - up.items.length;
++  const chooseFrames = (list: FileList | null) => {
++    if (!list || list.length === 0) return;
++    const picked = Array.from(list).filter((f) => f.type.startsWith("image/"));
++    const take = picked.slice(0, Math.max(room, 0));
++    if (take.length) { up.add(take); setMissing(""); }
++    if (picked.length > take.length) say(`A reveal carries ${MAX} frames. The first ${take.length} were added.`);
++    else if (picked.length < list.length) say("Only pictures can go in a reveal.");
++    if (frameInput.current) frameInput.current.value = "";
++  };
+   const rows = credits ?? [{ role: "Made by", name: business, handle: "" }];
+   const book = booking ?? text(pro.brand.booking);
+   const setRow = (i: number, part: Partial<Credit>) => setCredits(rows.map((r, n) => (n === i ? { ...r, ...part } : r)));
+ 
+   const save = async () => {
+     if (lock.current) return;
++    if (fresh) {
++      if (up.busy) { setMissing("Wait for the frames to finish sending."); return; }
++      if (up.failed > 0) { setMissing("Take off the frames that did not go, or try them again."); document.getElementById("fp-frames")?.scrollIntoView({ block: "center", behavior: "smooth" }); return; }
++      if (sent.length < MIN) { setMissing(`Add at least ${MIN} frames. You have ${sent.length}.`); document.getElementById("fp-frames")?.scrollIntoView({ block: "center", behavior: "smooth" }); return; }
++    } else {
+     if (all.length === 0) { setMissing(`There are no ${set} in this shoot yet.`); return; }
+     if (files.length === 0) { setMissing("Choose at least one photo to send."); return; }
++    }
+     if (splits && named.length === 1) { setMissing("Name two or more people, or leave the names empty."); return; }
+     if (splits && new Set(named.map((n) => n.toLowerCase())).size !== named.length) { setMissing("Each person is named once."); return; }
+     if (!client.trim()) { setMissing("Add the client's name."); document.getElementById("fp-client")?.focus(); return; }
+@@ -190,14 +238,24 @@ function Compose({ pro, shoot, set, top, opened, again, onWent }: { pro: Pro; sh
+     try {
+       const who = client.trim().replace(/\s+/g, " ").toLowerCase();
+       if (!intent.current || intent.current.who !== who) intent.current = { who, key: idempotencyKey() };
++      /* the frames' own shoot: made once, the frames put in it once, then the reveal goes from it like any other */
++      let shootId = shoot.id;
++      if (fresh) {
++        const title = occasion.trim().slice(0, 40) || "Shoot";
++        if (!made.current) made.current = (await createShoot({ client: client.trim(), title, date })).id;
++        else await renameShoot(made.current, { client: client.trim(), title });
++        shootId = made.current;
++        const missing = sent.map((i) => i.id!).filter((x) => !attached.current.has(x));
++        if (missing.length) { await addToShoot(shootId, "proofs", missing); missing.forEach((x) => attached.current.add(x)); }
++      }
+       const r = await sendReveal({
+-        shoot: shoot.id, set, day: opens, again, key: intent.current.key,
++        shoot: shootId, set, day: opens, again, key: intent.current.key,
+         words: { client: client.trim(), occasion, city: city.trim(), date, note: note.trim(), credits: rows.filter((x) => x.name.trim()), booking: book.trim(), style: look, ...(splits && named.length > 1 ? { people: named } : {}) },
+-        ...(subset ? { files: files.map((f) => f.id) } : {}),
++        ...(fresh ? { files: sent.map((i) => i.id!) } : subset ? { files: files.map((f) => f.id) } : {}),
+         settings: { email: email.trim(), passcode, endsOn },
+       });
+-      if (r.kind === "already") { onWent({ wish: "", no: "", sentAt: r.sentAt, link: "", url: r.link, client: client.trim() }); return; }
+-      router.push(`/app/pro/vault/${shoot.id}?sent=${set}`);
++      if (r.kind === "already") { onWent?.({ wish: "", no: "", sentAt: r.sentAt, link: "", url: r.link, client: client.trim() }); return; }
++      router.push(`/app/pro/vault/${shootId}?sent=${set}`);
+     } catch (e) {
+       lock.current = false; setSaving(false);
+       /* the server's words: its reason for a field when it gave one, else its message (a refused start says what to buy, a full inbox when to try again) */
+@@ -208,10 +266,40 @@ function Compose({ pro, shoot, set, top, opened, again, onWent }: { pro: Pro; sh
+   return (
+     <>
+       {top}
+-      <Head eyebrow="From the Vault" title={finals ? "Deliver finals" : "Send proofs"} />
++      <Head eyebrow={fresh ? "New client wish" : "From the Vault"} title={fresh ? "Shoot Reveal" : finals ? "Deliver finals" : "Send proofs"} />
+ 
+       <div className="fp-reveal">
+         <form className="fp-fields" noValidate onSubmit={(e) => { e.preventDefault(); void save(); }}>
++          {fresh ? (
++          <div className="fp-f" id="fp-frames">
++            <p className="fp-n"><b>01</b><span>Frames</span><em>{up.items.length} of {MAX}</em></p>
++            {up.items.length > 0 && (
++              <ul className="fp-frames fp-sending">
++                {up.items.map((i, n) => {
++                  const st = i.state;
++                  const bad = st.s === "failed" || st.s === "refused";
++                  return (
++                    <li key={i.key} className={bad ? "fp-frame-bad" : undefined} style={{ backgroundImage: `url(${preview(i.key, i.file)})` }}>
++                      {i.key === first?.key && <span>Cover</span>}
++                      {st.s === "queued" && <em className="fp-frame-state">Waiting</em>}
++                      {st.s === "sending" && <i className="fp-frame-bar" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round((st.sent / Math.max(i.file.size, 1)) * 100)} aria-label={`Sending ${i.file.name}`}><i style={{ width: `${(st.sent / Math.max(i.file.size, 1)) * 100}%` }}></i></i>}
++                      {st.s === "checking" && <em className="fp-frame-state">Being checked</em>}
++                      {bad && <span className="fp-frame-why"><b>{st.s === "refused" ? "Refused" : "Did not go"}</b>{st.s === "failed" && !st.space && <button type="button" className="fa-link" aria-label={`Try again: ${i.file.name}`} onClick={() => up.retry(i.key)}>Try again</button>}{st.s === "failed" && st.space && <a className="fa-link" href="/app/pro/vault">Get Vault space</a>}</span>}
++                      <button type="button" onClick={() => void takeOff(i)} aria-label={`Remove ${i.file.name}`}><Icon name="close" size={14} /></button>
++                    </li>
++                  );
++                })}
++              </ul>
++            )}
++            {up.items.filter((i) => i.state.s === "failed" || i.state.s === "refused").map((i) => <p key={i.key} className="fa-note fp-left-note" role="alert">{i.file.name}: {(i.state as { why: string }).why}</p>)}
++            {Object.entries(dropE).map(([k, why]) => <p key={k} className="fa-note fp-left-note" role="alert">{up.items.find((i) => i.key === k)?.file.name ?? "A frame"} stays: {why}</p>)}
++            <input ref={frameInput} type="file" accept={VAULT_KINDS.split(",").filter((k) => k.startsWith("image/")).join(",")} multiple hidden onChange={(e) => chooseFrames(e.target.files)} />
++            <div className={up.items.length ? "fp-frame-acts" : "fp-frame-acts fp-empty"}>
++              <button type="button" className="btn ghost" onClick={() => frameInput.current?.click()} disabled={room <= 0}><Icon name="plus" size={18} />{up.items.length ? "Add frames" : "Choose files"}</button>
++              {up.items.length === 0 && onPick && <button type="button" className="fa-link" onClick={onPick}>Or choose a shoot</button>}
++            </div>
++          </div>
++          ) : (
+           <div className="fp-f" id="fp-frames">
+             <p className="fp-n"><b>01</b><span>{finals ? "Finals" : "Proofs"}</span><em>{files.length.toLocaleString("en")} · {bytesText(setBytes(files))}</em></p>
+             <ul className="fp-frames fv-frames">
+@@ -239,6 +327,7 @@ function Compose({ pro, shoot, set, top, opened, again, onWent }: { pro: Pro; sh
+               </div>
+             )}
+           </div>
++          )}
+ 
+           <div className="fp-f">
+             <p className="fp-n"><b>02</b><span>Client</span></p>
+@@ -359,6 +448,7 @@ function Compose({ pro, shoot, set, top, opened, again, onWent }: { pro: Pro; sh
+           <p className="fa-meta">The cover</p>
+         </aside>
+       </div>
++      <Toast text={toast} />
+     </>
+   );
  }
 diff --git a/components/admin/b/Creators.tsx b/components/admin/b/Creators.tsx
 index 221d5e9..5cab83b 100644
@@ -1683,6 +1953,25 @@ index 0000000..72bb974
 +
 +const hourHello = () => { const h = new Date().getHours(); return h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening"; };
 +export const hello = (who: string) => `${hourHello()}, ${who}.`;
+diff --git a/components/app/pro/vault.tsx b/components/app/pro/vault.tsx
+index 86129a2..0c668f9 100644
+--- a/components/app/pro/vault.tsx
++++ b/components/app/pro/vault.tsx
+@@ -129,12 +129,12 @@ export function useUploads(shoot: string | null, set: ShootSet, added: (n: numbe
+   }, [patch, pump, settle]);
+ 
+   /* a file taken off the list: stopped while it sends; one already stored is removed from the Vault (it was never added to the set) */
+-  const drop = useCallback((key: string) => {
++  const drop = useCallback((key: string, gone?: boolean) => {
+     const it = mine.current.find((i) => i.key === key);
+     if (!it) return;
+     live.current.get(key)?.abort();
+     put((all) => all.filter((i) => i.key !== key));
+-    if (it.id && !it.added) void removeFile(it.id).catch(() => {});
++    if (it.id && !it.added && !gone) void removeFile(it.id).catch(() => {});
+   }, [put]);
+ 
+   const clear = useCallback(() => put((all) => all.filter((i) => !i.added)), [put]);
 diff --git a/components/wish/KeepSheet.tsx b/components/wish/KeepSheet.tsx
 index 92d6a40..2775716 100644
 --- a/components/wish/KeepSheet.tsx
@@ -2985,6 +3274,159 @@ index 0000000..324dec0
 +} finally { await br.close(); }
 +console.log(bad ? `FAILED ${bad}` : "all ok");
 +process.exit(bad ? 1 : 0);
+diff --git a/scripts/check-pro-reveal-frames.mjs b/scripts/check-pro-reveal-frames.mjs
+new file mode 100644
+index 0000000..cd309e1
+--- /dev/null
++++ b/scripts/check-pro-reveal-frames.mjs
+@@ -0,0 +1,91 @@
++/* DRIFT-FIX-2B part 1: /app/pro/reveal/new opens on "01 Frames" (no shoot first): empty state, files sent through the Vault's own upload
++   with a progress or failure on each frame, a frame can be removed, 15 at most, 6 at least; saving makes the reveal and lands on its shoot.
++   "Choose a shoot" stays as the other way in; "Use sample photos" stays gone. Env: APP, OUTBOX, TEST_EMAIL, FRAMES (a folder of 7 jpgs). */
++import fs from "node:fs";
++import { chromium, signIn, APP, ok, done } from "./lib/pro-check.mjs";
++const F = (i) => `${process.env.FRAMES}/frame-${i}.jpg`;
++const b = await chromium.launch();
++const ctx = await b.newContext({ viewport: { width: 390, height: 844 } });
++const page = await ctx.newPage();
++const errs = []; page.on("console", (m) => { if (m.type() === "error" && !/ERR_FAILED|status of 500/.test(m.text())) errs.push(m.text().slice(0, 160)); });
++await signIn(page, process.env.TEST_EMAIL);
++await page.goto(APP + "/app/pro/reveal/new"); await page.waitForSelector(".fp-reveal, .fp-list", { timeout: 30000 }).catch(() => {});
++ok("opens on the form, not on a shoot list", (await page.locator(".fp-reveal").count()) === 1 && (await page.locator(".fp-list").count()) === 0);
++const head = (await page.locator("#fp-frames .fp-n").first().innerText().catch(() => "")).replace(/\s+/g, " ");
++ok("01 Frames with its count", /01\s*Frames\s*0 of 15/i.test(head), head);
++ok("empty state has Choose files", (await page.getByRole("button", { name: /Choose files/i }).count()) === 1);
++ok("the other way in is offered", (await page.getByRole("button", { name: /choose a shoot/i }).count()) === 1);
++ok("no sample photos", (await page.getByText(/sample photos/i).count()) === 0);
++let n = 0;
++await page.route("**/standin-storage/**", (r) => (++n === 2 ? r.abort() : r.continue()));
++await page.setInputFiles("input[type=file]", [1, 2, 3].map(F));
++await page.waitForSelector(".fp-frame-bad", { timeout: 20000 }).catch(() => {});
++await page.waitForTimeout(2500);
++ok("three frames listed", (await page.locator(".fp-frames li").count()) === 3);
++ok("one frame failed with its words and a retry", (await page.locator(".fp-frame-bad", { hasText: "Try again" }).count()) === 1);
++await page.locator(".fp-frame-bad button[aria-label^=Remove]").click(); await page.waitForTimeout(500);
++ok("a frame can be removed", (await page.locator(".fp-frames li").count()) === 2);
++await page.setInputFiles("input[type=file]", [3, 4, 5, 6].map(F)); await page.waitForTimeout(6000);
++ok("six frames in", (await page.locator(".fp-frames li").count()) === 6);
++await page.setInputFiles("input[type=file]", Array.from({ length: 12 }, (_, i) => F((i % 7) + 1))); await page.waitForTimeout(1500);
++ok("never more than 15", (await page.locator(".fp-frames li").count()) === 15);
++for (let i = 0; i < 9; i++) await page.locator(".fp-frames li button[aria-label^=Remove]").last().click();
++await page.waitForTimeout(1000);
++await page.setInputFiles("input[type=file]", []); 
++await page.locator("input.fa-input, .fa-field input").first().fill("Check Client").catch(() => {});
++await page.getByLabel("Client name").first().fill("Check Client").catch(() => {});
++await page.waitForTimeout(8000);
++await page.locator("button[type=submit]").click();
++await page.waitForURL(/\/app\/pro\/vault\/[0-9a-f-]{36}\?sent=proofs/, { timeout: 45000 }).catch(() => {});
++ok("saving sends the reveal and lands on its shoot", /\/app\/pro\/vault\/[0-9a-f-]{36}\?sent=proofs/.test(page.url()), page.url().replace(/[0-9a-f-]{36}/, "<id>"));
++
++/* ---- a failed send, then the set is changed: what the client receives is exactly the frames on the screen, in order ---- */
++let auth = "", plan0 = null;
++page.on("request", (r) => { const h = r.headers().authorization; if (h && /\/v1\//.test(r.url())) auth = h; });
++const ids = new Map(), sentBodies = [], answers = [];
++page.on("request", (r) => { if (r.method() === "POST" && /\/v1\/uploads$/.test(r.url())) { try { ids.set(r.postDataJSON().fileName, null); } catch {} } if (r.method() === "POST" && /\/v1\/business\/reveals$/.test(r.url())) sentBodies.push(r.postDataJSON()); });
++page.on("response", async (r) => { try {
++  if (r.request().method() === "POST" && /\/v1\/uploads$/.test(r.url())) { const j = await r.json(); ids.set(r.request().postDataJSON().fileName, j.id); }
++  if (r.request().method() === "POST" && /\/v1\/business\/reveals$/.test(r.url()) && r.status() < 300) answers.push(await r.json());
++} catch {} });
++const api = async (path) => (await fetch(`${APP}/v1${path}`, { headers: { authorization: auth } })).json();
++const outbox = (to) => (process.env.OUTBOX && fs.existsSync(process.env.OUTBOX) ? fs.readFileSync(process.env.OUTBOX, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l)).filter((m) => m.to === to && !/code/i.test(m.subject ?? "")).length : -1);
++const onScreen = async () => (await page.locator(".fp-frames li button[aria-label^=Remove]").evaluateAll((b) => b.map((x) => x.getAttribute("aria-label").replace(/^Remove /, ""))));
++async function round(label, removeName, mail) {
++  sentBodies.length = 0; answers.length = 0; ids.clear();
++  await page.unroute("**/business/reveals").catch(() => {});
++  await page.goto(APP + "/app/pro/reveal/new"); await page.waitForSelector("#fp-frames", { timeout: 30000 });
++  await page.setInputFiles("input[type=file]", [1, 2, 3, 4, 5, 6].map(F)); await page.waitForTimeout(7000);
++  await page.getByLabel("Client name").first().fill("Case " + label);
++  await page.getByLabel("The client's email").fill(mail);
++  const p0 = await api("/business/plan"); plan0 = (p0.left ?? 0) + (p0.pack ?? 0);
++  let failed = false;
++  await page.route("**/business/reveals", (r) => { if (!failed && r.request().method() === "POST") { failed = true; return r.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ code: "internal", message: "Try again." }) }); } return r.continue(); });
++  await page.locator("button[type=submit]").click(); await page.waitForSelector(".fp-missing", { timeout: 30000 });
++  ok(label + ": the first send failed on purpose", failed && (await page.locator(".fp-missing").count()) === 1);
++  await page.locator(`button[aria-label="Remove ${removeName}"]`).click(); await page.waitForTimeout(2500);
++  ok(label + ": the removed frame left the screen only after the server said yes", !(await onScreen()).includes(removeName) && (await onScreen()).length === 5);
++  await page.setInputFiles("input[type=file]", [F(7)]); await page.waitForTimeout(3500);
++  const shown = await onScreen();
++  ok(label + ": six frames on the screen", shown.length === 6, shown.join(","));
++  ok(label + ": the Cover tile is the first tile", /Cover/i.test(await page.locator(".fp-frames li").first().innerText()) && (await page.locator(".fp-frames li", { hasText: "Cover" }).count()) === 1);
++  await page.locator("button[type=submit]").click();
++  await page.waitForURL(/\/app\/pro\/vault\/[0-9a-f-]{36}\?sent=proofs/, { timeout: 45000 }).catch(() => {});
++  await page.waitForTimeout(1500);
++  const body = sentBodies.at(-1) ?? {}; const want = shown.map((n) => ids.get(n));
++  ok(label + ": the reveal is sent the on-screen files in on-screen order", JSON.stringify(body.files) === JSON.stringify(want), `${(body.files ?? []).length} sent`);
++  const shootId = answers.at(-1)?.shoot?.id ?? "";
++  const shoot = shootId ? await api(`/business/shoots/${shootId}`) : { proofs: [] };
++  const got = (shoot.proofs ?? []).map((f) => f.id);
++  ok(label + ": the Vault reads the same six files", got.length === 6 && [...got].sort().join() === [...want].sort().join(), `${got.length} read`);
++  const p1 = await api("/business/plan");
++  ok(label + ": one wish taken", plan0 - ((p1.left ?? 0) + (p1.pack ?? 0)) === 1, `${plan0} to ${(p1.left ?? 0) + (p1.pack ?? 0)}`);
++  ok(label + ": one mail", outbox(mail) === 1, String(outbox(mail)));
++  return { shown, want, body };
++}
++const stamp = Date.now();
++await round("middle frame", "frame-3.jpg", `case-a-${stamp}@example.test`);
++const r2 = await round("first frame", "frame-1.jpg", `case-b-${stamp}@example.test`);
++ok("first frame removed: the reveal's cover (first file) is the new first tile", r2.shown[0] === "frame-2.jpg" && r2.body.files?.[0] === ids.get("frame-2.jpg"));
++ok("no console errors", errs.length === 0, errs.join(" | "));
++await b.close(); done();
+diff --git a/scripts/check-pro-today.mjs b/scripts/check-pro-today.mjs
+new file mode 100644
+index 0000000..79ab1d9
+--- /dev/null
++++ b/scripts/check-pro-today.mjs
+@@ -0,0 +1,22 @@
++/* DRIFT-FIX-2B part 2: Pro Today draws "<client> · N favourites back" in Needs you (first, linking to the shoot) and the Vault tile's
++   "more this month" note. Needs a running web + API with a seeded test business (a shoot with favourites back and no finals).
++   Env: APP, OUTBOX, TEST_EMAIL. */
++import { chromium, signIn, APP, ok, done } from "./lib/pro-check.mjs";
++const b = await chromium.launch();
++const ctx = await b.newContext({ viewport: { width: 390, height: 844 } });
++const page = await ctx.newPage();
++const errs = []; page.on("console", (m) => { if (m.type() === "error") errs.push(m.text().slice(0, 160)); });
++await signIn(page, process.env.TEST_EMAIL);
++await page.route("**/business/vault/space", async (r) => { const res = await r.fetch(); const j = await res.json(); await r.fulfill({ response: res, json: { ...j, over: 1073741824, cost: 250000 } }); });
++await page.goto(APP + "/app/pro"); await page.waitForSelector(".fp-need", { timeout: 30000 }).catch(() => {});
++await page.waitForTimeout(1500);
++const needs = await page.locator(".fp-need").allInnerTexts();
++ok("a favourites line is in Needs you", needs.some((t) => /\d+ favourites back/.test(t)), needs.join(" | ").replace(/\n/g, " "));
++ok("it comes first", /favourites back/.test(needs[0] ?? ""));
++const href = await page.locator(".fp-need", { hasText: "favourites back" }).first().getAttribute("href").catch(() => "");
++ok("it links to the shoot in the Vault", /^\/app\/pro\/vault\/[0-9a-f-]{36}$/.test(href ?? ""), String(href));
++ok("at most three lines", needs.length <= 3, String(needs.length));
++const note = await page.locator(".fp-fig", { hasText: "Vault" }).first().locator("em").allInnerTexts().catch(() => []);
++ok("the Vault tile says what more costs this month", note.some((t) => /more this month/.test(t)), note.join(" | "));
++ok("no console errors", errs.length === 0, errs.join(" | "));
++await b.close(); done();
+diff --git a/scripts/lib/pro-check.mjs b/scripts/lib/pro-check.mjs
+new file mode 100644
+index 0000000..4dbbf69
+--- /dev/null
++++ b/scripts/lib/pro-check.mjs
+@@ -0,0 +1,22 @@
++/* Shared by the DRIFT-FIX-2B browser checks: sign a seeded test account in through the page (stand-in mail outbox), and a tiny assert.
++   Env: APP (web origin), OUTBOX (the stack's stand-in mail file), TEST_EMAIL (the seeded test account's sign-in address). */
++import fs from "node:fs";
++import { createRequire } from "node:module";
++export const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_PATH || "/opt/node-tools/node_modules/playwright");
++export const APP = process.env.APP || "http://127.0.0.1:6921";
++const OUTBOX = process.env.OUTBOX || "";
++const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
++const mails = (to) => (OUTBOX && fs.existsSync(OUTBOX) ? fs.readFileSync(OUTBOX, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l)).filter((m) => m.to === to.toLowerCase()) : []);
++export async function signIn(page, email) {
++  await page.goto(APP + "/sign-in", { waitUntil: "load", timeout: 120000 });
++  await page.waitForSelector("input[type=email]", { timeout: 90000 });
++  const n0 = mails(email).length;
++  await page.fill("input[type=email]", email); await page.click("button[type=submit]"); await page.waitForSelector(".fa-code", { timeout: 30000 });
++  let code = "";
++  for (let i = 0; i < 100 && !code; i++) { const a = mails(email); if (a.length > n0) code = /\b(\d{6})\b/.exec(a[a.length - 1].text)[1]; else await sleep(150); }
++  await page.click(".fa-code input:first-child"); await page.keyboard.type(code, { delay: 15 }); await page.click("button[type=submit]");
++  await page.waitForURL(/\/(app|welcome)/, { timeout: 60000 });
++}
++export const results = [];
++export const ok = (name, pass, detail = "") => { results.push(pass); console.log(`${pass ? "PASS" : "FAIL"} ${name}${detail ? " : " + detail : ""}`); };
++export const done = () => { const bad = results.filter((r) => !r).length; console.log(bad ? `FAILED ${bad} of ${results.length}` : `ALL ${results.length} PASSED`); process.exit(bad ? 1 : 0); };
 diff --git a/scripts/live/flows/fb09.mjs b/scripts/live/flows/fb09.mjs
 index 3117b33..268d654 100644
 --- a/scripts/live/flows/fb09.mjs
@@ -3149,6 +3591,26 @@ index 9221345..1da9093 100644
  /* S9, SW2b: on a phone the greeting may take any number of lines; the card takes what is measured to be left (--ff-fd-h, set by Feed.tsx) so Previous, Next and the count stay above the tab bar */
  @media(max-width:959px){.ff-fd-box{height:clamp(340px,calc(100dvh - 372px),760px)}}
  @media(max-width:959px){.ff-fd[style*="--ff-fd-h"] .ff-fd-box{height:clamp(260px,var(--ff-fd-h),760px)}}
+diff --git a/styles/app-pro.css b/styles/app-pro.css
+index 200dbdb..91ee7cf 100644
+--- a/styles/app-pro.css
++++ b/styles/app-pro.css
+@@ -164,6 +164,15 @@ a.fp-fig:hover{border-color:var(--line-2)}
+ .fp-frames li button{position:absolute;top:5px;right:5px;width:26px;height:26px;display:grid;place-items:center;border-radius:50%;background:rgba(0,0,0,.72);color:#fff}
+ .fp-frames li button::after{content:"";position:absolute;inset:-9px}
+ @media(min-width:560px){.fp-frames{grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}}
++/* frames sent on this page: each one's wait, its bar, its refusal */
++.fp-frames li .fp-frame-state{position:absolute;left:6px;bottom:6px;padding:4px 7px 3px;border-radius:999px;background:rgba(0,0,0,.72);color:#fff;font-size:9px;font-style:normal;font-weight:500;letter-spacing:.18em;text-transform:uppercase;line-height:1}
++.fp-frames li .fp-frame-bar{position:absolute;left:8px;right:8px;bottom:8px;height:5px;border-radius:3px;background:rgba(0,0,0,.6);overflow:hidden}
++.fp-frames li .fp-frame-bar i{display:block;height:100%;background:var(--accent);transition:width .25s}
++.fp-frames li.fp-frame-bad{background-image:none !important;background:var(--card);border:1px solid var(--line-2)}
++.fp-frames li .fp-frame-why{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;gap:4px;padding:30px 8px 8px;gap:6px;background:none;color:var(--ink);font-size:11px;font-weight:400;letter-spacing:0;text-transform:none;line-height:1.3;border-radius:14px;overflow:hidden}
++.fp-frames li .fp-frame-why b{font-weight:500;color:var(--accent)}
++.fp-frames li .fp-frame-why button,.fp-frames li .fp-frame-why a{position:static;width:auto;height:auto;display:inline;border-radius:0;background:none;color:var(--accent);text-align:left;font-size:11px;min-height:0}
++.fp-frames li .fp-frame-why button::after{display:none}
+ .fp-frame-acts{display:flex;flex-wrap:wrap;align-items:center;gap:10px 20px}
+ .fp-frame-acts.fp-empty{padding:22px 18px;border:1px dashed var(--line-2);border-radius:14px}
+ .fp-frame-acts .fa-link{min-height:44px}
 diff --git a/styles/wish.css b/styles/wish.css
 index be63db0..5d51c6e 100644
 --- a/styles/wish.css

@@ -1576,3 +1576,24 @@ For the owner: the four "Needs you" jobs and the one QA pass of human-confirm.md
   LESSON: a builder's "N of M passed" is only a full-suite claim if M is the suite's size; the lead compares M with the last full
   run's count (2175 on 9 Dec) before reading on.
   Running now: STUDIO-TEXT-2, DRIFT-FIX-1B round 1, V-DRIFT-FIX-2B, LOCK-ORDER round 1, CI-INT6 follow-up.
+- 9 Dec (early morning), GitHub CI GREEN on fd4fc96 (the HC2 test fix): the first green run since the erase-late merge. 63dea60 (the
+  2C merge, the runner fix, records) is pushed and its run is in progress.
+- 9 Dec (early morning), CI-INT6 follow-up back, PROVED: erase-late.spec with the two public-wishes specs gave 16 cancelled rest-wish
+  rows created at 2027-03-10 and 16 runs on those jobs; with `only` lists 0 and 0, 51 of 51 tests. Changed: erase-late.spec.ts (a
+  runMine helper, 4 calls), join4-erase.spec.ts (ids taken before the erase). purchases.patch.spec.ts had only a comment. The lead read
+  the diff and sent one more change before merging: runMine picked ids from delivery rows that still exist, so the send job of a
+  delivery the erase removed was no longer run by the spec; it must keep a Set of every delivery id the file ever saw and pass the
+  union (the property "a queued job whose delivery is gone sends nothing" must stay tested).
+- 9 Dec (early morning), DRIFT-FIX-1B round 1 back and ACCEPTED on the lead's diff read (web f1fc82d; 14 CSS lines, 11 component lines,
+  65 lines of check script). Top rows that fit keep the 110px clear; tailored's header, before-and-after's two top rows and
+  pinboard's cover eyebrow keep their base room (58px) and sit below the two buttons (styles/wish.css ~695-704, phone media only).
+  KeepSheet uses sheetFocus.ts (focus in, Tab stays, Escape and backdrop return focus to "..."). The design at 71113ca has no /sample
+  and no /t route, and an X in exactly two places (Showcase.tsx:35, app/w/mine/page.tsx:57): nothing owed there. /w/mine: same X on
+  base and head. Layout counts (48 cells each), base | head: 360 light 47 | 48; 390 light 47 | 47; 1440 light 47 | 47; 360 dark
+  48 | 48. The red cells are all boarding-pass ("cut by its box": the name 948 or 963 wide in a 940 box), first14 on the base and
+  at 390, word35 on the head at 1440: the same fault moving between names, also on the base, not from this branch (sweep row added).
+  check-played-close: 6 new cells red on 66df990, all green on the head. tsc, gates, lint, test:client, next build, check-kind-switch,
+  check-end-card EXIT 0.
+  MERGED LOCALLY: web ccr b444505 (home-restore, drift-fix-1, drift-fix-2c, drift-fix-1b). Release merge check `t1r` started on the
+  merged heads (API 63dea60, web b444505).
+  Running now: STUDIO-TEXT-2, V-DRIFT-FIX-2B, LOCK-ORDER round 1, CI-INT6 follow-up (small), merge check t1r.

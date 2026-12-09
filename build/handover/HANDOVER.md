@@ -59,12 +59,12 @@ THREE ways: design (71113ca), base, branch. Never brief a screen from a sentence
 
 | task | tier | branch (local only) | brief | saved so far | what is left |
 |---|---|---|---|---|---|
-| HOME-RESTORE | T1 | `home-restore` web bd2540d + API 163fcdd | `../prompts/HOME-RESTORE.md`, verifier `V-HOME-RESTORE.md` | `wip/home-restore-{web,api}.patch` (builder DONE) | verifier verdict (running 9 Dec), fix round if any, merge |
+| HOME-RESTORE | T1 | `home-restore` web bd2540d + API 163fcdd | `../prompts/HOME-RESTORE.md`, verifier `V-HOME-RESTORE.md` | `wip/home-restore-{web,api}.patch` (builder DONE; verifier: FIX, 2 MED) | fix round 1 running: `../prompts/HOME-RESTORE-R1.md` (aside count line, every draft, player guard, live flows); lead reads the diff, then merge |
 | STUDIO-TEXT | T1 | `studio-text` web | `../prompts/STUDIO-TEXT.md` | `wip/studio-text-web.patch` | fix both bugs, the every-control matrix check (`scripts/check-studio-text.mjs`), verifier, merge |
-| CI-SUITE | T2 | merged 9 Dec (API 39f3f0e), merge check green | - | - | read GitHub CI on the pushed head: the full suite must be green |
-| ERASE-LATE | T2 | `erase-late` API | `../prompts/ERASE-LATE.md` | (save with tools/save-wip.sh) | a send issued just after an erase must record nothing; then the verifier (resume V-CI-SUITE's brief), merge |
+| CI-SUITE | T2 | merged 9 Dec (API 39f3f0e), merge check green, GitHub CI full suite GREEN on 7d52eea | - | - | done |
+| ERASE-LATE | T2 | `erase-late` API | `../prompts/ERASE-LATE.md` | `wip/erase-late-api.patch` | a send issued just after an erase must record nothing; then the verifier (resume V-CI-SUITE's brief), merge |
 | DESIGN-DRIFT | audit | none | `../prompts/DESIGN-DRIFT.md` | DONE: `notes/design-drift/REPORT.md` (0 HIGH, 2 MED, 7 LOW) | - |
-| DRIFT-FIX-1 | T1 | `drift-fix-1` web + API | `../prompts/DRIFT-FIX-1.md` | (save with tools/save-wip.sh) | restore the kind/occasion switch on a played style and the kind/occasion chips on /app/styles/[slug]; then a verifier against 71113ca |
+| DRIFT-FIX-1 | T1 | `drift-fix-1` web + API | `../prompts/DRIFT-FIX-1.md` | `wip/drift-fix-1-web.patch` | restore the kind/occasion switch on a played style and the kind/occasion chips on /app/styles/[slug]; then a verifier against 71113ca |
 | DRIFT-2 | audit | none | `../prompts/DRIFT-2.md` | not started | admin routes, screens needing seeded data, every static-gate candidate and LOW row classified; its REBUILD LIST becomes DRIFT-FIX-2, its LEDGER seeds design-changes.json |
 | REGRESSION-SWEEP | audit | not started | (write from R26) | - | for every bundle merged since 6 Dec that touched `lib/engine/**`, `components/styles/**`, `components/engine/**`: check every consumer (played wish, maker preview, Studio canvas and Preview, render page, feed player) |
 | Skills rework | lead | - | `notes/skills-rework/PLAN.md` | DONE: `skills/` (12 folders), `skills-packaged/*.skill`, all sent to the owner | install the design-lock gates in the web repo (pin 71113ca, ledger from the rulings, add to `tools/mcheck.sh` and web CI) after the drift rebuilds are cut |

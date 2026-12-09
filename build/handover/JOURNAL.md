@@ -1090,3 +1090,20 @@ For the owner: the four "Needs you" jobs and the one QA pass of human-confirm.md
 - 2026-12-09: merge check `cis` on API 39f3f0e: tsc, lint, gates, contracts export and equal EXIT 0; always-run list + 8 folders: 577 of 577.
   Pushed the API (7d52eea). GitHub CI run 48193519960 in progress (a no-model watcher reads it). ERASE-LATE builder started (branch erase-late,
   prefix el). Running now: STUDIO-TEXT, V-HOME-RESTORE, DRIFT-FIX-1, ERASE-LATE. Waiting for a slot: DRIFT-2, then REGRESSION-SWEEP.
+- 2026-12-09: GitHub CI on API 7d52eea (run 48193519960): every step success, "Test (full suite)" included. First green full suite since
+  the ffmpeg step was added. CI on the journal-only head 5044b62 (run 48194596199) was still running when read.
+- 2026-12-09: CONTAINER RESTART mid-flight. The scratch folder, worktrees and branches survived; every server and stack died; the
+  STUDIO-TEXT builder was stopped and was resumed from its transcript; ERASE-LATE and DRIFT-FIX-1 kept running and were told to restart
+  their stacks. wip patches saved right after: studio-text-web (4 files), drift-fix-1-web (9 files), erase-late-api (7 files).
+- 2026-12-09: V-HOME-RESTORE: FIX, no blocker, 2 MED. Home measured equal to 71113ca at 360/390/1440, light and dark, normal and creator
+  (block boxes, sticky set, snap, 4 rail buttons, 15 items); 0 console errors and overflow 0 on 26 captures; all 9 builder claims held; real
+  server calls proven (reaction, save, share, following read); scope_fence ok (16 changed, 0 outside); route_components no longer fails /app
+  (22 of 90 fail, none of them /app). MED 1: GET /v1/creators list returns counts.wishes null, so the aside never shows "N on show". MED 2:
+  "1 followers". LOW: Yours hides empty drafts (design lists every draft); feed player crash on a wish with a missing list (seen only on the
+  verifier's own seed); signed-out /app goes to /sign-in with one console 401 (design: /sign-up); Styles tab lists all 44 styles on (design
+  drew 12 samples: real data, accepted). compare_structure gave 60 false findings from a label collision (it pairs by heading; the first
+  card's heading differs with data): TOOL NOTE for design-lock, pairs need a stable key, not the heading. Lead's ruling: fix round 1 of 2 =
+  HOME-RESTORE-R1 (prompts/HOME-RESTORE-R1.md): both MED, every draft listed, the player guard, live flows fb09.mjs and w3.mjs pointed at
+  the restored feed, dead `.ff-fd` leftovers removed if unused. Signed-out 401 goes to the sweep list. Accepted on the lead's diff read if
+  the product diff stays small. Builder started (Sonnet, worktrees hr1-web / hr1-api, ports 6980-6981, prefix hr1).
+  Running now: HOME-RESTORE-R1, STUDIO-TEXT (resumed), DRIFT-FIX-1, ERASE-LATE. Waiting for a slot: DRIFT-2, then REGRESSION-SWEEP.

@@ -1,0 +1,349 @@
+# base 39f3f0e4052d3ca138602c97924ca7cd17da6e63 (api, branch of ccr-91b3ed11-fx445c) task erase-late saved 2026-12-09T00:29:09Z head 39f3f0e
+diff --git a/src/common/db/wish-guard.ts b/src/common/db/wish-guard.ts
+new file mode 100644
+index 0000000..0157286
+--- /dev/null
++++ b/src/common/db/wish-guard.ts
+@@ -0,0 +1,27 @@
++import type { LockDb } from "./account-lock";
++
++const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
++
++/**
++ * ERASE-LATE: is this wish still allowed to be written about? Call it inside the transaction of any write that would put a
++ * person's words, name, address or phone under a wish (a delivery, a friend row). It takes SHARE locks, accounts first (the owner of the
++ * wish, and the owner of the business it was made for), then the wish row, the same order an erase takes its FOR UPDATE locks. So a write
++ * either commits before an erase (and the erase's scrub, which runs after the erase got its locks, sees it) or waits for the erase
++ * and finds it done. Many writers do not wait on each other. A wish that is not found is answered "live" (nothing to protect).
++ * Answers false when the wish, or its owner's account, is erased.
++ */
++export async function wishIsLive(tx: LockDb, wishId: string): Promise<boolean> {
++  if (!UUID.test(wishId)) return true;
++  const first = await tx.$queryRaw<{ accountId: string | null; businessId: string | null }[]>`
++    SELECT "accountId"::text AS "accountId", "businessId"::text AS "businessId" FROM wish WHERE id = ${wishId}::uuid`;
++  if (!first[0]) return true;
++  const owners = await tx.$queryRaw<{ id: string }[]>`SELECT "accountId"::text AS id FROM business WHERE id = ${first[0].businessId}::uuid`;
++  const ids = [...new Set([first[0].accountId, owners[0]?.id].filter((x): x is string => !!x))].sort();
++  let ownerErased = false;
++  for (const id of ids) {
++    const a = await tx.$queryRaw<{ id: string; erasedAt: Date | null }[]>`SELECT id::text AS id, "erasedAt" FROM account WHERE id = ${id}::uuid FOR SHARE`;
++    if (a[0]?.erasedAt && a[0].id === first[0].accountId) ownerErased = true;
++  }
++  const w = await tx.$queryRaw<{ erasedAt: Date | null }[]>`SELECT "erasedAt" FROM wish WHERE id = ${wishId}::uuid FOR SHARE`;
++  return !(ownerErased || w[0]?.erasedAt);
++}
+diff --git a/src/modules/gather/gather.service.ts b/src/modules/gather/gather.service.ts
+index 8c64183..014a822 100644
+--- a/src/modules/gather/gather.service.ts
++++ b/src/modules/gather/gather.service.ts
+@@ -3,6 +3,7 @@ import { Inject, Injectable } from "@nestjs/common";
+ import { Prisma } from "@prisma/client";
+ import type { UserPrincipal } from "../../common/auth/principal";
+ import { PrismaService } from "../../common/db/prisma.service";
++import { wishIsLive } from "../../common/db/wish-guard";
+ import { AppError } from "../../common/errors/app-error";
+ import { Clock } from "../../common/ports/clock.port";
+ import { IdGenerator } from "../../common/ports/ids.port";
+@@ -338,17 +339,17 @@ export class GatherService {
+       seen.add(dup);
+       const where = { wishId: w.id, OR: [...(f.email ? [{ email: f.email }] : []), ...(f.phone ? [{ phone: f.phone }] : [])] };
+       const keep = { name: f.name, ...(f.email ? { email: f.email } : {}), ...(f.phone ? { phone: f.phone } : {}) };
+-      const make = async () => {
+-        const hits = await this.db.wishGatherFriend.findMany({ where, orderBy: [{ createdAt: "asc" }, { id: "asc" }] });
+-        if (hits.length === 0) return this.db.wishGatherFriend.create({ data: { id: this.ids.id(), wishId: w.id, name: f.name, email: f.email, phone: f.phone, createdAt: this.clock.now() } });
+-        if (hits.length === 1) return this.db.wishGatherFriend.update({ where: { id: hits[0].id }, data: keep });
++      // ERASE-LATE: the friend's row (name, email, phone) is written under the wish guard: a wish erased since the owner tapped keeps none of it.
++      const make = () => this.db.$transaction(async (tx) => {
++        if (!(await wishIsLive(tx, w.id))) throw AppError.notFound("This wish was erased.");
++        const hits = await tx.wishGatherFriend.findMany({ where, orderBy: [{ createdAt: "asc" }, { id: "asc" }] });
++        if (hits.length === 0) return tx.wishGatherFriend.create({ data: { id: this.ids.id(), wishId: w.id, name: f.name, email: f.email, phone: f.phone, createdAt: this.clock.now() } });
++        if (hits.length === 1) return tx.wishGatherFriend.update({ where: { id: hits[0].id }, data: keep });
+         // two earlier rows split this friend's email and phone: the older stays, takes what the other held, and the other goes (one transaction)
+         const [first, second] = hits;
+-        return this.db.$transaction(async (tx) => {
+-          await tx.wishGatherFriend.delete({ where: { id: second.id } });
+-          return tx.wishGatherFriend.update({ where: { id: first.id }, data: { ...keep, lastNudgeOn: first.lastNudgeOn ?? second.lastNudgeOn } });
+-        });
+-      };
++        await tx.wishGatherFriend.delete({ where: { id: second.id } });
++        return tx.wishGatherFriend.update({ where: { id: first.id }, data: { ...keep, lastNudgeOn: first.lastNudgeOn ?? second.lastNudgeOn } });
++      });
+       let row;
+       try {
+         row = await make();
+diff --git a/src/modules/notices/notices-admin.service.ts b/src/modules/notices/notices-admin.service.ts
+index 4b5764a..765344d 100644
+--- a/src/modules/notices/notices-admin.service.ts
++++ b/src/modules/notices/notices-admin.service.ts
+@@ -1,6 +1,7 @@
+ import { HttpStatus, Injectable } from "@nestjs/common";
+ import { Prisma, type MessageDelivery as DeliveryRow } from "@prisma/client";
+ import { PrismaService } from "../../common/db/prisma.service";
++import { wishIsLive } from "../../common/db/wish-guard";
+ import { AppError } from "../../common/errors/app-error";
+ import { Clock } from "../../common/ports/clock.port";
+ import { IdGenerator } from "../../common/ports/ids.port";
+@@ -109,6 +110,7 @@ export class NoticesAdminService {
+         const a = await tx.account.findUnique({ where: { id: vars.accountId }, select: { erasedAt: true } });
+         if (!a || a.erasedAt) throw new AppError(HttpStatus.CONFLICT, "account_erased", "This account was erased. Nothing is sent.");
+       }
++      if (vars.wishId && !(await wishIsLive(tx, vars.wishId))) throw new AppError(HttpStatus.CONFLICT, "wish_erased", "This wish was erased. Nothing is sent.");
+       const newId = this.ids.id();
+       await tx.messageDelivery.create({
+         data: { id: newId, templateKey: orig.templateKey, channel: "email", to: orig.to, purpose: orig.purpose, status: "queued", attempts: 0, idempotencyKey: `${origKey}${RESEND_SUFFIX}`, vars: orig.vars as Prisma.InputJsonValue, createdAt: this.clock.now(), updatedAt: this.clock.now() },
+diff --git a/src/modules/notices/notices.service.ts b/src/modules/notices/notices.service.ts
+index 398736a..3214880 100644
+--- a/src/modules/notices/notices.service.ts
++++ b/src/modules/notices/notices.service.ts
+@@ -2,6 +2,7 @@ import { Inject, Injectable, Logger, OnModuleInit } from "@nestjs/common";
+ import { Prisma, type $Enums } from "@prisma/client";
+ import { PrismaService } from "../../common/db/prisma.service";
+ import { lockAccount } from "../../common/db/account-lock";
++import { wishIsLive } from "../../common/db/wish-guard";
+ import { ENV } from "../../common/env/env.module";
+ import type { Env } from "../../common/env/env";
+ import { normaliseEmail } from "../../common/normalise/email";
+@@ -132,6 +133,9 @@ export class NoticesService implements OnModuleInit {
+       to = normaliseEmail(input.toEmail ?? "") ?? "";
+       if (!to) throw new Error("notices.send: toAccountId or a valid toEmail");
+     }
++    // ERASE-LATE: the one guard every delivery about a wish passes. Under share locks that an erase conflicts with, an erased wish (or
++    // an erased owner) gets no row at all: a send that lands just after an erase cannot leave a name or address under the wish id.
++    if (input.wishId && !(await wishIsLive(tx, input.wishId))) return { status: "skipped", deliveryId: null, reason: "erased" };
+ 
+     const id = this.ids.id();
+     const vars: Vars = { data: input.data, ...(accountId ? { accountId } : {}), ...(input.wishId ? { wishId: input.wishId } : {}), ...(input.replyTo ? { replyTo: input.replyTo } : {}) };
+@@ -260,6 +264,8 @@ export class NoticesService implements OnModuleInit {
+     if (row.to === "" || row.vars === null) return this.settle(row.id, row.templateKey as TemplateKey, "dropped", "Dropped: the account was erased.");
+     const vars = (row.vars ?? { data: {} }) as unknown as Vars;
+     const key = row.templateKey as TemplateKey;
++    // ERASE-LATE: a row claimed before an erase, about a wish that is erased now, is dropped and scrubbed, never sent.
++    if (await this.wishErased(vars.wishId)) return this.settle(row.id, key, "dropped", "Dropped: the wish was erased.", undefined, true);
+ 
+     let to = row.to;
+     if (vars.accountId) {
+@@ -294,6 +300,8 @@ export class NoticesService implements OnModuleInit {
+       throw e;
+     }
+ 
++    // the last look before the provider is called (an erase can commit while the wording is filled in)
++    if (await this.wishErased(vars.wishId)) return this.settle(row.id, key, "dropped", "Dropped: the wish was erased.", undefined, true);
+     try {
+       const html = renderEmailHtml({ template: key, subject, text: key === "receipt" ? htmlText : text, data: vars.data, siteUrl: this.env.PUBLIC_SITE_URL });
+       const sent = await this.email.send({ to, subject, text, html, idempotencyKey: `delivery:${row.id}`, template: key, ...(vars.replyTo ? { replyTo: vars.replyTo } : {}), ...(unsubscribable(key) ? { listUnsubscribe: this.unsubscribeMailto() } : {}) });
+@@ -307,6 +315,15 @@ export class NoticesService implements OnModuleInit {
+     }
+   }
+ 
++  private async wishErased(wishId: string | undefined): Promise<boolean> {
++    if (!wishId || !UUID.test(wishId)) return false;
++    const w = await this.prisma.wish.findUnique({ where: { id: wishId }, select: { erasedAt: true, accountId: true } });
++    if (!w) return false;
++    if (w.erasedAt) return true;
++    const a = await this.prisma.account.findUnique({ where: { id: w.accountId }, select: { erasedAt: true } });
++    return !!a?.erasedAt;
++  }
++
+   /** MAIL1: List-Unsubscribe is the reply address with an "unsubscribe" subject (no one-click endpoint exists, so no one-click header). */
+   private unsubscribeMailto(): string | undefined {
+     const from = (this.env.MAIL_FROM ?? "").match(/[^<\s]+@[^>\s]+/)?.[0];
+@@ -314,7 +331,7 @@ export class NoticesService implements OnModuleInit {
+   }
+ 
+   private async settle(
+-    id: string, key: TemplateKey, outcome: "delivered" | "failed" | "dropped", reason: string | null, providerMessageId?: string,
++    id: string, key: TemplateKey, outcome: "delivered" | "failed" | "dropped", reason: string | null, providerMessageId?: string, blank = false,
+   ): Promise<{ outcome: "delivered" | "failed" | "dropped"; reason?: string }> {
+     await this.prisma.$transaction(async (tx) => {
+       await tx.messageDelivery.update({ where: { id }, data: { status: outcome, error: reason, ...(providerMessageId ? { providerMessageId } : {}) } });
+@@ -323,6 +340,8 @@ export class NoticesService implements OnModuleInit {
+         data: { status: outcome === "delivered" ? "sent" : outcome === "dropped" ? "skipped" : "cancelled" },
+       });
+       await this.scrub(tx, id, key);
++      // an erased wish's delivery keeps no address and no values, whatever it was
++      if (blank) await tx.$executeRaw`UPDATE message_delivery SET "to" = '', vars = NULL WHERE id = ${id}::uuid`;
+     });
+     return { outcome, ...(reason ? { reason } : {}) };
+   }
+diff --git a/src/modules/notices/tests/erase-late.spec.ts b/src/modules/notices/tests/erase-late.spec.ts
+new file mode 100644
+index 0000000..b941359
+--- /dev/null
++++ b/src/modules/notices/tests/erase-late.spec.ts
+@@ -0,0 +1,135 @@
++import { spawnSync } from "node:child_process";
++import { join } from "node:path";
++import { PrismaService } from "../../../common/db/prisma.service";
++import { UuidV7Maker } from "../../../common/ids/uuidv7";
++import { createTestApp, TestApp } from "../../../../test/kit/app";
++import { JobsService } from "../../jobs/jobs.service";
++import { ensureEntitlements } from "../../stored-files/tests/files-kit";
++import { NoticesService } from "../notices.service";
++import { WishLifecycleService } from "../../wishes/wish-lifecycle.service";
++import { AccountErasureService } from "../../accounts/account-erasure.service";
++import { testWishNo, RUN } from "../../../../test/kit/unique";
++
++/**
++ * ERASE-LATE: a message about a wish that is sent just after the wish (or its owner) is erased, or racing the erase, leaves no row
++ * anywhere that holds the receiver's name, address or phone, and the email stand-in gets no line for it.
++ */
++const ROOT = join(__dirname, "../../../..");
++const NOW = new Date("2028-03-10T09:00:00.000Z");
++const ids = new UuidV7Maker();
++/** Every token this file writes starts with this, so one scan of every table finds what is left. */
++const P = `erl${RUN}`;
++let seq = 0;
++
++describe("ERASE-LATE: a send after, or racing, an erase leaves nothing behind", () => {
++  let t: TestApp;
++  let db: PrismaService;
++  beforeAll(async () => {
++    t = await createTestApp({ now: NOW });
++    db = t.app.get(PrismaService);
++    await ensureEntitlements(db);
++    t.app.get(NoticesService).registerAll(); // the send job is not registered in tests (NODE_ENV=test)
++    const r = spawnSync(process.execPath, [join(ROOT, "scripts/seed.mjs")], { cwd: ROOT, env: process.env, encoding: "utf8" });
++    if (r.status !== 0) throw new Error(`seed failed: ${r.stderr}`);
++  });
++  afterAll(() => t.close());
++  beforeEach(() => t.clock.set(NOW));
++
++  const notices = () => t.app.get(NoticesService);
++  const eraseAccount = (accountId: string) => t.app.get(AccountErasureService).erase(accountId, { actor: { type: "system", id: null, requestId: "erl" }, reason: "test" });
++  const eraseWish = (wishId: string) => t.app.get(WishLifecycleService).eraseNow(wishId, "test.erase");
++  const mine = () => t.email.sent.filter((m) => JSON.stringify(m).includes(P));
++
++  async function make(kind = "a") {
++    const n = ++seq;
++    const accountId = ids.next();
++    await db.account.create({ data: { id: accountId, contact: `${P}-own-${n}@example.com`, name: "Ada Obi", sides: ["person"], lastSide: "person" } });
++    const id = ids.next();
++    const name = `${P}${kind}n${n}`;
++    await db.wish.create({
++      data: {
++        id, accountId, status: "sealed", ticket: "moment", kind: "love", occasion: "birthday", styleSlug: "noir", timeZone: "Africa/Lagos",
++        opensAt: new Date(NOW.getTime() - 60_000), sealedAt: NOW, name, no: testWishNo(), content: { letter: { paras: [`Dear ${name}`] } },
++      } as never,
++    });
++    return { accountId, id, name, email: `${P}-${kind}-rcv-${n}@example.com`, n };
++  }
++  /** What a send about the wish would write: the receiver's name and address (a gather nudge, a receiver notice) and the owner's mail (a decision). */
++  const sends = (w: Awaited<ReturnType<typeof make>>, tag: string) => [
++    () => notices().send(undefined, { template: "gather-nudge", toEmail: w.email, wishId: w.id, key: `${P}-g-${tag}-${w.n}`, data: { name: w.name, from: "A friend", for: w.name, link: "x", ask: "Add one.", when: "Soon." } }),
++    () => notices().send(undefined, { template: "receiver-notice", toEmail: w.email, wishId: w.id, key: `${P}-r-${tag}-${w.n}`, data: { name: w.name, from: "Someone", wish_link: "x", link: "x", take_down_link: "x" } }),
++  ];
++
++  async function rowsHolding(token: string): Promise<string[]> {
++    const tables = await db.$queryRaw<{ table_name: string }[]>`SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE'`;
++    const found: string[] = [];
++    for (const { table_name } of tables) {
++      const n = await db.$queryRawUnsafe<{ n: bigint }[]>(`SELECT count(*)::bigint AS n FROM "${table_name}" x WHERE x::text ILIKE $1`, `%${token}%`);
++      if (Number(n[0].n) > 0) found.push(`${table_name}: ${JSON.stringify(await db.$queryRawUnsafe(`SELECT x::text AS r FROM "${table_name}" x WHERE x::text ILIKE $1 LIMIT 1`, `%${token}%`)).slice(0, 200)}`);
++    }
++    return found;
++  }
++  const deliveriesFor = (w: { id: string }) => db.messageDelivery.count({ where: { vars: { path: ["wishId"], equals: w.id } } });
++
++  it("a send issued after a wish erase writes no delivery; other wishes' mail is untouched", async () => {
++    const keep = await make("keep");
++    const kept = await sends(keep, "keep")[0]();
++    expect(kept.status).toBe("queued");
++    const w = await make();
++    await eraseWish(w.id);
++    const before = mine().length;
++    for (const s of sends(w, "after")) expect(await s()).toMatchObject({ status: "skipped", deliveryId: null, reason: "erased" });
++    expect(await deliveriesFor(w)).toBe(0);
++    expect(await db.messageDelivery.count({ where: { to: w.email } })).toBe(0);
++    await t.app.get(JobsService).runDue(50);
++    expect(mine().filter((m) => JSON.stringify(m).includes(w.name))).toEqual([]);
++    expect(mine().length).toBeGreaterThanOrEqual(before);
++    // the other wish's delivery is still whole and went out
++    const row = await db.messageDelivery.findUniqueOrThrow({ where: { id: (kept as { deliveryId: string }).deliveryId } });
++    expect(row.to).toBe(keep.email);
++    expect(mine().some((m) => JSON.stringify(m).includes(keep.name))).toBe(true);
++    expect(await rowsHolding(w.name)).toEqual([]);
++    expect(await rowsHolding(w.email)).toEqual([]);
++  });
++
++  it("a send issued after an account erase writes no delivery", async () => {
++    const w = await make();
++    await eraseAccount(w.accountId);
++    for (const s of sends(w, "after")) expect(await s()).toMatchObject({ status: "skipped", deliveryId: null, reason: "erased" });
++    expect(await db.messageDelivery.count({ where: { to: w.email } })).toBe(0);
++    await t.app.get(JobsService).runDue(50);
++    expect(mine().filter((m) => JSON.stringify(m).includes(w.name))).toEqual([]);
++    expect(await rowsHolding(w.name)).toEqual([]);
++    expect(await rowsHolding(w.email)).toEqual([]);
++  });
++
++  it("a delivery already queued whose wish is erased before the job claims it is dropped, never sent", async () => {
++    const w = await make();
++    const queued = await sends(w, "job")[1]();
++    expect(queued.status).toBe("queued");
++    // the erase lands in a way the scrub did not see (the wish row only): the job's own check must still stop the mail
++    await db.wish.update({ where: { id: w.id }, data: { erasedAt: NOW } });
++    const before = mine().length;
++    await t.app.get(JobsService).runDue(50);
++    expect(mine().length).toBe(before);
++    const row = await db.messageDelivery.findUniqueOrThrow({ where: { id: (queued as { deliveryId: string }).deliveryId } });
++    expect(row.status).toBe("dropped");
++    expect(row.to).toBe("");
++    expect(row.vars).toBeNull();
++  });
++
++  it.each(["wish", "account"] as const)("a send racing a %s erase (20 rounds) leaves no name, address or phone anywhere and no mail", async (kind) => {
++    const race = () => mine().filter((m) => JSON.stringify(m).includes(`${P}race`)).length;
++    const before = race();
++    for (let i = 0; i < 20; i++) {
++      const w = await make("race");
++      const [send] = sends(w, `race${kind}${i}`);
++      await Promise.all([(kind === "wish" ? eraseWish : eraseAccount)(kind === "wish" ? w.id : w.accountId), send()]);
++      expect(await db.messageDelivery.count({ where: { to: w.email } })).toBe(0);
++    }
++    await t.app.get(JobsService).runDue(50);
++    expect(race()).toBe(before);
++    expect(await rowsHolding(`${P}race`)).toEqual([]);
++    expect(await rowsHolding(`${P}-race-rcv-`)).toEqual([]);
++  });
++});
+diff --git a/src/modules/price-book/tests/price-book.contract.spec.ts b/src/modules/price-book/tests/price-book.contract.spec.ts
+index 2830b92..7ac7b85 100644
+--- a/src/modules/price-book/tests/price-book.contract.spec.ts
++++ b/src/modules/price-book/tests/price-book.contract.spec.ts
+@@ -51,6 +51,7 @@ describe("price book (contract)", () => {
+   let releaseSetting: () => Promise<void>;
+   let startVersion = 0;
+   let startPromotions: string[] = [];
++  let startPayout: string | null = null; // the payout threshold's settings row as the seed left it (a test below confirms it at 700000)
+   beforeAll(async () => {
+     releaseSetting = await holdSettingLock();
+     t = await createTestApp({ now: NOW });
+@@ -59,6 +60,7 @@ describe("price book (contract)", () => {
+     const r = spawnSync(process.execPath, [join(ROOT, "scripts/seed.mjs")], { cwd: ROOT, env: process.env, encoding: "utf8" });
+     if (r.status !== 0) throw new Error(`seed failed: ${r.stderr}`);
+     startVersion = (await db.priceBookVersion.aggregate({ _max: { version: true } }))._max.version ?? 0;
++    startPayout = (await db.$queryRaw<{ choice: string | null }[]>`SELECT choice::text AS choice FROM settings WHERE key = to_jsonb('payout.thresholdKobo'::text)`)[0]?.choice ?? null;
+     startPromotions = (await db.promotion.findMany({ select: { id: true } })).map((x) => x.id);
+     for (const role of ["owner", "finance", "ops", "support"] as StaffRole[]) {
+       staffIds[role] = ids.next();
+@@ -73,6 +75,7 @@ describe("price book (contract)", () => {
+       await db.price.deleteMany({ where: { version: { gt: startVersion } } });
+       await db.priceBookVersion.deleteMany({ where: { version: { gt: startVersion } } });
+       await db.promotion.deleteMany({ where: { id: { notIn: startPromotions } } });
++      if (startPayout !== null) await db.$executeRaw`UPDATE settings SET choice = ${startPayout}::jsonb WHERE key = to_jsonb('payout.thresholdKobo'::text)`;
+     } finally {
+       await t.close();
+       await releaseSetting();
+diff --git a/src/modules/stored-files/tests/ab23b-media.spec.ts b/src/modules/stored-files/tests/ab23b-media.spec.ts
+index b46c117..51e0ab9 100644
+--- a/src/modules/stored-files/tests/ab23b-media.spec.ts
++++ b/src/modules/stored-files/tests/ab23b-media.spec.ts
+@@ -32,7 +32,7 @@ const dir = mkdtempSync(join(tmpdir(), "ab23b-media-"));
+ 
+ const ff = (args: string[]): void => {
+   const r = spawnSync("ffmpeg", ["-v", "error", "-y", ...args], { encoding: "utf8" });
+-  if (r.status !== 0) throw new Error(`ffmpeg: ${r.stderr}`);
++  if (r.error || r.status !== 0) throw new Error(r.error && (r.error as NodeJS.ErrnoException).code === "ENOENT" ? "ffmpeg is not installed" : `ffmpeg: ${r.stderr || r.error?.message}`);
+ };
+ const TAGS = ["-metadata", `location=${COORD}`, "-metadata", `location-eng=${COORD}`, "-metadata", "com.apple.quicktime.make=Apple", "-metadata", "com.apple.quicktime.model=iPhone 14 Pro", "-metadata", "com.apple.quicktime.software=17.1", "-movflags", "use_metadata_tags"];
+ 

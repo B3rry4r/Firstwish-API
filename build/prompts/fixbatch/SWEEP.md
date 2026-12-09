@@ -50,3 +50,5 @@ Payout: F10 earnings row layout, F11 Looking flash, F12 handle shown twice in re
 | LOW | V-SW2b | Creator page: "Follow" shows to a signed-in person until the session resolves. |
 | DONE | V-SW2b | reference-data "seed equals web files": SOURCE.json hashes refreshed by the lead after the sw2b merge (no seed rows changed). |
 | V-CI-SUITE (9 Dec) | INFO | a mail already claimed in the narrow window between the job's row read and the email-port call can still go out after an erase (nothing stays in the DB) | covered by ERASE-LATE step 2 |
+| LOW | V-HOME-RESTORE (9 Dec) | Signed-out /app goes to /sign-in and logs one console 401 (the design goes to /sign-up with no error). Not seen by a person. |
+| TOOL | V-HOME-RESTORE (9 Dec) | design-lock compare_structure pairs nodes by heading text, so different data gives false MOVED/TRAIT findings (60 on Home). Pair by a stable key (role + order within the parent), keep the heading as a label only. |

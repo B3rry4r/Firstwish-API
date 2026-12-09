@@ -1,4 +1,4 @@
-# base 6710b09bcb7d99f85d18e5a8c0aed66170cb9e09 (web, branch of ccr-91b3ed11-fx445c) task studio-text saved 2026-12-09T03:27:10Z head 6710b09
+# base 6710b09 (web ccr at branch time, on origin); head b1d874d (builder handed back INCOMPLETE: causes A and B fixed, 35 of 43 styles run, 94 failing cells; second pass STUDIO-TEXT-2 to finish); apply: git checkout -b studio-text 6710b09 && git apply --index --binary <this file minus this line>
 diff --git a/components/app/studio/rig.ts b/components/app/studio/rig.ts
 index 91c46bc..7f5a06b 100644
 --- a/components/app/studio/rig.ts
@@ -184,6 +184,20 @@ index e13e8e5..525d68b 100644
    return k;
  }
  
+diff --git a/package.json b/package.json
+index cea23d3..4246835 100644
+--- a/package.json
++++ b/package.json
+@@ -17,7 +17,8 @@
+     "gates:test": "python3 -m unittest discover -s scripts/gates/tests -p \"test_*.py\"",
+     "live:up": "node scripts/live/stack.mjs up",
+     "live:down": "node scripts/live/stack.mjs down",
+-    "live:drive": "node scripts/live/drive.mjs"
++    "live:drive": "node scripts/live/drive.mjs",
++    "check:studio-text": "node scripts/check-studio-text.mjs"
+   },
+   "dependencies": {
+     "@rive-app/react-canvas": "^4.39.0",
 diff --git a/scripts/check-studio-text.mjs b/scripts/check-studio-text.mjs
 new file mode 100644
 index 0000000..edd0d03
@@ -515,18 +529,3 @@ index 0000000..edd0d03
 +console.log(`cells ${cells} pass ${passed} fail ${failed}`);
 +console.log(failed ? `FAILED ${failed}` : "ALL OK");
 +process.exit(failed ? 1 : 0);
-diff --git a/tsconfig.json b/tsconfig.json
-index db34141..877b07c 100644
---- a/tsconfig.json
-+++ b/tsconfig.json
-@@ -67,7 +67,9 @@
-     ".next-w3/types/**/*.ts",
-     ".next-w3/dev/types/**/*.ts",
-     ".next-wa6a/types/**/*.ts",
--    ".next-wa6a/dev/types/**/*.ts"
-+    ".next-wa6a/dev/types/**/*.ts",
-+    ".next-st/types/**/*.ts",
-+    ".next-st/dev/types/**/*.ts"
-   ],
-   "exclude": [
-     "node_modules"

@@ -1,0 +1,25 @@
+import { check, call, sql, staff, bad } from "./lib.mjs";
+const roles = ["owner","ops","moderator","reviewer","support","finance","maker"];
+const T = {}; for (const r of roles) T[r] = await staff(r, "c");
+const acc = await call(T.owner.token,"GET","/admin/team/access");
+console.log(acc.status, JSON.stringify(acc.json).slice(0,200), Object.keys(acc.json));
+const table = JSON.parse(sql(`select json_object_agg(role #>> '{}', sections) from role_access`));
+const every = [...new Set(Object.values(table).flat())].sort();
+check("order", JSON.stringify(acc.json.items.map(r=>r.role))===JSON.stringify(roles));
+for (const r of acc.json.items) { const want = r.role==="owner"?every:[...table[r.role]].sort(); check(`${r.role} sections equal table`, JSON.stringify([...r.sections].sort())===JSON.stringify(want)); }
+console.log("owner sections", acc.json.items[0].sections.length, "all-named", every.length, "owner has any not in 'ALL' from table.owner?", JSON.stringify(table.owner.length));
+for (const r of roles) { const x = await call(T[r].token,"GET","/admin/team/access"); console.log(`  ${r}: team/access ${x.status}; GET /admin/team ${(await call(T[r].token,"GET","/admin/team")).status}`); }
+console.log("anon", (await call(null,"GET","/admin/team/access")).status);
+// guard compare: probes per section
+const probe = { "/admin/payments": "/admin/payments?limit=1", "/admin/people": "/admin/people?limit=1", "/admin/styles": "/admin/styles?limit=1", "/admin/concierge":"/admin/concierge?limit=1","/admin/wishes":"/admin/wishes?limit=1","/admin/prices":"/admin/prices", "/admin/support":"/admin/support?limit=1" };
+const bySec = {}; for (const r of acc.json.items) bySec[r.role]=r.sections;
+let n=0;
+for (const r of roles) for (const [sec,url] of Object.entries(probe)) { const x = await call(T[r].token,"GET",url); const open = bySec[r].includes(sec); const allowed = x.status!==403; n++; if (open!==allowed) console.log(`  DIFF ${r} ${sec}: block says ${open?"open":"shut"}, guard ${x.status}`); }
+console.log("probed", n);
+// live: remove a section from the table, then team/access follows and guard follows
+sql(`update role_access set sections = sections - '/admin/people' where role #>> '{}'='moderator'`);
+const a2 = await call(T.owner.token,"GET","/admin/team/access"); const mod = a2.json.items.find(r=>r.role==="moderator");
+const g = await call(T.moderator.token,"GET","/admin/people?limit=1");
+check("after table change block drops /admin/people and guard refuses", !mod.sections.includes("/admin/people") && g.status===403, `${g.status} ${mod.sections}`);
+sql(`update role_access set sections = sections || '["/admin/people"]'::jsonb where role #>> '{}'='moderator'`);
+console.log(bad?"FAILED "+bad:"ALL OK");

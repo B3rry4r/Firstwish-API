@@ -1,0 +1,37 @@
+import { API, check, call, sql, pay, person, hook, uuid7, vaultFile, ip, sleep, bad } from "./lib.mjs";
+import fs from "node:fs";
+async function biz(tag, name) {
+  const o = await person(tag + "own");
+  await call(o.token, "POST", "/me/business", { business: name, pro: { plan: "pack", business: name } });
+  const pp = await pay(o.token, { purpose: "pro-plan", key: "studio", way: "card", title: "studio" }); await pp.settle();
+  const m = await person(tag + "mem");
+  const lg = await call(o.token, "POST", "/business/logins", { contact: m.email, name: "Member", role: "member" });
+  console.log("login", tag, lg.status);
+  return { o, m };
+}
+const A = await biz("a", "Lens House"), C = await biz("c", "Other House");
+async function reveal(b, title, hearts) {
+  const shoot = await call(b.o.token, "POST", "/business/shoots", { client: "Ada and Bola", title, date: "2026-12-01" });
+  const files = []; for (let i = 0; i < 4; i++) files.push(await vaultFile(b.o.token, i));
+  for (let t = 0; t < 40; t++) { const r = await call(b.o.token, "POST", `/business/shoots/${shoot.json.id}/files`, { shoot: shoot.json.id, set: "proofs", files }); if (r.status < 300) break; await sleep(500); }
+  const rv = await call(b.o.token, "POST", "/business/reveals", { shoot: shoot.json.id, set: "proofs", reveal: { client: "Ada and Bola", occasion: title, city: "Lagos", date: "2026-12-01", note: "", credits: [], booking: "", style: "noir" }, client: "Ada and Bola", kind: "photographers", occasion: title, day: "2026-12-09" }, { "idempotency-key": uuid7() });
+  if (rv.status >= 300) throw new Error("reveal " + rv.status + JSON.stringify(rv.json).slice(0,150));
+  const link = String(rv.json.link).split("/").pop();
+  for (const pos of hearts) await fetch(`${API}/r/${link}/favourites`, { method: "POST", headers: { "content-type": "application/json", "x-forwarded-for": ip() }, body: JSON.stringify({ position: pos, marked: true }) });
+  const cw = sql(`select c.id from client_wish c join reveal_access a on a."wishId"=c.id where a.code='${link}'`);
+  return { shoot: shoot.json.id, link, cw };
+}
+const r1 = await reveal(A, "Wedding", [0, 2]);
+const r2 = await reveal(A, "Gone shoot", [1]);
+const r3 = await reveal(A, "No access row", [0, 1, 3]);
+const r5 = await reveal(A, "Many hearts", []);
+const del = await call(A.o.token, "DELETE", `/business/shoots/${r2.shoot}`);
+console.log("delete shoot", del.status);
+sql(`delete from reveal_access where "wishId"='${r3.cw}'`);
+const plain = await call(A.o.token, "POST", "/business/client-wishes", { client: "Chi", day: "2026-12-20", kind: "photographers", occasion: "Birthday" });
+console.log("plain wish", plain.status, plain.json?.id);
+const draftish = await call(A.o.token, "POST", "/business/client-wishes", { client: "Dee", day: "2026-12-21", kind: "photographers", occasion: "Birthday", reveal: [] });
+console.log("wish w/ reveal array", draftish.status);
+const rc = await reveal(C, "Other wedding", [0]);
+fs.writeFileSync("state-b.json", JSON.stringify({ A: { o: A.o.email, m: A.m.email }, C: { o: C.o.email, m: C.m.email }, r1, r2, r3, r5, rc, plain: plain.json?.id, dr: draftish.json?.id }));
+console.log("seeded b");

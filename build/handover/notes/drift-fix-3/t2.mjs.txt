@@ -1,0 +1,4 @@
+import { call, staff } from "./lib.mjs";
+const o = await staff("owner","w");
+const r = await call(o.token,"GET","/admin/wishes?limit=50"); console.log(r.status, r.json.items?.length, JSON.stringify(r.json.items?.slice(0,3)).slice(0,500));
+const noEmpty = (r.json.items||[]).filter(i=>!i.no); console.log("empty no", noEmpty.length);

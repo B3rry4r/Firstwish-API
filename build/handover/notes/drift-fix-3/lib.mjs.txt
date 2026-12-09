@@ -1,0 +1,70 @@
+#!/usr/bin/env node
+// DRIFT-FIX-3 check, against a LOCAL API stack with stand-in providers (never the live site). It walks:
+//   (a) payments in each of the four State chips: each chip's count equals the rows listed under it, also after a search narrows the list;
+//   (b) a reveal wish from a Vault shoot with hearts: "N of M" (hearts of frames) equals the database, and the shoot id opens that shoot;
+//   (c) the team block: what the server says each role may open equals the role table in the database (the table the staff guard reads).
+// Needs: DF3_API (such as http://127.0.0.1:6960/v1), DF3_DB (the stack's database url), DF3_OUTBOX (the stack's stand-in mail file),
+// psql and ffmpeg on the path. Made-up example.com addresses only. Optional DF3_STATE: a file the ids are written to (for the pictures).
+import fs from "node:fs";
+import { createHmac, randomBytes } from "node:crypto";
+import { spawnSync } from "node:child_process";
+
+const API = process.env.V_API, DB = process.env.V_DB, BOX = process.env.V_OUTBOX;
+if (!API || !DB || !BOX) { console.error("Set DF3_API, DF3_DB and DF3_OUTBOX (a local stack's)."); process.exit(2); }
+if (!/^http:\/\/(127\.0\.0\.1|localhost)[:/]/.test(API)) { console.error("Local stack only."); process.exit(2); }
+const RUN = "v"+randomBytes(3).toString("hex");
+export let bad = 0;
+const check = (name, ok, detail = "") => { console.log(`${ok ? "ok  " : "FAIL"} ${name}${ok ? "" : ` ${detail}`}`); if (!ok) bad++; };
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const uuid7 = () => { const t = Date.now().toString(16).padStart(12, "0"); const r = randomBytes(10).toString("hex"); return `${t.slice(0, 8)}-${t.slice(8)}-7${r.slice(0, 3)}-8${r.slice(3, 6)}-${r.slice(6, 18)}`; };
+export const sql = (q) => { const r = spawnSync("psql", [DB, "-qtAc", q], { encoding: "utf8" }); if (r.status !== 0) throw new Error(`psql: ${r.stderr}`); return r.stdout.trim(); };
+export async function call(token, method, path, body, headers = {}) {
+  const r = await fetch(API + path, { method, headers: { "content-type": "application/json", ...(token ? { authorization: `Bearer ${token}` } : {}), ...headers }, body: body === undefined ? undefined : JSON.stringify(body) });
+  const t = await r.text(); let json = null; try { json = JSON.parse(t); } catch { /* not json */ } return { status: r.status, json };
+}
+const mails = (to) => (fs.existsSync(BOX) ? fs.readFileSync(BOX, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l)).filter((m) => m.to === to) : []);
+export async function code(to, n0, re) { for (let i = 0; i < 80; i++) { const a = mails(to); if (a.length > n0) { const x = re.exec(`${a[a.length - 1].subject ?? ""} ${a[a.length - 1].text ?? ""}`); if (x) return x[1]; } await sleep(200); } throw new Error(`no code for ${to}`); }
+const ip = () => `10.9.${Math.floor(Math.random() * 250)}.${Math.floor(Math.random() * 250)}`;
+
+export async function staff(role, tag = "") {
+  const email = `vdf3-${RUN}-${role}${tag}@example.com`;
+  sql(`insert into staff_account (id, email, name, roles, status, "updatedAt") values ('${uuid7()}', '${email}', 'Staff ${role}', array['${role}']::"StaffAccountRoles"[], 'active', now())`);
+  const n0 = mails(email).length, h = { "x-forwarded-for": ip() };
+  await call(null, "POST", "/admin/auth/code", { email }, h);
+  const v = await call(null, "POST", "/admin/auth/verify", { email, code: await code(email, n0, /code: (\d{6})/) }, h);
+  if (v.status >= 300) throw new Error(`staff verify ${v.status}`);
+  return { email, token: v.json.accessToken };
+}
+export async function person(tag) {
+  const email = `vdf3-${RUN}-${tag}@example.com`;
+  await call(null, "POST", "/auth/codes", { contact: email, mode: "up", via: "email" });
+  const v = await call(null, "POST", "/auth/codes/verify", { contact: email, code: await code(email, 0, /\b(\d{6})\b/) });
+  if (v.status >= 300) throw new Error(`verify ${v.status}`);
+  await call(v.json.accessToken, "PATCH", "/me", { name: "Ada Obi" });
+  return { email, token: v.json.accessToken };
+}
+const hook = (event, data) => { const body = JSON.stringify({ event, data }); return fetch(API + "/webhooks/paystack", { method: "POST", headers: { "content-type": "application/json", "x-paystack-signature": createHmac("sha512", "standin-paystack-secret").update(body).digest("hex") }, body }); };
+export async function pay(tok, body) {
+  const p = await call(tok, "POST", "/payments", body, { "idempotency-key": uuid7() });
+  if (!p.json?.payment) throw new Error(`pay ${p.status} ${JSON.stringify(p.json).slice(0, 160)}`);
+  const ref = p.json.payment.reference;
+  return { ref, amount: p.json.payment.amountKobo, settle: async () => (await hook("charge.success", { id: Math.floor(Math.random() * 1e9), reference: ref, amount: p.json.payment.amountKobo, currency: "NGN", status: "success" })).status };
+}
+function jpg(i) {
+  const f = `/tmp/vdf3-${RUN}-${i}.jpg`;
+  spawnSync("ffmpeg", ["-hide_banner", "-loglevel", "error", "-y", "-f", "lavfi", "-i", `gradients=s=540x720:c0=0x${["cc4422", "22aa55", "3355cc", "aa22cc"][i % 4]}:c1=0xeeeeee:seed=${i}`, "-frames:v", "1", f]);
+  const b = fs.readFileSync(f); fs.rmSync(f); return b;
+}
+export async function vaultFile(tok, i) {
+  const b = jpg(i);
+  const tk = await call(tok, "POST", "/uploads", { purpose: "vault", kind: "image", contentType: "image/jpeg", bytes: b.length, fileName: `frame-${i + 1}.jpg` });
+  if (tk.status >= 300) throw new Error(`ticket ${tk.status}`);
+  const u = new URL(tk.json.upload.url, API);
+  const where = u.pathname.startsWith("/v1/standin-storage/") ? `${new URL(API).origin}${u.pathname}${u.search}` : tk.json.upload.url;
+  const put = await fetch(where, { method: tk.json.upload.method, headers: Object.fromEntries(Object.entries(tk.json.upload.headers ?? {}).filter(([k]) => !/^content-length$/i.test(k))), body: b });
+  if (put.status >= 300) throw new Error(`put ${put.status}`);
+  const cf = await call(tok, "POST", `/uploads/${tk.json.id}/confirm`, { fileId: tk.json.id });
+  if (cf.status >= 300) throw new Error(`confirm ${cf.status}`);
+  return tk.json.id;
+}
+export { API, DB, RUN, check, sleep, uuid7, hook, ip };

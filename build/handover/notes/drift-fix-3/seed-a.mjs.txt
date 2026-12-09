@@ -1,0 +1,37 @@
+import { API, DB, RUN, check, call, sql, pay, staff, person, hook, uuid7 } from "./lib.mjs";
+import fs from "node:fs";
+const roles = ["owner","ops","moderator","reviewer","support","finance","maker"];
+const S = {}; for (const r of roles) S[r] = await staff(r);
+const p1 = await person("p1"), p2 = await person("p2");
+const wishOf = async (p) => (await call(p.token, "POST", "/wishes", { from: "Ada", kind: "love", name: "Tunde", occasion: "anniversary", studio: "", style: "noir" })).json.id;
+const staffId = sql(`select id from staff_account where email='${S.finance.email}'`);
+const rows = [];
+async function mk(p, status, refunds = [], flags = []) {
+  const w = await wishOf(p);
+  const x = await pay(p.token, { purpose: "ticket", ticket: "signature", subjectId: w, way: "card" });
+  sql(`update payment set status='${status}'${flags.length ? `, flags=array[${flags.map(f=>`'${f}'`).join(",")}]` : ""} where "providerReference"='${x.ref}'`);
+  const pid = sql(`select id from payment where "providerReference"='${x.ref}'`);
+  for (const rs of refunds) sql(`insert into refund (id,"paymentId","amountKobo",reason,status,"requestedBy","updatedAt") values ('${uuid7()}','${pid}',1000,'staff-decision','${rs}','${staffId}',now())`);
+  rows.push({ ref: x.ref, status, refunds, who: p.email });
+}
+const P = [p1, p2];
+let i = 0; const nx = () => P[i++ % 2];
+for (let k = 0; k < 14; k++) await mk(nx(), "succeeded", [], k < 3 ? ["refund_due"] : []);
+for (let k = 0; k < 3; k++) await mk(nx(), "failed");
+for (let k = 0; k < 2; k++) await mk(nx(), "abandoned");
+for (let k = 0; k < 2; k++) await mk(nx(), "pending");
+for (let k = 0; k < 2; k++) await mk(nx(), "started");
+for (let k = 0; k < 2; k++) await mk(nx(), "refunded");
+for (let k = 0; k < 2; k++) await mk(nx(), "partly-refunded");
+for (let k = 0; k < 3; k++) await mk(nx(), "succeeded", ["sent"], k===0?["refund_due"]:[]);
+await mk(nx(), "succeeded", ["requested"], ["refund_due"]);
+await mk(nx(), "succeeded", ["requested"]);
+await mk(nx(), "succeeded", ["approved"]);
+await mk(nx(), "partly-refunded", ["requested"]);
+await mk(nx(), "succeeded", ["sent", "requested"]);
+await mk(nx(), "refunded", ["requested"]);
+await mk(nx(), "refunded", ["sent"]);
+await mk(nx(), "failed", ["requested"]);
+await mk(nx(), "pending", ["requested", "approved"]);
+fs.writeFileSync("state-a.json", JSON.stringify({ S: Object.fromEntries(Object.entries(S).map(([k,v])=>[k,v.email])), p1: p1.email, p2: p2.email, n: rows.length, rows }));
+console.log("seeded", rows.length);

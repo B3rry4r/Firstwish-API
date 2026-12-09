@@ -1,0 +1,20 @@
+const L = require('./pwlib.cjs'); const PORT = process.env.PORT;
+(async()=>{ const b = await L.chromium.launch(); const ctx = await b.newContext({viewport:{width:1440,height:900}});
+ L.B_override = null;
+ const errs=[];
+ const email = L.mkStaff('owner');
+ // sign in on this port
+ const orig = L.B; 
+ const p = await ctx.newPage(); p.on('console',m=>{ if(m.type()==='error') errs.push(m.text().slice(0,260)); }); p.on('pageerror',e=>errs.push('pageerror '+e.message.slice(0,200)));
+ const base = 'http://127.0.0.1:'+PORT;
+ L.sql(`delete from auth_code where purpose::text='staff-sign-in'`); const n0=L.mails(email).length;
+ await p.goto(base+'/admin/sign-in',{waitUntil:'load'}); await p.waitForSelector('input[type=email]'); await p.fill('input[type=email]',email); await p.click('button[type=submit]');
+ let code; for(let i=0;i<60;i++){ const a=L.mails(email); if(a.length>n0){ code=/\b(\d{6})\b/.exec(a[a.length-1].subject+' '+a[a.length-1].text)[1]; break;} await p.waitForTimeout(300); }
+ const inp = await p.waitForSelector('input:not([type=email])'); await inp.fill(code); await p.keyboard.press('Enter'); await p.waitForURL(u=>!u.pathname.includes('sign-in'),{timeout:30000}).catch(()=>{});
+ errs.length=0;
+ await p.goto(base+'/admin/wishes',{waitUntil:'networkidle'}); await p.waitForTimeout(3000);
+ console.log(PORT,'rows',await p.locator('table tbody tr').count(),'errors',errs.length); errs.forEach(e=>console.log('  ERR',e.replace(/\s+/g,' ').slice(0,260)));
+ // load more rows and scroll
+ const more = p.getByRole('button',{name:/Show more/i}); let n=0; while(await more.count() && n<5){ await more.click(); await p.waitForTimeout(1500); n++; }
+ console.log(PORT,'after more rows',await p.locator('table tbody tr').count(),'errors',errs.length);
+ await b.close(); })().catch(e=>{console.error(e.stack);process.exit(1)});

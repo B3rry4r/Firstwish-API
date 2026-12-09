@@ -1,0 +1,13 @@
+const L = require('./pwlib.cjs');
+const errs = [];
+(async()=>{ const b = await L.chromium.launch();
+ for (const role of ['owner','support','moderator','ops']) {
+   const ctx = await b.newContext({viewport:{width:1440,height:900}}); const p = await L.staffIn(ctx, L.mkStaff(role));
+   p.on('console',m=>{ if(m.type()==='error') errs.push(role+' console: '+m.text().slice(0,160)); }); p.on('pageerror',e=>errs.push(role+' pageerror: '+e.message.slice(0,160)));
+   await p.goto(L.B+'/admin/team',{waitUntil:'networkidle'}); await p.waitForTimeout(2000);
+   const txt = (await p.locator('main').innerText()).replace(/\s+/g,' ');
+   console.log(`[${role}] url ${p.url().replace(L.B,'')} :: ${txt.slice(0,role==='owner'?2400:300)}`);
+   if (role==='owner') { await p.goto(L.B+'/admin/wishes',{waitUntil:'networkidle'}); await p.waitForTimeout(2500); console.log('[owner] wishes rows', await p.locator('table tbody tr').count(), 'errs so far', JSON.stringify(errs)); }
+   await ctx.close();
+ }
+ console.log('errors', JSON.stringify(errs)); await b.close(); })().catch(e=>{console.error(e.stack);process.exit(1)});

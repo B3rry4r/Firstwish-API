@@ -1,0 +1,39 @@
+import { check, call, sql, person, bad } from "./lib.mjs";
+import fs from "node:fs";
+const st = JSON.parse(fs.readFileSync("state-b.json","utf8"));
+// sign in again: need tokens. person(tag) creates new account for tag; use /auth with existing email instead
+import { API, sleep } from "./lib.mjs";
+async function login(email) {
+  const n0 = fs.existsSync(process.env.V_OUTBOX)? fs.readFileSync(process.env.V_OUTBOX,"utf8").split("\n").filter(Boolean).length:0;
+  const cnt=fs.readFileSync(process.env.V_OUTBOX,"utf8").split("\n").filter(Boolean).map(l=>JSON.parse(l)).filter(m=>m.to===email).length;
+  await call(null,"POST","/auth/codes",{ contact: email, mode: "in", via: "email" });
+  for (let i=0;i<150;i++){ const a=fs.readFileSync(process.env.V_OUTBOX,"utf8").split("\n").filter(Boolean).map(l=>JSON.parse(l)).filter(m=>m.to===email); if(a.length>cnt){ const m=/\b(\d{6})\b/.exec(`${a[a.length-1].subject??""} ${a[a.length-1].text??""}`); if(m){ const v=await call(null,"POST","/auth/codes/verify",{contact:email,code:m[1]}); if (v.status<300) return v.json.accessToken; } } await sleep(300);}
+  throw new Error("login "+email);
+}
+const Ao = await login(st.A.o), Am = await login(st.A.m), Co = await login(st.C.o), Cm = await login(st.C.m);
+for (const [t,m] of [[Ao,st.A.m],[Co,st.C.m]]) { const r = await call(t,"POST","/business/logins",{contact:m}); console.log("add login",r.status); }
+const get = (t,id)=>call(t,"GET",`/business/client-wishes/${id}`);
+const hearts = (id)=>Number(sql(`select cardinality(hearts) from reveal_access where "wishId"='${id}'`)||0);
+const frames = (id)=>Number(sql(`select jsonb_array_length("fileIds") from reveal_access where "wishId"='${id}'`)||0);
+const r1 = await get(Ao, st.r1.cw);
+check("r1 owner: frames=4, shoot id, hearts 2", r1.json.frames===frames(st.r1.cw)&&r1.json.frames===4&&r1.json.vaultShoot===st.r1.shoot&&r1.json.hearts.length===hearts(st.r1.cw), JSON.stringify([r1.status,r1.json.frames,r1.json.vaultShoot,r1.json.hearts]));
+const m1 = await get(Am, st.r1.cw);
+check("r1 member of same business: 200 with frames+shoot, and the Vault shoot opens for the member", m1.status===200&&m1.json.vaultShoot===st.r1.shoot&&(await call(Am,"GET",`/business/shoots/${st.r1.shoot}`)).status===200, JSON.stringify([m1.status]));
+for (const [who,t] of [["C owner",Co],["C member",Cm]]) {
+  const x = await get(t, st.r1.cw);
+  check(`${who}: 404`, x.status===404, x.status);
+  const body = JSON.stringify(x.json);
+  check(`${who}: no shoot id / link in body`, !body.includes(st.r1.shoot)&&!body.includes(st.r1.link), body.slice(0,200));
+  const y = await call(t,"GET",`/business/shoots/${st.r1.shoot}`); check(`${who}: shoot itself 404`, y.status===404, y.status);
+}
+// list read: do frames/shoot leak into list?
+const lst = await call(Ao,"GET","/business/client-wishes?limit=50"); console.log("list keys", Object.keys(lst.json.items[0]).join(","), "has frames/vaultShoot:", lst.json.items.some(i=>"frames" in i||"vaultShoot" in i));
+const r2 = await get(Ao, st.r2.cw); console.log("removed shoot:", r2.status, "frames", r2.json.frames, "vaultShoot", JSON.stringify(r2.json.vaultShoot));
+check("removed shoot: vaultShoot null, frames number", r2.json.vaultShoot===null && r2.json.frames===frames(st.r2.cw));
+const r3 = await get(Ao, st.r3.cw); console.log("no reveal_access row:", r3.status, "frames", r3.json.frames, "vaultShoot", JSON.stringify(r3.json.vaultShoot), "reveal?", !!r3.json.reveal, "hearts", JSON.stringify(r3.json.hearts));
+const p = await get(Ao, st.plain); console.log("plain wish:", p.status, "frames", p.json.frames, "vaultShoot", p.json.vaultShoot, "reveal", JSON.stringify(p.json.reveal));
+const d = await get(Ao, st.dr); console.log("wish w/ reveal [] :", d.status, "frames", d.json.frames, "vaultShoot", d.json.vaultShoot, "reveal", JSON.stringify(d.json.reveal));
+// M equals Favourites page total: which endpoint feeds favourites page
+console.log("shoot row content in hearts:", JSON.stringify(r1.json.hearts));
+fs.writeFileSync("tok-b.json", JSON.stringify({Ao,Am,Co,Cm}));
+console.log(bad? "FAILED "+bad: "ALL OK");

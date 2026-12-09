@@ -1,0 +1,20 @@
+const L = require('./pwlib.cjs'); const st = require('./state-b.json');
+const OUT = process.env.PICS; const errs = {};
+const routes = (kind) => kind==='staff' ? [['payments','/admin/payments'],['team','/admin/team'],['wishes','/admin/wishes']] : [['pro-wish',`/app/pro/wishes/${st.r1.cw}`]];
+(async()=>{ const b = await L.chromium.launch();
+ for (const scheme of ['light','dark']) for (const w of [360,390,1440]) {
+   for (const kind of ['staff','biz']) {
+     const ctx = await b.newContext({viewport:{width:w,height:w===1440?900:844}, colorScheme:scheme});
+     const p = kind==='staff' ? await L.staffIn(ctx, L.mkStaff('owner')) : await L.personIn(ctx, st.A.o);
+     const key = `${kind}-${scheme}-${w}`; errs[key]=[];
+     p.on('console',m=>{ if(m.type()==='error') errs[key].push(m.text().slice(0,140)); }); p.on('pageerror',e=>errs[key].push('pageerror '+e.message.slice(0,140)));
+     for (const [name,path] of routes(kind)) {
+       await p.goto(L.B+path,{waitUntil:'networkidle'}); await p.waitForTimeout(2500);
+       const m = await p.evaluate(()=>({sw:document.documentElement.scrollWidth, iw:innerWidth, mode:document.documentElement.dataset.mode, bg:getComputedStyle(document.body).backgroundColor}));
+       console.log(`${name} ${scheme} ${w}: scrollWidth ${m.sw} <= ${m.iw} ${m.sw<=m.iw?'ok':'OVERFLOW'} mode=${m.mode} bg=${m.bg}`);
+       if (w!==360) { const o = (name==='team') ? { fullPage:true } : { fullPage:true }; if (name==='team') { await p.locator('.fo-d-roles').locator('xpath=ancestor::div[contains(@class,"fo-d-gap")][1]').screenshot({ path: `${OUT}/head-${name}-${scheme}-${w}.png` }); } else await p.screenshot({ path: `${OUT}/head-${name}-${scheme}-${w}.png`, ...o }); }
+     }
+     await ctx.close();
+   }
+ }
+ console.log('errors', JSON.stringify(errs)); await b.close(); })().catch(e=>{console.error(e.stack);process.exit(1)});

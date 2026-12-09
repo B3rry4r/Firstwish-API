@@ -1,0 +1,4 @@
+const L = require('./pwlib.cjs');
+(async()=>{ const b = await L.chromium.launch(); const ctx = await b.newContext({viewport:{width:1440,height:900}}); const p = await ctx.newPage();
+ p.on('console',m=>console.log('console',m.type(),m.text().slice(0,200))); p.on('response',r=>{ if(r.url().includes('/v1/')) console.log(r.status(), r.url()); });
+ await p.goto(L.B+'/admin/sign-in',{waitUntil:'load'}); await p.waitForSelector('input[type=email]'); await p.fill('input[type=email]','vdf3-pw-finance@example.com'); await p.click('button[type=submit]'); await p.waitForTimeout(3000); await p.screenshot({path:'t.png'}); console.log(await p.locator('body').innerText()); await b.close(); })();

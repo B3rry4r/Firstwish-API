@@ -1,0 +1,6 @@
+import { call, sql, staff } from "./lib.mjs";
+const o = await staff("owner","y");
+const w = sql(`select p."providerReference" from payment p join refund r on r."paymentId"=p.id where r.status='requested' and not exists (select 1 from refund s where s."paymentId"=p.id and s.status='sent') limit 1`);
+const d = await call(o.token,"GET",`/admin/payments/${w}`);
+const l = await call(o.token,"GET",`/admin/payments?q=${w}`);
+console.log("detail state", d.json.state, "list state", l.json.items[0].state, "refunds", d.json.refunds.map(r=>r.status).join());

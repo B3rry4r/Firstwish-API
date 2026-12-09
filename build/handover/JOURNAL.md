@@ -1987,4 +1987,22 @@ For the owner: the four "Needs you" jobs and the one QA pass of human-confirm.md
   /admin/team (every team route is owner only), so the owner-only access read hides nothing a role could see before; a reveal
   with no reveal_access row shows "Favourites N" with no "of M", and the Vault row only when the shoot exists. The verifier is
   testing the behaviour of 615ec47 / 1488455 (the round changed no product code). Patches refreshed.
+- 9 Dec (evening), V-DRIFT-FIX-3 back: FIX, no blocker, no high; no money moved, nothing of another business or role exposed
+  (attack scripts in notes/drift-fix-3/). Tested with 39 seeded payments in every state, two payers, paged 7 at a time: every
+  chip count equals its rows over all pages in 12 filter combinations (203 checks); All = the four chips + 6 payments in no chip
+  (started, pending, abandoned); the list state equals an independent SQL reading on every row; odd `group` values 422; only
+  finance, ops and owner read the list and counts. Client wish read: own business only, another business 404 with no shoot id;
+  removed shoot gives no Vault row. Team block equals the role table and follows it after an edit; only the owner opens it.
+  /admin/wishes: 341 duplicate-key errors on the base in dev mode (89 rows with an empty number), 0 on the head. 360/390/1440
+  light and dark: no sideways scroll, 0 console errors. Diff inside the fence, no migration.
+  MEDIUM 1: the one-payment read still says "succeeded" where the list now says "refund-waiting" (the drawer disagrees with the
+  row). MEDIUM 2: "N of M" on the wish page (M = frames the client was sent) can differ from the Favourites page (M = the shoot's
+  proofs today). LOW in the same file: the counts route accepts a 3000-character search the list refuses.
+  LEAD RULINGS: one function decides a payment's staff state for the list, counts, drawer and refund answer; M is the number of
+  frames the client was sent on both pages; the counts route validates like the list. Fix round 2 (the last) sent to the builder;
+  the lead accepts it on a diff read if it is small. To the tidy-up list (SWEEP.md): the empty-chip wording when "Refund due" is
+  on; wish rows with no number link to /admin/wishes/ (dead link, also on the base); the counts query cost; and a real mismatch
+  that is also on the base: the role table gives SUPPORT the Payments section (one route, refunds.controller.ts:93, lets support
+  in), the payments list refuses support, and the design gives support no Payments at all, so the restored Team block now shows
+  the owner "Support: Payments" for a page support cannot open.
 

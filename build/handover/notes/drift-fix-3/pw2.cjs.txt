@@ -1,0 +1,7 @@
+const L = require('./pwlib.cjs');
+(async()=>{ const b = await L.chromium.launch(); const ctx = await b.newContext({viewport:{width:1440,height:900}}); const e = L.mkStaff('finance');
+ const p = await L.staffIn(ctx, e); console.log(p.url());
+ await p.goto(L.B+'/admin/payments',{waitUntil:'networkidle'}); await p.waitForTimeout(1500);
+ console.log((await p.locator('.fo-tools').allInnerTexts()).join('|'));
+ console.log(await p.locator('.fo-count').innerText());
+ await p.screenshot({path:'t.png'}); await b.close(); })().catch(e=>{console.error(e.message);process.exit(1)});

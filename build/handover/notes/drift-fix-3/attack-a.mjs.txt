@@ -1,0 +1,80 @@
+import { check, call, sql, staff, bad } from "./lib.mjs";
+import fs from "node:fs";
+const st = JSON.parse(fs.readFileSync("state-a.json","utf8"));
+const roles = ["owner","ops","moderator","reviewer","support","finance","maker"];
+const T = {}; for (const r of roles) T[r] = await staff(r, "x");
+const fin = T.finance.token;
+// oracle: independent SQL
+const oracle = JSON.parse(sql(`select coalesce(json_agg(json_build_object('ref',p."providerReference",'who',coalesce(p."payerContact",''),'flags',p.flags,'state',
+ case when exists(select 1 from refund r where r."paymentId"=p.id and r.status='sent') then 'refund-started'
+      when exists(select 1 from refund r where r."paymentId"=p.id and r.status in ('requested','approved')) then 'refund-waiting'
+      else p.status::text end)),'[]'::json) from payment p`));
+const G = { paid:["succeeded"], failed:["failed"], "refund-started":["refund-started","refund-waiting"], refunded:["refunded","partly-refunded"] };
+const grpOf = (s) => Object.keys(G).find(g => G[g].includes(s)) ?? null;
+async function allRows(qs, limit = 7) {
+  let cursor = null, out = [], pages = 0;
+  do { const r = await call(fin, "GET", `/admin/payments?${qs}${qs && !qs.endsWith("&")?"&":""}limit=${limit}${cursor?`&cursor=${encodeURIComponent(cursor)}`:""}`); if (r.status!==200) throw new Error("list "+r.status+JSON.stringify(r.json)); out.push(...r.json.items); cursor=r.json.nextCursor; pages++; } while (cursor && pages<50);
+  return { out, pages };
+}
+const wishNo = sql(`select no from wish where no is not null limit 1`);
+const refOne = oracle[0].ref;
+const searches = [["", "none"], [`q=${encodeURIComponent(st.p1)}`, "payer1"], [`q=${encodeURIComponent(st.p2)}`, "payer2"], [`q=${refOne}`, "ref"], [wishNo?`q=${encodeURIComponent(wishNo)}`:"q=zzzz", "wishno"], ["q=nobody%40example.com","nobody"]];
+const flagVariants = [["", ""], ["flag=refund_due&", "+Refund due"]];
+const stateTally = {}; for (const o of oracle) stateTally[o.state]=(stateTally[o.state]??0)+1;
+console.log("oracle states", JSON.stringify(stateTally), "total", oracle.length);
+for (const [sq, sl] of searches) for (const [fq, fl] of flagVariants) {
+  const qs = [sq, fq.replace(/&$/,"")].filter(Boolean).join("&");
+  const c = await call(fin, "GET", `/admin/payments/counts${qs?`?${qs}`:""}`);
+  const base = await allRows(qs);
+  const ids = new Set(base.out.map(r=>r.ref ?? r.reference));
+  const all = base.out;
+  check(`[${sl}${fl}] counts 200`, c.status===200, c.status);
+  check(`[${sl}${fl}] All=${c.json?.all} equals rows over ${base.pages} pages=${all.length}`, c.json?.all===all.length, `${c.json?.all} vs ${all.length}`);
+  check(`[${sl}${fl}] no dup rows across pages`, new Set(all.map(r=>r.reference??r.ref)).size===all.length);
+  const key = {paid:"paid",failed:"failed","refund-started":"refundStarted",refunded:"refunded"};
+  let sum=0;
+  for (const g of Object.keys(G)) {
+    const rr = await allRows([qs,`group=${g}`].filter(Boolean).join("&"));
+    sum += rr.out.length;
+    check(`[${sl}${fl}] ${g} count ${c.json?.[key[g]]} = rows ${rr.out.length}`, c.json?.[key[g]]===rr.out.length);
+    // each returned row's state is in the group
+    const badRow = rr.out.filter(r=>grpOf(r.state)!==g);
+    check(`[${sl}${fl}] ${g} rows all in group`, badRow.length===0, badRow.map(r=>r.state).join());
+    // equals oracle subset of all
+    const exp = all.filter(r=>grpOf(r.state)===g).length;
+    check(`[${sl}${fl}] ${g} = group-of-All rows (${exp})`, exp===rr.out.length);
+  }
+  const none = all.filter(r=>grpOf(r.state)===null);
+  console.log(`   [${sl}${fl}] All ${all.length} = four ${sum} + in no chip ${none.length} (${[...new Set(none.map(r=>r.state))].join(",")})`);
+  check(`[${sl}${fl}] All = four + none`, all.length===sum+none.length);
+}
+// oracle vs list state for each row (no search)
+const L = (await allRows("")).out; const byRef = Object.fromEntries(oracle.map(o=>[o.ref,o.state]));
+const mism = L.filter(r=>byRef[r.reference??r.ref]!==r.state);
+check(`list state equals independent oracle for all ${L.length} rows`, mism.length===0, mism.slice(0,3).map(r=>`${r.state} vs ${byRef[r.reference??r.ref]}`).join(";"));
+console.log("sample row keys", Object.keys(L[0]).join(","));
+// invalid / odd input
+for (const g of ["bogus","PAID","paid,failed","","refund_started","refunded%20","'; drop table payment;--","a".repeat(40),"a".repeat(5000),"paid&group=failed","%00","1"]) {
+  const r = await call(fin, "GET", `/admin/payments?group=${g.includes("&")||g.includes("%")?g:encodeURIComponent(g)}`);
+  console.log(`   group=${g.slice(0,30)}${g.length>30?"...":""} -> ${r.status}`);
+  if (g==="paid&group=failed") console.log("      dup param items", r.json?.items?.length);
+}
+for (const g of ["paid","failed"]) { const r = await call(fin,"GET",`/admin/payments?state=succeeded&group=${g}`); console.log(`   state=succeeded&group=${g} -> ${r.status} items ${r.json?.items?.length}`); }
+for (const qs of ["q=%27%20OR%201%3D1--","q="+"x".repeat(3000),"flag=bad%20flag","flag=refund_due&q=%00","limit=0","limit=999","cursor=zzz","group=paid&cursor=zzz","group=paid&limit=2","q=%40","q=a%40","group=paid&state=bogus"]) {
+  const c = await call(fin,"GET",`/admin/payments/counts?${qs}`); const l = await call(fin,"GET",`/admin/payments?${qs}`);
+  console.log(`   ?${qs.slice(0,40)} counts ${c.status} list ${l.status}`);
+}
+// counts with extraneous params
+const cx = await call(fin,"GET",`/admin/payments/counts?group=paid&state=failed`); console.log("   counts with group/state ->", cx.status, JSON.stringify(cx.json).slice(0,100));
+// roles
+for (const r of roles) {
+  const l = await call(T[r].token,"GET","/admin/payments?limit=1"), c = await call(T[r].token,"GET","/admin/payments/counts"), g = await call(T[r].token,"GET","/admin/payments?group=paid&limit=1");
+  const want = ["owner","ops","finance"].includes(r) ? 200 : 403;
+  check(`role ${r}: list ${l.status} counts ${c.status} group ${g.status} (want ${want})`, l.status===want&&c.status===want&&g.status===want);
+}
+const anon = await call(null,"GET","/admin/payments/counts"); check("no token counts 401", anon.status===401, anon.status);
+const person = await call(fin==="x"?null:null,"GET","/admin/payments/counts"); 
+// counts route does not shadow detail by reference
+const d = await call(fin,"GET",`/admin/payments/${refOne}`); check("detail by reference still 200", d.status===200, d.status);
+const dc = await call(fin,"GET",`/admin/payments/counts`); check("counts is counts", dc.json && typeof dc.json.all==="number");
+console.log(bad? "FAILED "+bad : "ALL OK");

@@ -1,0 +1,2 @@
+const { chromium } = require('/opt/node-tools/node_modules/playwright');
+(async()=>{ const b = await chromium.launch(); const p = await b.newPage(); await p.goto('http://127.0.0.1:6921/admin',{waitUntil:'networkidle'}); console.log(p.url()); console.log((await p.content()).replace(/<script[\s\S]*?<\/script>/g,'').replace(/<style[\s\S]*?<\/style>/g,'').slice(0,1800)); await b.close(); })();

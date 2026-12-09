@@ -1,0 +1,8 @@
+import { call, vaultFile, sql } from "./lib.mjs";
+import fs from "node:fs";
+const st = JSON.parse(fs.readFileSync("state-b.json","utf8")); const tk = JSON.parse(fs.readFileSync("tok-b.json","utf8"));
+const f = await vaultFile(tk.Ao, 7);
+const r = await call(tk.Ao,"POST",`/business/shoots/${st.r1.shoot}/files`,{ shoot: st.r1.shoot, set:"proofs", files:[f] });
+console.log("add proof", r.status, JSON.stringify(r.json).slice(0,160));
+const s = await call(tk.Ao,"GET",`/business/shoots/${st.r1.shoot}`); console.log("proofs now", s.json.proofs?.length);
+const w = await call(tk.Ao,"GET",`/business/client-wishes/${st.r1.cw}`); console.log("wish frames", w.json.frames, "hearts", w.json.hearts.length);

@@ -1,0 +1,27 @@
+const L = require('./pwlib.cjs');
+const errs = [];
+(async()=>{ const b = await L.chromium.launch(); const ctx = await b.newContext({viewport:{width:1440,height:900}});
+ const p = await L.staffIn(ctx, L.mkStaff('finance'));
+ p.on('console',m=>{ if(m.type()==='error') errs.push('console: '+m.text().slice(0,200)); }); p.on('pageerror',e=>errs.push('pageerror: '+e.message.slice(0,200)));
+ await p.goto(L.B+'/admin/payments',{waitUntil:'networkidle'}); await p.waitForTimeout(1200);
+ const chips = async (label) => { const grp = p.locator('.fo-tools').filter({ hasText: label }); return grp; };
+ const readChips = async () => { const out = {}; const btns = await p.locator('.fo-tools button, .fo-tools [role=radio], .fo-tools [role=tab]').all(); for (const bt of btns) { const t = (await bt.innerText()).replace(/\s+/g,' ').trim(); out[t]=1; } return Object.keys(out); };
+ console.log('chip buttons:', JSON.stringify(await readChips()));
+ const total = async () => { for (let i=0;i<40;i++){ const more = p.getByRole('button',{name:'Show older payments'}); if (await more.count()) { await more.click(); await p.waitForTimeout(700);} else break; } const t = (await p.locator('.fo-count').count()) ? await p.locator('.fo-count').innerText() : 'EMPTY: '+(await p.locator('main').innerText()).replace(/\s+/g,' ').slice(-120); const rows = await p.locator('table tbody tr').count(); return t.replace(/\s+/g,' ') + ' | tr=' + rows; };
+ const click = async (name, exact=true) => { await p.getByRole('button',{name:new RegExp('^'+name+'(\\s|$)','i')}).first().click(); await p.waitForTimeout(1500); };
+ // none
+ for (const phase of ['no search','search payer1','search payer1 + Refund due','Refund due only']) {
+   if (phase==='search payer1') { await p.fill('input[type=search], .fo-tools input', process.env.P1); await p.waitForTimeout(1800); }
+   if (phase==='search payer1 + Refund due') await click('Refund due');
+   if (phase==='Refund due only') { await p.fill('.fo-tools input',''); await p.waitForTimeout(1800); }
+   console.log('== '+phase);
+   for (const name of ['All','Paid','Failed','Refund started','Refunded']) {
+     // State chips are the first group; 'All' ambiguity: first match = State All
+     const btn = p.locator('.fo-tools button').filter({ hasText: new RegExp('^\\s*'+name+'\\s*\\d','i') }).first();
+     const lab = (await btn.innerText()).replace(/\s+/g,' ');
+     await btn.click(); await p.waitForTimeout(1500);
+     console.log(`  chip "${lab}" -> ${await total()}`);
+   }
+   await p.locator('.fo-tools button').filter({ hasText: /^\s*All\s*\d/i }).first().click(); await p.waitForTimeout(800);
+ }
+ console.log('errors', JSON.stringify(errs)); await b.close(); })().catch(e=>{console.error(e.message);process.exit(1)});

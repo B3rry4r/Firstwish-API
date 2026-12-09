@@ -1396,3 +1396,33 @@ For the owner: the four "Needs you" jobs and the one QA pass of human-confirm.md
   LESSON kept: after any restart, first `git status` both clones and list $S/build/wt, then ListAgents; only agents named in the restart
   notice need a resume by id; the rest keep running but must be told their servers died.
   Running now: STUDIO-TEXT (resumed), V-DRIFT-FIX-2A re-check, V-DRIFT-FIX-2C, V-DRIFT-FIX-1B, LOCK-ORDER.
+- 9 Dec (night), GITHUB CI RED after the erase-late merge: "Test (full suite)" fails on aeb9981 and fd9fe41, one test both times:
+  test/int6/int6.spec.ts HC2 line 35 (the job it just cancelled is not in the first page of GET /v1/admin/jobs?status=cancelled&
+  type=rest-wish). 280 other suites pass; the last green push was 79fa843. Lead's facts: the list is one page of 20, newest id first, ids
+  come from the app clock; the whole run shares one database; jobs.cancel deletes a waiting job with no run history and marks cancelled
+  only one with history; erase-late.spec.ts alone makes no rest-wish job at all (sampled every 12 s) and passes in band beside int6. So
+  the merge changed what OTHER specs leave behind, or the row leaves the list another way. Cut as CI-INT6 (Sonnet, T1; branch `ci-int6`;
+  brief build/prompts/CI-INT6.md): reproduce with a probe and one full local run, name the cause, then either fix a product change of
+  behaviour at the cause (HIGH) or make HC2 independent of the shared database. THE RELEASE WAITS FOR A GREEN CI.
+  LESSON: the merge check's spec list is not the full suite; after a merge that touches jobs, notices or the lifecycle, the full suite
+  on GitHub is the gate, so read it before calling a merge done (the push here went out before the spec half finished, see above).
+- 9 Dec (night), STUDIO-TEXT back, INCOMPLETE (web studio-text b1d874d, 5 files). Cause A (size snaps small): two writers of one
+  font-size, the Studio rig (rig.ts dress ~417-420) and the long-name fit (lib/engine/fit-words.ts, added by 57c47a8); keepMargin then
+  shrank the shrunk value. Pinboard "Ada" read 29.5px at 140% and 180% for an own size of 118px. Cause B (letter spacing, line height and
+  size ignored on four house styles): the scroll styles' name carries !important (noir, letter, golden, grace CSS :50 and wish.css:48,
+  since 10 Nov) and the rig wrote inline without it (rig.ts:448). Fixed: the fit is the only writer of size on fit-managed words (own
+  size x data-fs-pct), the rig writes every other setting inline !important, keepMargin bisects between own and chosen size; Body/Script
+  face through fontOf; an added line keeps its size. Proof script scripts/check-studio-text.mjs (npm run check:studio-text).
+  NOT DONE: the matrix ran 35 of 43 styles before the restart: 1707 cells ok, 94 fail (Runway 31, Milestone 7, Status 6, Lookbook 6,
+  Harvest Light 6, Contact Sheet 4, Constellation 6, Bloom 3, Ink and Wash 3, Before and After 3; nine styles with "cannot reach"
+  lines); GSAP-tweened spacing never looked at; where a name already fills its frame a bigger size does nothing (the control looks
+  dead); the other Studio checks, the 390 pictures and next build not re-run. Checks that ran: tsc, gates, lint, test:client EXIT 0.
+  LEAD'S RULINGS: (1) a fresh builder finishes it: build/prompts/STUDIO-TEXT-2.md (work the fails by cause; "cannot reach" is a product
+  finding until proven a script fault; the dead control must show it is held the way the Studio already shows held values, else stop at
+  the largest that fits; one pass over every other text control on three styles: that list answers the owner's "what else is broken").
+  (2) RELEASE PLAN CHANGED: Studio text moves to train 2. Train 1 = HOME-RESTORE + DRIFT-FIX-1 (merged) + ERASE-LATE (merged) +
+  DRIFT-FIX-1B if its verifier says merge, released as soon as CI is green. Reason: the owner's "fix the Home with immediate effect and
+  deploy" should not wait for the Studio's long tail.
+  Saved: wip/studio-text-web.patch (head b1d874d).
+  Running now: V-DRIFT-FIX-2A re-check, V-DRIFT-FIX-2C, V-DRIFT-FIX-1B, LOCK-ORDER, CI-INT6. Waiting for a slot: STUDIO-TEXT-2, then
+  DRIFT-FIX-2B, DRIFT-2 part A, REGRESSION-SWEEP.

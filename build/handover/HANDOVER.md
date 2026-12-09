@@ -60,7 +60,8 @@ THREE ways: design (71113ca), base, branch. Never brief a screen from a sentence
 | task | tier | branch (local only) | brief | saved so far | what is left |
 |---|---|---|---|---|---|
 | HOME-RESTORE | T1 | MERGED and CHECKED 9 Dec (merge check `hr` all EXIT 0): API pushed (merge bc95df2); web merged LOCALLY (inside web ccr 6717c7c, not pushed: R23) | `../prompts/HOME-RESTORE.md`, `HOME-RESTORE-R1.md` | `wip/web-ccr-unpushed.patch` (all unpushed web work, apply on web 6710b09) | rides release train 1 |
-| STUDIO-TEXT | T1 | `studio-text` web | `../prompts/STUDIO-TEXT.md` | `wip/studio-text-web.patch` | fix both bugs, the every-control matrix check (`scripts/check-studio-text.mjs`), verifier, merge |
+| STUDIO-TEXT | T1 | `studio-text` web b1d874d (first pass INCOMPLETE: both causes fixed, matrix 35 of 43 styles, 94 failing cells; second pass STUDIO-TEXT-2 waiting for a slot) | `../prompts/STUDIO-TEXT.md`, `STUDIO-TEXT-2.md`, verifier `V-STUDIO-TEXT.md` | `wip/studio-text-web.patch` | spawn STUDIO-TEXT-2 (fresh Sonnet builder, ports 6970-6972, prefix st2); then V-STUDIO-TEXT; merge (TRAIN 2) |
+| CI-INT6 | T1 | `ci-int6` API (builder running) | `../prompts/CI-INT6.md`; CI logs in the scratch folder (ci-aeb9981.log, ci-fd9fe41.log) | - | GitHub CI is RED since the erase-late merge (test/int6 HC2): cause, fix, full suite green, merge, push, read CI. BLOCKS THE RELEASE |
 | CI-SUITE | T2 | merged 9 Dec (API 39f3f0e), merge check green, GitHub CI full suite GREEN on 7d52eea | - | - | done |
 | ERASE-LATE | T2 | MERGED and pushed (API ccr 8e8d03f, origin aeb9981; verifier: merge; merge check `el` EXIT 0, 85 suites 674 tests) | `../prompts/ERASE-LATE.md`, `V-ERASE-LATE.md`; rulings in JOURNAL 9 Dec; attack specs `notes/erase-late/*.txt` | - | read GitHub CI for aeb9981; goes out with train 1 |
 | DESIGN-DRIFT | audit | none | `../prompts/DESIGN-DRIFT.md` | DONE: `notes/design-drift/REPORT.md` (0 HIGH, 2 MED, 7 LOW) | - |

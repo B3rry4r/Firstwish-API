@@ -1,0 +1,670 @@
+# base 6710b09 (web ccr at branch time); head 8bf8c27 (builder done; fix round 1 pending); apply: git checkout -b drift-fix-2c 6710b09 && git apply --index --binary <this file minus this line>
+diff --git a/components/admin/b/Creators.tsx b/components/admin/b/Creators.tsx
+index 221d5e9..0893db4 100644
+--- a/components/admin/b/Creators.tsx
++++ b/components/admin/b/Creators.tsx
+@@ -1,6 +1,7 @@
+ "use client";
+ 
+ import { useState } from "react";
++import Link from "next/link";
+ import { Chips } from "@/components/admin/ui";
+ import { Toast } from "@/components/app/ui";
+ import { useToast } from "@/components/app/pro/ui";
+@@ -10,7 +11,8 @@ import { Read } from "@/components/admin/w13-ui";
+ import { getCreators, markPayoutPaid, may, runPayouts, useMore, type CreatorRow, type PayoutRow } from "@/lib/admin/w13-api";
+ import { formatKobo } from "@/lib/api";
+ import { overpaidKobo, paidKey, waitingShown, withoutPaid } from "@/lib/admin/payout-view";
+-import { useStaffRead, useStaffSession } from "@/lib/staff-session";
++import { listPrices } from "@/lib/admin/c-live";
++import { opensSection, useStaffRead, useStaffSession } from "@/lib/staff-session";
+ 
+ const PLAN_WORD = (p: string) => (p ? p.charAt(0).toUpperCase() + p.slice(1) : "Open");
+ const STATUS_WORD: Record<string, string> = { pending: "Due", sent: "Sent", succeeded: "Paid", failed: "Failed" };
+@@ -27,6 +29,10 @@ export default function CreatorsScreen() {
+   const mayPay = may(staff, "payout");
+   const read = useStaffRead(() => getCreators(), "creators");
+   const more = useMore(read.data, "creators", (c) => getCreators(c));
++  /* the payout threshold is the price book's setting: only the roles that read prices see it (the others get no tile, not a wrong number) */
++  const mayPrices = opensSection(staff, "/admin/prices");
++  const threshold = useStaffRead(async () => { if (!mayPrices) return null; try { return (await listPrices()).find((p) => p.key === "payout.thresholdKobo")?.price ?? null; } catch { return null; } }, `creators-threshold${mayPrices}`);
++  const mayPeople = opensSection(staff, "/admin/people");
+   const [ask, setAsk] = useState<Ask | null>(null);
+   const [month, setMonth] = useState("");
+   const [ran, setRan] = useState<{ month: string; rows: PayoutRow[] } | null>(null);
+@@ -36,9 +42,10 @@ export default function CreatorsScreen() {
+   const names = new Map(items.map((c) => [c.id, c]));
+ 
+   const cols: Col<CreatorRow>[] = [
+-    { key: "name", label: "Creator", cell: (c) => <span className="fo-b-name"><b>{c.name || "No name"}</b><em>{c.handle ? `@${c.handle}` : "No handle"}{c.erased ? " · erased" : ""}</em></span>, sort: (c) => c.name.toLowerCase() },
++    { key: "name", label: "Creator", cell: (c) => <span className="fo-b-name"><b>{c.person && mayPeople ? <Link className="fa-link inline" href={`/admin/people/${c.person}`}>{c.name || "No name"}</Link> : c.name || "No name"}</b><em>{c.handle ? `@${c.handle}` : "No handle"}{c.erased ? " · erased" : ""}</em></span>, sort: (c) => c.name.toLowerCase() },
+     { key: "plan", label: "Plan", cell: (c) => <span className="fo-b-name fo-b-short"><b>{PLAN_WORD(c.plan)}{c.signed ? " · Signed" : ""}{c.house ? " · House" : ""}</b><em>{c.credits} {c.credits === 1 ? "credit" : "credits"}</em></span>, sort: (c) => c.plan },
+     { key: "styles", label: "Styles", cell: (c) => <span className="fo-b-kinds">{c.live} live of {c.styles}, {c.premium} Premium</span>, sort: (c) => c.styles },
++    { key: "uses", label: "Paid uses", cell: (c) => <span className="fo-mono">{c.paidUses}</span>, sort: (c) => c.paidUses, end: true },
+     { key: "earned", label: "Earned", cell: (c) => <b className="fo-mono">{formatKobo(c.earned)}</b>, sort: (c) => c.earned, end: true },
+     { key: "waiting", label: "Waiting to be paid", cell: (c) => <span className="fo-b-name"><b className="fo-mono">{formatKobo(waitingShown(c.waiting))}</b>{overpaidKobo(c.waiting) !== null && <em>{formatKobo(overpaidKobo(c.waiting) ?? 0)} overpaid</em>}</span>, sort: (c) => waitingShown(c.waiting), end: true },
+     { key: "bank", label: "Bank", cell: (c) => (c.bank ? <span className="fo-mono">{c.bank.bankCode} {c.bank.accountNumber}</span> : <span className="fo-quiet fo-b-short">None set</span>) },
+@@ -57,6 +64,7 @@ export default function CreatorsScreen() {
+               <Stat label="Creators" value={`${more.items.length}${more.next ? "+" : ""}`} note={more.next ? "Shown so far" : "All of them"} />
+               <Stat label="Earned this month" value={formatKobo(more.items.reduce((n, c) => n + c.earned, 0))} note="The creators shown" />
+               <Stat label="Waiting to be paid" value={formatKobo(items.reduce((n, c) => n + waitingShown(c.waiting), 0))} note="The creators shown" />
++              {threshold.data != null && <Stat label="Payout threshold" value={formatKobo(threshold.data)} note="Changed in Prices" href="/admin/prices" />}
+             </div>
+             <div className="fo-b-gap">
+               {more.items.length === 0 ? <Nothing title="No creators yet"><p>A creator appears here once their side is on.</p></Nothing> : (
+diff --git a/components/admin/b/Moderation.tsx b/components/admin/b/Moderation.tsx
+index 6acc6b8..c302b81 100644
+--- a/components/admin/b/Moderation.tsx
++++ b/components/admin/b/Moderation.tsx
+@@ -6,14 +6,17 @@ import Link from "next/link";
+ import { useSearchParams } from "next/navigation";
+ import { Toast } from "@/components/app/ui";
+ import { useToast } from "@/components/app/pro/ui";
+-import { Chips, Nothing, Pill, Stat, when } from "@/components/admin/ui";
++import { Block, Chips, Nothing, Pill, Stat, when } from "@/components/admin/ui";
+ import { ReasonSheet } from "@/components/admin/staff-ui";
+ import { Read } from "@/components/admin/w13-ui";
+-import { span } from "@/components/admin/b/parts";
++import { DecidedLine, WishLine, span } from "@/components/admin/b/parts";
+ import { reasonChip } from "@/lib/admin/mod-reason";
+-import { MOD_QUEUES, MOD_QUEUE_WORD, decideReport, decideScreening, getModeration, may, useMore, type ModDecision, type ModItem, type ModQueue } from "@/lib/admin/w13-api";
+-import { useStaffRead, useStaffSession } from "@/lib/staff-session";
++import { MOD_QUEUES, MOD_QUEUE_WORD, decideReport, decideScreening, getDecided, getModeration, may, useMore, type ModDecision, type ModItem, type ModQueue } from "@/lib/admin/w13-api";
++import { errorWords } from "@/lib/api";
++import { opensSection, useStaffRead, useStaffSession } from "@/lib/staff-session";
+ 
++/* the words a decision is drawn with: what the action sheets said they would do */
++const DECIDED_WORD: Record<string, string> = { take_down: "Taken down", keep: "Kept", ban: "Account banned", reject_appeal: "Appeal rejected" };
+ const ONE: Record<ModQueue, string> = { report: "Report", flagged: "Flagged photo", takedown: "Takedown request" };
+ type Pick = ModDecision | "allow" | "refuse";
+ const ACT: Record<Pick, { label: string; title: string; body: string; done: string; danger?: boolean }> = {
+@@ -34,6 +37,8 @@ export default function ModerationScreen() {
+   const staff = session.status === "signed-in" ? session.staff : null;
+   const read = useStaffRead(() => getModeration(), "moderation");
+   const more = useMore(read.data, "moderation", (c) => getModeration(c));
++  /* what was decided lately, from the audit log: a read that fails leaves the queue as it was and the block says so */
++  const decided = useStaffRead(async () => { try { return { items: await getDecided("moderation"), error: "" }; } catch (e) { return { items: [], error: errorWords(e) }; } }, "moderation-decided");
+   /* ?queue=report|flagged|takedown opens on that queue (the Overview's "Needs someone" rows link here) */
+   const asked = useSearchParams().get("queue") as ModQueue | null;
+   const fromUrl: ModQueue | "" = asked && MOD_QUEUES.includes(asked) ? asked : "";
+@@ -84,7 +89,8 @@ export default function ModerationScreen() {
+                           {m.accountId ? <Link className="fa-link inline" href={`/admin/people/${m.accountId}`}>{m.who || "The account"}</Link> : m.who || "Unknown"}
+                           {m.whoLine ? ` · ${m.whoLine}` : ""} · came in {when(m.at)}
+                         </span>
+-                        {m.slug && <span className="fo-b-wish"><Link className="fa-link inline" href={`/admin/wishes?q=${encodeURIComponent(m.slug)}`}>Find the wish</Link>{m.wishState && <span>{m.wishState.replace("_", " ")}</span>}</span>}
++                        {m.wish ? <WishLine no={m.wish} forName={m.forName} from={m.from} state={m.wishState} linked={opensSection(staff, "/admin/wishes")} />
++                          : m.slug && <span className="fo-b-wish"><Link className="fa-link inline" href={`/admin/wishes?q=${encodeURIComponent(m.slug)}`}>Find the wish</Link></span>}
+                       </div>
+                     </div>
+                     {mayDecide(m) ? (
+@@ -100,6 +106,21 @@ export default function ModerationScreen() {
+             )}
+             {more.err && <p className="fo-err" role="alert">{more.err}</p>}
+             {more.next && <div className="fo-au-more"><button type="button" className="btn ghost" disabled={more.busy} onClick={() => { void more.load(); }}>{more.busy ? "Loading" : "Show more"}</button></div>}
++
++            {(decided.data?.items.length ?? 0) > 0 && (
++              <div className="fo-two">
++                <Block title="Decided" aside={<Pill>{decided.data?.items.length}</Pill>}>
++                  <ul className="fo-b-dones">
++                    {decided.data?.items.map((m) => (
++                      <DecidedLine key={m.id} word={DECIDED_WORD[m.decision] ?? "Decided"} tone={m.decision === "keep" || m.decision === "reject_appeal" ? "quiet" : "bad"} by={m.by} at={m.at} reason={m.reason}>
++                        <b>{ONE[m.queue]}: {m.what}</b> {m.wish && <WishLine no={m.wish} forName={m.forName} from={m.from} state={m.wishState} linked={opensSection(staff, "/admin/wishes")} />}
++                      </DecidedLine>
++                    ))}
++                  </ul>
++                </Block>
++              </div>
++            )}
++            {decided.data?.error && <p className="fo-err" role="alert">{decided.data.error}</p>}
+           </>
+         )}
+       </Read>
+diff --git a/components/admin/b/Review.tsx b/components/admin/b/Review.tsx
+index ff97ac1..7c43550 100644
+--- a/components/admin/b/Review.tsx
++++ b/components/admin/b/Review.tsx
+@@ -5,12 +5,15 @@ import Link from "next/link";
+ import Icon from "@/components/app/Icon";
+ import { Toast } from "@/components/app/ui";
+ import { useToast } from "@/components/app/pro/ui";
+-import { Chips, Facts, Nothing, Pill, when } from "@/components/admin/ui";
++import { Block, Chips, Facts, Nothing, Pill, when } from "@/components/admin/ui";
+ import { ReasonSheet } from "@/components/admin/staff-ui";
+ import { Read } from "@/components/admin/w13-ui";
++import { DecidedLine } from "@/components/admin/b/parts";
+ import ReviewPreview from "@/components/admin/b/ReviewPreview";
+ import { LevelPill } from "@/components/admin/b/Styles";
+ import { LEVEL_WORD, REVIEW, can, decideSubmission, getReview, getStyles, type Submission } from "@/lib/admin/w14-api";
++import { getDecided } from "@/lib/admin/w13-api";
++import { errorWords } from "@/lib/api";
+ import { useStaffRead, useStaffSession } from "@/lib/staff-session";
+ 
+ type Act = "approve" | "return" | "refuse";
+@@ -28,6 +31,8 @@ export default function ReviewScreen() {
+     try { for (const s of await getStyles()) if (s.showcaseSlug) showcase[s.slug] = s.showcaseSlug; } catch { /* no link is drawn */ }
+     return { subs, showcase };
+   }, "review");
++  /* the latest decisions, from the audit log: a read that fails leaves the screen as it was and the block says so */
++  const decided = useStaffRead(async () => { try { return { items: await getDecided("styles"), error: "" }; } catch (e) { return { items: [], error: errorWords(e) }; } }, "review-decided");
+   const [open, setOpen] = useState<{ s: Submission; act: Act } | null>(null);
+   const [level, setLevel] = useState<"standard" | "premium">("standard");
+   const [toast, say] = useToast();
+@@ -88,6 +93,20 @@ export default function ReviewScreen() {
+               })}
+             </ul>
+           )}
++          {(decided.data?.items.length ?? 0) > 0 && (
++            <div className="fo-two">
++              <Block title="Decided" aside={<Pill>{decided.data?.items.length}</Pill>}>
++                <ul className="fo-b-dones">
++                  {decided.data?.items.map((s) => (
++                    <DecidedLine key={s.id} word={s.decision === "approve" ? `Placed, ${LEVEL_WORD[s.level === "premium" ? "premium" : "standard"]}` : s.decision === "refuse" ? "Refused" : "Sent back"} tone={s.decision === "approve" ? "good" : "quiet"} by={s.by} at={s.at} reason={s.reason}>
++                      <b>{s.what}</b> {s.handle && <span className="fo-quiet">@{s.handle}</span>}
++                    </DecidedLine>
++                  ))}
++                </ul>
++              </Block>
++            </div>
++          )}
++          {decided.data?.error && <p className="fo-err" role="alert">{decided.data.error}</p>}
+           <ReasonSheet
+             open={!!open}
+             title={open?.act === "approve" ? `Approve ${open.s.name}?` : open?.act === "refuse" ? `Refuse ${open.s.name}?` : `Send ${open?.s.name ?? ""} back?`}
+diff --git a/components/admin/b/Showing.tsx b/components/admin/b/Showing.tsx
+index 21ae4e1..2a3a034 100644
+--- a/components/admin/b/Showing.tsx
++++ b/components/admin/b/Showing.tsx
+@@ -6,9 +6,11 @@ import { useToast } from "@/components/app/pro/ui";
+ import { Block, Chips, Nothing, Pill, Table, day, when, type Col } from "@/components/admin/ui";
+ import { ReasonSheet } from "@/components/admin/staff-ui";
+ import { Read } from "@/components/admin/w13-ui";
++import { DecidedLine, WishLine } from "@/components/admin/b/parts";
+ import { kindName } from "@/components/admin/Wishes";
+-import { decideRequest, getDayPicks, getShowing, may, pickDay, unlistWish, useMore, type ShowItem } from "@/lib/admin/w13-api";
+-import { useStaffRead, useStaffSession } from "@/lib/staff-session";
++import { decideRequest, getDayPicks, getDecided, getShowing, may, pickDay, unlistWish, useMore, type ShowItem } from "@/lib/admin/w13-api";
++import { errorWords } from "@/lib/api";
++import { opensSection, useStaffRead, useStaffSession } from "@/lib/staff-session";
+ 
+ type Open = { k: "publish"; req: ShowItem; act: "approve" | "decline" } | { k: "unlist"; w: ShowItem } | { k: "day"; date: string };
+ 
+@@ -30,6 +32,8 @@ export default function ShowingScreen() {
+   const more = useMore(read.data, "showing", (c) => getShowing(c));
+   /* the picks the server holds for today and the next 6 days: read again after every change, so a reload shows the same */
+   const picks = useStaffRead(() => getDayPicks(), "day-picks");
++  /* the latest decisions on requests, from the audit log: a read that fails leaves the screen as it was and the block says so */
++  const decided = useStaffRead(async () => { try { return { items: await getDecided("showing"), error: "" }; } catch (e) { return { items: [], error: errorWords(e) }; } }, "showing-decided");
+   const [open, setOpen] = useState<Open | null>(null);
+   const [pick, setPick] = useState("");
+   const [toast, say] = useToast();
+@@ -101,7 +105,7 @@ export default function ShowingScreen() {
+               </Block>
+             </div>
+ 
+-            <div className="fo-b-gap">
++            <div className="fo-b-gap fo-two">
+               <Block title="Wish of the day" aside={<span className="fo-quiet">Today and the next 6 days</span>}>
+                 <ul className="fo-b-rows">
+                   {days.map((d, n) => (
+@@ -116,7 +120,19 @@ export default function ShowingScreen() {
+                   ))}
+                 </ul>
+               </Block>
++              {(decided.data?.items.length ?? 0) > 0 && (
++                <Block title="Decided" aside={<Pill>{decided.data?.items.length}</Pill>}>
++                  <ul className="fo-b-dones">
++                    {decided.data?.items.map((r) => (
++                      <DecidedLine key={r.id} word={r.decision === "approve" ? "Listed" : "Declined"} tone={r.decision === "approve" ? "good" : "quiet"} by={r.by} at={r.at} reason={r.reason}>
++                        <WishLine no={r.wish} forName={r.forName} from={r.from} linked={opensSection(staff, "/admin/wishes")} />
++                      </DecidedLine>
++                    ))}
++                  </ul>
++                </Block>
++              )}
+             </div>
++            {decided.data?.error && <p className="fo-err" role="alert">{decided.data.error}</p>}
+             {more.err && <p className="fo-err" role="alert">{more.err}</p>}
+             {more.next && <div className="fo-au-more"><button type="button" className="btn ghost" disabled={more.busy} onClick={() => { void more.load(); }}>{more.busy ? "Loading" : "Show more"}</button></div>}
+           </>
+diff --git a/components/admin/b/parts.tsx b/components/admin/b/parts.tsx
+index 76e8ac9..ce4a123 100644
+--- a/components/admin/b/parts.tsx
++++ b/components/admin/b/parts.tsx
+@@ -1,5 +1,38 @@
++"use client";
++
++import Link from "next/link";
++import { Pill, when, type Tone } from "@/components/admin/ui";
++import { StatePill } from "@/components/admin/Wishes";
++import { WISH_STATES, type WishState } from "@/lib/admin/w13-api";
++
++/* small pieces ADM-B's screens share. Classes start with fo-b-. */
++
+ /* "3 h 20 min": a span of minutes, as Moderation's 24-hour clock says it */
+ export const span = (min: number) => {
+   const m = Math.abs(min), h = Math.floor(m / 60), r = m % 60;
+   return h ? `${h} h${r ? ` ${r} min` : ""}` : `${r} min`;
+ };
++
++/* the server's word for where a wish stands (taken_down) as the staff screens' word (down); nothing known is no pill */
++const stateWord = (x?: string): WishState | "" => { const s = x === "taken_down" ? "down" : x; return WISH_STATES.includes(s as WishState) ? (s as WishState) : ""; };
++
++/* a wish, as a line that opens it: № number, for whom, from whom, where it stands. A role that cannot open Wishes gets the number as text, not a dead link. */
++export function WishLine({ no, forName, from, state, linked = true }: { no: string; forName: string; from: string; state?: string; linked?: boolean }) {
++  return (
++    <span className="fo-b-wish">
++      {linked ? <Link className="fa-link inline" href={`/admin/wishes/${no}`}>№ {no}</Link> : <b>№ {no}</b>}
++      <span>For {forName || "someone (erased)"}{from && <>, from {from}</>}</span>
++      {stateWord(state) && <StatePill s={stateWord(state) as WishState} />}
++    </span>
++  );
++}
++
++/* a decision already taken: what, who, when, why */
++export function DecidedLine({ word, tone = "quiet", by, at, reason, children }: { word: string; tone?: Tone; by: string; at: string; reason: string; children: React.ReactNode }) {
++  return (
++    <li className="fo-b-done">
++      <div className="fo-b-done-h"><span>{children}</span><Pill tone={tone}>{word}</Pill></div>
++      <em>{by} · {when(at)}{reason && <> · “{reason}”</>}</em>
++    </li>
++  );
++}
+diff --git a/components/admin/c/Concierge.tsx b/components/admin/c/Concierge.tsx
+index a4ebb63..134892e 100644
+--- a/components/admin/c/Concierge.tsx
++++ b/components/admin/c/Concierge.tsx
+@@ -4,11 +4,12 @@ import { Suspense, useEffect, useState } from "react";
+ import Link from "next/link";
+ import { Toast } from "@/components/app/ui";
+ import { useToast } from "@/components/app/pro/ui";
+-import { Block, Chips, Facts, Nothing, Pill, Problem, Search, Stat, Table, day, when, WRAP, type Col, type Tone } from "@/components/admin/ui";
++import { Block, Chips, Facts, Nothing, Pill, Problem, Search, Stat, Table, Timeline, day, when, WRAP, type Col, type Tone } from "@/components/admin/ui";
+ import { ReasonSheet } from "@/components/admin/staff-ui";
+ import { Read } from "@/components/admin/w13-ui";
+-import { CONCIERGE, ORDER_WORD, SEARCH_MAX, sortBy, sortWord, useAddress, can, cancelOrder, deliverOrder, getDue, getMakers, getOrder, getOrderWishes, getOrders, giveToMaker, orderNo, type DeliveredWish, type OrderRow, type OrderState, type OrderWish } from "@/lib/admin/w14-api";
++import { CONCIERGE, NAME_WORD, ORDER_WORD, SEARCH_MAX, sortBy, sortWord, useAddress, can, cancelOrder, deliverOrder, getDue, getMakers, getOrder, getOrderWishes, getOrders, giveToMaker, orderNo, type DeliveredWish, type OrderName, type OrderRow, type OrderState, type OrderWish } from "@/lib/admin/w14-api";
+ import { useDebounced, useMore } from "@/lib/admin/w13-api";
++import type { Event } from "@/lib/admin-types";
+ import { ApiError, errorWords, formatKobo } from "@/lib/api";
+ import { opensSection, useStaffRead, useStaffSession } from "@/lib/staff-session";
+ 
+@@ -102,6 +103,28 @@ const wishCols = (known: OrderWish[]): Col<DeliveredWish>[] => [
+   { key: "plays", label: "Plays", cell: (w) => String(w.plays), end: true },
+ ];
+ 
++const nameTone = (s: string): Tone => (s === "opened" || s === "reacted" ? "good" : s === "sent" || s === "ready" ? "warn" : "quiet");
++/* a name's date: when its wish was delivered; until then the day the whole order is due */
++const nameCols = (o: OrderRow): Col<OrderName>[] => {
++  const sent = (n: OrderName) => o.wishes.find((w) => w.wishId === n.wishId)?.deliveredAt ?? "";
++  return [
++    { key: "name", label: "Name", cell: (n) => <b>{n.name}</b>, sort: (n) => n.name.toLowerCase() },
++    { key: "date", label: "Date", cell: (n) => (sent(n) ? day(sent(n)) : o.dueAt ? `Due ${day(o.dueAt)}` : "Not set"), sort: (n) => sent(n) || o.dueAt },
++    { key: "state", label: "Where it stands", cell: (n) => <Pill tone={nameTone(n.state)}>{NAME_WORD[n.state] ?? n.state}</Pill>, sort: (n) => n.state },
++    { key: "delivered", label: "Delivered", cell: (n) => (sent(n) ? when(sent(n)) : "Not yet") },
++    { key: "opens", label: "Opens", cell: (n) => String(n.opens), end: true },
++  ];
++};
++/* the order's own life, from the times the server keeps: who ordered, who makes it, each wish delivered */
++const recordOf = (o: OrderRow): Event[] => [
++  { at: o.placed, what: "Order placed", by: o.from },
++  ...(o.paidAt ? [{ at: o.paidAt, what: "Order paid", by: o.from }] : []),
++  ...(o.givenAt ? [{ at: o.givenAt, what: o.makerName ? `Given to ${o.makerName}` : "Given to a maker" }] : []),
++  ...o.wishes.filter((w) => w.deliveredAt).map((w) => ({ at: w.deliveredAt as string, what: "A wish delivered", ...(o.makerName ? { by: o.makerName } : {}) })),
++  ...(o.deliveredAt ? [{ at: o.deliveredAt, what: "Order delivered", ...(o.makerName ? { by: o.makerName } : {}) }] : []),
++  ...(o.cancelledAt ? [{ at: o.cancelledAt, what: "Order cancelled" }] : []),
++].sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
++
+ type Act = "give" | "deliver" | "cancel";
+ 
+ /* /admin/concierge/[id]: one order: who ordered, its maker, the wishes delivered and whether they were opened; give (or give again), deliver, cancel */
+@@ -138,13 +161,19 @@ export function OrderScreen({ id }: { id: string }) {
+             </div>
+             <div className="fo-stats fo-c-gap">
+               <Stat label="Maker" value={o.makerName ? o.makerName.split(" ")[0] : "None"} note={o.makerName || "Nobody is making it yet"} />
++              <Stat label="Names" value={String(o.names.length || o.count)} note={o.names.some((n) => !o.wishes.some((w) => w.wishId === n.wishId && w.deliveredAt)) ? (o.dueAt ? `Next on ${day(o.dueAt)}` : "No due date yet") : "None left to deliver"} />
+               <Stat label="Delivered" value={`${delivered.length} of ${o.count}`} note={o.dueAt ? `Due ${day(o.dueAt)}${o.late ? ", late" : ""}` : "No due date yet"} />
+               <Stat label="Opened" value={`${opened.length} of ${delivered.length}`} note="Of those delivered" />
+             </div>
++            {o.names.length > 0 && (
++              <Block title="Names and dates">
++                <Table label="Names and dates" cols={nameCols(o)} rows={o.names} rowKey={(n) => String(n.pos)} initial={{ key: "date" }} pageSize={12} />
++              </Block>
++            )}
+             <div className="fo-two">
+               <Block title="The order">
+                 <Facts rows={[
+-                  ["From", o.from],
++                  ["From", o.accountId && opensSection(staff, "/admin/people") ? <Link key="f" className="fa-link inline" href={`/admin/people/${o.accountId}`}>{o.from}</Link> : o.from],
+                   ["Placed", when(o.placed)],
+                   ["Shape", shape(o)],
+                   ["Price", `${price(o)}${o.quote !== null ? ", priced by Firstwish" : ", from the price book"}`],
+@@ -165,6 +194,7 @@ export function OrderScreen({ id }: { id: string }) {
+               <Block title="The opened report" aside={<span className="fo-quiet">{opened.length} of {delivered.length} opened</span>}>
+                 {delivered.length === 0 ? <p className="fo-quiet">Nothing delivered yet. The report fills as the wishes go out.</p> : <Table label="Delivered wishes" cols={wishCols(made.data?.items ?? [])} rows={delivered} rowKey={(w) => w.wishId} pageSize={12} />}
+               </Block>
++              <Block title="Its record"><Timeline events={recordOf(o)} /></Block>
+               </div>
+             </div>
+             <ReasonSheet
+diff --git a/components/admin/d/Thread.tsx b/components/admin/d/Thread.tsx
+index 498f1a0..773c3ee 100644
+--- a/components/admin/d/Thread.tsx
++++ b/components/admin/d/Thread.tsx
+@@ -4,13 +4,15 @@ import { useState } from "react";
+ import Link from "next/link";
+ import { Toast } from "@/components/app/ui";
+ import { useToast } from "@/components/app/pro/ui";
+-import { Block, Chips, Facts, Pill, when } from "@/components/admin/ui";
++import { Block, Chips, Facts, Pill, day, when } from "@/components/admin/ui";
++import { StatePill } from "@/components/admin/Wishes";
++import { WISH_STATES, type WishState } from "@/lib/admin/w13-api";
+ import { ReasonSheet } from "@/components/admin/staff-ui";
+ import { Read } from "@/components/admin/w13-ui";
+ import { ThreadPill } from "@/components/admin/d/Support";
+ import { SUPPORT, can, getHandOver, getSavedReplies, getThread, handThread, replyThread, setThreadState } from "@/lib/admin/w14-api";
+ import { ApiError, errorWords } from "@/lib/api";
+-import { useStaffRead, useStaffSession } from "@/lib/staff-session";
++import { opensSection, useStaffRead, useStaffSession } from "@/lib/staff-session";
+ 
+ type Act = "reply" | "close" | "open" | "hand";
+ 
+@@ -36,6 +38,8 @@ export default function ThreadScreen({ id }: { id: string }) {
+     <Read read={read} eyebrow="Support" title={read.data?.subject ?? "Thread"} back={{ href: "/admin/support", label: "Support" }}
+       lead={read.data ? <>{read.data.name || "Not on an account"}{read.data.contact && ` · ${read.data.contact}`}</> : undefined}>
+       {(t) => {
++        const ws = t.wishState === "taken_down" ? "down" : t.wishState;
++        const wishState = WISH_STATES.includes(ws as WishState) ? (ws as WishState) : null;
+         const assignee = t.assigneeId ? (t.assigneeId === staff?.id ? "You" : team.data?.members.find((m) => m.id === t.assigneeId)?.name ?? "Another staff member") : "Nobody yet";
+         return (
+           <>
+@@ -80,7 +84,11 @@ export default function ThreadScreen({ id }: { id: string }) {
+               <div className="fo-stack">
+                 <Block title="Tied to">
+                   <Facts rows={[
+-                    ["Account", t.person ? <Link key="p" className="fa-link inline" href={`/admin/people/${t.person}`}>{t.name || "Their account"}</Link> : "Not on an account: the contact form, or an email only"],
++                    ["Account", t.person ? (opensSection(staff, "/admin/people") ? <Link key="p" className="fa-link inline" href={`/admin/people/${t.person}`}>{t.name || "Their account"}</Link> : t.name || "Their account") : "Not on an account: the contact form, or an email only"],
++                    ...(t.joinedAt ? [["Joined", day(t.joinedAt)] as [string, React.ReactNode]] : []),
++                    ...(t.wish ? [["Wish", opensSection(staff, "/admin/wishes") ? <Link key="w" className="fa-link inline" href={`/admin/wishes/${t.wish}`}>№ {t.wish}, for {t.wishFor || "someone (erased)"}</Link> : `№ ${t.wish}, for ${t.wishFor || "someone (erased)"}`] as [string, React.ReactNode]] : []),
++                    ...(t.wish && wishState ? [["Where it stands", <StatePill key="s" s={wishState} />] as [string, React.ReactNode]] : []),
++                    ...(t.wish && t.wishOpensAt ? [["Opens", when(t.wishOpensAt)] as [string, React.ReactNode]] : []),
+                     ["Handed to", assignee],
+                     ["Opened", when(t.createdAt)],
+                     ...(t.priority ? [["Priority", <Pill key="x" tone="warn">Priority</Pill>] as [string, React.ReactNode]] : []),
+diff --git a/lib/admin/w13-api.ts b/lib/admin/w13-api.ts
+index b6a1aec..dc44466 100644
+--- a/lib/admin/w13-api.ts
++++ b/lib/admin/w13-api.ts
+@@ -129,7 +129,7 @@ export const revealContact = async (id: string, reason: string): Promise<Contact
+ /* ---- creators ---- */
+ export type CreatorRow = {
+   id: string; handle: string; name: string; person: string; plan: string; credits: number; signed: boolean; house: boolean; earned: number;
+-  styles: number; premium: number; live: number; payouts: number; waiting: number; erased: boolean; bank: { bankCode: string; accountNumber: string } | null;
++  styles: number; premium: number; live: number; payouts: number; paidUses: number; waiting: number; erased: boolean; bank: { bankCode: string; accountNumber: string } | null;
+   /** the months the server says have money for this creator, and which of them are due now */
+   payoutMonths: { month: string; earned: number; status: string; due: boolean }[];
+ };
+@@ -137,7 +137,7 @@ const creatorRow = (o: Obj): CreatorRow => {
+   const c = obj(o.counts); const b = o.bank ? obj(o.bank) : null;
+   return {
+     id: str(o.id), handle: str(o.handle), name: str(o.name), person: str(o.person), plan: str(o.plan), credits: num(o.credits), signed: bool(o.signed), house: bool(o.house),
+-    earned: num(o.earned), styles: num(c.styles), premium: num(c.premiumStyles), live: num(c.liveStyles), payouts: num(c.payouts), waiting: num(c.waitingKobo), erased: bool(c.erased),
++    earned: num(o.earned), styles: num(c.styles), premium: num(c.premiumStyles), live: num(c.liveStyles), payouts: num(c.payouts), paidUses: num(c.paidUses), waiting: num(c.waitingKobo), erased: bool(c.erased),
+     bank: b && str(b.accountNumber) ? { bankCode: str(b.bankCode), accountNumber: str(b.accountNumber) } : null,
+     payoutMonths: arr(o.payoutMonths).map((m) => ({ month: str(m.month), earned: num(m.earnedKobo), status: str(m.payoutStatus), due: bool(m.due) })),
+   };
+@@ -161,19 +161,34 @@ export const MOD_QUEUES: ModQueue[] = ["report", "flagged", "takedown"];
+ export const MOD_QUEUE_WORD: Record<ModQueue, string> = { report: "Reports", flagged: "Flagged photos", takedown: "Takedown requests" };
+ export type ModItem = {
+   id: string; queue: ModQueue; reason: string; at: string; dueAt: string; late: boolean; minutesLeft: number; accountId: string; wishId: string; wishState: string;
+-  slug: string; note: string; what: string; who: string; whoLine: string; forName: string; from: string; photo: string; reporterContact: string;
++  slug: string; wish: string; note: string; what: string; who: string; whoLine: string; forName: string; from: string; photo: string; reporterContact: string;
+   /** a short-lived read url of the held photo, given only to the roles that judge it; null for the others */
+   heldPhoto: string | null;
+ };
+ const modItem = (o: Obj): ModItem => ({
+   id: str(o.id), queue: (MOD_QUEUES.includes(o.queue as ModQueue) ? o.queue : "report") as ModQueue, reason: str(o.reason), at: str(o.at), dueAt: str(o.dueAt), late: bool(o.late),
+-  minutesLeft: num(o.minutesLeft), accountId: str(o.accountId), wishId: str(o.wishId), wishState: str(o.wishState), slug: str(o.slug), note: str(o.note), what: str(o.what),
++  minutesLeft: num(o.minutesLeft), accountId: str(o.accountId), wishId: str(o.wishId), wishState: str(o.wishState), slug: str(o.slug), wish: str(o.wish), note: str(o.note), what: str(o.what),
+   who: str(o.who), whoLine: str(o.whoLine), forName: str(o.forName), from: str(o.from), photo: str(o.photo), reporterContact: str(o.reporterContact),
+   heldPhoto: typeof obj(o.heldPhoto).url === "string" ? (obj(o.heldPhoto).url as string) : null,
+ });
+ /* IM4: the held photo comes with its sizes; they are kept by its address (lib/pics.ts) so SizedImg draws the size that fits the box */
+ const modSized = (o: Obj): ModItem => { const m = modItem(o); const h = obj(o.heldPhoto); if (m.heldPhoto) registerPicture(m.heldPhoto, Array.isArray(h.variants) ? (h.variants as PictureSize[]) : undefined); return m; };
+ export const getModeration = async (cursor?: string): Promise<Page<ModItem>> => page(await staffApi<unknown>("/moderation", { query: { cursor, limit: 20 } }), modSized);
++/* ---- the "Decided" history under a queue: the latest decisions (E-310 moderation, E-311 Now Showing, E-312 style review), each with who, when and why ---- */
++export type DecidedLine = {
++  id: string; what: string; wish: string; forName: string; from: string; wishState: string; handle: string; queue: ModQueue;
++  decision: string; level: string; by: string; at: string; reason: string;
++};
++export const getDecided = async (kind: "moderation" | "showing" | "styles"): Promise<DecidedLine[]> => {
++  const path = kind === "styles" ? "/styles/review/decided" : `/${kind}/decided`;
++  return arr(obj(await staffApi<unknown>(path)).items).map((o) => {
++    const d = obj(o.decided);
++    return {
++      id: str(o.id), what: str(o.what), wish: str(o.wish), forName: str(o.forName), from: str(o.from), wishState: str(o.wishState), handle: str(o.handle),
++      queue: (MOD_QUEUES.includes(o.queue as ModQueue) ? o.queue : "report") as ModQueue, decision: str(d.decision), level: str(d.level), by: str(d.by), at: str(d.at), reason: str(d.reason),
++    };
++  });
++};
+ export type ModDecision = PostAdminModerationByIdDecideBody["decision"];
+ export const decideReport = async (id: string, decision: ModDecision, reason: string): Promise<void> => {
+   const body: PostAdminModerationByIdDecideBody = { decision, reason };
+diff --git a/lib/admin/w14-api.ts b/lib/admin/w14-api.ts
+index 933671d..16ef30d 100644
+--- a/lib/admin/w14-api.ts
++++ b/lib/admin/w14-api.ts
+@@ -125,8 +125,10 @@ const threadRow = (t: SupportThread): ThreadRow => {
+ };
+ export type ThreadMessage = { id: string; from: "customer" | "staff"; body: string; at: string };
+ const threadMessage = (m: SupportMessage): ThreadMessage => { const o = obj(m); return { id: str(o.id), from: o.from === "staff" ? "staff" : "customer", body: str(o.body), at: str(o.createdAt) }; };
+-export type ThreadView = ThreadRow & { messages: ThreadMessage[] };
+-const threadView = (raw: unknown): ThreadView => ({ ...threadRow(raw as SupportThread), messages: arr(obj(raw).messages).map((m) => threadMessage(m as unknown as SupportMessage)) });
++/* what the staff read of one thread adds under "Tied to": when the account joined (empty when erased or none) and the wish the person wrote about */
++export type ThreadTie = { joinedAt: string; wish: string; wishFor: string; wishState: string; wishOpensAt: string };
++export type ThreadView = ThreadRow & ThreadTie & { messages: ThreadMessage[] };
++const threadView = (raw: unknown): ThreadView => ({ ...threadRow(raw as SupportThread), joinedAt: str(obj(raw).joinedAt), wish: str(obj(raw).wish), wishFor: str(obj(raw).wishFor), wishState: str(obj(raw).wishState), wishOpensAt: str(obj(raw).wishOpensAt), messages: arr(obj(raw).messages).map((m) => threadMessage(m as unknown as SupportMessage)) });
+ export type ThreadCounts = { open: number; waiting: number; closed: number; all: number };
+ export const getThreadCounts = async (): Promise<ThreadCounts> => { const c = obj(await staffApi<GetAdminSupportCountsResponse>("/support/counts")); return { open: num(c.open), waiting: num(c.waiting), closed: num(c.closed), all: num(c.all) }; };
+ /* the search word goes to the server's `q` as typed (HY2, HZ1): the server matches it and keeps a masked contact masked; nothing is filtered here */
+@@ -222,10 +224,15 @@ export type OrderState = "placed" | "quoted" | "paid" | "given" | "making" | "de
+ export const ORDER_STATES: OrderState[] = ["placed", "quoted", "paid", "given", "making", "delivered", "cancelled"];
+ export const ORDER_WORD: Record<OrderState, string> = { placed: "Placed", quoted: "Priced", paid: "Paid, no maker", given: "With a maker", making: "Being made", delivered: "Delivered", cancelled: "Cancelled" };
+ const orderState = (x: unknown): OrderState => (ORDER_STATES.includes(x as OrderState) ? (x as OrderState) : "placed");
+-export type DeliveredWish = { wishId: string; opened: boolean; opens: number; plays: number; firstOpenedAt: string | null };
++export type DeliveredWish = { wishId: string; deliveredAt: string | null; opened: boolean; opens: number; plays: number; firstOpenedAt: string | null };
++/* one name on a list order's sheet, with how far its wish has come: waiting (not made), ready (made), sent, opened, reacted */
++export type OrderName = { pos: number; name: string; state: string; wishId: string | null; opens: number };
++export const NAME_WORD: Record<string, string> = { waiting: "Not made yet", ready: "Made", sent: "Sent", opened: "Opened", reacted: "Opened and answered" };
+ export type OrderRow = {
+   id: string; accountId: string; from: string; brief: string; kind: "single" | "list"; count: number; state: OrderState; amount: number; quote: number | null; makerId: string; makerName: string;
+   placed: string; paidAt: string; dueAt: string; late: boolean; invoiceId: string | null; wishes: DeliveredWish[];
++  /** when the order was given to its maker, delivered or cancelled (empty until then), and the names of its sheet */
++  givenAt: string; deliveredAt: string; cancelledAt: string; names: OrderName[];
+   /** the provider reference of the order's payment (HY4): only in the answer for the roles that may read payments, and only once paid */
+   paymentReference: string | null;
+ };
+@@ -235,7 +242,9 @@ const orderRow = (c: ConciergeOrder): OrderRow => {
+     id: str(o.id), accountId: str(o.accountId), from: str(o.from), brief: str(o.brief), kind: o.kind === "list" ? "list" : "single", count: num(o.count), state: orderState(o.status || o.state),
+     amount: num(o.amount), quote: typeof o.quoteKobo === "number" ? o.quoteKobo : null, makerId: str(o.makerId), makerName: str(o.makerName), placed: str(o.placed) || str(o.createdAt),
+     paidAt: str(o.paidAt), dueAt: str(o.dueAt) || str(o.deliverBy), late: o.late === true, invoiceId: str(o.invoiceId) || null,
+-    wishes: arr(o.record).map((w) => ({ wishId: str(w.wishId), opened: w.opened === true, opens: num(w.opens), plays: num(w.plays), firstOpenedAt: str(w.firstOpenedAt) || null })),
++    givenAt: str(o.givenAt), deliveredAt: str(o.deliveredAt), cancelledAt: str(o.cancelledAt),
++    names: arr(o.names).map((n) => ({ pos: num(n.pos), name: str(n.name), state: str(n.state), wishId: str(n.wishId) || null, opens: num(n.opens) })),
++    wishes: arr(o.record).map((w) => ({ wishId: str(w.wishId), deliveredAt: str(w.deliveredAt) || null, opened: w.opened === true, opens: num(w.opens), plays: num(w.plays), firstOpenedAt: str(w.firstOpenedAt) || null })),
+     paymentReference: str(o.paymentReference) || null,
+   };
+ };
+diff --git a/lib/contracts/firstwish-contracts.d.ts b/lib/contracts/firstwish-contracts.d.ts
+index 7445b11..9cff24d 100644
+--- a/lib/contracts/firstwish-contracts.d.ts
++++ b/lib/contracts/firstwish-contracts.d.ts
+@@ -1,5 +1,5 @@
+ // Firstwish API contracts for the web app. Generated by `npm run contracts:export`; do not edit.
+-// Registry sha256 fa2099cff2246b08c8c771807de6eaee4c5562280000cae9d6060b6f971d4a78.
++// Registry sha256 cac9b5537ced278fd487aa87ca501dd4bdbd16208763fa3d11b60e50e01f933f.
+ /** A UUIDv7 id issued by the server. */
+ export type Id = string;
+ /** An instant on the wire: ISO-8601 UTC ("2026-11-15T14:30:00.000Z"). */
+@@ -1910,6 +1910,11 @@ export interface SupportThread {
+     updatedAt: Instant;
+     wish?: string | null;
+     wishFor?: string | null;
++    /** staff read of one thread only: when the account joined (null when erased or none) */
++    joinedAt?: string | null;
++    /** staff read of one thread only: where the tied wish stands, and when it opens */
++    wishOpensAt?: string | null;
++    wishState?: string;
+ }
+ /** Template: config. house Studio templates served by GET /v1/studio/templates; staff keep them */
+ export interface Template {
+@@ -3925,6 +3930,27 @@ export interface PostAdminShowingListedByNoUnlistBody {
+ }
+ export type PostAdminShowingListedByNoUnlistHeaders = Record<string, never>;
+ export type PostAdminShowingListedByNoUnlistResponse = PaginatedList<PublishedWish>;
++/** E-310 GET /v1/admin/moderation/decided. Auth: moderator,ops,owner. */
++export type GetAdminModerationDecidedParams = Record<string, never>;
++export interface GetAdminModerationDecidedQuery {
++    cursor?: string;
++}
++export type GetAdminModerationDecidedHeaders = Record<string, never>;
++export type GetAdminModerationDecidedResponse = PaginatedList<Report>;
++/** E-311 GET /v1/admin/showing/decided. Auth: moderator,ops,owner. */
++export type GetAdminShowingDecidedParams = Record<string, never>;
++export interface GetAdminShowingDecidedQuery {
++    cursor?: string;
++}
++export type GetAdminShowingDecidedHeaders = Record<string, never>;
++export type GetAdminShowingDecidedResponse = PaginatedList<Report>;
++/** E-312 GET /v1/admin/styles/review/decided. Auth: ops,owner,reviewer. */
++export type GetAdminStylesReviewDecidedParams = Record<string, never>;
++export interface GetAdminStylesReviewDecidedQuery {
++    cursor?: string;
++}
++export type GetAdminStylesReviewDecidedHeaders = Record<string, never>;
++export type GetAdminStylesReviewDecidedResponse = PaginatedList<Report>;
+ /** E-308 GET /v1/me/saved. Auth: signed in. */
+ export type GetMeSavedParams = Record<string, never>;
+ export interface GetMeSavedQuery {
+@@ -6574,6 +6600,24 @@ export interface EndpointContracts {
+         headers: PostAdminShowingListedByNoUnlistHeaders;
+         response: PostAdminShowingListedByNoUnlistResponse;
+     };
++    "E-310": {
++        params: GetAdminModerationDecidedParams;
++        query: GetAdminModerationDecidedQuery;
++        headers: GetAdminModerationDecidedHeaders;
++        response: GetAdminModerationDecidedResponse;
++    };
++    "E-311": {
++        params: GetAdminShowingDecidedParams;
++        query: GetAdminShowingDecidedQuery;
++        headers: GetAdminShowingDecidedHeaders;
++        response: GetAdminShowingDecidedResponse;
++    };
++    "E-312": {
++        params: GetAdminStylesReviewDecidedParams;
++        query: GetAdminStylesReviewDecidedQuery;
++        headers: GetAdminStylesReviewDecidedHeaders;
++        response: GetAdminStylesReviewDecidedResponse;
++    };
+     "E-308": {
+         params: GetMeSavedParams;
+         query: GetMeSavedQuery;
+diff --git a/scripts/check-df2c.mjs b/scripts/check-df2c.mjs
+new file mode 100644
+index 0000000..282c9c8
+--- /dev/null
++++ b/scripts/check-df2c.mjs
+@@ -0,0 +1,92 @@
++/* DRIFT-FIX-2C: the admin screens that lost parts of the design get them back, drawn from real server data.
++   Run: WEB=http://127.0.0.1:6901 OUTBOX=<stack outbox.jsonl> node scripts/check-df2c.mjs [shotDir]
++   Needs the local stack seeded with decided items, a concierge list order, two creators and a support thread that names a wish (the lead's seed).
++   Exit 1 and a line per part that is missing. */
++import { createRequire } from "node:module";
++import fs from "node:fs";
++const { chromium } = createRequire("/opt/node-tools/node_modules/")("playwright");
++const WEB = process.env.WEB || "http://127.0.0.1:6901", OUTBOX = process.env.OUTBOX, shots = process.argv[2];
++const fails = [];
++const ok = (name, cond, note = "") => { console.log(`${cond ? "ok  " : "FAIL"} ${name}${cond ? "" : note ? ` (${note})` : ""}`); if (!cond) fails.push(name); };
++const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
++const browser = await chromium.launch();
++
++async function session(email, ip) {
++  const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
++  const page = await ctx.newPage();
++  const errors = []; page.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); }); page.on("pageerror", (e) => errors.push(String(e)));
++  await page.goto(`${WEB}/admin/sign-in`).catch(() => {});
++  const mails = () => fs.readFileSync(OUTBOX, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l)).filter((x) => x.to === email && x.template === "code");
++  const had = mails().length;   // only a code sent after this ask counts
++  await ctx.request.post(`${WEB}/v1/admin/auth/code`, { data: { email }, headers: { "x-forwarded-for": ip } });
++  let code = "";
++  for (let i = 0; i < 40 && !code; i++) { await sleep(250); const m = mails().length > had ? mails().at(-1) : null; code = (m && /code: (\d{6})/.exec(m.subject)?.[1]) || ""; }
++  const v = await (await ctx.request.post(`${WEB}/v1/admin/auth/verify`, { data: { email, code }, headers: { "x-forwarded-for": ip } })).json();
++  errors.length = 0;   // what the sign-in page said before anyone was signed in is not the screen's
++  return { ctx, page, errors, token: v.accessToken };
++}
++const api = async (s, path) => (await (await s.ctx.request.get(`${WEB}/v1/admin${path}`, { headers: { authorization: `Bearer ${s.token}` } })).json());
++const open = async (s, path, ready) => { await s.page.goto(`${WEB}${path}`); await s.page.waitForSelector(ready, { timeout: 20000 }).catch(() => {}); await sleep(900); };
++const text = (s, sel) => s.page.locator(sel).allInnerTexts();
++const shot = async (s, name) => { if (shots) await s.page.screenshot({ path: `${shots}/${name}.png`, fullPage: true }); };
++
++const owner = await session("df2c-owner@example.test", "10.7.1.1");
++
++/* 1. Decided history */
++await open(owner, "/admin/moderation", "h1");
++let dones = await text(owner, ".fo-b-dones li");
++ok("moderation: Decided block lists what was decided, by whom and when", dones.length >= 2 && dones.every((t) => /·/i.test(t)) && dones.some((t) => /Kept/i.test(t)) && dones.some((t) => /Taken down/i.test(t)), `${dones.length} lines`);
++ok("moderation: the card carries the wish line (№, For, from, state)", (await owner.page.locator(".fo-b-card .fo-b-wish a[href^='/admin/wishes/']").count()) >= 1);
++await shot(owner, "moderation");
++await open(owner, "/admin/showing", "h1");
++dones = await text(owner, ".fo-b-dones li");
++ok("showing: Decided block lists Listed and Declined with who and why", dones.length >= 2 && dones.some((t) => /Listed/i.test(t)) && dones.some((t) => /Declined/i.test(t)) && dones.every((t) => /“.+”/i.test(t)), `${dones.length} lines`);
++await shot(owner, "showing");
++await open(owner, "/admin/styles/review", "h1");
++dones = await text(owner, ".fo-b-dones li");
++ok("style review: Decided block lists Placed, Sent back and Refused", dones.length >= 3 && /Placed, Premium/i.test(dones.join("|")) && /Sent back/i.test(dones.join("|")) && /Refused/i.test(dones.join("|")), `${dones.length} lines`);
++await shot(owner, "review");
++
++/* 2. Concierge order */
++const order = (await api(owner, "/concierge/orders?limit=5")).items?.find((o) => o.kind === "list");
++await open(owner, `/admin/concierge/${order?.id}`, "h1");
++const body = await owner.page.locator("main").innerText().catch(() => "");
++ok("concierge order: Names stat with the next date", /Names\s*\n?\s*3/i.test(body) && /Next on/i.test(body));
++ok("concierge order: Names and dates table lists every name with its date", (await text(owner, "[aria-label='Names and dates'] tbody tr")).length === 3 && /Names and dates/i.test(body), (await text(owner, "[aria-label='Names and dates'] tbody tr")).join(" | ").slice(0, 200));
++ok("concierge order: Its record timeline has the order's events", (await owner.page.locator(".fo-timeline li").count()) >= 4 && /Given to Maker Mo/i.test(body));
++await shot(owner, "concierge");
++
++/* 3. Creators */
++await open(owner, "/admin/creators", "h1");
++const cbody = await owner.page.locator("main").innerText().catch(() => "");
++ok("creators: Payout threshold tile with the real setting, linking to Prices", /Payout threshold/i.test(cbody) && (await owner.page.locator("a.fo-stat-go[href='/admin/prices']").count()) === 1);
++const ada = (await api(owner, "/creators?limit=20")).items?.find((c) => /Ada Obi/.test(c.name));
++ok("creators: Paid uses column, the count the server holds", (await text(owner, "table thead th")).some((t) => /Paid uses/i.test(t)) && ada?.counts?.paidUses > 0 && (await text(owner, "table tbody tr")).some((t) => /Ada Obi/.test(t) && new RegExp(`\\t${ada.counts.paidUses}\\t`).test(t)), JSON.stringify(ada?.counts));
++ok("creators: the creator's name links to /admin/people/<id>", (await owner.page.locator("table tbody a[href^='/admin/people/']").count()) >= 2);
++await shot(owner, "creators");
++
++/* 4. Support thread */
++const th = (await api(owner, "/support/threads?limit=20")).items?.find((t) => /Wish 48/.test(t.subject));
++await open(owner, `/admin/support/${th?.id}`, "h1");
++const tied = await owner.page.locator(".fo-d-thread").innerText().catch(() => "");
++ok("support thread: Tied to shows Joined, the wish, where it stands and when it opens", /Joined\s*\n?\s*4 Mar 2026/i.test(tied) && /№ 4820000000000000002, for Femi/i.test(tied) && /Where it stands/i.test(tied) && /Live/i.test(tied) && /Opens\s*\n?\s*\d/i.test(tied), tied.replace(/\s+/g, " ").slice(-200));
++await shot(owner, "support");
++const none = (await api(owner, "/support/threads?limit=20")).items?.find((t) => /question about prices/.test(t.subject));
++await open(owner, `/admin/support/${none?.id}`, "h1");
++ok("support thread: a thread with no account and no wish shows neither row", !/Joined|Where it stands/i.test(await owner.page.locator(".fo-d-thread").innerText().catch(() => "")));
++
++/* roles: a reviewer opens Creators but not People, Wishes or Prices: the name is text, there is no threshold tile and no dead link */
++const rev = await session("df2c-rev@example.test", "10.7.2.2");
++await open(rev, "/admin/creators", "h1");
++ok("role: a reviewer sees creator names as text, no People link, no threshold tile", (await rev.page.locator("table tbody a[href^='/admin/people/']").count()) === 0 && (await rev.page.locator("table tbody tr").count()) >= 2 && !/Payout threshold/i.test(await rev.page.locator("main").innerText()));
++await open(rev, "/admin/styles/review", "h1");
++ok("role: a reviewer still sees the style review Decided block", (await rev.page.locator(".fo-b-dones li").count()) >= 3);
++const sup = await session("df2c-sup@example.test", "10.7.3.3");
++const sth = (await api(sup, "/support/threads?limit=20")).items?.find((t) => /Wish 48/.test(t.subject));
++await open(sup, `/admin/support/${sth?.id}`, "h1");
++ok("role: support sees the tied wish and person as links (it opens Wishes and People)", (await sup.page.locator(".fo-d-thread a[href^='/admin/wishes/'], .fo-d-thread a[href^='/admin/people/']").count()) === 2);
++
++for (const [n, s] of [["owner", owner], ["reviewer", rev], ["support", sup]]) ok(`no console error (${n})`, s.errors.length === 0, s.errors[0]);
++await browser.close();
++if (fails.length) { console.log(`\n${fails.length} part(s) missing`); process.exit(1); }
++console.log("\nall parts are drawn");

@@ -1280,4 +1280,15 @@ For the owner: the four "Needs you" jobs and the one QA pass of human-confirm.md
   V-DRIFT-FIX-2A started (Sonnet, T2: the sealed edit first, then the maker, Preview, the shelf, the frames; ports 6910-6913).
   wip/drift-fix-2a-web.patch refreshed.
   Running now: STUDIO-TEXT, DRIFT-FIX-2C, ERASE-LATE round 2, DRIFT-FIX-1B, V-DRIFT-FIX-2A.
-
+- 9 Dec, DRIFT-FIX-2C back (web drift-fix-2c 8bf8c27, API 5a0f269): all four admin items restored on real data; three new staff reads
+  for the Decided blocks (E-310/311/312, from the audit log), fields added to the concierge, support and creators admin reads, about 120
+  API lines, no migration; its checks EXIT 0; scripts/check-df2c.mjs fails 17 of 18 on the base. Lead's read found five loose ends and sent
+  FIX ROUND 1 of 2: (1) its DEC-357/358 collide with the numbers home-restore already put in ccr: merge ccr into both branches, renumber,
+  re-freeze, re-export contracts, sync web; (2) Moderation's Decided block leaves out flagged-photo decisions, the design listed all three
+  queues (71113ca components/admin/b/Moderation.tsx 87-95); (3) four services outside the fence (payouts/admin-creators, concierge,
+  moderation/reports, support): accepted as needed, builder to state per file that no existing field changed and the new ones are
+  staff-only; (4) its "design" pictures were the sign-in page (the design build's staff sign-in failed): shoot the real screens or quote the
+  design's JSX; 390 not shot; (5) route_components not run. Verifier brief written: build/prompts/V-DRIFT-FIX-2C.md (T1 plus a staff-roles
+  attack: every staff role against the three decided reads, nothing new on a person's own reads, erased wording, bounded reads).
+  Saved: wip/drift-fix-2c-web.patch, wip/drift-fix-2c-api.patch (heads above; stale once round 1 commits).
+  Running now: STUDIO-TEXT, DRIFT-FIX-2C round 1, ERASE-LATE round 2, DRIFT-FIX-1B, V-DRIFT-FIX-2A. Next free heavy slot: DRIFT-FIX-2B.

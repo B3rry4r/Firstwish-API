@@ -1,0 +1,809 @@
+# base 8e57540 (API ccr at branch time); head 5a0f269 (builder done; fix round 1 pending: DEC-357/358 collide with ccr, renumber after merging ccr); apply: git checkout -b drift-fix-2c 8e57540 && git apply --index --binary <this file minus this line>
+diff --git a/.pipeline/decisions.json b/.pipeline/decisions.json
+index 8069c03..157e396 100644
+--- a/.pipeline/decisions.json
++++ b/.pipeline/decisions.json
+@@ -4687,6 +4687,26 @@
+       "confidence": "high",
+       "decidedAt": "2026-12-07T11:00:00Z",
+       "source": "build/prompts/fixbatch/SWEEP.md"
++    },
++    {
++      "id": "DEC-357",
++      "topic": "DRIFT-FIX-2C: the Decided history and a thread's tie, read by staff",
++      "decision": "DRIFT-FIX-2C (owner ruling R24): GET /v1/admin/moderation/decided (E-310), GET /v1/admin/showing/decided (E-311) and GET /v1/admin/styles/review/decided (E-312) answer the latest 30 decisions on that queue, newest first, as {items, nextCursor: null}: each a Report-shaped line (what, the wish no, forName, from, wishState) with decided {decision, level, by, at, reason}, read from the audit log; same staff roles as the queue. The staff read of ONE support thread (E-207) adds joinedAt, wishOpensAt and wishState (the wish is the account's wish whose number the person wrote in the thread; never on the person's own read). Additive; none already issued changes.",
++      "closes": [],
++      "approvedBy": "lead default, owner may override",
++      "confidence": "high",
++      "decidedAt": "2026-12-09T09:00:00Z",
++      "source": "build/prompts/DRIFT-FIX-2C.md"
++    },
++    {
++      "id": "DEC-358",
++      "topic": "The registry is frozen again after DEC-357",
++      "decision": "The registry is re-frozen after DEC-357 by tools/pipeline/freeze.py.",
++      "closes": [],
++      "approvedBy": "lead default, owner may override",
++      "confidence": "high",
++      "decidedAt": "2026-12-09T09:00:00Z",
++      "source": "build/prompts/DRIFT-FIX-2C.md"
+     }
+   ]
+ }
+diff --git a/.pipeline/registry.json b/.pipeline/registry.json
+index 137b9ed..d494d2a 100644
+--- a/.pipeline/registry.json
++++ b/.pipeline/registry.json
+@@ -1,6 +1,6 @@
+ {
+   "version": 1,
+-  "frozenAt": "2026-12-07T21:22:43Z",
++  "frozenAt": "2026-12-09T01:25:29Z",
+   "framework": "nestjs",
+   "generatedBy": "tools/pipeline/reconcile.py",
+   "resources": [
+@@ -18715,6 +18715,120 @@
+             }
+           ],
+           "notes": []
++        },
++        {
++          "id": "E-310",
++          "method": "GET",
++          "path": "/v1/admin/moderation/decided",
++          "auth": [
++            {
++              "kind": "staff role",
++              "roles": [
++                "moderator",
++                "ops",
++                "owner"
++              ]
++            }
++          ],
++          "body": [
++            {
++              "name": "cursor",
++              "type": "string (optional; always empty: the latest decisions come in one page)",
++              "from": [
++                "DEC-357"
++              ]
++            }
++          ],
++          "response": {
++            "entity": "Report",
++            "cardinality": "list",
++            "note": "the latest 30 decisions on the moderation queue, newest first, each with decided {decision, level, by, at, reason} (DEC-357)"
++          },
++          "sources": [
++            {
++              "src": "DEC-357",
++              "via": "ruling:DEC-357"
++            }
++          ],
++          "notes": [
++            "body by DEC-357"
++          ]
++        },
++        {
++          "id": "E-311",
++          "method": "GET",
++          "path": "/v1/admin/showing/decided",
++          "auth": [
++            {
++              "kind": "staff role",
++              "roles": [
++                "moderator",
++                "ops",
++                "owner"
++              ]
++            }
++          ],
++          "body": [
++            {
++              "name": "cursor",
++              "type": "string (optional; always empty: the latest decisions come in one page)",
++              "from": [
++                "DEC-357"
++              ]
++            }
++          ],
++          "response": {
++            "entity": "Report",
++            "cardinality": "list",
++            "note": "the latest 30 decisions on the showing queue, newest first, each with decided {decision, level, by, at, reason} (DEC-357)"
++          },
++          "sources": [
++            {
++              "src": "DEC-357",
++              "via": "ruling:DEC-357"
++            }
++          ],
++          "notes": [
++            "body by DEC-357"
++          ]
++        },
++        {
++          "id": "E-312",
++          "method": "GET",
++          "path": "/v1/admin/styles/review/decided",
++          "auth": [
++            {
++              "kind": "staff role",
++              "roles": [
++                "ops",
++                "owner",
++                "reviewer"
++              ]
++            }
++          ],
++          "body": [
++            {
++              "name": "cursor",
++              "type": "string (optional; always empty: the latest decisions come in one page)",
++              "from": [
++                "DEC-357"
++              ]
++            }
++          ],
++          "response": {
++            "entity": "Report",
++            "cardinality": "list",
++            "note": "the latest 30 decisions on the styles review queue, newest first, each with decided {decision, level, by, at, reason} (DEC-357)"
++          },
++          "sources": [
++            {
++              "src": "DEC-357",
++              "via": "ruling:DEC-357"
++            }
++          ],
++          "notes": [
++            "body by DEC-357"
++          ]
+         }
+       ]
+     },
+@@ -25639,6 +25753,18 @@
+             "S-2: server-issued UUIDv7 ids"
+           ]
+         },
++        {
++          "name": "joinedAt",
++          "type": "string",
++          "classes": [
++            "string"
++          ],
++          "nullable": true,
++          "provenance": [
++            "DEC-357"
++          ],
++          "supersedes": []
++        },
+         {
+           "name": "last",
+           "type": "string",
+@@ -25800,6 +25926,30 @@
+             "admin-support"
+           ],
+           "supersedes": []
++        },
++        {
++          "name": "wishOpensAt",
++          "type": "string",
++          "classes": [
++            "string"
++          ],
++          "nullable": true,
++          "provenance": [
++            "DEC-357"
++          ],
++          "supersedes": []
++        },
++        {
++          "name": "wishState",
++          "type": "string",
++          "classes": [
++            "string"
++          ],
++          "nullable": true,
++          "provenance": [
++            "DEC-357"
++          ],
++          "supersedes": []
+         }
+       ],
+       "endpoints": [
+diff --git a/.pipeline/registry.lock.json b/.pipeline/registry.lock.json
+index b5d5563..0ba743d 100644
+--- a/.pipeline/registry.lock.json
++++ b/.pipeline/registry.lock.json
+@@ -1,8 +1,8 @@
+ {
+- "frozenAt": "2026-12-07T21:22:43Z",
+- "registrySha256": "fa2099cff2246b08c8c771807de6eaee4c5562280000cae9d6060b6f971d4a78",
++ "frozenAt": "2026-12-09T01:25:29Z",
++ "registrySha256": "cac9b5537ced278fd487aa87ca501dd4bdbd16208763fa3d11b60e50e01f933f",
+  "resources": 108,
+- "endpoints": 308,
+- "decision": "DEC-356",
++ "endpoints": 311,
++ "decision": "DEC-358",
+  "note": "Written by tools/pipeline/freeze.py. reconcile.py refuses to run while this file exists unless called with --reopen \"<ruling ids>\"; after a reopen, freeze again with a new decision."
+ }
+diff --git a/contracts/firstwish-contracts.d.ts b/contracts/firstwish-contracts.d.ts
+index 7445b11..9cff24d 100644
+--- a/contracts/firstwish-contracts.d.ts
++++ b/contracts/firstwish-contracts.d.ts
+@@ -1,5 +1,5 @@
+ // Firstwish API contracts for the web app. Generated by `npm run contracts:export`; do not edit.
+-// Registry sha256 fa2099cff2246b08c8c771807de6eaee4c5562280000cae9d6060b6f971d4a78.
++// Registry sha256 cac9b5537ced278fd487aa87ca501dd4bdbd16208763fa3d11b60e50e01f933f.
+ /** A UUIDv7 id issued by the server. */
+ export type Id = string;
+ /** An instant on the wire: ISO-8601 UTC ("2026-11-15T14:30:00.000Z"). */
+@@ -1910,6 +1910,11 @@ export interface SupportThread {
+     updatedAt: Instant;
+     wish?: string | null;
+     wishFor?: string | null;
++    /** staff read of one thread only: when the account joined (null when erased or none) */
++    joinedAt?: string | null;
++    /** staff read of one thread only: where the tied wish stands, and when it opens */
++    wishOpensAt?: string | null;
++    wishState?: string;
+ }
+ /** Template: config. house Studio templates served by GET /v1/studio/templates; staff keep them */
+ export interface Template {
+@@ -3925,6 +3930,27 @@ export interface PostAdminShowingListedByNoUnlistBody {
+ }
+ export type PostAdminShowingListedByNoUnlistHeaders = Record<string, never>;
+ export type PostAdminShowingListedByNoUnlistResponse = PaginatedList<PublishedWish>;
++/** E-310 GET /v1/admin/moderation/decided. Auth: moderator,ops,owner. */
++export type GetAdminModerationDecidedParams = Record<string, never>;
++export interface GetAdminModerationDecidedQuery {
++    cursor?: string;
++}
++export type GetAdminModerationDecidedHeaders = Record<string, never>;
++export type GetAdminModerationDecidedResponse = PaginatedList<Report>;
++/** E-311 GET /v1/admin/showing/decided. Auth: moderator,ops,owner. */
++export type GetAdminShowingDecidedParams = Record<string, never>;
++export interface GetAdminShowingDecidedQuery {
++    cursor?: string;
++}
++export type GetAdminShowingDecidedHeaders = Record<string, never>;
++export type GetAdminShowingDecidedResponse = PaginatedList<Report>;
++/** E-312 GET /v1/admin/styles/review/decided. Auth: ops,owner,reviewer. */
++export type GetAdminStylesReviewDecidedParams = Record<string, never>;
++export interface GetAdminStylesReviewDecidedQuery {
++    cursor?: string;
++}
++export type GetAdminStylesReviewDecidedHeaders = Record<string, never>;
++export type GetAdminStylesReviewDecidedResponse = PaginatedList<Report>;
+ /** E-308 GET /v1/me/saved. Auth: signed in. */
+ export type GetMeSavedParams = Record<string, never>;
+ export interface GetMeSavedQuery {
+@@ -6574,6 +6600,24 @@ export interface EndpointContracts {
+         headers: PostAdminShowingListedByNoUnlistHeaders;
+         response: PostAdminShowingListedByNoUnlistResponse;
+     };
++    "E-310": {
++        params: GetAdminModerationDecidedParams;
++        query: GetAdminModerationDecidedQuery;
++        headers: GetAdminModerationDecidedHeaders;
++        response: GetAdminModerationDecidedResponse;
++    };
++    "E-311": {
++        params: GetAdminShowingDecidedParams;
++        query: GetAdminShowingDecidedQuery;
++        headers: GetAdminShowingDecidedHeaders;
++        response: GetAdminShowingDecidedResponse;
++    };
++    "E-312": {
++        params: GetAdminStylesReviewDecidedParams;
++        query: GetAdminStylesReviewDecidedQuery;
++        headers: GetAdminStylesReviewDecidedHeaders;
++        response: GetAdminStylesReviewDecidedResponse;
++    };
+     "E-308": {
+         params: GetMeSavedParams;
+         query: GetMeSavedQuery;
+diff --git a/src/contracts/dto/report.ts b/src/contracts/dto/report.ts
+index d4ac637..134b35f 100644
+--- a/src/contracts/dto/report.ts
++++ b/src/contracts/dto/report.ts
+@@ -2,7 +2,7 @@
+ import { IsIn, IsInt, IsOptional, IsString, Max, Min } from "class-validator";
+ import { Type } from "class-transformer";
+ import { MinTrimmed } from "../../common/validation/decorators";
+-import type { GetAdminModerationQuery, PostAdminModerationByIdDecideBody, PostAdminModerationByIdDecideParams, PostReportsBody } from "../types";
++import type { GetAdminModerationDecidedQuery, GetAdminShowingDecidedQuery, GetAdminStylesReviewDecidedQuery, GetAdminModerationQuery, PostAdminModerationByIdDecideBody, PostAdminModerationByIdDecideParams, PostReportsBody } from "../types";
+ 
+ /** E-149 GET /v1/admin/moderation (query). */
+ export class GetAdminModerationQueryDto implements GetAdminModerationQuery {
+@@ -41,3 +41,22 @@ export class PostReportsBodyDto implements PostReportsBody {
+   @IsString()
+   slug!: string;
+ }
++
++/** E-310 GET /v1/admin/moderation/decided (query). */
++export class GetAdminModerationDecidedQueryDto implements GetAdminModerationDecidedQuery {
++  @IsOptional()
++  @IsString()
++  cursor?: string;
++}
++/** E-311 GET /v1/admin/showing/decided (query). */
++export class GetAdminShowingDecidedQueryDto implements GetAdminShowingDecidedQuery {
++  @IsOptional()
++  @IsString()
++  cursor?: string;
++}
++/** E-312 GET /v1/admin/styles/review/decided (query). */
++export class GetAdminStylesReviewDecidedQueryDto implements GetAdminStylesReviewDecidedQuery {
++  @IsOptional()
++  @IsString()
++  cursor?: string;
++}
+diff --git a/src/contracts/endpoints.ts b/src/contracts/endpoints.ts
+index f08ec8d..9300a02 100644
+--- a/src/contracts/endpoints.ts
++++ b/src/contracts/endpoints.ts
+@@ -193,6 +193,9 @@ export const ENDPOINTS: readonly EndpointRow[] = [
+   { id: "E-252", method: "DELETE", path: "/v1/admin/support/saved-replies/:id", resource: "SavedReply", operation: "DeleteAdminSupportSavedRepliesById", request: "DeleteAdminSupportSavedRepliesByIdBodyDto", rawBody: false, noContent: true },
+   { id: "E-253", method: "PATCH", path: "/v1/admin/support/saved-replies/:id", resource: "SavedReply", operation: "PatchAdminSupportSavedRepliesById", request: "PatchAdminSupportSavedRepliesByIdBodyDto", rawBody: false, noContent: false },
+   { id: "E-155", method: "DELETE", path: "/v1/feed/wishes/:id/save", resource: "SavedWish", operation: "DeleteFeedWishesByIdSave", request: "DeleteFeedWishesByIdSaveBodyDto", rawBody: false, noContent: false },
++  { id: "E-310", method: "GET", path: "/v1/admin/moderation/decided", resource: "Report", operation: "GetAdminModerationDecided", request: "GetAdminModerationDecidedQueryDto", rawBody: false, noContent: false },
++  { id: "E-311", method: "GET", path: "/v1/admin/showing/decided", resource: "Report", operation: "GetAdminShowingDecided", request: "GetAdminShowingDecidedQueryDto", rawBody: false, noContent: false },
++  { id: "E-312", method: "GET", path: "/v1/admin/styles/review/decided", resource: "Report", operation: "GetAdminStylesReviewDecided", request: "GetAdminStylesReviewDecidedQueryDto", rawBody: false, noContent: false },
+   { id: "E-308", method: "GET", path: "/v1/me/saved", resource: "SavedWish", operation: "GetMeSaved", request: "GetMeSavedQueryDto", rawBody: false, noContent: false },
+   { id: "E-156", method: "PUT", path: "/v1/feed/wishes/:id/save", resource: "SavedWish", operation: "PutFeedWishesByIdSave", request: "PutFeedWishesByIdSaveBodyDto", rawBody: false, noContent: false },
+   { id: "E-237", method: "GET", path: "/v1/admin/screening-results", resource: "ScreeningResult", operation: "GetAdminScreeningResults", request: "GetAdminScreeningResultsQueryDto", rawBody: false, noContent: false },
+diff --git a/src/contracts/types.ts b/src/contracts/types.ts
+index 6ac22ce..9c2fbfc 100644
+--- a/src/contracts/types.ts
++++ b/src/contracts/types.ts
+@@ -1838,6 +1838,11 @@ export interface SupportThread {
+   updatedAt: Instant;
+   wish?: string | null;
+   wishFor?: string | null;
++  /** staff read of one thread only: when the account joined (null when erased or none) */
++  joinedAt?: string | null;
++  /** staff read of one thread only: where the tied wish stands, and when it opens */
++  wishOpensAt?: string | null;
++  wishState?: string;
+ }
+ 
+ /** Template: config. house Studio templates served by GET /v1/studio/templates; staff keep them */
+@@ -3975,6 +3980,30 @@ export interface PostAdminShowingListedByNoUnlistBody {
+ export type PostAdminShowingListedByNoUnlistHeaders = Record<string, never>;
+ export type PostAdminShowingListedByNoUnlistResponse = PaginatedList<PublishedWish>;
+ 
++/** E-310 GET /v1/admin/moderation/decided. Auth: moderator,ops,owner. */
++export type GetAdminModerationDecidedParams = Record<string, never>;
++export interface GetAdminModerationDecidedQuery {
++  cursor?: string;
++}
++export type GetAdminModerationDecidedHeaders = Record<string, never>;
++export type GetAdminModerationDecidedResponse = PaginatedList<Report>;
++
++/** E-311 GET /v1/admin/showing/decided. Auth: moderator,ops,owner. */
++export type GetAdminShowingDecidedParams = Record<string, never>;
++export interface GetAdminShowingDecidedQuery {
++  cursor?: string;
++}
++export type GetAdminShowingDecidedHeaders = Record<string, never>;
++export type GetAdminShowingDecidedResponse = PaginatedList<Report>;
++
++/** E-312 GET /v1/admin/styles/review/decided. Auth: ops,owner,reviewer. */
++export type GetAdminStylesReviewDecidedParams = Record<string, never>;
++export interface GetAdminStylesReviewDecidedQuery {
++  cursor?: string;
++}
++export type GetAdminStylesReviewDecidedHeaders = Record<string, never>;
++export type GetAdminStylesReviewDecidedResponse = PaginatedList<Report>;
++
+ /** E-308 GET /v1/me/saved. Auth: signed in. */
+ export type GetMeSavedParams = Record<string, never>;
+ export interface GetMeSavedQuery {
+@@ -5942,6 +5971,9 @@ export interface EndpointContracts {
+   "E-137": { params: PostWishesByIdPublishRequestsParams; body: PostWishesByIdPublishRequestsBody; headers: PostWishesByIdPublishRequestsHeaders; response: PostWishesByIdPublishRequestsResponse };
+   "E-138": { params: GetAdminShowingParams; query: GetAdminShowingQuery; headers: GetAdminShowingHeaders; response: GetAdminShowingResponse };
+   "E-139": { params: PostAdminShowingListedByNoUnlistParams; body: PostAdminShowingListedByNoUnlistBody; headers: PostAdminShowingListedByNoUnlistHeaders; response: PostAdminShowingListedByNoUnlistResponse };
++  "E-310": { params: GetAdminModerationDecidedParams; query: GetAdminModerationDecidedQuery; headers: GetAdminModerationDecidedHeaders; response: GetAdminModerationDecidedResponse };
++  "E-311": { params: GetAdminShowingDecidedParams; query: GetAdminShowingDecidedQuery; headers: GetAdminShowingDecidedHeaders; response: GetAdminShowingDecidedResponse };
++  "E-312": { params: GetAdminStylesReviewDecidedParams; query: GetAdminStylesReviewDecidedQuery; headers: GetAdminStylesReviewDecidedHeaders; response: GetAdminStylesReviewDecidedResponse };
+   "E-308": { params: GetMeSavedParams; query: GetMeSavedQuery; headers: GetMeSavedHeaders; response: GetMeSavedResponse };
+   "E-140": { params: GetShowingParams; query: GetShowingQuery; headers: GetShowingHeaders; response: GetShowingResponse };
+   "E-141": { params: PostQrCardsParams; body: PostQrCardsBody; headers: PostQrCardsHeaders; response: PostQrCardsResponse };
+diff --git a/src/modules/concierge/concierge.service.ts b/src/modules/concierge/concierge.service.ts
+index 8557bcd..dddd2a6 100644
+--- a/src/modules/concierge/concierge.service.ts
++++ b/src/modules/concierge/concierge.service.ts
+@@ -655,8 +655,8 @@ export class ConciergeService implements OnModuleInit {
+       SELECT "orderId"::text AS "orderId", "amountKobo", "listKobo", "paymentId"::text AS "paymentId", "paidAt", "dueAt", "givenAt", "deliveredAt", "cancelledAt"
+         FROM concierge_order_ext WHERE "orderId" = ANY(${ids}::uuid[])`;
+     const ext = new Map(exts.map((e) => [e.orderId, e]));
+-    const links = await this.db.$queryRaw<{ orderId: string; wishId: string }[]>`
+-      SELECT "orderId"::text AS "orderId", "wishId"::text AS "wishId" FROM concierge_order_wish WHERE "orderId" = ANY(${ids}::uuid[]) ORDER BY "deliveredAt", "wishId"`;
++    const links = await this.db.$queryRaw<{ orderId: string; wishId: string; deliveredAt: Date | null }[]>`
++      SELECT "orderId"::text AS "orderId", "wishId"::text AS "wishId", "deliveredAt" FROM concierge_order_wish WHERE "orderId" = ANY(${ids}::uuid[]) ORDER BY "deliveredAt", "wishId"`;
+     const wishIds = links.map((l) => l.wishId);
+     const [acts, opened, makers, businesses] = await Promise.all([
+       this.activity.summary(wishIds),
+@@ -678,11 +678,12 @@ export class ConciergeService implements OnModuleInit {
+       const mine = links.filter((l) => l.orderId === r.id).map((l) => {
+         const a = acts.get(l.wishId);
+         const first = firstOpen.get(l.wishId) ?? null;
+-        return { wishId: l.wishId, opened: (a?.opens ?? 0) > 0 || (a?.plays ?? 0) > 0 || first !== null, opens: a?.opens ?? 0, plays: a?.plays ?? 0, firstOpenedAt: first ? toWireInstant(first) : null };
++        return { wishId: l.wishId, deliveredAt: l.deliveredAt ? toWireInstant(l.deliveredAt) : null, opened: (a?.opens ?? 0) > 0 || (a?.plays ?? 0) > 0 || first !== null, opens: a?.opens ?? 0, plays: a?.plays ?? 0, firstOpenedAt: first ? toWireInstant(first) : null };
+       });
+       const open = OPEN.includes(r.status);
+       const dueAt = e?.dueAt ?? null;
+-      const wire: ConciergeOrder & { dueAt: string | null; late: boolean; wishIds: string[] } = {
++      const at = (d: Date | null | undefined) => (d ? toWireInstant(d) : null);
++      const wire: ConciergeOrder & { dueAt: string | null; late: boolean; wishIds: string[]; paidAt: string | null; givenAt: string | null; deliveredAt: string | null; cancelledAt: string | null } = {
+         accountId: r.accountId,
+         amount: Number(r.quoteKobo ?? e?.amountKobo ?? 0n),
+         brief: r.brief,
+@@ -714,6 +715,7 @@ export class ConciergeService implements OnModuleInit {
+         to: toWireInstant(dueAt ?? r.createdAt),
+         updatedAt: toWireInstant(r.updatedAt),
+         dueAt: dueAt ? toWireInstant(dueAt) : null,
++        paidAt: at(e?.paidAt), givenAt: at(e?.givenAt), deliveredAt: at(e?.deliveredAt), cancelledAt: at(e?.cancelledAt),
+         late: open && dueAt !== null && dueAt.getTime() < now.getTime(),
+         wishIds: mine.map((m) => m.wishId),
+       };
+diff --git a/src/modules/moderation/decided.service.ts b/src/modules/moderation/decided.service.ts
+new file mode 100644
+index 0000000..2f8fcad
+--- /dev/null
++++ b/src/modules/moderation/decided.service.ts
+@@ -0,0 +1,64 @@
++import { Injectable } from "@nestjs/common";
++import { PrismaService } from "../../common/db/prisma.service";
++import { toWireInstant } from "../../common/time/time";
++import type { Report } from "../../contracts";
++import { stateOf } from "../wishes/wish-state";
++
++type Obj = Record<string, unknown>;
++type Kind = "moderation" | "showing" | "styles";
++const LIMIT = 30;
++/** the audit actions each staff screen writes when it decides something */
++const ACTIONS: Record<Kind, { type: string; actions: string[] }> = {
++  moderation: { type: "Report", actions: ["report.take_down", "report.keep", "report.ban", "report.reject_appeal"] },
++  showing: { type: "PublishRequest", actions: ["showing.approve", "showing.decline"] },
++  styles: { type: "StyleSubmission", actions: ["style-review.approve", "style-review.return", "style-review.refuse"] },
++};
++interface Row { id: string; subject: string; action: string; at: Date; reason: string | null; by: string | null }
++
++/**
++ * The "Decided" history of a staff queue (Moderation, Now Showing, Style review): the latest decisions, newest first, read from the audit
++ * log (who, when, why) and the subject (what). Each row is a Report-shaped line: what, the wish, and `decided` {decision, level, by, at, reason}.
++ */
++@Injectable()
++export class DecidedService {
++  constructor(private readonly db: PrismaService) {}
++
++  async list(kind: Kind): Promise<{ items: Report[]; nextCursor: null }> {
++    const { type, actions } = ACTIONS[kind];
++    const rows = await this.db.$queryRaw<Row[]>`
++      SELECT e."subjectId" AS subject, e.id::text AS id, e.action, e."createdAt" AS at, e.reason, s.name AS by
++        FROM audit_entry e LEFT JOIN staff_account s ON s.id = e."actorId"
++       WHERE e."subjectType" = ${type} AND e.action = ANY(${actions}) ORDER BY e."createdAt" DESC, e.id LIMIT ${LIMIT}`;
++    const ids = rows.map((r) => r.subject).filter((s) => /^[0-9a-f-]{36}$/i.test(s));
++    const what = kind === "moderation" ? await this.reports(ids) : kind === "showing" ? await this.requests(ids) : await this.submissions(ids);
++    const items = rows.flatMap((r) => {
++      const w = what.get(r.subject);
++      if (!w) return [];
++      const decision = r.action.split(".")[1];
++      return [{ id: r.id, queue: w.queue ?? "report", at: toWireInstant(r.at), what: w.what, who: w.who, wish: w.wish, forName: w.forName, from: w.from, wishState: w.wishState, handle: w.handle,
++        decided: { decision, at: toWireInstant(r.at), by: r.by ?? "Staff", reason: r.reason ?? "", ...(w.level ? { level: w.level } : {}) } } as unknown as Report];
++    });
++    return { items, nextCursor: null };
++  }
++
++  private async reports(ids: string[]): Promise<Map<string, Obj>> {
++    const rows = await this.db.$queryRaw<{ id: string; reason: string; note: string | null; no: string | null; name: string | null; status: string | null; erased: Date | null; account: string | null }[]>`
++      SELECT r.id::text AS id, r.reason::text AS reason, r.note, w.no, w.name, w.status::text AS status, w."erasedAt" AS erased, a.name AS account
++        FROM report r LEFT JOIN wish w ON w.id = r."wishId" LEFT JOIN account a ON a.id = r."accountId" WHERE r.id = ANY(${ids}::uuid[])`;
++    return new Map(rows.map((r) => [r.id, { queue: r.reason === "this-is-me" ? "takedown" : "report", what: r.note || (r.reason === "this-is-me" ? "Asked for this wish to come down" : `Reported as ${r.reason}`),
++      who: r.account ?? "", wish: r.no ?? "", forName: r.name ?? "", from: r.account ?? "", wishState: r.status ? stateOf({ status: r.status, erasedAt: r.erased }) : "" }]));
++  }
++
++  private async requests(ids: string[]): Promise<Map<string, Obj>> {
++    const rows = await this.db.$queryRaw<{ id: string; no: string | null; name: string | null; account: string | null }[]>`
++      SELECT pr.id::text AS id, w.no, w.name, a.name AS account FROM publish_request pr JOIN wish w ON w.id = pr."wishId" JOIN account a ON a.id = w."accountId" WHERE pr.id = ANY(${ids}::uuid[])`;
++    return new Map(rows.map((r) => [r.id, { what: "Asked to be on Now Showing", wish: r.no ?? "", forName: r.name ?? "", from: (r.account ?? "").trim() || "Someone", wishState: "" }]));
++  }
++
++  private async submissions(ids: string[]): Promise<Map<string, Obj>> {
++    const rows = await this.db.$queryRaw<{ id: string; name: string | null; handle: string | null; level: string | null }[]>`
++      SELECT s.id::text AS id, n.document->>'name' AS name, a.handle, s.level::text AS level
++        FROM style_submission s LEFT JOIN style_submission_snapshot n ON n."submissionId" = s.id LEFT JOIN account a ON a.id = n."accountId" WHERE s.id = ANY(${ids}::uuid[])`;
++    return new Map(rows.map((r) => [r.id, { what: r.name || "A style with no name", handle: r.handle ?? "", level: r.level ?? undefined, wish: "", forName: "", from: "", wishState: "" }]));
++  }
++}
+diff --git a/src/modules/moderation/moderation.controller.ts b/src/modules/moderation/moderation.controller.ts
+index 763d117..745b81f 100644
+--- a/src/modules/moderation/moderation.controller.ts
++++ b/src/modules/moderation/moderation.controller.ts
+@@ -11,6 +11,7 @@ import type { Principal } from "../../common/auth/principal";
+ import type { AuditActor } from "../audit/audit.service";
+ import { AdminRoute, StaffActor } from "../role-access/staff-section.guard";
+ import { BansService } from "./bans.service";
++import { DecidedService } from "./decided.service";
+ import { ReportsService } from "./reports.service";
+ 
+ /** E-133's body: the registry gives `contact`; the code that proves the address travels in the same body (see the hand-back). */
+@@ -30,6 +31,7 @@ export class ModerationController {
+   constructor(
+     private readonly reports: ReportsService,
+     private readonly bans: BansService,
++    private readonly decided: DecidedService,
+   ) {}
+ 
+   /** E-151. */
+@@ -55,6 +57,27 @@ export class ModerationController {
+     return this.reports.list(q, { actor, roles: who?.kind === "staff" ? who.roles : [] });
+   }
+ 
++  /** E-310: the latest decisions on this queue, for the "Decided" block under it. */
++  @AdminRoute("/admin/moderation", "moderator", "ops", "owner")
++  @Get("admin/moderation/decided")
++  decidedReports() {
++    return this.decided.list("moderation");
++  }
++
++  /** E-311: the latest decisions on Now Showing requests. */
++  @AdminRoute("/admin/showing", "moderator", "ops", "owner")
++  @Get("admin/showing/decided")
++  decidedShowing() {
++    return this.decided.list("showing");
++  }
++
++  /** E-312: the latest decisions on creators' styles. */
++  @AdminRoute("/admin/styles/review", "ops", "owner", "reviewer")
++  @Get("admin/styles/review/decided")
++  decidedStyles() {
++    return this.decided.list("styles");
++  }
++
+   /** E-150. */
+   @AdminRoute("/admin/moderation", "moderator", "ops", "owner")
+   @Post("admin/moderation/:id/decide")
+diff --git a/src/modules/moderation/moderation.module.ts b/src/modules/moderation/moderation.module.ts
+index 9fdf163..5e886aa 100644
+--- a/src/modules/moderation/moderation.module.ts
++++ b/src/modules/moderation/moderation.module.ts
+@@ -5,6 +5,7 @@ import { RoleAccessModule } from "../role-access/role-access.module";
+ import { ShowingModule } from "../showing/showing.module";
+ import { WishesModule } from "../wishes/wishes.module";
+ import { BansService } from "./bans.service";
++import { DecidedService } from "./decided.service";
+ import { ModerationController } from "./moderation.controller";
+ import { ReceiverNoticeController } from "./receiver-notice.controller";
+ import { ReceiverNoticeService } from "./receiver-notice.service";
+@@ -18,7 +19,7 @@ import { ReportsService } from "./reports.service";
+ @Module({
+   imports: [StoredFilesModule, RoleAccessModule, NoticesModule, ShowingModule, WishesModule],
+   controllers: [ModerationController, ReceiverNoticeController],
+-  providers: [ReportsService, BansService, ReportLimits, ReceiverNoticeService],
++  providers: [DecidedService, ReportsService, BansService, ReportLimits, ReceiverNoticeService],
+   exports: [ReportsService, BansService],
+ })
+ export class ModerationModule {}
+diff --git a/src/modules/moderation/reports.service.ts b/src/modules/moderation/reports.service.ts
+index e87b59a..a2ddd5b 100644
+--- a/src/modules/moderation/reports.service.ts
++++ b/src/modules/moderation/reports.service.ts
+@@ -425,7 +425,7 @@ export class ReportsService {
+     const by = new Map(rows.map((r) => [r.id, r]));
+     const weeks = await this.weekOf(rows.filter((r) => r.reason === "this-is-me"), now);
+     return ids.map((id) => by.get(id)).filter((r): r is NonNullable<typeof r> => !!r).map((r) => this.shape({
+-      id: r.id, queue: r.reason === "this-is-me" ? "takedown" : "report", reason: r.reason, status: r.status, createdAt: r.createdAt, accountId: r.accountId, photo: null,
++      id: r.id, wishNo: r.wishNo ?? undefined, queue: r.reason === "this-is-me" ? "takedown" : "report", reason: r.reason, status: r.status, createdAt: r.createdAt, accountId: r.accountId, photo: null,
+       what: `${r.note || (r.reason === "this-is-me" ? "Asked for this wish to come down" : `Reported as ${r.reason}`)}${weeks.get(r.id) ?? ""}`, who: r.accountName ?? "",
+       wishId: r.wishId, wishState: r.wishStatus ? stateOf({ status: r.wishStatus, erasedAt: r.wishErased }) : "", slug: r.slug ?? "", note: r.note ?? "",
+       contact: r.reporterContact ?? "", reporterContact: r.reporterContact, forName: r.wishName ?? "", from: r.accountName ?? "", whoLine: r.wishKind ? `${r.wishKind} wish${r.wishNo ? ` ${r.wishNo}` : ""}` : "",
+@@ -447,14 +447,14 @@ export class ReportsService {
+     return out;
+   }
+ 
+-  private shape(r: { id: string; queue: string; reason: string; status: string; createdAt: Date; accountId: string | null; photo: string | null; what: string; who: string; wishId: string | null; wishState: string; slug: string; note: string; contact: string; reporterContact?: string | null; forName: string; from: string; whoLine?: string; decision: string | null; decidedAt: Date | null; decidedBy: string | null; decided: Obj | null }, now: Date): Obj {
++  private shape(r: { wishNo?: string; id: string; queue: string; reason: string; status: string; createdAt: Date; accountId: string | null; photo: string | null; what: string; who: string; wishId: string | null; wishState: string; slug: string; note: string; contact: string; reporterContact?: string | null; forName: string; from: string; whoLine?: string; decision: string | null; decidedAt: Date | null; decidedBy: string | null; decided: Obj | null }, now: Date): Obj {
+     const due = new Date(r.createdAt.getTime() + REPORT_HOURS * HOUR_MS);
+     const open = r.status === "open";
+     const at = toWireInstant(r.createdAt);
+     return {
+       id: r.id, queue: r.queue, reason: r.reason, status: r.status, at, createdAt: at, dueAt: toWireInstant(due), late: open && now.getTime() > due.getTime(),
+       minutesLeft: open ? Math.max(0, Math.ceil((due.getTime() - now.getTime()) / 60_000)) : 0, accountId: r.accountId, personId: "", wishId: r.wishId,
+-      wishState: r.wishState, slug: r.slug, note: r.note, contact: r.contact, reporterContact: r.reporterContact ?? null, what: r.what, who: r.who,
++      wishState: r.wishState, wish: r.wishNo ?? "", slug: r.slug, note: r.note, contact: r.contact, reporterContact: r.reporterContact ?? null, what: r.what, who: r.who,
+       whoLine: r.whoLine ?? "", forName: r.forName, from: r.from, photo: r.photo, decision: r.decision, decided: r.decided,
+       decidedAt: r.decidedAt ? toWireInstant(r.decidedAt) : null, decidedBy: r.decidedBy,
+     };
+diff --git a/src/modules/moderation/tests/df2c-decided.spec.ts b/src/modules/moderation/tests/df2c-decided.spec.ts
+new file mode 100644
+index 0000000..a298aad
+--- /dev/null
++++ b/src/modules/moderation/tests/df2c-decided.spec.ts
+@@ -0,0 +1,79 @@
++import { PrismaService } from "../../../common/db/prisma.service";
++import { UuidV7Maker } from "../../../common/ids/uuidv7";
++import { account, B12App, b13App, bearer, liveWish, staffOf, uniqueAddress } from "../../showing/tests/b13-kit";
++
++const ids = new UuidV7Maker();
++
++/** DRIFT-FIX-2C: the "Decided" history of three staff queues, and what a staff read of one support thread adds under "Tied to". */
++describe("DRIFT-FIX-2C: decided history and a thread's tie", () => {
++  let t: B12App;
++  let db: PrismaService;
++  beforeAll(async () => {
++    t = await b13App();
++    db = t.db;
++  });
++  afterAll(() => t.close());
++
++  it("moderation: a decided report is listed with what, the wish, who decided, when and why; the queue itself stays open items only", async () => {
++    const owner = await account(t, ["creator"]);
++    const w = await liveWish(t, owner, { name: "Tola" });
++    const mod = await staffOf(t, "moderator");
++    const rep = await t.http().post("/v1/reports").set("X-Forwarded-For", uniqueAddress()).send({ slug: w.slug, reason: "abuse", note: "rude words" });
++    expect((await t.http().get("/v1/admin/moderation/decided").set(bearer(mod.token))).body.items).toEqual(expect.not.arrayContaining([expect.objectContaining({ id: expect.anything(), what: "rude words" })]));
++    const d = await t.http().post(`/v1/admin/moderation/${rep.body.id}/decide`).set(bearer(mod.token)).send({ decision: "keep", reason: "It is fine" });
++    expect(d.status).toBe(200);
++    const open = await t.http().get("/v1/admin/moderation?limit=50").set(bearer(mod.token));
++    expect((open.body.items as { id: string }[]).some((i) => i.id === rep.body.id)).toBe(false);
++    const got = await t.http().get("/v1/admin/moderation/decided").set(bearer(mod.token));
++    expect(got.status).toBe(200);
++    expect(got.body.nextCursor).toBeNull();
++    const row = (got.body.items as Record<string, unknown>[]).find((i) => i.what === "rude words");
++    expect(row).toMatchObject({ wish: w.no, forName: "Tola", decided: { decision: "keep", by: "Staff", reason: "It is fine" } });
++    expect(Date.parse((row?.decided as { at: string }).at)).not.toBeNaN();
++  });
++
++  it("showing: a decided request is listed as Listed or Declined; a role that does not open the section is refused", async () => {
++    const owner = await account(t, ["creator"]);
++    const w = await liveWish(t, owner, { name: "Bayo" });
++    await t.http().post(`/v1/wishes/${w.id}/publish-requests`).set(bearer(owner.token)).send({ consent: true });
++    const req = await db.publishRequest.findFirstOrThrow({ where: { wishId: w.id } });
++    const ops = await staffOf(t, "ops");
++    await t.http().post(`/v1/admin/showing/requests/${req.id}/decide`).set(bearer(ops.token)).send({ decision: "decline", reason: "Not this time" });
++    const got = await t.http().get("/v1/admin/showing/decided").set(bearer(ops.token));
++    expect(got.status).toBe(200);
++    expect((got.body.items as Record<string, unknown>[]).find((i) => i.wish === w.no)).toMatchObject({ forName: "Bayo", decided: { decision: "decline", reason: "Not this time" } });
++    const support = await staffOf(t, "support");
++    expect((await t.http().get("/v1/admin/showing/decided").set(bearer(support.token))).status).toBe(403);
++    expect((await t.http().get("/v1/admin/moderation/decided").set(bearer(support.token))).status).toBe(403);
++    expect((await t.http().get("/v1/admin/showing/decided")).status).toBe(401);
++  });
++
++  it("styles review: the list opens for a reviewer and not for a moderator", async () => {
++    const reviewer = await staffOf(t, "reviewer");
++    const r = await t.http().get("/v1/admin/styles/review/decided").set(bearer(reviewer.token));
++    expect(r.status).toBe(200);
++    expect(Array.isArray(r.body.items)).toBe(true);
++    expect((await t.http().get("/v1/admin/styles/review/decided").set(bearer((await staffOf(t, "moderator")).token))).status).toBe(403);
++  });
++
++  it("support: a staff read of a thread gives the join date and the wish the person wrote about; the person's own read gives neither", async () => {
++    const person = await account(t, ["creator"]);
++    const w = await liveWish(t, person, { name: "Ife" });
++    const sup = await staffOf(t, "support");
++    const tid = ids.next();
++    const when = new Date("2027-01-02T10:00:00.000Z");
++    await db.supportThread.create({ data: { id: tid, accountId: person.accountId, contact: `df2c-${tid}@example.com`, subject: `About wish ${w.no}`, status: "open", priority: "normal", body: "Please look", text: "Please look", createdAt: when, updatedAt: when } });
++    await db.supportMessage.create({ data: { id: ids.next(), threadId: tid, from: "customer", body: "Please look", fileIds: [], createdAt: when } });
++    const read = await t.http().get(`/v1/admin/support/threads/${tid}`).set(bearer(sup.token));
++    expect(read.status).toBe(200);
++    expect(read.body).toMatchObject({ wish: w.no, wishFor: "Ife", wishState: "live", joinedAt: expect.any(String), wishOpensAt: expect.any(String) });
++    const none = ids.next();
++    await db.supportThread.create({ data: { id: none, accountId: person.accountId, contact: `df2c-${none}@example.com`, subject: "No wish named", status: "open", priority: "normal", body: "Hello", text: "Hello", createdAt: when, updatedAt: when } });
++    const bare = await t.http().get(`/v1/admin/support/threads/${none}`).set(bearer(sup.token));
++    expect(bare.body.wish ?? null).toBeNull();
++    expect(bare.body.joinedAt).toEqual(expect.any(String));
++    const own = await t.http().get(`/v1/support/threads/${tid}`).set(bearer(person.token));
++    expect(own.body).not.toHaveProperty("joinedAt");
++    expect(own.body).not.toHaveProperty("wishState");
++  });
++});
+diff --git a/src/modules/payouts/admin-creators.service.ts b/src/modules/payouts/admin-creators.service.ts
+index b21a762..d2b69f2 100644
+--- a/src/modules/payouts/admin-creators.service.ts
++++ b/src/modules/payouts/admin-creators.service.ts
+@@ -19,6 +19,7 @@ interface Row {
+   name: string | null;
+   accountName: string | null;
+   person: string | null;
++  accountId: string | null;
+   line: string | null;
+   img: string | null;
+   house: boolean | null;
+@@ -32,6 +33,7 @@ interface Row {
+   premium: bigint;
+   live: bigint;
+   payouts: bigint;
++  uses: bigint;
+   bankCode: string | null;
+   accountNumber: string | null;
+ }
+@@ -90,7 +92,7 @@ export class AdminCreatorsService {
+     }
+     const month = monthOf(this.clock.now());
+     const rows = await this.db.$queryRaw<Row[]>`
+-      SELECT c.id::text AS id, a.handle, c.name, a.name AS "accountName", c.person, c.line, c.img, c.house, s.plan, s.credits, s.signed, (a."erasedAt" IS NOT NULL) AS erased,
++      SELECT c.id::text AS id, a.handle, c.name, a.name AS "accountName", c.person, c."accountId"::text AS "accountId", c.line, c.img, c.house, s.plan, s.credits, s.signed, (a."erasedAt" IS NOT NULL) AS erased,
+         (COALESCE((SELECT sum("amountKobo") FROM royalty_accrual x WHERE x."creatorId" = c.id AND x.month = ${month}), 0)
+        + COALESCE((SELECT sum("amountKobo") FROM royalty_reversal x WHERE x."creatorId" = c.id AND x.month = ${month}), 0))::bigint AS "earnedMonth",
+         (COALESCE((SELECT sum("amountKobo") FROM royalty_accrual x WHERE x."creatorId" = c.id), 0)
+@@ -100,6 +102,7 @@ export class AdminCreatorsService {
+         (SELECT count(*) FROM style st WHERE (st.creator->>'creatorId' = c.id::text OR st.creator->>'id' = c.id::text) AND st.level = 'premium') AS premium,
+         (SELECT count(*) FROM style st WHERE (st.creator->>'creatorId' = c.id::text OR st.creator->>'id' = c.id::text) AND st."on" = true) AS live,
+         (SELECT count(*) FROM payout x WHERE x."creatorId" = c.id) AS payouts,
++        (SELECT count(*) FROM royalty_accrual x WHERE x."creatorId" = c.id AND NOT EXISTS (SELECT 1 FROM royalty_reversal v WHERE v."accrualId" = x.id)) AS uses,
+         b."bankCode", b."accountNumber"
+       FROM creator c
+       LEFT JOIN account a ON a.id = c."accountId"
+@@ -113,7 +116,7 @@ export class AdminCreatorsService {
+         id: r.id,
+         handle: r.handle ?? "",
+         name: r.name ?? r.accountName ?? (r.handle ? `@${r.handle}` : ""),
+-        person: r.person ?? "",
++        person: r.accountId ?? r.person ?? "", // the account: /admin/people/<id> opens it
+         line: r.line ?? "",
+         href: r.handle ? `/creators/${r.handle}` : "",
+         img: r.img,
+@@ -124,7 +127,7 @@ export class AdminCreatorsService {
+         credits: r.credits ?? 0,
+         signed: r.signed === true,
+         earned: Number(r.earnedMonth),
+-        counts: { styles: Number(r.styles), premiumStyles: Number(r.premium), liveStyles: Number(r.live), payouts: Number(r.payouts), waitingKobo: Number(r.waiting), erased: r.erased },
++        counts: { styles: Number(r.styles), premiumStyles: Number(r.premium), liveStyles: Number(r.live), payouts: Number(r.payouts), paidUses: Number(r.uses), waitingKobo: Number(r.waiting), erased: r.erased },
+         styles: { total: Number(r.styles), premium: Number(r.premium), live: Number(r.live) },
+         bank: r.bankCode && r.accountNumber ? { bankCode: r.bankCode, accountNumber: maskNumber(r.accountNumber) } : null,
+       }),
+diff --git a/src/modules/support/support.service.ts b/src/modules/support/support.service.ts
+index 6199b68..6dd0ee6 100644
+--- a/src/modules/support/support.service.ts
++++ b/src/modules/support/support.service.ts
+@@ -15,6 +15,7 @@ import { toWireInstant } from "../../common/time/time";
+ import type { SavedReply, StaffHandOver, SupportMessage, SupportThread, ThreadCounts } from "../../contracts";
+ import { AuditActor, AuditService, requireReason } from "../audit/audit.service";
+ import { NoticesService } from "../notices/notices.service";
++import { stateOf } from "../wishes/wish-state";
+ import { RoleAccessService } from "../role-access/role-access.service";
+ import { EmailSuppression } from "../notices/suppression";
+ import { IntakeLimits } from "./intake-limits";
+@@ -26,7 +27,9 @@ export const SECTION = "/admin/support";
+ type Tx = Prisma.TransactionClient;
+ 
+ /** A thread with its messages, the shape E-207, E-208 and E-209 answer (the registry's ThreadDetail). */
+-export type ThreadDetail = SupportThread & { messages: SupportMessage[] };
++/** DRIFT-FIX-2C: what a staff read adds under "Tied to": the account's join date and the wish the person wrote about (its state and when it opens). Never on the person's own read. */
++export type ThreadTie = { wishState?: string; wishOpensAt?: string | null; joinedAt?: string | null };
++export type ThreadDetail = SupportThread & ThreadTie & { messages: SupportMessage[] };
+ 
+ interface Extras {
+   name: string;
+@@ -81,7 +84,22 @@ export class SupportService {
+   private async detail(t: ThreadRow, own: boolean, db: Pick<Tx, "$queryRaw" | "account" | "supportMessage"> = this.prisma): Promise<ThreadDetail> {
+     const x = (await this.extras([t], db)).get(t.id) ?? { name: "", last: "" };
+     const messages = await db.supportMessage.findMany({ where: { threadId: t.id }, orderBy: { id: "asc" } });
+-    return { ...this.wireThread(t, x, own), messages: messages.map((m) => this.wireMessage(m)) };
++    return { ...this.wireThread(t, x, own), ...(own ? {} : await this.tie(t, messages.map((m) => m.body), db)), messages: messages.map((m) => this.wireMessage(m)) };
++  }
++
++  /** The wish a thread is about is the account's wish whose number the person wrote in the subject or a message (nothing else ties them). Erased: no name, no state. */
++  private async tie(t: ThreadRow, said: string[], db: Pick<Tx, "$queryRaw" | "account">): Promise<ThreadTie & { wish?: string | null; wishFor?: string | null }> {
++    if (!t.accountId) return {};
++    const [a] = await db.$queryRaw<{ joined: Date; erased: Date | null }[]>`SELECT "createdAt" AS joined, "erasedAt" AS erased FROM account WHERE id = ${t.accountId}::uuid`;
++    const mine = await db.$queryRaw<{ no: string; name: string | null; status: string; erased: Date | null; opens: Date | null }[]>`
++      SELECT no, name, status::text AS status, "erasedAt" AS erased, "opensAt" AS opens FROM wish WHERE "accountId" = ${t.accountId}::uuid AND no IS NOT NULL ORDER BY "createdAt" DESC LIMIT 100`;
++    const text = [t.subject, ...said].join("\n").toLowerCase();
++    const said2 = new Set(text.split(/[^a-z0-9]+/));
++    const w = mine.find((m) => said2.has(m.no.toLowerCase().replace(/[^a-z0-9]/g, "")));
++    return {
++      joinedAt: a && !a.erased ? toWireInstant(a.joined) : null,
++      ...(w ? { wish: w.no, wishFor: w.erased ? "" : (w.name ?? ""), wishState: stateOf({ status: w.status, erasedAt: w.erased }), wishOpensAt: w.erased || !w.opens ? null : toWireInstant(w.opens) } : {}),
++    };
+   }
+ 
+   // ---------- the person ----------

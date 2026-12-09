@@ -1,8 +1,8 @@
 {
- "frozenAt": "2026-12-09T02:35:02Z",
- "registrySha256": "b4794724e1c0efb3ac6a9560437d82f1dacfcb5a8e2edaa104e30f2ac847a235",
+ "frozenAt": "2026-12-09T05:16:17Z",
+ "registrySha256": "694fc55de72fea9e3716305ccd9db1c5c523b83e10d33a2116294b08062b1d37",
  "resources": 108,
  "endpoints": 311,
- "decision": "DEC-360",
+ "decision": "DEC-362",
  "note": "Written by tools/pipeline/freeze.py. reconcile.py refuses to run while this file exists unless called with --reopen \"<ruling ids>\"; after a reopen, freeze again with a new decision."
 }

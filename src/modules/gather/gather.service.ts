@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto";
+import { lockWish } from "../../common/db/lock-order";
 import { Inject, Injectable } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
 import type { UserPrincipal } from "../../common/auth/principal";
@@ -274,7 +275,7 @@ export class GatherService {
     const mine = new Set((await pieceRows(this.db, w.id)).map((p) => p.id));
     if (ids.some((x) => !mine.has(x))) throw AppError.notFound("No such piece.");
     await this.db.$transaction(async (tx) => {
-      await tx.$executeRaw`SELECT id FROM wish WHERE id = ${w.id}::uuid FOR UPDATE`;
+      await lockWish(tx, w.id);
       await tx.wishGatherVoice.updateMany({ where: { wishId: w.id }, data: { position: null } });
       await tx.wishGatherGift.updateMany({ where: { wishId: w.id }, data: { position: null } });
       for (const [i, pid] of ids.entries()) {
@@ -497,7 +498,7 @@ export class GatherService {
         const id = this.ids.id();
         // the wish's row is locked while the sets are counted and the new one is kept, so parallel asks cannot pass the cap
         await this.db.$transaction(async (tx) => {
-          await tx.$queryRaw`SELECT id FROM wish WHERE id = ${w.id}::uuid FOR UPDATE`;
+          await lockWish(tx, w.id);
           const [n] = await tx.$queryRaw<{ n: number }[]>`SELECT count(*)::int AS n FROM wish_gather_gift WHERE "wishId" = ${w.id}::uuid AND kind = 'words'`;
           if ((n?.n ?? 0) >= GIFT_WORDS_PER_WISH) throw AppError.conflict("words_full", `This wish holds at most ${GIFT_WORDS_PER_WISH} sets of words from friends.`);
           await tx.wishGatherGift.create({ data: { id, wishId: w.id, kind: "words", fromName: from, words, createdAt: this.clock.now() } });

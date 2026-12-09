@@ -1,4 +1,6 @@
 import { retryOnDeadlock } from "../../common/db/retry-deadlock";
+import { noteWishLock } from "../../common/db/lock-tracker";
+import { lockAccountsThenWish } from "../../common/db/lock-order";
 import { readLimits } from "../price-book/book-limits";
 import { Inject, Injectable, OnModuleInit } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
@@ -171,11 +173,22 @@ export class WishLifecycleService implements OnModuleInit {
   /** Locks the wish row. A missing wish or an id that is not a uuid is a 404. */
   async lock(tx: Tx, wishId: string): Promise<Locked> {
     if (!/^[0-9a-f-]{36}$/i.test(wishId)) throw AppError.notFound("No such wish.");
+    noteWishLock(tx, wishId); // LOCK-ORDER tripwire: this transaction now holds a wish row
     const rows = await tx.$queryRaw<Locked[]>`
       SELECT id::text AS id, status::text AS status, "erasedAt", ticket::text AS ticket, "opensAt", "openedAt", "timeZone", "weddingDate", "endsAt", "restingSince", "eraseAfter"
         FROM wish WHERE id = ${wishId}::uuid FOR UPDATE`;
     if (!rows[0]) throw AppError.notFound("No such wish.");
     return rows[0];
+  }
+
+  /**
+   * LOCK-ORDER: locks the wish row for a transaction that will send mail to its owner (or ask for the owner's account in any way) after it:
+   * the owner's account first, then the wish (the order an account erase takes). An erased owner is not refused here: the caller goes on to skip or drop.
+   */
+  async lockForMail(tx: Tx, wishId: string): Promise<Locked> {
+    if (!/^[0-9a-f-]{36}$/i.test(wishId)) throw AppError.notFound("No such wish.");
+    await lockAccountsThenWish(tx, wishId, { allowErased: true });
+    return this.lock(tx, wishId);
   }
 
   /** Moves a locked wish to `to`, or refuses with 409 not_allowed. Answers the state it left. */
@@ -312,7 +325,7 @@ export class WishLifecycleService implements OnModuleInit {
    * (the row is locked, and a trigger keeps openedAt from moving).
    */
   async markOpened(tx: Tx, wishId: string, at: Date): Promise<{ opened: boolean; openedAt: Date | null; endsAt: Date | null }> {
-    const w = await this.lock(tx, wishId);
+    const w = await this.lockForMail(tx, wishId);
     if (w.openedAt || stateOf(w) !== "sealed" || !w.opensAt || w.opensAt.getTime() > at.getTime()) {
       return { opened: false, openedAt: w.openedAt, endsAt: w.endsAt };
     }
@@ -343,7 +356,7 @@ export class WishLifecycleService implements OnModuleInit {
     const w = await this.prisma.wish.findUnique({ where: { id: c.subjectId }, select: { status: true, erasedAt: true, opensAt: true } });
     if (!w || stateOf(w) !== "sealed") return { skipped: true };
     if (w.opensAt && w.opensAt.getTime() > c.now.getTime()) return { skipped: true, again: w.opensAt };
-    await this.prisma.$transaction((tx) => this.mailSender(tx, c.subjectId, "opens"));
+    await retryOnDeadlock(() => this.prisma.$transaction((tx) => this.mailSender(tx, c.subjectId, "opens")));
     return { changed: { openable: true } };
   }
 

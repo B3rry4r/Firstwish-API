@@ -1,4 +1,5 @@
 import { Injectable, OnModuleInit } from "@nestjs/common";
+import { lockWish } from "../../common/db/lock-order";
 import { PrismaService } from "../../common/db/prisma.service";
 import { lockAccount } from "../../common/db/account-lock";
 import { AppError } from "../../common/errors/app-error";
@@ -62,7 +63,7 @@ export class WishKeepsService implements OnModuleInit {
     // the payer's lock; the wish row lock below lines up the owner and the link holders, so two starts of one payer cannot both pass this.
     this.registry.onStart(async (accountId, request, skus, tx, _quote, holderEmail) => {
       if (request.purpose !== "keep" || !UUID.test(request.subjectId ?? "")) return;
-      await tx.$queryRaw`SELECT id FROM wish WHERE id = ${request.subjectId}::uuid FOR UPDATE`;
+      await lockWish(tx, request.subjectId as string);
       const mine = accountId ? { accountId } : { accountId: null, payerContact: (holderEmail ?? "").toLowerCase() };
       const open = await tx.payment.findFirst({
         where: { purpose: "keep", subjectId: request.subjectId, status: { in: ["pending", "started"] }, fulfilledAt: null, ...mine },

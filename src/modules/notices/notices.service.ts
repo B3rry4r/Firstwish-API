@@ -1,7 +1,9 @@
 import { Inject, Injectable, Logger, OnModuleInit } from "@nestjs/common";
 import { Prisma, type $Enums } from "@prisma/client";
 import { PrismaService } from "../../common/db/prisma.service";
-import { lockAccount } from "../../common/db/account-lock";
+import { lockAccount, type LockedAccount } from "../../common/db/account-lock";
+import { lockAccountsThenWish } from "../../common/db/lock-order";
+import { retryOnDeadlock } from "../../common/db/retry-deadlock";
 import { accountIsLive, wishIsLive } from "../../common/db/wish-guard";
 import { ENV } from "../../common/env/env.module";
 import type { Env } from "../../common/env/env";
@@ -118,18 +120,30 @@ export class NoticesService implements OnModuleInit {
     const existing = await tx.messageDelivery.findFirst({ where: { idempotencyKey: key }, select: { id: true } });
     if (existing) return { status: "existing", deliveryId: existing.id };
 
-    // ERASE-LATE: the one guard every delivery passes. FIRST lock taken here (before the account lock below), so the order is always wish,
-    // then account: the same order an erase takes. An erased wish (or owner) gets no row at all: a send that lands just after an erase
-    // cannot leave a name or address under the wish id.
+    // LOCK-ORDER: the server has one lock order: ACCOUNT rows first (in id order), then WISH rows, then everything else. So the account locks
+    // this send needs (the business owner's, shared; the recipient's, for update) are taken FIRST, in id order, before the wish guard below.
+    // A caller that already holds them (the open, the resting job) pays nothing: a second lock on a row this transaction holds is free.
+    let ownerGone = false;
+    let toAccount: LockedAccount | undefined;
+    const wanted: { id: string; share: boolean }[] = [];
+    if (input.ownerAccountId && input.ownerAccountId !== input.toAccountId) wanted.push({ id: input.ownerAccountId, share: true });
+    if (input.toAccountId) wanted.push({ id: input.toAccountId, share: false });
+    wanted.sort((x, y) => (x.id < y.id ? -1 : x.id > y.id ? 1 : 0));
+    for (const l of wanted) {
+      if (l.share) ownerGone = !(await accountIsLive(tx, l.id));
+      else toAccount = await lockAccount(tx, l.id, { allowErased: true });
+    }
+    // ERASE-LATE: the one guard every delivery passes. An erased wish (or owner) gets no row at all: a send that lands just after an
+    // erase cannot leave a name or address under the wish id. Its wish row lock comes AFTER the account locks above.
     if (input.wishId && !(await wishIsLive(tx, input.wishId))) return { status: "skipped", deliveryId: null, reason: "erased" };
     // a mail made for an account's own business (a team-date mail to a colleague) waits for, or sees, that account's erase
-    if (input.ownerAccountId && input.ownerAccountId !== input.toAccountId && !(await accountIsLive(tx, input.ownerAccountId))) return { status: "skipped", deliveryId: null, reason: "erased" };
+    if (ownerGone) return { status: "skipped", deliveryId: null, reason: "erased" };
 
     const spec = TEMPLATES[input.template];
     let to: string;
     let accountId: string | undefined;
     if (input.toAccountId) {
-      const a = await lockAccount(tx, input.toAccountId, { allowErased: true });
+      const a = toAccount as LockedAccount;
       if (a.erasedAt) return { status: "skipped", deliveryId: null, reason: "erased" };
       accountId = a.id;
       if (spec.mutable) {
@@ -358,8 +372,9 @@ export class NoticesService implements OnModuleInit {
    * or at once when that hour has passed. A wish kept, resting, taken down or erased meanwhile sends nothing.
    */
   async restingJob(c: JobContext): Promise<JobResult> {
-    const sent = await this.prisma.$transaction(async (tx): Promise<JobResult> => {
-      await tx.$queryRaw`SELECT id FROM wish WHERE id = ${c.subjectId}::uuid FOR UPDATE`;
+    // LOCK-ORDER: the owner's account first, then the wish (the order an account erase takes); a lost deadlock runs the whole job again
+    const sent = await retryOnDeadlock(() => this.prisma.$transaction(async (tx): Promise<JobResult> => {
+      if (await tx.wish.findUnique({ where: { id: c.subjectId }, select: { id: true } })) await lockAccountsThenWish(tx, c.subjectId, { allowErased: true });
       const w = await tx.wish.findUnique({ where: { id: c.subjectId } });
       if (!w || w.erasedAt || w.status !== "live" || !w.endsAt) return { skipped: true };
       if (w.keptUntil && w.keptUntil.getTime() > c.now.getTime()) return { skipped: true };
@@ -395,7 +410,7 @@ export class NoticesService implements OnModuleInit {
         receiver = out.status;
       }
       return { changed: { notice: r.status, receiver } };
-    });
+    }));
     return sent;
   }
 }

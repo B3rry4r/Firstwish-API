@@ -1,4 +1,5 @@
 import { Injectable } from "@nestjs/common";
+import { lockWish } from "../../common/db/lock-order";
 import { Prisma } from "@prisma/client";
 import { lockAccount } from "../../common/db/account-lock";
 import { retryOnDeadlock } from "../../common/db/retry-deadlock";
@@ -81,7 +82,7 @@ export async function blankRevealWords(tx: Pick<Prisma.TransactionClient, "$exec
 /** Locks wish rows FOR UPDATE in id order (a second lock on a row this transaction holds is free). */
 export async function lockWishRows(tx: Db, wishIds: string[]): Promise<void> {
   if (!wishIds.length) return;
-  await tx.$queryRaw`SELECT id FROM wish WHERE id = ANY(${[...wishIds].sort()}::uuid[]) ORDER BY id FOR UPDATE`;
+  await lockWish(tx, wishIds);
 }
 
 /** The wishes of an account and of its businesses, read without a lock, then locked in id order. */

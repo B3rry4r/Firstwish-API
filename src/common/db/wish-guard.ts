@@ -1,4 +1,5 @@
 import type { LockDb } from "./account-lock";
+import { checkAccountLock, noteAccountLock, noteWishLock } from "./lock-tracker";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -15,6 +16,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export async function wishIsLive(tx: LockDb, wishId: string): Promise<boolean> {
   if (!UUID.test(wishId)) return true;
   const w = await tx.$queryRaw<{ accountId: string; erasedAt: Date | null }[]>`SELECT "accountId"::text AS "accountId", "erasedAt" FROM wish WHERE id = ${wishId}::uuid FOR SHARE`;
+  noteWishLock(tx, wishId);
   if (!w[0]) return true;
   if (w[0].erasedAt) return false;
   const a = await tx.$queryRaw<{ erasedAt: Date | null }[]>`SELECT "erasedAt" FROM account WHERE id = ${w[0].accountId}::uuid`;
@@ -29,6 +31,8 @@ export async function wishIsLive(tx: LockDb, wishId: string): Promise<boolean> {
  */
 export async function accountIsLive(tx: LockDb, accountId: string): Promise<boolean> {
   if (!UUID.test(accountId)) return true;
+  checkAccountLock(tx, accountId); // LOCK-ORDER tripwire
   const a = await tx.$queryRaw<{ erasedAt: Date | null }[]>`SELECT "erasedAt" FROM account WHERE id = ${accountId}::uuid FOR SHARE`;
+  noteAccountLock(tx, accountId);
   return !a[0]?.erasedAt;
 }

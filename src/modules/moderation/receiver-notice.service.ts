@@ -1,4 +1,6 @@
 import { Inject, Injectable } from "@nestjs/common";
+import { lockAccountsThenWish } from "../../common/db/lock-order";
+import { retryOnDeadlock } from "../../common/db/retry-deadlock";
 import { PrismaService } from "../../common/db/prisma.service";
 import type { Env } from "../../common/env/env";
 import { ENV } from "../../common/env/env.module";
@@ -60,7 +62,10 @@ export class ReceiverNoticeService {
     if (first.refusedAt) return this.wire(first);
     const now = this.clock.now();
     let tell: string | null = null;
-    await this.db.$transaction(async (tx) => {
+    // LOCK-ORDER: the owner's account first, then the wish (the order an account erase takes), then the ask; a lost deadlock runs the whole answer again
+    await retryOnDeadlock(() => this.db.$transaction(async (tx) => {
+      tell = null;
+      await lockAccountsThenWish(tx, first.wishId, { allowErased: true });
       const locked = await tx.$queryRaw<{ refused: Date | null }[]>`SELECT "receiverRefusedAt" AS refused FROM publish_request WHERE id = ${first.id}::uuid FOR UPDATE`;
       if (!locked.length) throw AppError.notFound(NONE);
       if (locked[0].refused) return;
@@ -74,7 +79,7 @@ export class ReceiverNoticeService {
         data: { name: (acct.name ?? "").trim() || "there", for: (first.forName ?? "").trim() || "them" },
       });
       tell = sent.deliveryId;
-    });
+    }));
     await this.notices.deliverNow(tell);
     return this.wire(await this.ask(token, null));
   }

@@ -1,4 +1,5 @@
 import { Inject, Injectable, Logger, OnModuleInit } from "@nestjs/common";
+import { lockWish } from "../../common/db/lock-order";
 import { lstat, realpath, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
@@ -236,8 +237,9 @@ export class RenderJobsService implements OnModuleInit {
     if (!UUID.test(wishId)) throw AppError.notFound();
     const jobId = await this.db.$transaction(async (tx) => {
       await lockAccount(tx, accountId);
-      const rows = await tx.$queryRaw<{ id: string }[]>`SELECT id::text AS id FROM wish WHERE id = ${wishId}::uuid AND "accountId" = ${accountId}::uuid AND "erasedAt" IS NULL AND ("conciergeOrderId" IS NULL OR EXISTS (SELECT 1 FROM concierge_order_wish d WHERE d."wishId" = wish.id)) FOR UPDATE`;
+      const rows = await tx.$queryRaw<{ id: string }[]>`SELECT id::text AS id FROM wish WHERE id = ${wishId}::uuid AND "accountId" = ${accountId}::uuid AND "erasedAt" IS NULL AND ("conciergeOrderId" IS NULL OR EXISTS (SELECT 1 FROM concierge_order_wish d WHERE d."wishId" = wish.id))`;
       if (!rows[0]) throw AppError.notFound();
+      await lockWish(tx, wishId); // LOCK-ORDER: the account is locked above, the wish after it; the row is read again below, under the lock
       const w = await tx.wish.findUniqueOrThrow({ where: { id: wishId } });
       const state = stateOf(w);
       if (state === "taken_down" || state === "erased") throw AppError.notFound();

@@ -191,12 +191,13 @@ describe("Wave 4 join: erasing a business owner (J5) and no name left in a link 
     const a = await wish(solo);
     await queueMails(a, addr);
     await db.messageDelivery.updateMany({ where: { idempotencyKey: { startsWith: `opened:${a.id}` } }, data: { status: "failed", error: `no wording for ${addr}` } });
+    const mailIds = (await db.messageDelivery.findMany({ where: { idempotencyKey: { contains: a.id } }, select: { id: true } })).map((d) => d.id); // this wish's own send jobs
     await t.app.get(WishLifecycleService).eraseNow(a.id, "test.erase");
     expect(await rowsHolding(NAME)).toEqual([]);
     expect(await rowsHolding(addr)).toEqual([]);
     // the queued ones are dropped by the send job, never sent
     const sent = t.email.sent.length;
-    await t.app.get(JobsService).runDue(50);
+    await t.app.get(JobsService).runDue(50, mailIds);
     expect(t.email.sent.length).toBe(sent);
 
     // an owner erased: the same four mails on a sealed wish

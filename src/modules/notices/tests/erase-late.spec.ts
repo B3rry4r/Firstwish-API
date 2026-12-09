@@ -32,6 +32,14 @@ describe("ERASE-LATE: a send after, or racing, an erase leaves nothing behind", 
     t = await createTestApp({ now: NOW });
     db = t.app.get(PrismaService);
     await ensureEntitlements(db);
+    const svc = t.app.get(NoticesService);
+    const send = svc.send.bind(svc);
+    svc.send = (async (...a: Parameters<NoticesService["send"]>) => {
+      const r = await send(...a);
+      const id = (r as { deliveryId?: string | null } | undefined)?.deliveryId;
+      if (id) seen.add(id);
+      return r;
+    });
     t.app.get(NoticesService).registerAll(); // the send job is not registered in tests (NODE_ENV=test)
     const r = spawnSync(process.execPath, [join(ROOT, "scripts/seed.mjs")], { cwd: ROOT, env: process.env, encoding: "utf8" });
     if (r.status !== 0) throw new Error(`seed failed: ${r.stderr}`);
@@ -43,6 +51,13 @@ describe("ERASE-LATE: a send after, or racing, an erase leaves nothing behind", 
   const eraseAccount = (accountId: string) => t.app.get(AccountErasureService).erase(accountId, { actor: { type: "system", id: null, requestId: "erl" }, reason: "test" });
   const eraseWish = (wishId: string) => t.app.get(WishLifecycleService).eraseNow(wishId, "test.erase");
   const mine = () => t.email.sent.filter((m) => JSON.stringify(m).includes(P));
+  /** The send jobs of this file's own deliveries (a job's subject is its delivery id). The clock here is a year past other specs', so an unfiltered run would run THEIR due jobs in the shared database. */
+  /** Every delivery id this file ever sees (a send result, wherever it is awaited), so the send job of a delivery an erase REMOVED still runs here. */
+  const seen = new Set<string>();
+  const runMine = async () => {
+    for (const d of await db.messageDelivery.findMany({ where: { idempotencyKey: { startsWith: P } }, select: { id: true } })) seen.add(d.id);
+    return t.app.get(JobsService).runDue(50, [...seen]);
+  };
 
   async function make(kind = "a") {
     const n = ++seq;
@@ -86,7 +101,7 @@ describe("ERASE-LATE: a send after, or racing, an erase leaves nothing behind", 
     for (const s of sends(w, "after")) expect(await s()).toMatchObject({ status: "skipped", deliveryId: null, reason: "erased" });
     expect(await deliveriesFor(w)).toBe(0);
     expect(await db.messageDelivery.count({ where: { to: w.email } })).toBe(0);
-    await t.app.get(JobsService).runDue(50);
+    await runMine();
     expect(mine().filter((m) => JSON.stringify(m).includes(w.name))).toEqual([]);
     expect(mine().length).toBeGreaterThanOrEqual(before);
     await notices().deliver((kept as { deliveryId: string }).deliveryId); // by id: the shared database's other jobs cannot crowd it out of runDue
@@ -97,12 +112,30 @@ describe("ERASE-LATE: a send after, or racing, an erase leaves nothing behind", 
     expect(await rowsHolding(w.name, w.email)).toEqual([]);
   });
 
+  it("a delivery queued before an erase: its send job is still on the table, runs against the erased wish, and sends nothing", async () => {
+    const w = await make("q");
+    const queued = (await sends(w, "first")[0]()) as { status: string; deliveryId: string };
+    expect(queued.status).toBe("queued");
+    await eraseWish(w.id);
+    const jobRows = () => db.job.findMany({ where: { type: "send_message" as never, subjectId: queued.deliveryId }, select: { status: true } });
+    const before = await jobRows();
+    const sent = mine().length;
+    await runMine();
+    const after = await jobRows();
+    expect(before).toEqual([{ status: "scheduled" }]); // the erase keeps the send job (and a scrubbed delivery row)
+    expect(after).toEqual([{ status: "succeeded" }]);
+    expect(after.filter((j) => j.status === "scheduled" || j.status === "running")).toEqual([]);
+    expect(mine().length).toBe(sent);
+    expect(mine().filter((m) => JSON.stringify(m).includes(w.name))).toEqual([]);
+    expect(await rowsHolding(w.name, w.email)).toEqual([]);
+  });
+
   it("a send issued after an account erase writes no delivery", async () => {
     const w = await make();
     await eraseAccount(w.accountId);
     for (const s of sends(w, "after")) expect(await s()).toMatchObject({ status: "skipped", deliveryId: null, reason: "erased" });
     expect(await db.messageDelivery.count({ where: { to: w.email } })).toBe(0);
-    await t.app.get(JobsService).runDue(50);
+    await runMine();
     expect(mine().filter((m) => JSON.stringify(m).includes(w.name))).toEqual([]);
     expect(await rowsHolding(w.name, w.email)).toEqual([]);
   });
@@ -131,7 +164,7 @@ describe("ERASE-LATE: a send after, or racing, an erase leaves nothing behind", 
       await Promise.all([(kind === "wish" ? eraseWish : eraseAccount)(kind === "wish" ? w.id : w.accountId), send()]);
       expect(await db.messageDelivery.count({ where: { to: w.email } })).toBe(0);
     }
-    await t.app.get(JobsService).runDue(50);
+    await runMine();
     expect(race()).toBe(before);
     expect(await rowsHolding(`${P}race`, `${P}-race-rcv-`)).toEqual([]);
   });
@@ -161,7 +194,7 @@ describe("ERASE-LATE: a send after, or racing, an erase leaves nothing behind", 
     // meet an account erase of that same person in the opposite order. The erase is retried and completes (asserted above, every round); that caller
     // may be the one the database refuses. So only the ERASE may never fail, and the scan below must be clean either way.
     expect(deadlocks.filter((d) => !(mail === "account" && d.startsWith("send:")))).toEqual([]);
-    await t.app.get(JobsService).runDue(50);
+    await runMine();
     expect(mine().filter((m) => JSON.stringify(m).includes(`${P}hold`))).toEqual([]);
     expect(await rowsHolding(`${P}hold`, `${P}-hold-rcv-`)).toEqual([]);
   }, 120000);

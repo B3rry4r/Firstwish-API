@@ -23,9 +23,14 @@ describe("IE2: one spelling of a wish id", () => {
 
   it("lower, upper and mixed case of one wish: one 201, the rest 409 with the reference; the wish read shows the waiting payment", async () => {
     const a = await k.account();
-    const w = await k.wish(a.id, { status: "draft" });
-    const mixed = w.replace(/[a-f]/g, (c, i: number) => (i % 2 ? c.toUpperCase() : c));
+    // the id needs two hex letters, or its upper and mixed forms cannot differ from the lower one (about 1 id in 700 had none at the odd positions the old flip used)
+    let w = await k.wish(a.id, { status: "draft" });
+    while ((w.match(/[a-f]/g) ?? []).length < 2) w = await k.wish(a.id, { status: "draft" });
+    // the letters alternate lower, upper, lower...: differs from both the lower and the upper form
+    let nth = 0;
+    const mixed = w.replace(/[a-f]/g, (c) => (nth++ % 2 ? c.toUpperCase() : c));
     expect(mixed).not.toBe(w);
+    expect(mixed).not.toBe(w.toUpperCase());
     const first = await start(a.auth, "moment", w);
     expect(first.status).toBe(201);
     const ref = first.body.payment.reference as string;

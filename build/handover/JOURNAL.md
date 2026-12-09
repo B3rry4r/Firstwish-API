@@ -1510,3 +1510,17 @@ For the owner: the four "Needs you" jobs and the one QA pass of human-confirm.md
   removed (df2c-design kept for 2B to reuse as the 71113ca build). GitHub CI read again: every run since the erase-late merge fails on
   the same single test (int6 HC2; 280 of 281 suites pass, 2136 tests pass), so it is deterministic there.
   Running now: CI-INT6, STUDIO-TEXT-2, V-LOCK-ORDER, DRIFT-FIX-1B round 1, DRIFT-FIX-2B.
+- 9 Dec (night), DRIFT-FIX-2B back (web 52171b4, 4 commits on 6717c7c; API untouched): /app/pro/reveal/new opens on the stand-alone
+  "01 Frames" entry again (empty, sending with progress, waiting, being checked, failed with "Try again", refused for space, X to
+  remove, at most 15, at least 6), "Or choose a shoot" where the design had "Use sample photos" (which stays gone, R8). No server change:
+  Save makes a real shoot from the frames (POST /business/shoots, /business/shoots/:id/files, /business/reveals), so plan count, space
+  and erase rules are the Vault's own. Today: "<client> · N favourites back" first in "Needs you" (at most three lines), the Vault tile is
+  VaultFigure again with its note. Pictures design beside branch at 390 and 1440, light and dark; check-pro-today 6 of 6 and
+  check-pro-reveal-frames 12 of 12 (red on the base). The lead looked at two pairs: they match the design; the header "New client wish"
+  button hidden at 960+ is the SW4 ruling (one such button per screen), not drift.
+  Builder's own stated cost: frames uploaded and abandoned before Save stay as unattached vault files.
+  V-DRIFT-FIX-2B started (Sonnet, T1 with a save-sequence attack; brief build/prompts/V-DRIFT-FIX-2B.md; ports 6925-6928, prefix
+  vdf2b): double Save, each of the three calls failing in turn, limits (0 wishes left, over space, 16th frame, under 6), abandoned
+  frames and the server's cleanup, reload and Back mid-way, the shoot-based way unchanged, three-way screens, keyboard and focus.
+  Saved: wip/drift-fix-2b-web.patch (head 52171b4).
+  Running now: CI-INT6, STUDIO-TEXT-2, V-LOCK-ORDER, DRIFT-FIX-1B round 1, V-DRIFT-FIX-2B.

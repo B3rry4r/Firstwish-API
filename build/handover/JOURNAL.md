@@ -1221,4 +1221,21 @@ For the owner: the four "Needs you" jobs and the one QA pass of human-confirm.md
   DRIFT-FIX-2C (admin, 4 items) builder started on the freed slot (ports 6900-6902, prefix df2c). Verifier worktrees vhr-* removed.
   Running now: STUDIO-TEXT, DRIFT-FIX-2A, DRIFT-FIX-2C, V-DRIFT-FIX-1, V-ERASE-LATE re-check.
   Waiting for a slot: DRIFT-FIX-2B, DRIFT-2 part A, REGRESSION-SWEEP.
+- 2026-12-09: DRIFT-FIX-2A builder back: web drift-fix-2a 7cfbdb3 (10 files, +332/-17), API c8bfc7d (3 files, +94/-7, no migration).
+  Wish page: "Preview" beside Share (sealed) and after the buttons (live), opening /w/mine?id=<wish> (an owner read: state, opens, plays,
+  openedAt, version unchanged); the row "Change it" first in fl-rows on a sealed wish. NEW SERVER RULE to make it work: the owner may
+  edit a SEALED wish nobody has opened: name, words, pictures, open date (at least a minute ahead, never cleared, open job
+  rescheduled); kind, occasion, style, keep, passcode, content.opening stay 409 wish_locked; nothing charged or refunded. No owner or
+  lead ruling said a sealed wish is frozen (grep of the rulings: none); the design says "Edit it before it opens." 3 assertions in
+  wishes.contract.spec.ts changed to the new rule. OUTSIDE THE FENCE: components/app/maker/Maker.tsx (1 line), Seal.tsx, lib/maker.ts
+  (a sealed wish's edit screens). /showing: "Featured styles" shelf back (real count "All 43 styles"). /styles/[slug]: the four frames
+  back for styles with a look, fed by GET /v1/w/<showcase slug> (new lib/site-house.ts). check-df2a.mjs red on base, 67 PASS on the branch.
+  LEAD'S READ of the pairs = fix round 1 of 2 (same builder): (1) the shelf drew the first four styles alphabetically; the owner's picks
+  exist (lib/styles.ts PICKS / picksFirst, ruling IH5): use them; (2) the frames print the internal code "Wish № FW-HOUSE-BANTER" five
+  times (a house wish has no public number: say "Showcase", drop the number line) and have no pictures where the design's frames sit on
+  the wish's photos (use the pictures the played house wish shows); (3) say what the design's maker step 3 was against today's landing.
+  Verifier brief written (prompts/V-DRIFT-FIX-2A.md), T2 because of the sealed edit: level limits, screening and Now Showing, the open
+  job and its mails, file removal against the sealed-file ruling, who may edit, the locked fields, the whole maker on base and branch.
+  wip/drift-fix-2a-{web,api}.patch saved.
+  Running now: STUDIO-TEXT, DRIFT-FIX-2A round 1, DRIFT-FIX-2C, V-DRIFT-FIX-1, V-ERASE-LATE re-check.
 

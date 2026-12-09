@@ -1441,3 +1441,21 @@ For the owner: the four "Needs you" jobs and the one QA pass of human-confirm.md
   Saved: notes/drift-fix-2a/vdf2a-recheck.spec.ts.txt, vdf2a-bg.spec.ts.txt.
   STUDIO-TEXT-2 started (fresh Sonnet builder; ports 6970-6972, prefix st2; commits small and often because of the restarts).
   Running now: V-DRIFT-FIX-2C, V-DRIFT-FIX-1B, LOCK-ORDER, CI-INT6, STUDIO-TEXT-2.
+- 9 Dec (night), V-DRIFT-FIX-2C verdict: FIX, small (API 52748d5, web 026c82d). Held: all three decided reads answer only their queue's
+  roles (7 staff roles x 3 reads; others 403, a person 403, signed out 401; guards moderation.controller.ts:61, 68, 75); REAL decisions
+  made through the endpoints all appear with the right word, who and when (report kept and taken down, takedown request, flagged photo
+  allowed, Now Showing declined, style placed and sent back); concierge "Its record" and "Names and dates"; the creators tile and column;
+  support "Tied to"; contracts equal byte for byte; 12 routes at 1280 light and dark, overflow 0, zero console errors.
+  Findings: (1) MED concierge.service.ts ~718 wire() also feeds the BUYER'S own read, which now returns paidAt, givenAt, deliveredAt,
+  cancelledAt (the builder's "staff only" claim was wrong); (2) LOW admin-creators.service.ts:119 `person` changed meaning (now the
+  account id); (3) LOW the decided reads ignore limit and cursor (a fixed 30, newest first): ACCEPTED as is; (4) LOW a takedown line
+  shows "Taken down" twice (decision word + wish line): that is the design's own line, left.
+  Not run by the verifier: 1440 and 390 pictures (sign-in rate limit after the restart), the design mock three-way, check-df2c.mjs, the
+  paid-uses count with a real paid use (0 everywhere on its seed), the person's own support and payout reads over HTTP.
+  FIX ROUND 2 of 2 sent: the four order dates on the staff read only (+ a spec that the buyer's keys equal the base); `person` back as
+  it was, the id only in `accountId`; a spec with real paid and unpaid uses; one assertion each that the person's own support and payout
+  reads gained no key; check-df2c green on the head and red on the base; the six screens at 1440 and 390. On hand-back the lead reads
+  the diff (a fix of this size needs no second verifier run) and looks at the pictures against the design's JSX.
+  LESSON: "staff only" is a claim about a call path, not about a file: a builder who adds a field to a shared wire()/mapper must name
+  every read that passes through it; the verifier diffs the JSON keys of each person-facing read against the base.
+  Running now: V-DRIFT-FIX-1B, LOCK-ORDER, CI-INT6, STUDIO-TEXT-2, DRIFT-FIX-2C round 2.

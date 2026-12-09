@@ -3459,9 +3459,10 @@
       }
     },
     "GET /v1/showing": {
-      "decision": "DEC-288",
+      "decision": "DEC-357",
       "set": {
-        "style": "string (optional: only wishes shown in this style; a slug)"
+        "style": "string (optional: only wishes shown in this style; a slug)",
+        "following": "boolean (optional: true answers only the wishes of the creators the signed-in account follows; an empty page when signed out)"
       }
     },
     "POST /v1/admin/support-threads/:id/assignee": {

@@ -36,7 +36,10 @@ export class CreatorsService {
       for (const f of mine) if (f.handle) follows.add(f.handle);
     }
     const page = rows.slice(0, limit);
-    const items = await Promise.all(page.map(async (r) => ({ ...toPublicCreator(r, { accountId: viewerId, follows }), ...(await this.pictureOf(r.img)) })));
+    const items = await Promise.all(page.map(async (r) => {
+      const base = toPublicCreator(r, { accountId: viewerId, follows });
+      return { ...base, counts: { ...base.counts, wishes: await this.showing.publicCountOf(r.accountId) }, ...(await this.pictureOf(r.img)) };   // HR1: the true count, as the one read gives
+    }));
     const last = page[page.length - 1];
     return { items, nextCursor: rows.length > limit && last ? encodeCursor({ key: 0, id: last.creatorId }) : null };
   }

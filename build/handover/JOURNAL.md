@@ -1933,4 +1933,23 @@ For the owner: the four "Needs you" jobs and the one QA pass of human-confirm.md
   NEXT BUNDLE to the same builder: prompts/STUDIO-TEXT-3-B4.md (merge the work branch into studio-text first; the made-wish
   chapter titles from the sweep; the played-size cell ruling; the two stale Studio checks; every Studio check run alone; the
   Runway word35 difference at 360). The diagnosis of the other 26 styles is still running; rig.ts stays shut until it reports.
+- 9 Dec (evening), STUDIO-TEXT-3 diagnosis part 2 back: the matrix has now run on 41 of 41 styles other than Runway and
+  Invitation (2615 cells, 33 FAIL in the first pass; after two SCRIPT fixes on local web branch `studio-text-3`, e1dc6bd the
+  landscape "turn your phone" gate and 16a1c9e wait before a tap, the remaining FAIL cells are about 36, all listed by cause in
+  notes/studio-text-3/CAUSES.md). 14 styles that failed in run f3 now pass with no product change (script faults).
+  Product causes: C6 the rig's hold (rig.ts keepMargin ~392-410: not monotonic, and the held mark is lost so the panel is
+  silent): Constellation 3 (probed), Mosaic 5, Owambe 7 + 2 (same symptom, not probed alone). C7 Gold Card's full-screen Preview
+  dresses nothing (layer key not found; 3). C8 Lullaby's base drifts 38 to 39.9 (3; writer not named). C11 Cinema played wish:
+  film/cinema/shots.tsx:582 tweens letter spacing to 0.02em inline over the creator's value (2). C4 Aso-ebi played:
+  film/aso-ebi/type.ts:168-169 writes its own spacing back at tween end (1). NOT EXPLAINED: Reel played wish undressed (3);
+  Preview "no element" on Cap Toss, Midnight, Milestone (3; script or product undecided); played size cells of Group Chat,
+  Gallery, The Question, Midnight (4; the lead's ruling "measure the played page's own size" in B4 should settle or expose them).
+  Also: Mixtape and First Day's phone faults are on the work branch too (not the branch's doing; SWEEP row). check-studio-held
+  has an intermittent "Preview box null" at -30 degrees on b5e5d40, not seen once on the work branch: not conclusive, stays on
+  the list for the verifier. check-studio-title passes on a rerun; check-studio-reload 22 ok.
+  CUT: B3 (prompts/STUDIO-TEXT-3-B3.md; rig.ts causes C6, C7, C8 and the three Preview cells) to the diagnosis agent as builder,
+  on web branch `studio-text-b3` from studio-text 6934fec (the B4 builder's merge of the work branch), prefix st3, ports
+  6970-6972. B5 (the GSAP letter-spacing family: Cinema, Aso-ebi, plus The Question, Constellation and Lullaby tweens, and the
+  Reel played wish) is NOT started: next free heavy slot. B4 is running on `studio-text`. Merge order at the end: b3 and b5 into
+  studio-text, one full matrix on all 43 styles on the merged head, then V-STUDIO-TEXT.
 

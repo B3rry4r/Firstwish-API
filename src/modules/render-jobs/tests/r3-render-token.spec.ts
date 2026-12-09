@@ -315,8 +315,9 @@ describe("R3: the render token and GET /v1/render/:token/wish", () => {
     const snap = async () => ({
       wish: await k.db.wish.findUniqueOrThrow({ where: { id: x.w } }),
       opens: await k.db.wishOpen.count({ where: { wishId: x.w } }),
-      notices: await k.db.notice.count(),
-      audits: await k.db.auditEntry.count(),
+      // only this wish's and this account's rows: other specs write notices and audit entries in the same database while this one reads
+      notices: await k.db.notice.count({ where: { OR: [{ wishId: x.w }, { accountId: x.a.id }] } }),
+      audits: await k.db.auditEntry.count({ where: { OR: [{ subjectId: x.w }, { subjectId: r.jobId }, { actorId: x.a.id }] } }),
       transitions: await k.db.wishTransition.count({ where: { wishId: x.w } }),
     });
     const before = await snap();

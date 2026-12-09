@@ -1631,3 +1631,18 @@ For the owner: the four "Needs you" jobs and the one QA pass of human-confirm.md
   the case added to check-pro-reveal-frames (red on 52171b4), the "Try again: <file>" name, and two facts by code: can any screen
   DELETE an upload that is inside a shoot, and do unattached files count toward BILLED space. On hand-back the lead reads the diff.
   Running now: STUDIO-TEXT-2, LOCK-ORDER round 1, T1-WALK, DRIFT-FIX-2B round 1.
+- 9 Dec (morning), DRIFT-FIX-2B round 1, first hand-back: the builder STOPPED on the medium as told (web 92b1727 holds only the
+  "Try again: <file>" name) and brought the facts. (1) The server has no call that takes a frame off a shoot: vault.controller has only
+  POST shoots/:id/files and /finals, and shoots.service.ts add() (239-269) only appends. The Vault's OWN shoot page removes a frame with
+  DELETE /uploads/:id (app/app/pro/vault/[id]/page.tsx:134, :264), which deletes the stored file and leaves its id in the shoot's
+  jsonb; stored-files.service.ts remove() (552-596) has no shoot or reveal check and does not touch shoot.proofs/finals/files or
+  reveal_access.fileIds; the reads drop a missing file (shoots.service.ts:56-58). So the dangling id is base behaviour.
+  (2) MONEY FACT: unattached uploads DO count toward Vault space (vault-space.service.ts:41-45 sums every confirmed vault file), and
+  the billed extra space is the month's PEAK (notePeak, 86-92: GREATEST(peak, used), never lowered, raised on every space read and
+  every add). So an upload a business abandoned, or removed minutes later, can raise that month's bill, and the 7-day orphan sweep
+  does not bring the peak back down.
+  LEAD'S RULING for 2B: page only. Once the shoot exists, Save attaches every on-screen frame not yet attached; the reveal is sent
+  the explicit on-screen list in order; X keeps doing what the Vault's page does; the cover is the first tile; a check case (fail
+  the reveal step, remove one, add one, Save: the client's files and the Vault's proofs both equal the screen). The two server
+  items go to the sweep list (rows added): the dangling ids (server, T1) and abandoned uploads raising the billed peak (money, T2).
+  Running now: STUDIO-TEXT-2, LOCK-ORDER round 1, T1-WALK, DRIFT-FIX-2B round 1 (second part).

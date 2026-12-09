@@ -32,7 +32,7 @@ const dir = mkdtempSync(join(tmpdir(), "ab23b-media-"));
 
 const ff = (args: string[]): void => {
   const r = spawnSync("ffmpeg", ["-v", "error", "-y", ...args], { encoding: "utf8" });
-  if (r.status !== 0) throw new Error(`ffmpeg: ${r.stderr}`);
+  if (r.error || r.status !== 0) throw new Error(r.error && (r.error as NodeJS.ErrnoException).code === "ENOENT" ? "ffmpeg is not installed" : `ffmpeg: ${r.stderr || r.error?.message}`);
 };
 const TAGS = ["-metadata", `location=${COORD}`, "-metadata", `location-eng=${COORD}`, "-metadata", "com.apple.quicktime.make=Apple", "-metadata", "com.apple.quicktime.model=iPhone 14 Pro", "-metadata", "com.apple.quicktime.software=17.1", "-movflags", "use_metadata_tags"];
 

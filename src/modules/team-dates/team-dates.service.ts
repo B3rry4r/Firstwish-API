@@ -1,3 +1,4 @@
+import { accountIsLive } from "../../common/db/wish-guard";
 import { randomBytes } from "node:crypto";
 import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleInit } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
@@ -133,7 +134,7 @@ export class TeamDatesService implements OnModuleInit, OnApplicationBootstrap {
     for (let ahead = TEAM_DAYS_AHEAD; ahead >= 1; ahead--) {
       for (const d of await this.dates(addDays(today, ahead))) {
         const link = await this.linkFor(d);
-        if (link.sentAt) continue;
+        if (!link || link.sentAt) continue;
         queued += await this.sendLink(link, d);
         await this.prisma.teamDateLink.updateMany({ where: { id: link.id, sentAt: null }, data: { sentAt: this.clock.now() } });
       }
@@ -142,13 +143,19 @@ export class TeamDatesService implements OnModuleInit, OnApplicationBootstrap {
   }
 
   /** One row for a business and date key: a second call finds the first (the unique index decides when two arrive at once). */
-  private async linkFor(d: DateRow): Promise<{ id: string; slug: string; sentAt: Date | null; approverAt: Date | null }> {
+  private async linkFor(d: DateRow): Promise<{ id: string; slug: string; sentAt: Date | null; approverAt: Date | null } | null> {
     const key = `${d.personId}:${d.kind}:${d.date.slice(0, 4)}`;
     const found = await this.prisma.teamDateLink.findUnique({ where: { businessId_key: { businessId: d.businessId, key } } });
     if (found) return found;
     const row = { id: this.ids.id(), businessId: d.businessId, key, slug: `t${randomBytes(9).toString("base64url")}`, day: new Date(`${d.date}T00:00:00Z`), forName: d.name, createdAt: this.clock.now() };
-    await this.prisma.teamDateLink.createMany({ data: [row], skipDuplicates: true });
-    return this.prisma.teamDateLink.findUniqueOrThrow({ where: { businessId_key: { businessId: d.businessId, key } } });
+    // ERASE-LATE: the row (it names the date person) is written under the owner account's share lock: an erase either sees it (and deletes it)
+    // or has committed already, and nothing is written for an erased owner.
+    // The row is read back in the same transaction: an erase that commits right after would delete it before a later read.
+    return this.prisma.$transaction(async (tx) => {
+      if (!(await accountIsLive(tx, d.accountId))) return null;
+      await tx.teamDateLink.createMany({ data: [row], skipDuplicates: true });
+      return tx.teamDateLink.findUniqueOrThrow({ where: { businessId_key: { businessId: d.businessId, key } } });
+    });
   }
 
   /** The team: the owner and each active login that has an address. The key of an email names the link and the member (never the address). */
@@ -170,7 +177,7 @@ export class TeamDatesService implements OnModuleInit, OnApplicationBootstrap {
     let n = 0;
     for (const m of await this.team(d.businessId, d.accountId)) {
       const out = await this.notices.send(undefined, {
-        template: "team-date", ...m.to, key: `team-date:${link.id}:${m.who}`,
+        template: "team-date", ...m.to, ownerAccountId: d.accountId, key: `team-date:${link.id}:${m.who}`,
         data: { name: "there", for: d.name, date: dayText(new Date(`${d.date}T12:00:00Z`), "UTC"), business: d.business, link: `${this.site()}/t/${link.slug}` },
       }).catch((e: unknown) => { this.log.error(`team link mail failed: ${String(e)}`); return null; });
       if (out?.status === "queued") n++;
@@ -184,12 +191,12 @@ export class TeamDatesService implements OnModuleInit, OnApplicationBootstrap {
     let queued = 0;
     for (const d of await this.dates(target)) {
       const link = await this.linkFor(d);
-      if (link.approverAt) continue;
+      if (!link || link.approverAt) continue;
       const key = `${d.personId}:${d.kind}:${d.date.slice(0, 4)}`;
       const done = await this.prisma.approvedDate.findFirst({ where: { businessId: d.businessId, key }, select: { id: true } });
       if (!done) {
         const owner = await this.notices.send(undefined, {
-          template: "team-approve", toAccountId: d.accountId, key: `team-approve:${link.id}`,
+          template: "team-approve", toAccountId: d.accountId, ownerAccountId: d.accountId, key: `team-approve:${link.id}`,
           data: {
             name: "there", for: d.name, date: dayText(new Date(`${d.date}T12:00:00Z`), "UTC"), business: d.business, link: `${this.site()}/app/pro/people`,
           },

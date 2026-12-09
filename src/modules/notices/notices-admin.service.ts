@@ -1,6 +1,7 @@
 import { HttpStatus, Injectable } from "@nestjs/common";
 import { Prisma, type MessageDelivery as DeliveryRow } from "@prisma/client";
 import { PrismaService } from "../../common/db/prisma.service";
+import { wishIsLive } from "../../common/db/wish-guard";
 import { AppError } from "../../common/errors/app-error";
 import { Clock } from "../../common/ports/clock.port";
 import { IdGenerator } from "../../common/ports/ids.port";
@@ -109,6 +110,7 @@ export class NoticesAdminService {
         const a = await tx.account.findUnique({ where: { id: vars.accountId }, select: { erasedAt: true } });
         if (!a || a.erasedAt) throw new AppError(HttpStatus.CONFLICT, "account_erased", "This account was erased. Nothing is sent.");
       }
+      if (vars.wishId && !(await wishIsLive(tx, vars.wishId))) throw new AppError(HttpStatus.CONFLICT, "wish_erased", "This wish was erased. Nothing is sent.");
       const newId = this.ids.id();
       await tx.messageDelivery.create({
         data: { id: newId, templateKey: orig.templateKey, channel: "email", to: orig.to, purpose: orig.purpose, status: "queued", attempts: 0, idempotencyKey: `${origKey}${RESEND_SUFFIX}`, vars: orig.vars as Prisma.InputJsonValue, createdAt: this.clock.now(), updatedAt: this.clock.now() },

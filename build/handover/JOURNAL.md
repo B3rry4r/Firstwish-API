@@ -1883,3 +1883,31 @@ For the owner: the four "Needs you" jobs and the one QA pass of human-confirm.md
   enforces it (server at seal, server on a sealed save, or only the web maker), whether a normal user can exceed it in the
   browser, and whether a clip the ticket did not pay for can now be uploaded to a sealed wish. The lead rules after the facts.
   Running now: REGRESSION-SWEEP part A, STUDIO-TEXT-3-B12, STUDIO-TEXT-3 diagnosis (second part), DRIFT-FIX-1D, V-DRIFT-FIX-2A.
+- 9 Dec (afternoon), V-DRIFT-FIX-2A fourth pass: MERGE, no finding at any severity (attack file notes/drift-fix-2a/
+  v2a4-upload-gate.spec.ts.txt). Upload gate: other business's owner or member 404, stranger 404 with the same words on a draft
+  and a sealed wish, refused kinds 422, a wish that opens after the ticket: the file confirms but nothing attaches (409
+  wish_locked), swept after 7 days. MONEY FACTS, both hold on the server (and held on the base): clips on a sealed wish stop at
+  what the ticket paid for (403 with no clip ticket; clip 4 of 3 answers 409 clips_full; too long 422); the photo limit
+  (price-book/entitlements.service.ts:65 `wishPhotoLimit`, checked by checkLimits in wishes.service.ts ~492-543 at seal, on a
+  sealed save and on add-photos) refuses the extra pictures with 422. The builder's warning was wrong. Uploads beyond the limit
+  confirm but cannot attach (orphans, swept): harmless. NOT RUN by the verifier: a gather token on the owner upload route (read
+  from code only: /v1/uploads always passes gather=false), and the ADD tile at the limit in a browser.
+  MERGED (squash, so the work branches carry one commit each with the session's own trailer): API 9b177ab, web ee256db (local).
+  Merge check df2a running (wishes, stored-files, public-wishes, gather, wish-keeps + the always-run list + web steps).
+- 9 Dec (afternoon), REGRESSION-SWEEP part A back (report notes/regression-sweep/REPORT-A.md; live web 6f4ac86 against the
+  6 Dec build 7917099; 131 changed shared files mapped to consumers; base and head in a browser at 390 and 1280). Findings and
+  the lead's rulings:
+  1. MED: the Menu-button clearance reaches every embedded host (engine.css, fb11). RULING: clearance only where a button is
+     drawn. Sent to the DRIFT-FIX-1D builder as an addition (engine.css added to its fence for that rule).
+  2. MED, unmeasured: "Tap to open" drawn in every embedded host. RULING: wanted where the person can tap to open (Home player,
+     wish link, maker preview), not on a host that is only a picture. Measure first (V-DRIFT-FIX-1D), then cut the fix.
+  3. LOW but DESIGN DRIFT, live since 6 Dec: QF3 changed the bare `section` spacing on every page (design clamp(72px,10vw,136px),
+     now clamp(56px,7vw,96px)); nobody asked for it. RULING: back to the design's value inside DRIFT-2 (it must be known before
+     DRIFT-2 part A measures page heights, or every marketing page reads as drifted).
+  4. HIGH, Studio text family: a made wish's chapter titles read 28px in the Studio canvas where the 6 Dec build reads 70px
+     (sw-names 57c47a8). Goes to STUDIO-TEXT: a made-wish chapter cell in the matrix, fixed with the family.
+  Also: two stale Studio checks (bars, positions: they never tick the rights box fb07 added, so they stop early), check-end-card
+  not finished on a loaded machine, five latent two-writer pairs. All in SWEEP.md. No break found on: the played house wishes,
+  Studio scroll width and console, check-played-layout 28 of 28. NOT RUN by part A: maker preview and feed card live, print
+  card, emails preview, render page, df2c and pro checks (need the lead's seed).
+

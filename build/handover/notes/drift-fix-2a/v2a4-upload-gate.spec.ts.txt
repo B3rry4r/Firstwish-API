@@ -1,0 +1,117 @@
+import { PrismaService } from "../../../common/db/prisma.service";
+import { TestApp } from "../../../../test/kit/app";
+import { RUN } from "../../../../test/kit/unique";
+import { WishLifecycleService } from "../../wishes/wish-lifecycle.service";
+import { filesApp, ids, JPEG, MP4, PNG, makeAccount, makeBusiness, stage } from "./files-kit";
+
+const auth = (token: string) => ({ authorization: `Bearer ${token}` });
+const out = (s: string) => process.stdout.write(`V2A4 ${s}\n`);
+
+describe("V2A4 upload gate", () => {
+  let t: TestApp; let db: PrismaService; let life: WishLifecycleService;
+  beforeAll(async () => { ({ t, db } = await filesApp()); life = t.app.get(WishLifecycleService); });
+  afterAll(() => t.close());
+  const wishOf = async (accountId: string, over: Record<string, unknown> = {}) => {
+    const id = ids.next();
+    await db.wish.create({ data: { id, accountId, status: "sealed", ticket: "keepsake", kind: "birthday", occasion: "birthday", styleSlug: "classic", timeZone: "Africa/Lagos", name: "Ada", opensAt: new Date(Date.now() + 20 * 86_400_000), content: { letter: { paras: ["Hi."] } }, ...over } as never });
+    return id;
+  };
+  const tk = (token: string, body: Record<string, unknown>) => t.http().post("/v1/uploads").set(auth(token)).send(body);
+  const photoTk = (token: string, w: string, extra: Record<string, unknown> = {}) => tk(token, { purpose: "photo", contentType: "image/jpeg", bytes: 100, subjectId: w, ...extra });
+  const put = async (token: string, w: string, kind: "photo" | "clip" = "photo", secs = 5) => {
+    const r = kind === "photo" ? await photoTk(token, w) : await tk(token, { purpose: "clip", contentType: "video/mp4", bytes: 2000, subjectId: w });
+    if (r.status !== 201) return { step: "ticket", status: r.status, code: r.body?.error?.code, id: undefined as string | undefined };
+    const id = r.body.id as string;
+    await stage(t, db, id, kind === "photo" ? JPEG(100) : MP4(secs, 1900), kind === "photo" ? "image/jpeg" : "video/mp4");
+    const c = await t.http().post(`/v1/uploads/${id}/confirm`).set(auth(token)).send({ fileId: id });
+    return { step: "confirm", status: c.status, code: c.body?.error?.code, id, fstatus: c.body?.status as string | undefined };
+  };
+
+  it("other business member, other business owner, plain stranger", async () => {
+    const o1 = await makeAccount(db, t, ["person", "business"]); const b1 = await makeBusiness(db, o1.id);
+    const o2 = await makeAccount(db, t, ["person", "business"]); await makeBusiness(db, o2.id);
+    const client = await makeAccount(db, t);
+    const w = await wishOf(client.id, { businessId: b1 });
+    const m2 = await makeAccount(db, t); const contact = `v2a4-${RUN}-${m2.id.slice(-10)}@example.com`;
+    await db.account.update({ where: { id: m2.id }, data: { contact } });
+    const b2 = (await db.business.findFirstOrThrow({ where: { accountId: o2.id } })).id;
+    await db.login.create({ data: { id: ids.next(), contact, status: "active", businessId: b2 } });
+    for (const [n, a] of [["owner-of-other-biz", o2], ["member-of-other-biz", m2]] as const) out(`other ${n}: ticket ${(await photoTk(a.token, w)).status}`);
+    out(`owner-of-right-biz: ticket ${(await photoTk(o1.token, w)).status}`);
+    const stranger = await makeAccount(db, t);
+    const d = await wishOf(client.id, { status: "draft", ticket: null });
+    const a = await photoTk(stranger.token, d); const b = await photoTk(stranger.token, w);
+    out(`stranger draft ${a.status} "${a.body.error.message}" | sealed ${b.status} "${b.body.error.message}"`);
+  });
+
+  it("ticket issued, wish opens, then confirm and add-photos", async () => {
+    const u = await makeAccount(db, t);
+    const w = await wishOf(u.id, { opensAt: new Date(Date.now() + 1500) });
+    const r = await photoTk(u.token, w); const id = r.body.id as string;
+    await stage(t, db, id, JPEG(100), "image/jpeg");
+    await new Promise((x) => setTimeout(x, 1700));
+    await db.$transaction((tx) => life.markOpened(tx, w, new Date()));
+    const c = await t.http().post(`/v1/uploads/${id}/confirm`).set(auth(u.token)).send({ fileId: id });
+    const add = await t.http().post(`/v1/wishes/${w}/add-photos`).set(auth(u.token)).send({ files: [id], result: null });
+    const pat = await t.http().patch(`/v1/wishes/${w}`).set(auth(u.token)).send({ version: (await db.wish.findUniqueOrThrow({ where: { id: w } })).version, content: { story: { photos: [{ photoId: id }] } } });
+    out(`opened-after-ticket: confirm ${c.status}/${c.body?.status} add ${add.status}/${add.body?.error?.code} patch ${pat.status}/${pat.body?.error?.code} attached=${await db.wishFile.count({ where: { wishId: w } })} fileRow=${(await db.storedFile.findUnique({ where: { id } }))?.status}`);
+  });
+
+  it("refusals a draft gives: type, size, svg, kind", async () => {
+    const u = await makeAccount(db, t); const w = await wishOf(u.id); const d = await wishOf(u.id, { status: "draft", ticket: null });
+    for (const [n, body] of [["pdf", { purpose: "photo", contentType: "application/pdf", bytes: 100 }], ["huge", { purpose: "photo", contentType: "image/jpeg", bytes: 900 * 1024 * 1024 }], ["zero", { purpose: "photo", contentType: "image/jpeg", bytes: 0 }], ["svg", { purpose: "photo", contentType: "image/svg+xml", bytes: 100 }]] as const) {
+      const a = await tk(u.token, { ...body, subjectId: d }); const b = await tk(u.token, { ...body, subjectId: w });
+      out(`${n}: draft ${a.status}/${a.body?.error?.code} sealed ${b.status}/${b.body?.error?.code}`);
+    }
+    const idb = (await photoTk(u.token, w)).body.id; await stage(t, db, idb, PNG(100), "image/jpeg");
+    const c = await t.http().post(`/v1/uploads/${idb}/confirm`).set(auth(u.token)).send({ fileId: idb });
+    out(`png bytes declared jpeg on sealed: confirm ${c.status}/${c.body?.status}`);
+    for (const kind of ["voice", "letter", "wedding", "gift"]) {
+      const k = await wishOf(u.id, { kind }).catch((e) => `ERR ${String(e).slice(0, 60)}`);
+      if (typeof k === "string" && k.startsWith("ERR")) { out(`kind ${kind}: ${k}`); continue; }
+      out(`kind ${kind} sealed: ticket ${(await photoTk(u.token, k)).status}`);
+    }
+  });
+
+  it("clips on a sealed wish: money rule", async () => {
+    const u = await makeAccount(db, t);
+    const keep = await wishOf(u.id); // keepsake clips 0
+    out(`clip on keepsake sealed: ${(await tk(u.token, { purpose: "clip", contentType: "video/mp4", bytes: 2000, subjectId: keep })).status}`);
+    const mom = await wishOf(u.id, { ticket: "moment" });
+    out(`clip on moment sealed: ${(await tk(u.token, { purpose: "clip", contentType: "video/mp4", bytes: 2000, subjectId: mom })).status}`);
+    const none = await wishOf(u.id, { ticket: null });
+    out(`clip on null-ticket sealed: ${(await tk(u.token, { purpose: "clip", contentType: "video/mp4", bytes: 2000, subjectId: none })).status}`);
+    const pre = await wishOf(u.id, { ticket: "premiere" });
+    const seq: string[] = [];
+    for (let i = 0; i < 5; i++) { const r = await put(u.token, pre, "clip", 5); seq.push(`${r.step}:${r.status}${r.code ? "/" + r.code : ""}`); }
+    out(`premiere clips 3 paid, 5 tries (5s each): ${seq.join(" ")}`);
+    const long = await wishOf(u.id, { ticket: "premiere" });
+    const r = await put(u.token, long, "clip", 40);
+    out(`premiere one 40s clip (limit 15s): ${r.step}:${r.status}/${r.code} ${JSON.stringify(r.fstatus)}`);
+    out(`clip rows on premiere ${await db.wishFile.count({ where: { wishId: pre } })} stored ${await db.storedFile.count({ where: { id: { in: [] } } })}`);
+    // extra clips through patch beyond the ticket
+    const w2 = await wishOf(u.id, { ticket: "premiere" });
+    const ids2: string[] = [];
+    for (let i = 0; i < 3; i++) { const x = await put(u.token, w2, "clip", 5); if (x.id) ids2.push(x.id); }
+    const fake = ids.next();
+    const pat = await t.http().patch(`/v1/wishes/${w2}`).set(auth(u.token)).send({ version: (await db.wish.findUniqueOrThrow({ where: { id: w2 } })).version, content: { clips: [...ids2, fake].map((id) => ({ clipId: id, fileId: id })) } });
+    out(`patch 4 clips on premiere (3 paid): ${pat.status}/${pat.body?.error?.code}`);
+  });
+
+  it("photo limit facts: moment=6, keepsake=15; exceed via confirm, patch, add-photos on a sealed wish", async () => {
+    const u = await makeAccount(db, t);
+    for (const [ticket, lim] of [["moment", 6], ["keepsake", 15]] as const) {
+      const w = await wishOf(u.id, { ticket });
+      const fid: string[] = []; const conf: string[] = [];
+      for (let i = 0; i < lim + 2; i++) { const r = await put(u.token, w); conf.push(`${r.step}${r.status}`); if (r.id && r.step === "confirm" && r.status === 200) fid.push(r.id); }
+      out(`${ticket} sealed: uploads ${lim + 2} -> ${conf.join(",")}`);
+      const add = await t.http().post(`/v1/wishes/${w}/add-photos`).set(auth(u.token)).send({ files: fid, result: null });
+      out(`${ticket} add-photos ${fid.length} files (limit ${lim}): ${add.status}/${add.body?.error?.code} attached=${await db.wishFile.count({ where: { wishId: w, role: "photo" } })}`);
+      const add1 = await t.http().post(`/v1/wishes/${w}/add-photos`).set(auth(u.token)).send({ files: fid.slice(0, lim), result: null });
+      const add2 = await t.http().post(`/v1/wishes/${w}/add-photos`).set(auth(u.token)).send({ files: fid.slice(lim), result: null });
+      out(`${ticket} add ${lim} then the rest: ${add1.status} then ${add2.status}/${add2.body?.error?.code} attached=${await db.wishFile.count({ where: { wishId: w, role: "photo" } })}`);
+      const pat = await t.http().patch(`/v1/wishes/${w}`).set(auth(u.token)).send({ version: (await db.wish.findUniqueOrThrow({ where: { id: w } })).version, content: { story: { photos: fid.map((photoId) => ({ photoId })) } } });
+      out(`${ticket} patch with ${fid.length} photos: ${pat.status}/${pat.body?.error?.code}`);
+    }
+  }, 120_000);
+});

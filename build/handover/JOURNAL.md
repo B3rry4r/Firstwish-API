@@ -1121,4 +1121,37 @@ For the owner: the four "Needs you" jobs and the one QA pass of human-confirm.md
   design-lock f7a79a7 (pin .pipeline-ui/design-ref.json = 71113ca, empty ledger, scripts/design-lock/*, run.sh): not merged, not in CI,
   waits for the ledger from DRIFT-2.
   Running now: HOME-RESTORE-R1, STUDIO-TEXT (resumed), DRIFT-FIX-1, V-ERASE-LATE, DRIFT-2 B+C (text). Waiting: DRIFT-2 A, REGRESSION-SWEEP.
+- 2026-12-09: DRIFT-2 parts B and C back (code and history only, no render): notes/design-drift/REPORT-2BC.md. Every static-gate route
+  and the 7 LOW rows classified: same-role rename 9 (Pay -> life/PayStart on 6 routes, LivePoster -> StylePoster, Cards -> Player, pro/vault
+  still imported: the gate's "unreachable" there is a resolver artefact = TOOL NOTE), addition 8, owner-change 4 ledger entries (phone
+  sign-in off = R11/Q13; "Sample" tags and "Use sample photos" off = R8), needs render 3, REGRESSION 9 rebuild items, none with an owner
+  ruling (a lead default such as IA3 / IF6 / OW8 is not the owner's word):
+  1 /app/wishes/[id] "Preview" (sealed, live) and the row "Change it" (5203eb4, 69d22b7); 2 /showing "Featured styles" shelf (95019b4);
+  3 /styles/[slug] four-frame showcase on styles with a look (95019b4); 4 /app/pro/reveal/new stand-alone "01 Frames" upload (880e7c5);
+  5 /app/pro Today "N favourites back" and the Vault tile note (8a45a25); 6 admin "Decided" blocks on Moderation, Now Showing, Style review
+  and Moderation's wish line (c8c2d28, f980278); 7 /admin/concierge/[id] "Its record", "Names and dates", Names stat (f980278);
+  8 /admin/creators Payout threshold tile, Paid uses column, name link (c8c2d28); 9 /admin/support/[id] "Tied to" wish state, opens, Joined.
+  Part C corrections to the first pass: /showing kind chips and paging were in the design (only the style chip row is new); /contact keeps
+  the three cards and adds the form; creator profile, published, "Draft it", "Print the card" are additions that remove nothing.
+  LEAD'S RULINGS: all nine are restored as designed on real server data (R24); a missing read or write is built, never a reason to leave a
+  part out. Cut as three bundles, branches created in both repos from the ccr heads: DRIFT-FIX-2A customer (items 1, 2, 3; ports
+  6910-6912, prefix df2a, stamp 20261223090000 if needed), DRIFT-FIX-2B business (4, 5; 6920-6922, df2b, stamp ...090100),
+  DRIFT-FIX-2C admin (6-9; 6900-6902, df2c, stamp ...090200). Briefs prompts/DRIFT-FIX-2{A,B,C}.md. Ruling on item 3: the four frames
+  come back for the styles the design gave them to, fed by the server's house wish for that style (name, number, date, letter opening,
+  pictures); the moment labels are the design's own words; no typed-in people. "Change it": wire to the server's edit-before-open if it
+  exists, else build it (words, pictures, date only; never style, price, add-ons, owner or link; nothing charged or refunded).
+- 2026-12-09: DRIFT-FIX-1 builder back: web drift-fix-1 433a525 (8 files, +283/-14; API untouched). Restored the kind/occasion switch on
+  played house wishes (components/wish/KindSwitch.tsx: pill + sheet on phones, a right dock on desktop) and the chip rows on
+  /app/styles/[slug], on real reads (GET /v1/styles/:slug, GET /v1/sample-wishes; only options with content are offered). Checks EXIT 0;
+  check-kind-switch.mjs red on base, green on the branch. LEAD'S READ of its "not matched" list against 71113ca = fix round 1 of 2 (sent
+  to the same builder): (1) the design's /app/styles/[slug] is `<Gallery slug>` with the chips INSIDE StylePlayer (feed/Player.tsx); the
+  builder made a stand-alone page, dropped the gallery underneath and edited test-sw2b S-11: put the chips back in StylePlayer, restore
+  the page, revert the test edit; (2) the design's desktop showcase has a LEFT dock "Watch it in" (styles) and a full right dock with a
+  visible "Make one like this" (71113ca Showcase.tsx 39-59; removed by W7 46d2b21, missed by the first audit pass; R22 says actions are
+  not hidden): restore both; (3) the check script covers them. The verifier runs after round 1. wip/drift-fix-1-web.patch refreshed.
+  DRIFT-FIX-2A builder started (5 heavy agents; 13 GB available).
+  Running now: HOME-RESTORE-R1, STUDIO-TEXT, V-ERASE-LATE, DRIFT-FIX-1 round 1, DRIFT-FIX-2A.
+  Waiting for a slot: DRIFT-FIX-2B, DRIFT-FIX-2C, DRIFT-2 part A (render admin and seeded screens), REGRESSION-SWEEP, V-DRIFT-FIX-1.
+  RELEASE PLAN (lead's call under R23 + R24): train 1 = HOME-RESTORE, STUDIO-TEXT, ERASE-LATE, DRIFT-FIX-1 as soon as each is merged
+  and checked (the Home tab is what the owner sees wrong today); train 2 = DRIFT-FIX-2A/B/C and whatever the sweep finds, one release.
 

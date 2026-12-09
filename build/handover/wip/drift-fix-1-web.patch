@@ -1,4 +1,4 @@
-# base 6710b09bcb7d99f85d18e5a8c0aed66170cb9e09 (web, branch of ccr-91b3ed11-fx445c) task drift-fix-1 saved 2026-12-09T00:28:59Z head 6710b09
+# base 6710b09 (web ccr at branch time); head 433a525 (builder done; fix round 1 next); apply: git checkout -b drift-fix-1 6710b09 && git apply --index <this file minus this line>
 diff --git a/app/app/styles/[slug]/page.tsx b/app/app/styles/[slug]/page.tsx
 index cf03e8f..985d94c 100644
 --- a/app/app/styles/[slug]/page.tsx
@@ -396,18 +396,3 @@ index be63db0..b081ab8 100644
 -@media(min-width:1000px){.wp-menu-btn,.wp-menu{display:none}}
 +@media(min-width:1000px){.wp-menu-btn,.wp-menu{display:none}.wp-dock.wp-kind-dock{display:grid}}
  @media (orientation:landscape) and (max-height:520px){.wp-gate{overflow-y:auto;align-content:safe center}.wp-gate-in{zoom:.62}}
-diff --git a/tsconfig.json b/tsconfig.json
-index db34141..a9cd989 100644
---- a/tsconfig.json
-+++ b/tsconfig.json
-@@ -67,7 +67,9 @@
-     ".next-w3/types/**/*.ts",
-     ".next-w3/dev/types/**/*.ts",
-     ".next-wa6a/types/**/*.ts",
--    ".next-wa6a/dev/types/**/*.ts"
-+    ".next-wa6a/dev/types/**/*.ts",
-+    ".next-df1/types/**/*.ts",
-+    ".next-df1/dev/types/**/*.ts"
-   ],
-   "exclude": [
-     "node_modules"

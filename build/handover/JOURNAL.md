@@ -1201,4 +1201,17 @@ For the owner: the four "Needs you" jobs and the one QA pass of human-confirm.md
   same-role renames REPORT-2BC settled (Pay -> life/PayStart, LivePoster -> StylePoster, pick, vault, admin parts). TOOL NOTE for
   design-lock: the ledger needs a third kind, "same-role" {now_file, evidence}, checked as "now_file exists and is reached from the
   route"; without it the gate cannot go green honestly. To do when the gate is wired (after train 1).
+- 2026-12-09: merge check `hr`, API half: tsc, lint, gates, contracts export and equal EXIT 0; always-run list + showing, follows,
+  creators, saved-wishes: 172 of 172. API pushed (cc471ef, holds the home-restore merge bc95df2). Web half still running.
+- 2026-12-09: ERASE-LATE round 1 back: erase-late 0121664. Guard: wish row FOR SHARE only, reads erasedAt of the wish and its owner
+  without locking the account. ACCOUNT ERASE REORDERED: all the account's and its businesses' wish rows FOR UPDATE in id order, then
+  lockAccount, then wishes made since, then the scrub. Both erases retry on 40P01/40001/P2034 up to 3 times (src/common/db/
+  retry-deadlock.ts). Team-date sends take the owner account FOR SHARE; the account erase blanks team-date deliveries and deletes the
+  links (no schema change). 13 spec cases; red on 13d011a: the account-erase holder cases, the team-date case, the real Now Showing
+  approval. Checks EXIT 0. OPEN: notices-p-b11 KK1 "50 deliver calls at once" failed in two wide runs, passes alone (load, not proven).
+  Lead's doubt handed to the verifier: the erase now locks wishes before the account, the reverse of every writer that locks the account
+  first and a wish after (owner edits, payment confirmation, plan billing); the builder calls that "same as base", but on base the erase
+  took the account first. The verifier re-check (same agent, resumed) races the money paths with an account erase, settles the flaky
+  test against base under load, and re-proves the late-send guarantee with the new order. wip/erase-late-api.patch refreshed.
+  Running now: STUDIO-TEXT, DRIFT-FIX-2A, V-DRIFT-FIX-1, V-ERASE-LATE re-check, merge check `hr` (web half).
 

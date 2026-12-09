@@ -1,4 +1,4 @@
-# base 39f3f0e4052d3ca138602c97924ca7cd17da6e63 (api, branch of ccr-91b3ed11-fx445c) task erase-late saved 2026-12-09T00:29:09Z head 39f3f0e
+# base 39f3f0e (API ccr at branch time); head 13d011a; apply: git checkout -b erase-late 39f3f0e && git apply --index <this file minus this line>
 diff --git a/src/common/db/wish-guard.ts b/src/common/db/wish-guard.ts
 new file mode 100644
 index 0000000..0157286

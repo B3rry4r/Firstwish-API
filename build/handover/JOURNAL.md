@@ -1107,3 +1107,18 @@ For the owner: the four "Needs you" jobs and the one QA pass of human-confirm.md
   the restored feed, dead `.ff-fd` leftovers removed if unused. Signed-out 401 goes to the sweep list. Accepted on the lead's diff read if
   the product diff stays small. Builder started (Sonnet, worktrees hr1-web / hr1-api, ports 6980-6981, prefix hr1).
   Running now: HOME-RESTORE-R1, STUDIO-TEXT (resumed), DRIFT-FIX-1, ERASE-LATE. Waiting for a slot: DRIFT-2, then REGRESSION-SWEEP.
+- 2026-12-09: ERASE-LATE builder back: API branch erase-late 13d011a (one commit on 39f3f0e, 7 files +198/-11). Choke point:
+  NoticesService.send guarded by wishIsLive (new src/common/db/wish-guard.ts: SHARE locks on the owner account, the business owner's
+  account, then the wish; an erase takes the same rows FOR UPDATE in the same order). The send job re-checks at claim and before the email
+  port. Staff resend refuses 409 wish_erased. Gather nudge's friend row written under the guard. Spec erase-late.spec.ts: 5 cases, all red
+  on 39f3f0e, green on the branch. Hygiene done (payout setting restored; "ffmpeg is not installed"). Checks EXIT 0; 55 suites, 477 tests.
+  Builder's own gaps: sends with no wish id are not guarded (reveal mail, team-date mails, date-reminder: "a team-date mail to a colleague
+  racing an erase is not covered"); a wish that does not exist is treated as live. Both handed to the verifier as attacks.
+  Postgres was down after the restart; the builder started the 16/main cluster again (left running, shared).
+  V-ERASE-LATE started (Sonnet, T2, prefix vel, brief prompts/V-ERASE-LATE.md). wip/erase-late-api.patch refreshed from the branch.
+  Text-only DRIFT-2 parts B and C (classify every static-gate route and the 7 LOW rows from code and history) started earlier, no heavy
+  slot needed; part A (render admin and seeded screens) still waits for a slot. Lead staged the design-lock install on the local web branch
+  design-lock f7a79a7 (pin .pipeline-ui/design-ref.json = 71113ca, empty ledger, scripts/design-lock/*, run.sh): not merged, not in CI,
+  waits for the ledger from DRIFT-2.
+  Running now: HOME-RESTORE-R1, STUDIO-TEXT (resumed), DRIFT-FIX-1, V-ERASE-LATE, DRIFT-2 B+C (text). Waiting: DRIFT-2 A, REGRESSION-SWEEP.
+

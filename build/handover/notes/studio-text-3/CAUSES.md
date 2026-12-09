@@ -76,3 +76,9 @@ f3 failures that are GONE (no cause needed; the script edits fixed them): Status
 - 3a: work branch ac53581: Mixtape 360/390 2 fails each, First Day 360 7 and 390 5 (cut at the side, i in span.st-first-day-w): the SAME fails as b5e5d40. Not this branch's doing.
 - 3b: check-studio-held on b5e5d40: run 1 FAIL at 390 -30 degrees left edge Preview (box null); run 2: 390 all ok, FAIL at 1440 -30 degrees left edge Preview (box null). On the work branch build (served on 6971): all ok at 390 and 1440. One run each way, so an intermittent "Preview box null" on b5e5d40 that was not seen on the work branch.
 - 3c: check-studio-title died with `page.fill: Timeout 90000ms exceeded` (waiting for the handle input after sign-up, studio-lib.mjs:19, under load); rerun on b5e5d40: ALL OK. check-studio-reload on b5e5d40: 22 ok, 0 FAIL, EXIT 0.
+
+## Part 3 (B5 hand-back, 9 Dec)
+- C11 Cinema and C4 Aso-ebi/The Question: FIXED on studio-text-b5 d204e75 by lib/engine/creator-track.ts trackTween (the style's own letter-spacing entrance no longer replaces the creator's value). Cinema played 0.020em -> 0.300em; Aso-ebi 0.180em -> 0.300em.
+- C10 Reel: the played wish is never dressed: [data-fs-set] count 0 for 13 s while the scene is drawn from 3.0 s; the title has only GSAP's inline style. Not in components/styles/film/reel. Suspects: components/app/studio/rig.ts zone() ~106-114 (stepped check), restyle ~480; components/engine/made/StudioHost.tsx ~108-135. Exact line NOT found. Owner: B3.
+- Unexplained played size cells (same on base and head): Cinema 147.6 for 176.0; The Question 64.8 for 72.0.
+- The new played label cells (eyebrow#1, words#1 at 0.1em on The Question, Cinema, Aso-ebi) pass on base and head: never red, so they prove nothing until a sabotage shows them fail.

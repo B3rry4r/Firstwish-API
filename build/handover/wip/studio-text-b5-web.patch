@@ -1,0 +1,296 @@
+diff --git a/components/styles/film/aso-ebi/type.ts b/components/styles/film/aso-ebi/type.ts
+index edf0ce1..956375a 100644
+--- a/components/styles/film/aso-ebi/type.ts
++++ b/components/styles/film/aso-ebi/type.ts
+@@ -3,6 +3,7 @@
+    place; a display line rises letter by letter out of its own mask. They leave by being unpicked the other way. */
+ 
+ import { letters } from "./thread";
++import { trackTween } from "@/lib/engine/creator-track";
+ 
+ type TL = gsap.core.Timeline;
+ 
+@@ -166,7 +167,8 @@ export function tag(tl: TL, el: HTMLElement | null, at: number): void {
+   const cs = getComputedStyle(el);
+   const size = parseFloat(cs.fontSize) || 16;
+   const end = (parseFloat(cs.letterSpacing) || 0) / size;
+-  tl.fromTo(el, { clipPath: HID_L, letterSpacing: (end + 0.2).toFixed(3) + "em" }, { clipPath: SHOWN, letterSpacing: end.toFixed(3) + "em", duration: 0.8, ease: "power3.out" }, at);
++  tl.fromTo(el, { clipPath: HID_L }, { clipPath: SHOWN, duration: 0.8, ease: "power3.out" }, at);
++  trackTween(tl, el, (end + 0.2).toFixed(3) + "em", end.toFixed(3) + "em", at, { duration: 0.8, ease: "power3.out" });
+ }
+ export function untag(tl: TL, el: HTMLElement | null, at: number): void {
+   if (!el) return;
+diff --git a/components/styles/film/cinema/shots.tsx b/components/styles/film/cinema/shots.tsx
+index f71a1a3..9475531 100644
+--- a/components/styles/film/cinema/shots.tsx
++++ b/components/styles/film/cinema/shots.tsx
+@@ -9,6 +9,7 @@ import { SizedImg } from "@/components/SizedImg";
+ import { Press, Anchor, Hint } from "@/components/engine/controls";
+ import React, { createContext, useContext, useLayoutEffect, useRef } from "react";
+ import { gsap } from "gsap";
++import { trackTween } from "@/lib/engine/creator-track";
+ import type { Photo, StyleProps, WishData } from "@/lib/engine/types";
+ import Candle from "./endings/candle";
+ import Envelope from "./endings/envelope";
+@@ -579,9 +580,11 @@ function Ident({ wish }: { wish: WishData }) {
+       tl.fromTo(film, { x: 0 }, { x: sign * 31 * 12 * u, duration: 1.9, ease: OUT }, 0.05);
+       if (!frame.light) tl.to(film, { x: sign * 31 * (12 + Math.round(T * 1.5)) * u, duration: Math.max(1, T - 1.95), ease: "none" }, 1.95);
+     });
+-    tl.fromTo(find(".st-cinema-from"), { letterSpacing: "0.34em", opacity: 0, scale: 1.12 }, { letterSpacing: "0.02em", opacity: 1, scale: 1, duration: 1.7, ease: OUT }, 0.2);
++    tl.fromTo(find(".st-cinema-from"), { opacity: 0, scale: 1.12 }, { opacity: 1, scale: 1, duration: 1.7, ease: OUT }, 0.2);
++    trackTween(tl, find(".st-cinema-from"), "0.34em", "0.02em", 0.2, { duration: 1.7, ease: OUT });
+     tl.fromTo(find(".st-cinema-pres i"), { scaleX: 0 }, { scaleX: 1, duration: 1, ease: BOTH }, 0.7);
+-    tl.fromTo(find(".st-cinema-pres span"), { opacity: 0, letterSpacing: "0.9em" }, { opacity: 1, letterSpacing: "0.42em", duration: 1.1, ease: OUT }, 0.75);
++    tl.fromTo(find(".st-cinema-pres span"), { opacity: 0 }, { opacity: 1, duration: 1.1, ease: OUT }, 0.75);
++    trackTween(tl, find(".st-cinema-pres span"), "0.9em", "0.42em", 0.75, { duration: 1.1, ease: OUT });
+   });
+   return (
+     <div ref={root} className="st-cinema-shot st-cinema-ident" {...mark}>
+@@ -623,7 +626,8 @@ function Title({ wish }: { wish: WishData }) {
+     if (st.air) st.air.aim({ glow: 0.42, gx: 0.5, gy: 0.44, beam: 0.9, wear: 0.3, film: 0.25, bokeh: 0.9, rays: 0.5 });
+     fill(name.current, frame.u * (frame.tall ? 96 : 176), frame.h * (frame.tall ? 0.34 : 0.5));
+     const chars = find(".st-cinema-ch");
+-    tl.fromTo(find(".st-cinema-eyebrow span"), { letterSpacing: "0.8em", opacity: 0 }, { letterSpacing: "0.34em", opacity: 1, duration: 1.3, ease: OUT }, 0.2);
++    tl.fromTo(find(".st-cinema-eyebrow span"), { opacity: 0 }, { opacity: 1, duration: 1.3, ease: OUT }, 0.2);
++    trackTween(tl, find(".st-cinema-eyebrow span"), "0.8em", "0.34em", 0.2, { duration: 1.3, ease: OUT });
+     tl.fromTo(find(".st-cinema-eyebrow i"), { scaleX: 0 }, { scaleX: 1, duration: 1.1, ease: BOTH }, 0.3);
+     tl.fromTo(chars, { yPercent: 115, rotation: 7 }, { yPercent: 0, rotation: 0, duration: 1.25, ease: OUT, stagger: Math.min(0.055, 0.8 / Math.max(1, chars.length)) }, 0.35);
+     lift(tl, find(".st-cinema-tagline"), 1.2, 1);
+@@ -704,7 +708,8 @@ function Card({ shot, acts }: { shot: Of<"card">; acts: number }) {
+     tl.fromTo(find(".st-cinema-num i"), { backgroundPosition: "100% 0" }, { backgroundPosition: "0% 0", duration: 1.5, ease: "power2.inOut" }, 1.15);
+     tl.fromTo(find(".st-cinema-num i"), { yPercent: 104 }, { yPercent: 0, duration: 1.3, ease: OUT }, 0.2);
+     if (!frame.light) tl.to(find(".st-cinema-num i"), { yPercent: -5, duration: Math.max(0.5, T - 1.5), ease: "none" }, 1.5);
+-    tl.fromTo(find(".st-cinema-partno span"), { letterSpacing: "0.8em", opacity: 0 }, { letterSpacing: "0.34em", opacity: 1, duration: 1.1, ease: OUT }, 0.45);
++    tl.fromTo(find(".st-cinema-partno span"), { opacity: 0 }, { opacity: 1, duration: 1.1, ease: OUT }, 0.45);
++    trackTween(tl, find(".st-cinema-partno span"), "0.8em", "0.34em", 0.45, { duration: 1.1, ease: OUT });
+     tl.fromTo(find(".st-cinema-partno i"), { scaleX: 0 }, { scaleX: 1, duration: 1.2, ease: BOTH }, 0.5);
+     rise(tl, find(".st-cinema-h1 .st-cinema-wd i"), 0.55, 0.11);
+     lift(tl, find(".st-cinema-sub"), 1.05);
+@@ -795,7 +800,8 @@ function Said({ say }: { say: Say }) {
+ /* how the words of a shot come in: label first, then the number, the heading, the lines, then who said it,
+    wiped on like a lower third */
+ function speak(tl: gsap.core.Timeline, find: Find, at: number, _f: Frame) {
+-  tl.fromTo(find(".st-cinema-said > .st-cinema-kick"), { letterSpacing: "0.7em", opacity: 0 }, { letterSpacing: "0.3em", opacity: 1, duration: 1, ease: OUT }, at);
++  tl.fromTo(find(".st-cinema-said > .st-cinema-kick"), { opacity: 0 }, { opacity: 1, duration: 1, ease: OUT }, at);
++  trackTween(tl, find(".st-cinema-said > .st-cinema-kick"), "0.7em", "0.3em", at, { duration: 1, ease: OUT });
+   tl.fromTo(find(".st-cinema-quo"), { scale: 0, rotation: -30 }, { scale: 1, rotation: 0, duration: 0.9, ease: "back.out(1.8)" }, at);
+   tl.fromTo(find(".st-cinema-big i"), { yPercent: 105 }, { yPercent: 0, duration: 1.1, ease: OUT }, at + 0.05);
+   rise(tl, find(".st-cinema-h2 .st-cinema-wd i"), at + 0.15);
+diff --git a/components/styles/stage/the-question/Opening.tsx b/components/styles/stage/the-question/Opening.tsx
+index 5bc1547..a07fbd2 100644
+--- a/components/styles/stage/the-question/Opening.tsx
++++ b/components/styles/stage/the-question/Opening.tsx
+@@ -11,6 +11,7 @@
+ import { Press, Field } from "@/components/engine/controls";
+ import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+ import { gsap } from "gsap";
++import { trackTween } from "@/lib/engine/creator-track";
+ import type { OpeningProps } from "@/lib/engine/types";
+ import "./the-question.css";
+ 
+@@ -133,7 +134,8 @@ export default function Opening({ wish, opening, unlock, error, left, edit }: Op
+       tl.fromTo(".st-the-question-lock-stud", { attr: { r: 0 } }, { attr: { r: 1.5 }, duration: 0.5, ease: "back.out(3)", stagger: { each: 0.014, from: 45 } }, 0.5);
+       tl.fromTo(".st-the-question-lock-ray", { strokeDashoffset: 1 }, { strokeDashoffset: 0, duration: 1.5, ease: "power3.out", stagger: { each: 0.02, from: "center" } }, 0.35);
+       tl.fromTo(".st-the-question-lock-seam", { scaleY: 0 }, { scaleY: 1, duration: 1.4, ease: "power3.inOut" }, 0.2);
+-      tl.fromTo(".st-the-question-lock-field .st-the-question-lock-kick", { opacity: 0, letterSpacing: "0.8em" }, { opacity: 1, letterSpacing: "0.3em", duration: 1.3, ease: "expo.out", stagger: 0.15 }, 0.9);
++      tl.fromTo(".st-the-question-lock-field .st-the-question-lock-kick", { opacity: 0 }, { opacity: 1, duration: 1.3, ease: "expo.out", stagger: 0.15 }, 0.9);
++      trackTween(tl, Array.from(el.querySelectorAll<HTMLElement>(".st-the-question-lock-field .st-the-question-lock-kick")), "0.8em", "0.3em", 0.9, { duration: 1.3, ease: "expo.out", stagger: 0.15 });
+       tl.fromTo(".st-the-question-lock-ch i", { yPercent: 125, rotate: 8 }, { yPercent: 0, rotate: 0, duration: 1.2, ease: "expo.out", stagger: 0.04 }, 1.0);
+       tl.fromTo(".st-the-question-lock-time, .st-the-question-lock-form", { clipPath: "inset(0 0 100% 0)", yPercent: 40 }, { clipPath: "inset(-20% -10% -20% -10%)", yPercent: 0, duration: 1.2, ease: "expo.out" }, 1.0);
+       tl.fromTo(".st-the-question-lock-line", { scaleX: 0 }, { scaleX: 1, duration: 1, ease: "power3.inOut" }, 1.1);
+diff --git a/components/styles/stage/the-question/endings/ring.tsx b/components/styles/stage/the-question/endings/ring.tsx
+index 8d1c003..a50f271 100644
+--- a/components/styles/stage/the-question/endings/ring.tsx
++++ b/components/styles/stage/the-question/endings/ring.tsx
+@@ -20,6 +20,7 @@
+ import { Press } from "@/components/engine/controls";
+ import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
+ import { gsap } from "gsap";
++import { trackTween } from "@/lib/engine/creator-track";
+ import type { StyleProps, WishData } from "@/lib/engine/types";
+ import type { Rig } from "../world";
+ import { Letters, Words, fit, kindle, rise } from "../plates";
+@@ -125,7 +126,8 @@ export default function Ring({ wish, onEnding, still, rig, endZ = 0, play = true
+         kindle(tl, words, t0 + 0.4, 0.03, 1.8);
+       }
+       tl.fromTo(".st-the-question-by i", { scaleX: 0 }, { scaleX: 1, duration: 0.8, ease: "power3.inOut" }, t0 + 1.5);
+-      tl.fromTo(".st-the-question-by b", { clipPath: "inset(0 50% 0 50%)", letterSpacing: "0.6em" }, { clipPath: "inset(-20% -6% -20% -6%)", letterSpacing: "0.3em", duration: 1.1, ease: OUT }, t0 + 1.65);
++      tl.fromTo(".st-the-question-by b", { clipPath: "inset(0 50% 0 50%)" }, { clipPath: "inset(-20% -6% -20% -6%)", duration: 1.1, ease: OUT }, t0 + 1.65);
++      trackTween(tl, find(".st-the-question-by b"), "0.6em", "0.3em", t0 + 1.65, { duration: 1.1, ease: OUT });
+       /* the answers open from their middles, with a little overshoot, Yes first */
+       tl.fromTo(".st-the-question-ans button", { clipPath: "circle(0% at 50% 50%)", scale: 0.6, y: 16 }, { clipPath: "circle(140% at 50% 50%)", scale: 1, y: 0, duration: 1, ease: "back.out(2)", stagger: 0.18 }, t0 + 2.2);
+     }, el);
+@@ -257,7 +259,8 @@ export default function Ring({ wish, onEnding, still, rig, endZ = 0, play = true
+       tl.fromTo(".st-the-question-yesword .st-the-question-ch i", { yPercent: 125, rotate: 10 }, { yPercent: 0, rotate: 0, duration: 1.5, ease: OUT, stagger: 0.09 }, 0.9);
+       kindle(tl, Array.from(el.querySelectorAll<HTMLElement>(".st-the-question-yesword .st-the-question-ch i")), 0.9, 0.09, 2.4);
+       tl.fromTo(".st-the-question-rule", { scaleX: 0 }, { scaleX: 1, duration: 1.1, ease: "power3.inOut" }, 1.7);
+-      tl.fromTo(".st-the-question-kick", { clipPath: "inset(0 50% 0 50%)", letterSpacing: "0.7em" }, { clipPath: "inset(0 -4% 0 -4%)", letterSpacing: "0.3em", duration: 1.2, ease: OUT, stagger: 0.2 }, 1.9);
++      tl.fromTo(".st-the-question-kick", { clipPath: "inset(0 50% 0 50%)" }, { clipPath: "inset(0 -4% 0 -4%)", duration: 1.2, ease: OUT, stagger: 0.2 }, 1.9);
++      trackTween(tl, Array.from(el.querySelectorAll<HTMLElement>(".st-the-question-kick")), "0.7em", "0.3em", 1.9, { duration: 1.2, ease: OUT, stagger: 0.2 });
+       tl.fromTo(".st-the-question-again", { clipPath: "inset(0% 50% 0% 50% round 999px)" }, { clipPath: "inset(-10% -4% -10% -4% round 999px)", duration: 1.1, ease: OUT }, 3.8);
+     }, el);
+     return () => ctx.revert();
+diff --git a/components/styles/stage/the-question/plates.tsx b/components/styles/stage/the-question/plates.tsx
+index c7a0a45..e61a32d 100644
+--- a/components/styles/stage/the-question/plates.tsx
++++ b/components/styles/stage/the-question/plates.tsx
+@@ -8,6 +8,7 @@
+ import { Anchor } from "@/components/engine/controls";
+ import React, { useEffect, useLayoutEffect, useRef } from "react";
+ import { gsap } from "gsap";
++import { trackTween } from "@/lib/engine/creator-track";
+ import type { ChapterContent, StyleProps, WishData } from "@/lib/engine/types";
+ import { billed } from "./route";
+ import type { Row, Say, Stop } from "./route";
+@@ -138,7 +139,8 @@ function open(tl: gsap.core.Timeline, find: Find, el: HTMLElement, hung: boolean
+     tl.fromTo(el, { clipPath: "inset(50% -4% 50% -4%)" }, { clipPath: "inset(-12% -4% -12% -4%)", duration: 1.0, ease: "power2.inOut" }, 0);
+   }
+   tl.fromTo(find(".st-the-question-orn"), { scale: 0, rotate: -135 }, { scale: 1, rotate: 45, duration: 0.9, ease: "back.out(2.2)" }, 0.25);
+-  tl.fromTo(find(".st-the-question-kick:not(.st-the-question-count)"), { clipPath: "inset(0 50% 0 50%)", letterSpacing: "0.7em" }, { clipPath: "inset(0 -4% 0 -4%)", letterSpacing: "0.3em", duration: 1.1, ease: OUT }, 0.15);
++  tl.fromTo(find(".st-the-question-kick:not(.st-the-question-count)"), { clipPath: "inset(0 50% 0 50%)" }, { clipPath: "inset(0 -4% 0 -4%)", duration: 1.1, ease: OUT }, 0.15);
++  trackTween(tl, find(".st-the-question-kick:not(.st-the-question-count)"), "0.7em", "0.3em", 0.15, { duration: 1.1, ease: OUT });
+   /* once it is open, a gleam of candlelight crosses the plate, behind the words */
+   tl.fromTo(find(".st-the-question-gleam i"), { xPercent: -140 }, { xPercent: 360, duration: 1.9, ease: "power2.inOut" }, 0.5);
+ }
+@@ -174,11 +176,13 @@ export function Cover({ wish, cue }: { wish: WishData; cue: Cue }) {
+       k *= 0.9;
+     }
+     tl.fromTo(el, { visibility: "hidden" }, { visibility: "visible", duration: 0.01 }, 0);
+-    tl.fromTo(find(".st-the-question-eyebrow"), { clipPath: "inset(0 50% 0 50%)", letterSpacing: "0.8em" }, { clipPath: "inset(0 -4% 0 -4%)", letterSpacing: "0.3em", duration: 1.5, ease: OUT }, 0.2);
++    tl.fromTo(find(".st-the-question-eyebrow"), { clipPath: "inset(0 50% 0 50%)" }, { clipPath: "inset(0 -4% 0 -4%)", duration: 1.5, ease: OUT }, 0.2);
++    trackTween(tl, find(".st-the-question-eyebrow"), "0.8em", "0.3em", 0.2, { duration: 1.5, ease: OUT });
+     tl.fromTo(find(".st-the-question-ch i"), { yPercent: 125, rotate: 8 }, { yPercent: 0, rotate: 0, duration: 1.25, ease: OUT, stagger: 0.045 }, 0.5);
+     tl.fromTo(find(".st-the-question-rule"), { scaleX: 0 }, { scaleX: 1, duration: 1.1, ease: "power3.inOut" }, 1.0);
+     rise(tl, find(".st-the-question-tag .st-the-question-wd i"), 1.25, 0.1);
+-    tl.fromTo(find(".st-the-question-date"), { clipPath: "inset(0 50% 0 50%)", letterSpacing: "0.6em" }, { clipPath: "inset(0 -4% 0 -4%)", letterSpacing: "0.3em", duration: 1.1, ease: OUT }, 1.6);
++    tl.fromTo(find(".st-the-question-date"), { clipPath: "inset(0 50% 0 50%)" }, { clipPath: "inset(0 -4% 0 -4%)", duration: 1.1, ease: OUT }, 1.6);
++    trackTween(tl, find(".st-the-question-date"), "0.6em", "0.3em", 1.6, { duration: 1.1, ease: OUT });
+   });
+   return (
+     <div ref={root} className="st-the-question-cover">
+@@ -215,7 +219,8 @@ function lit(tl: gsap.core.Timeline, find: Find, el: HTMLElement) {
+   fit(find(".st-the-question-set")[0] ?? null);
+   tl.fromTo(el, { visibility: "hidden" }, { visibility: "visible", duration: 0.01 }, 0);
+   tl.fromTo(find(".st-the-question-shade"), { opacity: 0, scale: 0.7 }, { opacity: 1, scale: 1, duration: 1.2, ease: "power2.out" }, 0);
+-  tl.fromTo(find(".st-the-question-kick:not(.st-the-question-count)"), { clipPath: "inset(0 50% 0 50%)", letterSpacing: "0.7em" }, { clipPath: "inset(0 -4% 0 -4%)", letterSpacing: "0.3em", duration: 1.1, ease: OUT }, 0.1);
++  tl.fromTo(find(".st-the-question-kick:not(.st-the-question-count)"), { clipPath: "inset(0 50% 0 50%)" }, { clipPath: "inset(0 -4% 0 -4%)", duration: 1.1, ease: OUT }, 0.1);
++  trackTween(tl, find(".st-the-question-kick:not(.st-the-question-count)"), "0.7em", "0.3em", 0.1, { duration: 1.1, ease: OUT });
+   tl.fromTo(find(".st-the-question-gleam i"), { xPercent: -140 }, { xPercent: 360, duration: 2.1, ease: "power2.inOut" }, 0.45);
+   tl.fromTo(find(".st-the-question-thread"), { scaleY: 0 }, { scaleY: 1, duration: 1.3, ease: "power3.inOut" }, 0.7);
+ }
+@@ -386,7 +391,8 @@ export function Rows({ rows, cue }: { rows: Row[]; cue: Cue }) {
+       cue={cue}
+       score={(tl, find) => {
+         tl.fromTo(find(".st-the-question-row > i"), { scaleX: 0 }, { scaleX: 1, duration: 0.9, ease: "power3.inOut", stagger: 0.14 }, 0.2);
+-        tl.fromTo(find(".st-the-question-row dt"), { clipPath: "inset(0 100% 0 0)", letterSpacing: "0.5em" }, { clipPath: "inset(-20% -6% -20% 0)", letterSpacing: "0.24em", duration: 0.9, ease: OUT, stagger: 0.14 }, 0.25);
++        tl.fromTo(find(".st-the-question-row dt"), { clipPath: "inset(0 100% 0 0)" }, { clipPath: "inset(-20% -6% -20% 0)", duration: 0.9, ease: OUT, stagger: 0.14 }, 0.25);
++        trackTween(tl, find(".st-the-question-row dt"), "0.5em", "0.24em", 0.25, { duration: 0.9, ease: OUT, stagger: 0.14 });
+         tl.fromTo(find(".st-the-question-row dd"), { clipPath: "inset(0 0 100% 0)", y: 16 }, { clipPath: "inset(-20% -6% -20% 0)", y: 0, duration: 0.95, ease: OUT, stagger: 0.14 }, 0.3);
+       }}
+     >
+@@ -449,7 +455,8 @@ export function Links({ links, cue }: { links: ChapterContent["links"]; cue: Cue
+ export function Aside({ label, cue }: { label: string; cue: Cue }) {
+   const root = useRef<HTMLParagraphElement>(null);
+   useScore(root, cue, (tl, _find, el) => {
+-    tl.fromTo(el, { clipPath: "inset(0 50% 0 50% round 999px)", letterSpacing: "0.6em" }, { clipPath: "inset(0 0% 0 0% round 999px)", letterSpacing: "0.3em", duration: 1.1, ease: OUT }, 0);
++    tl.fromTo(el, { clipPath: "inset(0 50% 0 50% round 999px)" }, { clipPath: "inset(0 0% 0 0% round 999px)", duration: 1.1, ease: OUT }, 0);
++    trackTween(tl, el, "0.6em", "0.3em", 0, { duration: 1.1, ease: OUT });
+   });
+   return (
+     <p ref={root} className="st-the-question-aside" data-layer="eyebrow">
+diff --git a/lib/engine/creator-track.ts b/lib/engine/creator-track.ts
+new file mode 100644
+index 0000000..946b8cc
+--- /dev/null
++++ b/lib/engine/creator-track.ts
+@@ -0,0 +1,53 @@
++/* A style's own entrance that closes a label's letter spacing (from wide to its resting width) must not undo the creator's letter spacing.
++   The Studio writes the creator's value on the words with !important (components/app/studio/rig.ts, in the editor and in the played wish);
++   a GSAP tween on letterSpacing writes its own value inline and replaces it. trackTween is that tween written by hand: it eases the
++   spacing from `from` to `to` exactly as the tween did (same start, same end, same time, same ease), but where the creator has set the
++   spacing on the element (or on the layer it sits in) it eases toward the creator's value instead, and leaves that value standing
++   when it ends. With no creator setting it writes `from` at the start and `to` at the end, as before. */
++import { gsap } from "gsap";
++
++const PROP = "letter-spacing";
++type Held = { on: HTMLElement; value: string };
++const held = new WeakMap<HTMLElement, Held>();   /* the creator's value last seen for a tweened element, kept because the tween's own writes replace it */
++
++const em = (v: string): number | null => { const m = /^\s*(-?\d*\.?\d+)em\s*$/.exec(v); return m ? parseFloat(m[1]) : null; };
++
++/* the creator's spacing for this element: its own inline !important, or that of the layer it sits in (a span inside a labelled line) */
++function creator(el: HTMLElement): Held | null {
++  for (let n: HTMLElement | null = el; n; n = n.parentElement) {
++    if (n.style.getPropertyPriority(PROP) === "important") return { on: n, value: n.style.getPropertyValue(PROP) };
++    if (n !== el && n.hasAttribute("data-layer")) break;
++  }
++  return null;
++}
++
++/* the creator's setting, while the rig still marks the words as set */
++function setting(el: HTMLElement): Held | null {
++  const now = creator(el);
++  if (now) held.set(el, now);
++  const h = held.get(el) ?? null;
++  if (h && !h.on.hasAttribute("data-fs-set")) { held.delete(el); return null; }   /* the rig took its settings off */
++  return h;
++}
++
++function paint(el: HTMLElement, from: string, to: string, p: number) {
++  const h = setting(el);
++  if (!h) { el.style.setProperty(PROP, p >= 1 ? to : p <= 0 ? from : `${(em(from)! + (em(to)! - em(from)!) * p).toFixed(4)}em`); return; }
++  if (p >= 1) { if (h.on === el) el.style.setProperty(PROP, h.value, "important"); else el.style.removeProperty(PROP); return; }
++  const a = em(from), b = em(h.value);
++  if (a === null || b === null) return;
++  el.style.setProperty(PROP, `${(a + (b - a) * Math.max(0, p)).toFixed(4)}em`);
++}
++
++type Opts = { duration: number; ease?: string; stagger?: number };
++
++/* from and to are em values ("0.7em"). Returns nothing: the tweens sit on the timeline at `at`. */
++export function trackTween(tl: gsap.core.Timeline, targets: HTMLElement[] | HTMLElement | null, from: string, to: string, at: number, o: Opts) {
++  const els = (Array.isArray(targets) ? targets : targets ? [targets] : []).filter(Boolean);
++  if (em(from) === null || em(to) === null) throw new Error("trackTween: from and to are em values");
++  els.forEach((el, i) => {
++    if (!setting(el)) el.style.setProperty(PROP, from);   /* waits at its wide start until its turn, as the tween's immediate render did */
++    const st = { p: 0 };
++    tl.fromTo(st, { p: 0 }, { p: 1, duration: o.duration, ease: o.ease ?? "none", immediateRender: false, onUpdate: () => paint(el, from, to, st.p) }, at + i * (o.stagger ?? 0));
++  });
++}
+diff --git a/scripts/check-studio-text.mjs b/scripts/check-studio-text.mjs
+index 513ff65..2f5cae1 100644
+--- a/scripts/check-studio-text.mjs
++++ b/scripts/check-studio-text.mjs
+@@ -233,12 +233,13 @@ async function playedWish(doc, name, retry = false) {
+ async function reachWords(p, root, find) {
+   let got = null;
+   for (let i = 0; i < 24; i++) {
++    const turn = p.getByRole("button", { name: /watch it in portrait/i }); if (await turn.count()) { await turn.first().click({ timeout: 3000 }).catch(() => {}); await sleep(1500); }   /* a landscape-only style asks the phone to turn first (ST3) */
+     const door = p.getByRole("button", { name: /^Open it/ }); if (await door.count()) await door.first().click({ timeout: 3000 }).catch(() => {});
+     await sleep(2500); got = await p.evaluate(READ, find); if (!got.gone && !(await p.locator(`${root} .fe-open`).count())) break;
+     const gate = p.locator(`${root} .fe-open [data-layer="button"], ${root} .fe-open button, ${root} button[class*="-gift-btn"], ${root} button[class*="-open"]`).first();
+     if (await gate.count()) await gate.click({ timeout: 3000 }).catch(() => {});
+     const op = await p.evaluate((r) => { const e = document.querySelector(`${r} .fe-open`); if (!e) return null; const b = e.getBoundingClientRect(); return { x: b.x + b.width / 2, y0: b.y + b.height * 0.1, y1: b.y + b.height * 0.97 }; }, root);
+-    if (!op && got.gone) { const hb = await p.evaluate((r) => { const h = document.querySelector(`${r} .fe-host`); if (!h) return null; const b = h.getBoundingClientRect(); return { x: b.x + b.width * 0.88, y: b.y + b.height * 0.5 }; }, root); if (hb) await p.mouse.click(hb.x, hb.y).catch(() => {}); }   /* a style that plays one scene at a time: tap on to the next */
++    if (!op && got.gone && i >= 8) { const hb = await p.evaluate((r) => { const h = document.querySelector(`${r} .fe-host`); if (!h) return null; const b = h.getBoundingClientRect(); return { x: b.x + b.width * 0.88, y: b.y + b.height * 0.5 }; }, root); if (hb) await p.mouse.click(hb.x, hb.y).catch(() => {}); }   /* a style that plays one scene at a time: tap on to the next */
+     if (op) { await p.mouse.move(op.x, op.y0); await p.mouse.down(); await p.mouse.move(op.x, op.y0 + 20, { steps: 4 }); await p.mouse.move(op.x, op.y1, { steps: 18 }); await p.mouse.up(); }
+   }
+   await sleep(1500); return p.evaluate(READ, find);
+@@ -345,6 +346,17 @@ for (const st of starters) {
+           await identity(pg, "body", "the played made wish", L, base);
+           if (PICS) await pg.screenshot({ path: `${PICS}/${st.name.replace(/\W+/g, "-")}-played-${W}.png` });
+           await pg.close();
++          /* B5: a style's own entrance tweens its small labels' letter spacing: where the creator set 0.1em on a label (eyebrow, a date; the styles' own tweens end at 0.3em and wider), 0.1em stands when the tween has ended (every style that draws a label there) */
++          for (const word of (["the-question", "cinema", "aso-ebi"].includes(base) ? ["eyebrow", "words"] : [])) {
++            const lab = JSON.parse(JSON.stringify(sent)); const cov = (lab.scenes ??= {})[here[1]] ??= {}; ((cov.layers ??= {})[`${word}#1`] ??= {}).track = 0.1;
++            const lw = await playedWish({ ...lab, holds: { portrait: "bars", landscape: "bars" } }, "Ada");
++            if (lw.why || !lw.slug) { cell(false, `${st.name}: the played made wish of a ${word} label could not be made (${lw.why ?? "no address"})`); continue; }
++            const lp = await p.context().newPage(); lp.setDefaultTimeout(60000);
++            await lp.goto(`${app}/${String(lw.slug).replace(/^\/?/, "").replace(/^(?!w\/)/, "w/")}`, { waitUntil: "load" });
++            let lr = await reachWords(lp, "body", ["body", here[1], word, 1]); await sleep(4500); lr = await lp.evaluate(READ, ["body", here[1], word, 1]);
++            if (!lr.gone || word === "eyebrow") cell(!lr.gone && Math.abs(lr.track - 0.1) < 0.004, `${st.name}/${word}#1: the played made wish letter spacing 0.1em reads ${lr.gone ? lr.gone : lr.track.toFixed(3) + "em"}`);
++            await lp.close();
++          }
+         }
+       }
+     } catch (e) { cell(false, `${L}: the drive stopped (${String(e.message).split("\n").slice(0, 4).join(" ").slice(0, 330)})`); }

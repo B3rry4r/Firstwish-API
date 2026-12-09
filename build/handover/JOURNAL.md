@@ -2059,3 +2059,26 @@ For the owner: the four "Needs you" jobs and the one QA pass of human-confirm.md
   Still open in the Preview: "cannot reach the words (no element)" on Midnight and The Question (B3 has Cap Toss, Midnight,
   Milestone on its list; The Question added).
 
+
+### 9 Dec, later: Studio text B5 back (played-wish letter spacing); SECTION-PAD started
+- B5 (web branch `studio-text-b5`, head d204e75, from 6934fec; local, not pushed; patch `wip/studio-text-b5-web.patch`). Lead read
+  the whole product diff (7 files, about 100 lines): accepted to ride into the merged matrix and V-STUDIO-TEXT.
+  1. New helper lib/engine/creator-track.ts `trackTween(tl, els, from, to, at, {duration, ease, stagger})`: a style's own
+     letter-spacing entrance written by hand; with no creator setting it writes `from` then `to` as GSAP did; where the Studio has
+     set the spacing (inline !important on the element or on its [data-layer] parent, while `data-fs-set` stands) it eases toward
+     the creator's value and leaves it standing. GSAP's own letterSpacing tween replaced the Studio's value: that was the fault.
+  2. Cinema (shots.tsx :582 and four more), Aso-ebi (type.ts:168-170), The Question (plates.tsx six, endings/ring.tsx two,
+     Opening.tsx one; Stage.tsx:355 is an exit tween, left). Played made wish, spacing 0.3em: Cinema 0.020em -> 0.300em, Aso-ebi
+     0.180em -> 0.300em. No-setting table (spacing 3 s after a scene shows, base | head): Cinema 24 sites equal, The Question 23
+     equal (one 0.2px apart, mid-ease), Aso-ebi 8 of 10 equal and 2 where the BASE reads a runaway value (49.5px, 593.5px) and the
+     head reads 5.7 and 5.6: the base's tag() took a mid-tween value as its end. tsc, gates, lint, test:client, next build EXIT 0.
+  3. NOT fixed, routed: C10 Reel: the played Reel wish is never dressed ([data-fs-set] count 0 for 13 s, scene drawn from 3.0 s);
+     not in the Reel folder; rig.ts zone() ~106-114 / restyle ~480 or made/StudioHost.tsx ~108-135. Sent to B3 (may be one cause with
+     C7 Gold Card Preview and the Preview "no element" cells). Constellation Scene.tsx:151-152: B3 takes the helper file from the
+     b5 branch unchanged and uses it.
+  4. Unexplained, same on base and head: Cinema played title size 147.6 where the cell expects 176.0; The Question played 64.8
+     for 72.0. B4b's ratio cell measures them; B3 asked to name the line if it meets the cause. The new played label cells
+     (eyebrow, words at 0.1em) pass on base AND head, so they never were red: they prove nothing yet (V-STUDIO-TEXT to sabotage).
+  5. The Question Preview "no element" appeared once on the head and not on the base run: not re-run; on B3's list already.
+- SECTION-PAD spawned (web branch `section-pad` from f59b4f9, prefix sp, ports 6960-6962; brief `../prompts/SECTION-PAD.md`).
+- Running now: B3 (rig), B4b (Gele end card, ratio cell), DRIFT-FIX-1D round 1, SECTION-PAD. Ports 6920-6922 are free.

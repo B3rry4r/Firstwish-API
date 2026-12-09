@@ -1,6 +1,6 @@
-# base 6717c7c (web ccr LOCAL head: apply wip/web-ccr-unpushed.patch on 6710b09 first if the web is not pushed yet); head 026c82d (builder + fix round 1 done; verifier running); apply: git checkout -b drift-fix-2c <that base> && git apply --index --binary <this file minus this line>
+# base 6717c7c (web ccr LOCAL head: apply wip/web-ccr-unpushed.patch on 6710b09 first if the web is not pushed yet); head 40dc838 (rounds 1 and 2 done; a T0 follow-up on an unreadable pill is running); apply: git checkout -b drift-fix-2c <that base> && git apply --index --binary <this file minus this line>
 diff --git a/components/admin/b/Creators.tsx b/components/admin/b/Creators.tsx
-index 221d5e9..0893db4 100644
+index 221d5e9..5cab83b 100644
 --- a/components/admin/b/Creators.tsx
 +++ b/components/admin/b/Creators.tsx
 @@ -1,6 +1,7 @@
@@ -37,7 +37,7 @@ index 221d5e9..0893db4 100644
  
    const cols: Col<CreatorRow>[] = [
 -    { key: "name", label: "Creator", cell: (c) => <span className="fo-b-name"><b>{c.name || "No name"}</b><em>{c.handle ? `@${c.handle}` : "No handle"}{c.erased ? " · erased" : ""}</em></span>, sort: (c) => c.name.toLowerCase() },
-+    { key: "name", label: "Creator", cell: (c) => <span className="fo-b-name"><b>{c.person && mayPeople ? <Link className="fa-link inline" href={`/admin/people/${c.person}`}>{c.name || "No name"}</Link> : c.name || "No name"}</b><em>{c.handle ? `@${c.handle}` : "No handle"}{c.erased ? " · erased" : ""}</em></span>, sort: (c) => c.name.toLowerCase() },
++    { key: "name", label: "Creator", cell: (c) => <span className="fo-b-name"><b>{c.accountId && mayPeople ? <Link className="fa-link inline" href={`/admin/people/${c.accountId}`}>{c.name || "No name"}</Link> : c.name || "No name"}</b><em>{c.handle ? `@${c.handle}` : "No handle"}{c.erased ? " · erased" : ""}</em></span>, sort: (c) => c.name.toLowerCase() },
      { key: "plan", label: "Plan", cell: (c) => <span className="fo-b-name fo-b-short"><b>{PLAN_WORD(c.plan)}{c.signed ? " · Signed" : ""}{c.house ? " · House" : ""}</b><em>{c.credits} {c.credits === 1 ? "credit" : "credits"}</em></span>, sort: (c) => c.plan },
      { key: "styles", label: "Styles", cell: (c) => <span className="fo-b-kinds">{c.live} live of {c.styles}, {c.premium} Premium</span>, sort: (c) => c.styles },
 +    { key: "uses", label: "Paid uses", cell: (c) => <span className="fo-mono">{c.paidUses}</span>, sort: (c) => c.paidUses, end: true },
@@ -391,23 +391,26 @@ index 498f1a0..773c3ee 100644
                      ["Opened", when(t.createdAt)],
                      ...(t.priority ? [["Priority", <Pill key="x" tone="warn">Priority</Pill>] as [string, React.ReactNode]] : []),
 diff --git a/lib/admin/w13-api.ts b/lib/admin/w13-api.ts
-index b6a1aec..dc44466 100644
+index b6a1aec..0519723 100644
 --- a/lib/admin/w13-api.ts
 +++ b/lib/admin/w13-api.ts
-@@ -129,7 +129,7 @@ export const revealContact = async (id: string, reason: string): Promise<Contact
+@@ -128,16 +128,16 @@ export const revealContact = async (id: string, reason: string): Promise<Contact
+ 
  /* ---- creators ---- */
  export type CreatorRow = {
-   id: string; handle: string; name: string; person: string; plan: string; credits: number; signed: boolean; house: boolean; earned: number;
+-  id: string; handle: string; name: string; person: string; plan: string; credits: number; signed: boolean; house: boolean; earned: number;
 -  styles: number; premium: number; live: number; payouts: number; waiting: number; erased: boolean; bank: { bankCode: string; accountNumber: string } | null;
++  id: string; handle: string; name: string; person: string; accountId: string; plan: string; credits: number; signed: boolean; house: boolean; earned: number;
 +  styles: number; premium: number; live: number; payouts: number; paidUses: number; waiting: number; erased: boolean; bank: { bankCode: string; accountNumber: string } | null;
    /** the months the server says have money for this creator, and which of them are due now */
    payoutMonths: { month: string; earned: number; status: string; due: boolean }[];
  };
-@@ -137,7 +137,7 @@ const creatorRow = (o: Obj): CreatorRow => {
+ const creatorRow = (o: Obj): CreatorRow => {
    const c = obj(o.counts); const b = o.bank ? obj(o.bank) : null;
    return {
-     id: str(o.id), handle: str(o.handle), name: str(o.name), person: str(o.person), plan: str(o.plan), credits: num(o.credits), signed: bool(o.signed), house: bool(o.house),
+-    id: str(o.id), handle: str(o.handle), name: str(o.name), person: str(o.person), plan: str(o.plan), credits: num(o.credits), signed: bool(o.signed), house: bool(o.house),
 -    earned: num(o.earned), styles: num(c.styles), premium: num(c.premiumStyles), live: num(c.liveStyles), payouts: num(c.payouts), waiting: num(c.waitingKobo), erased: bool(c.erased),
++    id: str(o.id), handle: str(o.handle), name: str(o.name), person: str(o.person), accountId: str(o.accountId), plan: str(o.plan), credits: num(o.credits), signed: bool(o.signed), house: bool(o.house),
 +    earned: num(o.earned), styles: num(c.styles), premium: num(c.premiumStyles), live: num(c.liveStyles), payouts: num(c.payouts), paidUses: num(c.paidUses), waiting: num(c.waitingKobo), erased: bool(c.erased),
      bank: b && str(b.accountNumber) ? { bankCode: str(b.bankCode), accountNumber: str(b.accountNumber) } : null,
      payoutMonths: arr(o.payoutMonths).map((m) => ({ month: str(m.month), earned: num(m.earnedKobo), status: str(m.payoutStatus), due: bool(m.due) })),
@@ -495,7 +498,7 @@ index 933671d..16ef30d 100644
    };
  };
 diff --git a/lib/contracts/firstwish-contracts.d.ts b/lib/contracts/firstwish-contracts.d.ts
-index 9373122..5b0eb85 100644
+index 9373122..c7d50f1 100644
 --- a/lib/contracts/firstwish-contracts.d.ts
 +++ b/lib/contracts/firstwish-contracts.d.ts
 @@ -1,5 +1,5 @@
@@ -505,7 +508,19 @@ index 9373122..5b0eb85 100644
  /** A UUIDv7 id issued by the server. */
  export type Id = string;
  /** An instant on the wire: ISO-8601 UTC ("2026-11-15T14:30:00.000Z"). */
-@@ -1910,6 +1910,11 @@ export interface SupportThread {
+@@ -634,7 +634,11 @@ export interface ConciergeOrder {
+     namesFileId?: string | null;
+     nextDate?: Instant | null;
+     occasion: string;
++    /** DRIFT-FIX-2C: staff reads only (never on the buyer's own read) */
+     paidAt?: Instant | null;
++    givenAt?: Instant | null;
++    deliveredAt?: Instant | null;
++    cancelledAt?: Instant | null;
+     paymentId?: string | null;
+     /** HY4 (DEC-257): the provider reference of the order's payment; in the answer for ops and owner only */
+     paymentReference?: string | null;
+@@ -1910,6 +1914,11 @@ export interface SupportThread {
      updatedAt: Instant;
      wish?: string | null;
      wishFor?: string | null;
@@ -517,7 +532,7 @@ index 9373122..5b0eb85 100644
  }
  /** Template: config. house Studio templates served by GET /v1/studio/templates; staff keep them */
  export interface Template {
-@@ -3925,6 +3930,27 @@ export interface PostAdminShowingListedByNoUnlistBody {
+@@ -3925,6 +3934,27 @@ export interface PostAdminShowingListedByNoUnlistBody {
  }
  export type PostAdminShowingListedByNoUnlistHeaders = Record<string, never>;
  export type PostAdminShowingListedByNoUnlistResponse = PaginatedList<PublishedWish>;
@@ -545,7 +560,7 @@ index 9373122..5b0eb85 100644
  /** E-308 GET /v1/me/saved. Auth: signed in. */
  export type GetMeSavedParams = Record<string, never>;
  export interface GetMeSavedQuery {
-@@ -6576,6 +6602,24 @@ export interface EndpointContracts {
+@@ -6576,6 +6606,24 @@ export interface EndpointContracts {
          headers: PostAdminShowingListedByNoUnlistHeaders;
          response: PostAdminShowingListedByNoUnlistResponse;
      };

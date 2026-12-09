@@ -1459,3 +1459,25 @@ For the owner: the four "Needs you" jobs and the one QA pass of human-confirm.md
   LESSON: "staff only" is a claim about a call path, not about a file: a builder who adds a field to a shared wire()/mapper must name
   every read that passes through it; the verifier diffs the JSON keys of each person-facing read against the base.
   Running now: V-DRIFT-FIX-1B, LOCK-ORDER, CI-INT6, STUDIO-TEXT-2, DRIFT-FIX-2C round 2.
+- 9 Dec (night), LOCK-ORDER back (API lock-order bcc037f on aeb9981; 16 files, about 150 product lines; DEC-361/362; no contract change):
+  new src/common/db/lock-order.ts (lockWish, lockAccountsThenWish, lockForMail) and lock-tracker.ts (the tripwire: throws in tests on an
+  account lock asked after a wish lock, one warning in production). Three wish-then-account paths fixed: the open (markOpened), the
+  resting job, and send (account locks in id order before wishIsLive); every other raw wish lock in the fence goes through lockWish.
+  Builder's numbers: open and resting job against the account erase, 80 rounds: caller deadlocks 4 on the base, 0 after, erase 80 of 80;
+  an owner's PATCH on a sealed wish against two opens, 40 rounds: 33 errors on the base, 0 after, exactly one open and one mail each. A
+  lost deadlock now answers 503 busy_try_again ("That was busy for a moment and nothing was changed. Try again.", Retry-After: 1) from the
+  error filter; the open job, the resting job and the receiver's open run under retryOnDeadlock. Big run 983 of 984 (one timing test
+  under load, 38 of 38 alone). Named blind spots: stored-files.service.ts:575 (outside the fence) and wish rows locked by a bare update.
+  V-LOCK-ORDER started (Sonnet, T2; brief build/prompts/V-LOCK-ORDER.md): its own statement-order detector over the suite to find
+  account-after-wish transactions the tripwire cannot see, the races base beside head, the 2A edit-versus-open race with 2A merged on
+  top (15 of 20 deadlocked before), 200 opens of one business at once, "nothing was changed" checked for handlers with two transactions,
+  and THE FULL SUITE once. Saved: wip/lock-order-api.patch (head bcc037f).
+- 9 Dec (night), DRIFT-FIX-2C round 2 back (API 7ce8ce1, web 40dc838): the four order dates only on staff reads (wire() takes a staff
+  flag, set from "no accountId in the scope"; the lead checked every caller: the four buyer reads pass { accountId }, the staff reads and
+  staff actions pass {} or { makerId }; a spec pins the buyer's keys); `person` as on the base, the id in `accountId`; "paid use" =
+  royalty_accrual rows with no royalty_reversal (spec: 3 accruals, 1 reversed -> 2); the person's own support and payout reads pinned to
+  no new key; check-df2c 18 of 18 on the head, 13 of 18 red on the base; pictures at 1440 and 390. ACCEPTED on the lead's diff read.
+  The lead then found one visible defect in the builder's own picture: in Moderation's Decided block the wish-state pill "TAKEN DOWN" is
+  brown text on a brown fill (unreadable). Sent as a T0 follow-up: cause at file:line, also-on-base answer, fix so the state looks as it
+  does elsewhere, contrast cells in check-df2c. 2C merges when that is back (train 2).
+  Running now: V-DRIFT-FIX-1B, CI-INT6, STUDIO-TEXT-2, V-LOCK-ORDER, DRIFT-FIX-2C T0 follow-up.

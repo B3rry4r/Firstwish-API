@@ -1,4 +1,4 @@
-# base aeb9981a38ec44ae2d194a037f81a9dec062c38e (api, branch of ccr-91b3ed11-fx445c) task lock-order saved 2026-12-09T03:27:17Z head 8a30867
+# base aeb9981 (API ccr with erase-late merged); head bcc037f (builder done; T2 verifier running); apply: git checkout -b lock-order aeb9981 && git apply --index --binary <this file minus this line>
 diff --git a/.pipeline/decisions.json b/.pipeline/decisions.json
 index e50095f..c6efc3c 100644
 --- a/.pipeline/decisions.json
@@ -84,7 +84,7 @@ index aa4bebb..a686bb7 100644
  }
 diff --git a/src/common/db/lock-order.ts b/src/common/db/lock-order.ts
 new file mode 100644
-index 0000000..50b71fd
+index 0000000..2239a0d
 --- /dev/null
 +++ b/src/common/db/lock-order.ts
 @@ -0,0 +1,75 @@
@@ -113,7 +113,7 @@ index 0000000..50b71fd
 +export interface LockedOwner {
 +  /** The wish's own account. */
 +  accountId: string;
-+  /** The account of the business the wish belongs to, when it belongs to one and the caller asked for it. */
++  /** The account that owns the wish business (null for a wish without a business); filled only when the caller asked for it. */
 +  businessAccountId: string | null;
 +}
 +

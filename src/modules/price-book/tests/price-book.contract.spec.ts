@@ -51,6 +51,7 @@ describe("price book (contract)", () => {
   let releaseSetting: () => Promise<void>;
   let startVersion = 0;
   let startPromotions: string[] = [];
+  let startPayout: string | null = null; // the payout threshold's settings row as the seed left it (a test below confirms it at 700000)
   beforeAll(async () => {
     releaseSetting = await holdSettingLock();
     t = await createTestApp({ now: NOW });
@@ -59,6 +60,7 @@ describe("price book (contract)", () => {
     const r = spawnSync(process.execPath, [join(ROOT, "scripts/seed.mjs")], { cwd: ROOT, env: process.env, encoding: "utf8" });
     if (r.status !== 0) throw new Error(`seed failed: ${r.stderr}`);
     startVersion = (await db.priceBookVersion.aggregate({ _max: { version: true } }))._max.version ?? 0;
+    startPayout = (await db.$queryRaw<{ choice: string | null }[]>`SELECT choice::text AS choice FROM settings WHERE key = to_jsonb('payout.thresholdKobo'::text)`)[0]?.choice ?? null;
     startPromotions = (await db.promotion.findMany({ select: { id: true } })).map((x) => x.id);
     for (const role of ["owner", "finance", "ops", "support"] as StaffRole[]) {
       staffIds[role] = ids.next();
@@ -73,6 +75,7 @@ describe("price book (contract)", () => {
       await db.price.deleteMany({ where: { version: { gt: startVersion } } });
       await db.priceBookVersion.deleteMany({ where: { version: { gt: startVersion } } });
       await db.promotion.deleteMany({ where: { id: { notIn: startPromotions } } });
+      if (startPayout !== null) await db.$executeRaw`UPDATE settings SET choice = ${startPayout}::jsonb WHERE key = to_jsonb('payout.thresholdKobo'::text)`;
     } finally {
       await t.close();
       await releaseSetting();

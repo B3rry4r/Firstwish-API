@@ -2,6 +2,7 @@ import { Inject, Injectable, Logger, OnModuleInit } from "@nestjs/common";
 import { Prisma, type $Enums } from "@prisma/client";
 import { PrismaService } from "../../common/db/prisma.service";
 import { lockAccount } from "../../common/db/account-lock";
+import { wishIsLive } from "../../common/db/wish-guard";
 import { ENV } from "../../common/env/env.module";
 import type { Env } from "../../common/env/env";
 import { normaliseEmail } from "../../common/normalise/email";
@@ -132,6 +133,9 @@ export class NoticesService implements OnModuleInit {
       to = normaliseEmail(input.toEmail ?? "") ?? "";
       if (!to) throw new Error("notices.send: toAccountId or a valid toEmail");
     }
+    // ERASE-LATE: the one guard every delivery about a wish passes. Under share locks that an erase conflicts with, an erased wish (or
+    // an erased owner) gets no row at all: a send that lands just after an erase cannot leave a name or address under the wish id.
+    if (input.wishId && !(await wishIsLive(tx, input.wishId))) return { status: "skipped", deliveryId: null, reason: "erased" };
 
     const id = this.ids.id();
     const vars: Vars = { data: input.data, ...(accountId ? { accountId } : {}), ...(input.wishId ? { wishId: input.wishId } : {}), ...(input.replyTo ? { replyTo: input.replyTo } : {}) };
@@ -260,6 +264,8 @@ export class NoticesService implements OnModuleInit {
     if (row.to === "" || row.vars === null) return this.settle(row.id, row.templateKey as TemplateKey, "dropped", "Dropped: the account was erased.");
     const vars = (row.vars ?? { data: {} }) as unknown as Vars;
     const key = row.templateKey as TemplateKey;
+    // ERASE-LATE: a row claimed before an erase, about a wish that is erased now, is dropped and scrubbed, never sent.
+    if (await this.wishErased(vars.wishId)) return this.settle(row.id, key, "dropped", "Dropped: the wish was erased.", undefined, true);
 
     let to = row.to;
     if (vars.accountId) {
@@ -294,6 +300,8 @@ export class NoticesService implements OnModuleInit {
       throw e;
     }
 
+    // the last look before the provider is called (an erase can commit while the wording is filled in)
+    if (await this.wishErased(vars.wishId)) return this.settle(row.id, key, "dropped", "Dropped: the wish was erased.", undefined, true);
     try {
       const html = renderEmailHtml({ template: key, subject, text: key === "receipt" ? htmlText : text, data: vars.data, siteUrl: this.env.PUBLIC_SITE_URL });
       const sent = await this.email.send({ to, subject, text, html, idempotencyKey: `delivery:${row.id}`, template: key, ...(vars.replyTo ? { replyTo: vars.replyTo } : {}), ...(unsubscribable(key) ? { listUnsubscribe: this.unsubscribeMailto() } : {}) });
@@ -307,6 +315,15 @@ export class NoticesService implements OnModuleInit {
     }
   }
 
+  private async wishErased(wishId: string | undefined): Promise<boolean> {
+    if (!wishId || !UUID.test(wishId)) return false;
+    const w = await this.prisma.wish.findUnique({ where: { id: wishId }, select: { erasedAt: true, accountId: true } });
+    if (!w) return false;
+    if (w.erasedAt) return true;
+    const a = await this.prisma.account.findUnique({ where: { id: w.accountId }, select: { erasedAt: true } });
+    return !!a?.erasedAt;
+  }
+
   /** MAIL1: List-Unsubscribe is the reply address with an "unsubscribe" subject (no one-click endpoint exists, so no one-click header). */
   private unsubscribeMailto(): string | undefined {
     const from = (this.env.MAIL_FROM ?? "").match(/[^<\s]+@[^>\s]+/)?.[0];
@@ -314,7 +331,7 @@ export class NoticesService implements OnModuleInit {
   }
 
   private async settle(
-    id: string, key: TemplateKey, outcome: "delivered" | "failed" | "dropped", reason: string | null, providerMessageId?: string,
+    id: string, key: TemplateKey, outcome: "delivered" | "failed" | "dropped", reason: string | null, providerMessageId?: string, blank = false,
   ): Promise<{ outcome: "delivered" | "failed" | "dropped"; reason?: string }> {
     await this.prisma.$transaction(async (tx) => {
       await tx.messageDelivery.update({ where: { id }, data: { status: outcome, error: reason, ...(providerMessageId ? { providerMessageId } : {}) } });
@@ -323,6 +340,8 @@ export class NoticesService implements OnModuleInit {
         data: { status: outcome === "delivered" ? "sent" : outcome === "dropped" ? "skipped" : "cancelled" },
       });
       await this.scrub(tx, id, key);
+      // an erased wish's delivery keeps no address and no values, whatever it was
+      if (blank) await tx.$executeRaw`UPDATE message_delivery SET "to" = '', vars = NULL WHERE id = ${id}::uuid`;
     });
     return { outcome, ...(reason ? { reason } : {}) };
   }

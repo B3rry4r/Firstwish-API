@@ -3,6 +3,7 @@ import { Inject, Injectable } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
 import type { UserPrincipal } from "../../common/auth/principal";
 import { PrismaService } from "../../common/db/prisma.service";
+import { wishIsLive } from "../../common/db/wish-guard";
 import { AppError } from "../../common/errors/app-error";
 import { Clock } from "../../common/ports/clock.port";
 import { IdGenerator } from "../../common/ports/ids.port";
@@ -338,17 +339,17 @@ export class GatherService {
       seen.add(dup);
       const where = { wishId: w.id, OR: [...(f.email ? [{ email: f.email }] : []), ...(f.phone ? [{ phone: f.phone }] : [])] };
       const keep = { name: f.name, ...(f.email ? { email: f.email } : {}), ...(f.phone ? { phone: f.phone } : {}) };
-      const make = async () => {
-        const hits = await this.db.wishGatherFriend.findMany({ where, orderBy: [{ createdAt: "asc" }, { id: "asc" }] });
-        if (hits.length === 0) return this.db.wishGatherFriend.create({ data: { id: this.ids.id(), wishId: w.id, name: f.name, email: f.email, phone: f.phone, createdAt: this.clock.now() } });
-        if (hits.length === 1) return this.db.wishGatherFriend.update({ where: { id: hits[0].id }, data: keep });
+      // ERASE-LATE: the friend's row (name, email, phone) is written under the wish guard: a wish erased since the owner tapped keeps none of it.
+      const make = () => this.db.$transaction(async (tx) => {
+        if (!(await wishIsLive(tx, w.id))) throw AppError.notFound("This wish was erased.");
+        const hits = await tx.wishGatherFriend.findMany({ where, orderBy: [{ createdAt: "asc" }, { id: "asc" }] });
+        if (hits.length === 0) return tx.wishGatherFriend.create({ data: { id: this.ids.id(), wishId: w.id, name: f.name, email: f.email, phone: f.phone, createdAt: this.clock.now() } });
+        if (hits.length === 1) return tx.wishGatherFriend.update({ where: { id: hits[0].id }, data: keep });
         // two earlier rows split this friend's email and phone: the older stays, takes what the other held, and the other goes (one transaction)
         const [first, second] = hits;
-        return this.db.$transaction(async (tx) => {
-          await tx.wishGatherFriend.delete({ where: { id: second.id } });
-          return tx.wishGatherFriend.update({ where: { id: first.id }, data: { ...keep, lastNudgeOn: first.lastNudgeOn ?? second.lastNudgeOn } });
-        });
-      };
+        await tx.wishGatherFriend.delete({ where: { id: second.id } });
+        return tx.wishGatherFriend.update({ where: { id: first.id }, data: { ...keep, lastNudgeOn: first.lastNudgeOn ?? second.lastNudgeOn } });
+      });
       let row;
       try {
         row = await make();

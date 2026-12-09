@@ -35,7 +35,7 @@ describe("DRIFT-FIX-2C: decided history and a thread's tie", () => {
   it("moderation: a flagged photo a person decided is listed too, as Allowed or Refused, with the reason", async () => {
     const owner = await account(t, ["creator"]);
     const mod = await staffOf(t, "moderator");
-    const file = await db.storedFile.create({ data: { id: ids.next(), ownerAccountId: owner.id, purpose: "wish_photo", objectKey: `df2c/${ids.next()}`, contentType: "image/jpeg", bytes: 700n, status: "ready", variants: {}, driver: "r2" } as never });
+    const file = await db.storedFile.create({ data: { id: ids.next(), ownerAccountId: owner.accountId, purpose: "wish_photo", objectKey: `df2c/${ids.next()}`, contentType: "image/jpeg", bytes: 700n, status: "ready", variants: {}, driver: "r2" } as never });
     const res = await db.screeningResult.create({ data: { id: ids.next(), fileId: file.id, provider: "standin", verdict: "review", labels: [], reviewedBy: mod.id, finalVerdict: "pass" } as never });
     await db.auditEntry.create({ data: { id: ids.next(), actorType: "staff", actorId: mod.id, action: "screening.decide", subjectType: "ScreeningResult", subjectId: res.id, requestId: "df2c", section: "/admin/moderation", reason: "Looks fine to me" } as never });
     const got = await t.http().get("/v1/admin/moderation/decided").set(bearer(mod.token));

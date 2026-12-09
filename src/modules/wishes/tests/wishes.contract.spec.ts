@@ -262,7 +262,8 @@ describe("wishes E-221 E-222 E-224 E-225 E-229 E-231 (contract)", () => {
     expect(tr).toEqual([expect.objectContaining({ from: "draft", to: "sealed", cause: "owner.seal" })]);
     expect(await db.job.count({ where: { subjectId: id, type: "open_wish", status: "scheduled" } })).toBe(1);
     expect((await t.http().get(`/v1/wishes/${id}/link`).set(bearer(u.token))).body).toEqual({ link: `/w/${slug}`, slug });
-    expect((await save(u, id, { version: item.version, name: "Late" })).status).toBe(409);
+    // DF2A: a sealed wish nobody has opened still takes new words; its kind, style and opening are shut
+    expect((await save(u, id, { version: item.version, occasion: "wedding" })).status).toBe(409);
     expect((await sealIt(u, id)).status).toBe(409);
   });
 
@@ -591,12 +592,16 @@ describe("wishes E-221 E-222 E-224 E-225 E-229 E-231 (contract)", () => {
     await wishes.fulfilTicket(z.id, "moment");
     const sealed = await sealIt(u, z.id, { timeZone: "Europe/London" });
     expect(sealed.body.item).toMatchObject({ timeZone: "Europe/London", opensAt: "2027-03-01T09:00:00.000Z" });
-    // nothing else moves a sealed wish's open time: another seal, a save, a header, a zone
+    // nothing else moves a sealed wish's open time: another seal, a header, a zone on a seal (a save of the open time is DF2A's own edit, below)
     const row = await db.wish.findUniqueOrThrow({ where: { id: z.id } });
     expect((await t.http().post(`/v1/wishes/${z.id}/seal`).set(bearer(u.token)).set("x-opens-at", at(DAY)).send({ version: row.version, opensAt: at(DAY), timeZone: "Asia/Tokyo" })).status).toBe(409);
-    expect((await save(u, z.id, { version: row.version, opensAt: at(DAY), timeZone: "Asia/Tokyo" })).status).toBe(409);
+    expect((await save(u, z.id, { version: row.version, style: "dawn" })).status).toBe(409);
     expect((await t.http().post(`/v1/wishes/${z.id}/seal`).set(bearer(u.token)).send({ version: row.version, opensAt: at(DAY), ticket: "premiere", status: "live" })).status).toBe(422);
     expect((await db.wish.findUniqueOrThrow({ where: { id: z.id } })).opensAt!.toISOString()).toBe("2027-03-01T09:00:00.000Z");
+    // DF2A: before it is opened, its maker may move the open time by a save (a minute or more ahead), and the open job moves with it
+    expect((await save(u, z.id, { version: row.version, opensAt: "2027-03-02T10:00", timeZone: "Europe/London" })).status).toBe(200);
+    expect((await db.wish.findUniqueOrThrow({ where: { id: z.id } })).opensAt!.toISOString()).toBe("2027-03-02T10:00:00.000Z");
+    expect(await db.job.count({ where: { subjectId: z.id, type: "open_wish", status: "scheduled" } })).toBe(1);
   });
 
   it("EE6 a draft cannot be erased, only removed by its owner", async () => {
@@ -660,7 +665,7 @@ describe("wishes E-221 E-222 E-224 E-225 E-229 E-231 (contract)", () => {
     t.clock.set(NOW);
   });
 
-  it("E-226 adds confirmed photos to a draft under the ticket's limit; a sealed wish refuses (409)", async () => {
+  it("E-226 adds confirmed photos to a draft under the ticket's limit; a wish that has been opened refuses (409)", async () => {
     const u = await user();
     const other = await user();
     const w = await draft(u);
@@ -686,6 +691,8 @@ describe("wishes E-221 E-222 E-224 E-225 E-229 E-231 (contract)", () => {
     await save(u, w.id, { version: 1, content: letter });
     await wishes.fulfilTicket(w.id, "moment");
     expect((await sealIt(u, w.id)).status).toBe(200);
+    expect((await add(w.id, [await file(u.accountId)])).status).toBe(200); // DF2A: a sealed wish nobody has opened still takes pictures
+    await db.wish.update({ where: { id: w.id }, data: { status: "live", openedAt: new Date() } });
     expect((await add(w.id, [await file(u.accountId)])).status).toBe(409);
   });
 });

@@ -53,6 +53,8 @@ import { friendPhotosArrived } from "../gather/gift-rules";
 import { PhotoCleaner } from "./photo-cleaner";
 import { dropFileHearts } from "../vault/vault-shared";
 import { SHOWN_TO_BUYER } from "../wishes/wish-shown";
+import { ownedWhere, sealedAndUnopened } from "../wishes/wish-editable";
+import { BusinessOf } from "../people/business-of";
 import { checkOrderRoom, lockOwnOpenOrder } from "./order-files";
 import { clipRefusal, clipSlots, fillClipLengths, heldClipSkus, readClipLength, readHeldClips } from "../wish-extras/wish-clips";
 
@@ -102,6 +104,7 @@ export class StoredFilesService {
     @Inject(ENV) private readonly env: Env,
     private readonly clipLength: ClipLengthPort,
     private readonly cleaner: PhotoCleaner,
+    private readonly business: BusinessOf,
   ) {}
 
 
@@ -166,10 +169,13 @@ export class StoredFilesService {
       return;
     }
     if (!isUuid(subjectId)) throw AppError.validation({ subjectId: "Must be a wish id." });
-    const wish = await tx.wish.findFirst({ where: { AND: [{ id: subjectId, accountId: p.accountId }, SHOWN_TO_BUYER] }, select: { status: true, ticket: true, adds: true } });
-    if (!wish) throw AppError.notFound("No such wish.");
+    // DRIFT-FIX-2A: whoever may edit a sealed wish nobody has opened (the sealed edit's own rule, wish-editable.ts) may upload a file for it; everyone else is
+    // answered as before: the wish must be the caller's own, and a draft (or, for a gather upload, a sealed wish)
+    const wish = await tx.wish.findFirst({ where: { AND: [{ id: subjectId }, ownedWhere(p.accountId, await this.business.find(p.accountId, tx)), SHOWN_TO_BUYER] }, select: { status: true, ticket: true, adds: true, accountId: true, erasedAt: true, openedAt: true } });
+    const editsSealed = wish !== null && !gather && sealedAndUnopened(wish);
+    if (!wish || (wish.accountId !== p.accountId && !editsSealed)) throw AppError.notFound("No such wish.");
     // HS1: a friend's voice through the gather link may arrive while the wish is a draft or sealed and not yet open
-    if (wish.status !== "draft" && !(gather && wish.status === "sealed")) throw AppError.conflict("wish_sealed", "This wish is sealed; its files cannot change.");
+    if (wish.status !== "draft" && !editsSealed && !(gather && wish.status === "sealed")) throw AppError.conflict("wish_sealed", "This wish is sealed; its files cannot change.");
     if (rule.purpose === "video-clip") {
       const e = await tx.entitlements.findFirst();
       const tickets = (e?.tickets ?? {}) as Record<string, { clips?: unknown } | undefined>;

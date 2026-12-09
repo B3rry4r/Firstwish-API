@@ -3,6 +3,9 @@ import { ReceiverActivityService } from "../public-wishes/receiver-activity.serv
 import { Prisma, Wish } from "@prisma/client";
 import { randomBytes, scrypt } from "node:crypto";
 import { lockAccount, lockBusinessOwner } from "../../common/db/account-lock";
+import { ownedWhere, sealedAndUnopened } from "./wish-editable";
+import { lockAccountsThenWish } from "../../common/db/lock-order";
+import { retryOnDeadlock } from "../../common/db/retry-deadlock";
 import { PrismaService } from "../../common/db/prisma.service";
 import { AppError } from "../../common/errors/app-error";
 import { isUuidV7 } from "../../common/ids/uuidv7";
@@ -290,7 +293,7 @@ export class WishesService {
   /** The wish when it is the caller's own or the caller's business's. `biz` is read before any transaction (a pool connection is never held while waiting for another). */
   private async owned(db: PrismaService | Tx, accountId: string, id: string, biz: string | null, viaOrder = false): Promise<Wish> {
     if (!isUuidV7(id)) throw AppError.notFound("No such wish.");
-    const row = await db.wish.findFirst({ where: { AND: [{ id }, biz ? { OR: [{ accountId }, { businessId: biz }] } : { accountId }, ...(viaOrder ? [] : [SHOWN_TO_BUYER])] } });
+    const row = await db.wish.findFirst({ where: { AND: [{ id }, ownedWhere(accountId, biz), ...(viaOrder ? [] : [SHOWN_TO_BUYER])] } });
     if (!row) throw AppError.notFound("No such wish.");
     return row;
   }
@@ -488,6 +491,36 @@ export class WishesService {
     if (words) throw AppError.validation({ clips: words }, words);
   }
 
+  /**
+   * DF2A: the ONE set of checks a wish must pass to be a sealed wish: a name, a secret held for an opening that asks for one, at least one
+   * part of the wish written, and (step "clips") the clips within the ticket it ends with and the extras it holds. The seal runs it on the draft
+   * (the clips step after the ticket is drawn, so it is called twice there) and a sealed edit runs it on the RESULT of the edit, in the same
+   * transaction: a sealed wish after an edit is still a wish the seal would have accepted, refused with the same status, code and words.
+   */
+  private async assertSealable(
+    tx: Tx, book: EntitlementsRow,
+    w: { id: string; name: string | null; content: unknown; passcodeHash: string | null; ticket: string | null; adds: unknown },
+    step: "content" | "clips",
+  ): Promise<void> {
+    if (step === "clips") { await this.checkClips(tx, book, { id: w.id, ticket: w.ticket, adds: w.adds }); return; } // IL1a
+    const missing: Record<string, string> = {};
+    if (!w.name?.trim()) missing.name = "Who is it for?";
+    // IK1: an opening that asks for a secret is never sealed without one (it would open for anyone)
+    const need = secretOpening(w.content);
+    if (need && !w.passcodeHash) throw AppError.validation({ [SECRET_WORDS[need].field]: SECRET_WORDS[need].words }, SECRET_WORDS[need].words);
+    if (!hasBody(w.content as Obj | null)) missing.content = "Write at least one part of the wish.";
+    if (Object.keys(missing).length) throw AppError.validation(missing, "This wish is not ready to seal.");
+  }
+
+  /** The one rule for an open time (the seal and a sealed edit): not past, a minute or more ahead, at most MAX_YEARS_AHEAD years. */
+  private checkOpenTime(at: Date, now: Date): void {
+    if (at.getTime() < now.getTime()) throw AppError.validation({ opensAt: "That time has already passed. Choose a time from now on." });
+    if (at.getTime() < now.getTime() + MINUTE) throw AppError.validation({ opensAt: "The open time must be at least a minute from now." });
+    const limit = new Date(now);
+    limit.setUTCFullYear(limit.getUTCFullYear() + MAX_YEARS_AHEAD);
+    if (at.getTime() > limit.getTime()) throw AppError.validation({ opensAt: `The open time can be at most ${MAX_YEARS_AHEAD} years from now.` });
+  }
+
   /** OW1: `friends` is how many pictures friends have given that have arrived: they count against the photo limit with the owner's own. */
   private checkLimits(book: EntitlementsRow, content: Obj, refs: { role: string }[], w: Wish, friends = 0): void {
     const lim = this.limitsOf(book, w.ticket, w.adds, w.conciergeOrderId !== null);
@@ -578,12 +611,24 @@ export class WishesService {
     const hashed = given === null ? null : { exact: await hashPasscode(given), answer: normalAnswer(given) === given ? null : await hashPasscode(normalAnswer(given)) };
     const biz = await this.business.find(accountId);
     const book = await this.entitlements.row();
-    return this.prisma.$transaction(async (tx) => {
-      await lockAccount(tx, accountId);
-      await this.owned(tx, accountId, id, biz, viaOrder);
-      await this.lifecycle.lock(tx, id);
+    // LOCK-ORDER: accounts first, then the wish row; a deadlock the database settles against this save runs it again (the save is safe to repeat)
+    return retryOnDeadlock(() => this.prisma.$transaction(async (tx) => {
+      await this.lockToEdit(tx, accountId, id, biz, viaOrder);
       const cur = await tx.wish.findUniqueOrThrow({ where: { id } });
-      if (stateOf(cur) !== "draft") throw AppError.conflict("wish_locked", "This wish is sealed, so its words can no longer be changed.");
+      // DRIFT-FIX-2A: a SEALED wish nobody has opened yet (it turns live on its first open) may still change its words, pictures and open date.
+      // The kind, occasion, style, extras, keep time, secret, owner and link never change after the seal, and nothing is charged or refunded.
+      const sealed = sealedAndUnopened(cur);
+      if (stateOf(cur) !== "draft" && !sealed) throw AppError.conflict("wish_locked", "This wish is sealed, so its words can no longer be changed.");
+      if (sealed) {
+        const fixed = ["kind", "occasion", "style", "keep", "passcode"] as const;
+        if (fixed.some((k) => input[k] !== undefined) || (input.content && Object.prototype.hasOwnProperty.call(input.content, "opening"))) {
+          throw AppError.conflict("wish_locked", "This wish is sealed, so its kind, style and opening can no longer be changed. Its words, pictures and open date can.");
+        }
+        // the wedding day sets the term end (weddingDate), so it may be saved only as it already stands
+        if (wedding !== undefined && (wedding.date?.toISOString() ?? null) !== (cur.weddingDate?.toISOString() ?? null)) {
+          throw AppError.conflict("wish_locked", "This wish is sealed, so the wedding day can no longer be changed. Its words, pictures and open date can.");
+        }
+      }
       if (cur.version !== input.version) {
         throw new AppError(409, "stale_version", "This wish changed somewhere else. Load it again.", { version: String(cur.version) });
       }
@@ -641,7 +686,10 @@ export class WishesService {
       const tz = zone ?? cur.timeZone;
       if (zone !== undefined) data.timeZone = zone;
       if (input.opensAt !== undefined) {
-        if (input.opensAt === null || input.opensAt.trim() === "") data.opensAt = null;
+        if (input.opensAt === null || input.opensAt.trim() === "") {
+          if (sealed) throw AppError.validation({ opensAt: "Choose when it opens." });
+          data.opensAt = null;
+        }
         else {
           const at = parseOpening(input.opensAt, tz);
           if (!at) throw AppError.validation({ opensAt: "Use a date and time, for example 2027-02-14T09:00." });
@@ -669,9 +717,28 @@ export class WishesService {
       }
       const done = await tx.wish.updateMany({ where: { id, version: input.version }, data });
       if (done.count !== 1) throw new AppError(409, "stale_version", "This wish changed somewhere else. Load it again.");
+      if (sealed) {
+        // a sealed wish after an edit must still be one the seal would accept: the same checks, on the result of the edit (inside this transaction)
+        if (data.opensAt instanceof Date) this.checkOpenTime(data.opensAt, this.clock.now());
+        const after = { id, name: (data.name as string | undefined) ?? cur.name, content: data.content ?? cur.content, passcodeHash: cur.passcodeHash, ticket: cur.ticket, adds: cur.adds };
+        await this.assertSealable(tx, book, after, "content");
+        await this.assertSealable(tx, book, after, "clips");
+        if (data.opensAt instanceof Date) await this.scheduleOpening(tx, id, data.opensAt);
+      }
       const saved = await tx.wish.findUniqueOrThrow({ where: { id }, select: { version: true, updatedAt: true } });
       return { version: saved.version, updatedAt: toWireInstant(saved.updatedAt) };
-    });
+    }));
+  }
+
+  /**
+   * LOCK-ORDER: the locks a change to a draft or a sealed wish takes, in the one order the whole server uses: the accounts first (the wish's
+   * owner, the business owner and the caller, in id order), then the wish row. The first read locks nothing, so a stranger holds no lock.
+   */
+  private async lockToEdit(tx: Tx, accountId: string, id: string, biz: string | null, viaOrder: boolean): Promise<void> {
+    await this.owned(tx, accountId, id, biz, viaOrder);
+    await lockAccountsThenWish(tx, id, { extraAccountIds: [accountId], businessOwner: true, allowErased: true });
+    await lockAccount(tx, accountId); // already held: only the erased-caller refusal (401) is new
+    await this.owned(tx, accountId, id, biz, viaOrder);
   }
 
   /** makerNote.wedding: a date (yyyy-mm-dd) or null. Answers undefined when the note does not say. */
@@ -696,12 +763,10 @@ export class WishesService {
     if (!ids.length || ids.length > 50 || !ids.every(isUuidV7)) throw AppError.validation({ files: "Send 1 to 50 file ids from your own uploads." });
     const biz = await this.business.find(accountId);
     const book = await this.entitlements.row();
-    const row = await this.prisma.$transaction(async (tx) => {
-      await lockAccount(tx, accountId);
-      await this.owned(tx, accountId, id, biz, viaOrder);
-      await this.lifecycle.lock(tx, id);
+    const row = await retryOnDeadlock(() => this.prisma.$transaction(async (tx) => {
+      await this.lockToEdit(tx, accountId, id, biz, viaOrder);
       const cur = await tx.wish.findUniqueOrThrow({ where: { id } });
-      if (stateOf(cur) !== "draft") throw AppError.conflict("wish_locked", "This wish is sealed, so its photos can no longer be changed.");
+      if (stateOf(cur) !== "draft" && !sealedAndUnopened(cur)) throw AppError.conflict("wish_locked", "This wish is sealed, so its photos can no longer be changed.");
       const content = { ...((cur.content ?? {}) as Obj) };
       const story = { ...((content.story ?? {}) as Obj) };
       const photos = Array.isArray(story.photos) ? [...(story.photos as Obj[])] : [];
@@ -713,9 +778,10 @@ export class WishesService {
       }
       content.story = { ...story, photos };
       const stored = await this.applyContent(tx, accountId, biz, book, cur, content);
+      if (stateOf(cur) === "sealed") await this.assertSealable(tx, book, { ...cur, content: stored }, "clips"); // a sealed wish stays one the seal would accept
       await tx.wish.update({ where: { id }, data: { content: stored, version: { increment: 1 } } });
       return tx.wish.findUniqueOrThrow({ where: { id } });
-    });
+    }));
     return this.wire(row, (await this.linksFor([id])).get(id));
   }
 
@@ -874,13 +940,7 @@ export class WishesService {
       }
       if (plan && w.ticket) throw AppError.conflict("already_ticketed", "This wish already has a ticket, so nothing is drawn from the plan for it.");
       if (!w.ticket && !input.usePass && !plan && !viaOrder) throw new AppError(402, "payment_required", "Pay for this wish first.");
-      const missing: Record<string, string> = {};
-      if (!w.name?.trim()) missing.name = "Who is it for?";
-      // IK1: an opening that asks for a secret is never sealed without one (it would open for anyone)
-      const need = secretOpening(w.content);
-      if (need && !w.passcodeHash) throw AppError.validation({ [SECRET_WORDS[need].field]: SECRET_WORDS[need].words }, SECRET_WORDS[need].words);
-      if (!hasBody(w.content as Obj | null)) missing.content = "Write at least one part of the wish.";
-      if (Object.keys(missing).length) throw AppError.validation(missing, "This wish is not ready to seal.");
+      await this.assertSealable(tx, book, w, "content");
       const now = this.clock.now();
       const zone = input.timeZone ?? w.timeZone;
       const opensAt = this.openTime(input, w, zone, now);
@@ -900,7 +960,7 @@ export class WishesService {
       const ended = await tx.wish.findUniqueOrThrow({ where: { id }, select: { kind: true, ticket: true, adds: true, styleSlug: true, styleTakenLevel: true } });
       if (!ended.styleSlug) throw AppError.validation({ style: "Choose a style before sealing." }, "Choose a style before sealing.");
       await this.checkStyleTaking(tx, book, { id, ...ended }, ended.styleSlug, true);
-      await this.checkClips(tx, book, { id, ticket: ended.ticket, adds: ended.adds }); // IL1a
+      await this.assertSealable(tx, book, { ...w, ticket: ended.ticket, adds: ended.adds }, "clips"); // IL1a
       const no = await this.issueNumber(tx);
       // ZB3: a client wish shares its wish's number once the wish has one.
       await tx.clientWish.updateMany({ where: { wishId: id }, data: { no } });
@@ -935,11 +995,7 @@ export class WishesService {
       if (!at) throw AppError.validation({ opensAt: "Use a date and time, for example 2027-02-14T09:00." });
     } else if (at) at = this.moveZone(at, w.timeZone, zone);
     if (!at) throw AppError.validation({ opensAt: "Choose when it opens, or open it now." });
-    if (at.getTime() < now.getTime()) throw AppError.validation({ opensAt: "That time has already passed. Choose a time from now on." });
-    if (at.getTime() < now.getTime() + MINUTE) throw AppError.validation({ opensAt: "The open time must be at least a minute from now." });
-    const limit = new Date(now);
-    limit.setUTCFullYear(limit.getUTCFullYear() + MAX_YEARS_AHEAD);
-    if (at.getTime() > limit.getTime()) throw AppError.validation({ opensAt: `The open time can be at most ${MAX_YEARS_AHEAD} years from now.` });
+    this.checkOpenTime(at, now);
     return at;
   }
 

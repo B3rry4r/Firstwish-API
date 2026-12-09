@@ -1,4 +1,5 @@
 import { Module } from "@nestjs/common";
+import { PeopleModule } from "../people/people.module";
 import { FileJobs } from "./file-jobs";
 import { PhotoCleaner } from "./photo-cleaner";
 import { ScreeningService } from "./screening.service";
@@ -11,6 +12,7 @@ import { StoredFilesService } from "./stored-files.service";
  * (E-158, ScreeningService.screenFile) and the file jobs (FileJobs, for the jobs frame).
  */
 @Module({
+  imports: [PeopleModule],
   controllers: [StoredFilesController],
   providers: [StoredFilesService, ScreeningService, SignedUrlsService, FileJobs, PhotoCleaner],
   exports: [StoredFilesService, ScreeningService, SignedUrlsService, FileJobs, PhotoCleaner],

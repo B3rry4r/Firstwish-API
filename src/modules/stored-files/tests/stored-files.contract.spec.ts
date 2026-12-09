@@ -123,7 +123,10 @@ describe("E-182, E-184, E-183 uploads (contract)", () => {
     expect((await ticket({ purpose: "clip", contentType: "video/mp4", bytes: 200 * MB + 1, subjectId: premiere })).status).toBe(422);
     expect((await ticket({ purpose: "clip", contentType: "video/mp4", bytes: 200 * MB, subjectId: premiere })).status).toBe(201);
     expect((await ticket({ purpose: "clip", contentType: "video/mp4", bytes: 10, subjectId: premiere }, other.token)).status).toBe(404);
+    // DRIFT-FIX-2A: a sealed wish nobody has opened may still take a file (the sealed edit's rule); once it has opened, 409
     const sealed = await makeWish(db, me.id, "sealed", "premiere");
+    expect((await ticket({ purpose: "clip", contentType: "video/mp4", bytes: 10, subjectId: sealed })).status).toBe(201);
+    await db.wish.update({ where: { id: sealed }, data: { status: "live", openedAt: new Date() } });
     expect((await ticket({ purpose: "clip", contentType: "video/mp4", bytes: 10, subjectId: sealed })).status).toBe(409);
   });
 

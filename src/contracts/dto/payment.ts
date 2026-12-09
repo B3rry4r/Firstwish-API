@@ -1,8 +1,8 @@
 // Request validation for payment endpoints. Kept by hand with each registry reopen (the generator is retired; scripts/check-contracts.mjs guards it).
-import { Allow, IsIn, IsInt, IsObject, IsOptional, IsString, Max, Min } from "class-validator";
+import { Allow, IsIn, IsInt, IsObject, IsOptional, IsString, Max, MaxLength, Min } from "class-validator";
 import { Type } from "class-transformer";
 import { MinTrimmed } from "../../common/validation/decorators";
-import type { PostPaymentsByReferenceDropParams, GetAdminPaymentsByReferenceParams, GetAdminPaymentsQuery, GetPaymentsByReferenceParams, GetPaymentsQuery, InternalFulfilmentConciergeSingleParams, InternalFulfilmentCreatorCreditPackParams, InternalFulfilmentCreatorExtraReviewParams, InternalFulfilmentCreatorPlanParams, InternalFulfilmentCreatorSignedParams, InternalFulfilmentExtraClip15sParams, InternalFulfilmentExtraClip60sParams, InternalFulfilmentExtraFivePhotosParams, InternalFulfilmentExtraPortraitVideoParams, InternalFulfilmentExtraPremiumStyleParams, InternalFulfilmentExtraQrCardParams, InternalFulfilmentKeepHalfParams, InternalFulfilmentKeepMonthParams, InternalFulfilmentKeepYearParams, InternalFulfilmentPassYearParams, InternalFulfilmentProPackParams, InternalFulfilmentProStarterParams, InternalFulfilmentProStudioParams, InternalFulfilmentTicketKeepsakeParams, InternalFulfilmentTicketMomentParams, InternalFulfilmentTicketPremiereParams, InternalFulfilmentTicketSignatureParams, InternalFulfilmentVaultBlockBulkParams, InternalFulfilmentVaultBlockParams, PostAdminPaymentsByReferenceRefundBody, PostAdminPaymentsByReferenceRefundParams, PostPaymentsBody } from "../types";
+import type { GetAdminPaymentsCountsQuery, PostPaymentsByReferenceDropParams, GetAdminPaymentsByReferenceParams, GetAdminPaymentsQuery, GetPaymentsByReferenceParams, GetPaymentsQuery, InternalFulfilmentConciergeSingleParams, InternalFulfilmentCreatorCreditPackParams, InternalFulfilmentCreatorExtraReviewParams, InternalFulfilmentCreatorPlanParams, InternalFulfilmentCreatorSignedParams, InternalFulfilmentExtraClip15sParams, InternalFulfilmentExtraClip60sParams, InternalFulfilmentExtraFivePhotosParams, InternalFulfilmentExtraPortraitVideoParams, InternalFulfilmentExtraPremiumStyleParams, InternalFulfilmentExtraQrCardParams, InternalFulfilmentKeepHalfParams, InternalFulfilmentKeepMonthParams, InternalFulfilmentKeepYearParams, InternalFulfilmentPassYearParams, InternalFulfilmentProPackParams, InternalFulfilmentProStarterParams, InternalFulfilmentProStudioParams, InternalFulfilmentTicketKeepsakeParams, InternalFulfilmentTicketMomentParams, InternalFulfilmentTicketPremiereParams, InternalFulfilmentTicketSignatureParams, InternalFulfilmentVaultBlockBulkParams, InternalFulfilmentVaultBlockParams, PostAdminPaymentsByReferenceRefundBody, PostAdminPaymentsByReferenceRefundParams, PostPaymentsBody } from "../types";
 
 /** E-84 GET /v1/admin/payments (query). */
 export class GetAdminPaymentsQueryDto implements GetAdminPaymentsQuery {
@@ -17,6 +17,9 @@ export class GetAdminPaymentsQueryDto implements GetAdminPaymentsQuery {
   state?: string;
   @IsOptional()
   @IsString()
+  group?: string;
+  @IsOptional()
+  @IsString()
   cursor?: string;
   @IsOptional()
   @Type(() => Number)
@@ -24,6 +27,18 @@ export class GetAdminPaymentsQueryDto implements GetAdminPaymentsQuery {
   @Min(1)
   @Max(50)
   limit?: number;
+}
+
+/** E-313 GET /v1/admin/payments/counts (query). */
+export class GetAdminPaymentsCountsQueryDto implements GetAdminPaymentsCountsQuery {
+  @IsOptional()
+  @IsString()
+  @MaxLength(254)
+  q?: string;
+  @IsOptional()
+  @IsString()
+  @MaxLength(64)
+  flag?: string;
 }
 
 /** E-85 GET /v1/admin/payments/:reference (query). */

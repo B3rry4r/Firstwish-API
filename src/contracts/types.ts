@@ -441,6 +441,10 @@ export interface ClientWish {
   occasion: string;
   openedAt?: Instant | null;
   reveal?: Record<string, unknown> | null;
+  /** DF3: how many frames the reveal holds (the pictures of the sent set); on the one-wish read and the list, only for a wish with a reveal */
+  frames?: number;
+  /** DF3: the Vault shoot the reveal came from, when it still exists in the caller's own business (the Vault opens it for every login of the business); only on the one-wish read */
+  vaultShoot?: string | null;
   /** HR4: the day (date only) the wish a removed draft took goes back to the business's pack: the day its restore window ends; absent unless the draft is removed and waiting */
   returnsToPackOn?: DateOnly | null;
   sample?: boolean | null;
@@ -1515,8 +1519,19 @@ export interface RevealPlay {
 
 /** RoleAccess: config. the Team access table: which admin sections each staff role opens (DEC-112); seeded */
 export interface RoleAccess {
-  role: unknown;
-  sections: unknown[];
+  /** a staff role (owner, ops, moderator, reviewer, support, finance, maker) */
+  role: string;
+  /** the admin section paths the role opens, from the one table the staff guard reads (the owner opens every section the table names), sorted */
+  sections: string[];
+}
+
+/** PaymentCounts: view. the number on each State chip of the staff payments screen, for one search and flag (DF3) */
+export interface PaymentCounts {
+  all: number;
+  paid: number;
+  failed: number;
+  refundStarted: number;
+  refunded: number;
 }
 
 /** RoyaltyAccrual: table. written by server:royalties-payouts on each paid wish in a creator's style */
@@ -3326,11 +3341,24 @@ export interface GetAdminPaymentsQuery {
   q?: string;
   /** string (optional; a payment's state, refund-started or refund-waiting) */
   state?: string;
+  /** string (optional; one of the four State chips: paid, failed, refund-started, refunded) */
+  group?: string;
   cursor?: string;
   limit?: number;
 }
 export type GetAdminPaymentsHeaders = Record<string, never>;
 export type GetAdminPaymentsResponse = PaginatedList<Payment>;
+
+/** E-313 GET /v1/admin/payments/counts. Auth: finance,ops,owner. */
+export type GetAdminPaymentsCountsParams = Record<string, never>;
+export interface GetAdminPaymentsCountsQuery {
+  /** string (optional; a reference, a wish number or the payer's email) */
+  q?: string;
+  /** string (optional; such as refund_due) */
+  flag?: string;
+}
+export type GetAdminPaymentsCountsHeaders = Record<string, never>;
+export type GetAdminPaymentsCountsResponse = PaymentCounts;
 
 /** E-85 GET /v1/admin/payments/:reference. Auth: finance,ops,owner. */
 export interface GetAdminPaymentsByReferenceParams {
@@ -3339,6 +3367,12 @@ export interface GetAdminPaymentsByReferenceParams {
 export type GetAdminPaymentsByReferenceQuery = Record<string, never>;
 export type GetAdminPaymentsByReferenceHeaders = Record<string, never>;
 export type GetAdminPaymentsByReferenceResponse = Payment;
+
+/** E-314 GET /v1/admin/team/access. Auth: owner. */
+export type GetAdminTeamAccessParams = Record<string, never>;
+export type GetAdminTeamAccessQuery = Record<string, never>;
+export type GetAdminTeamAccessHeaders = Record<string, never>;
+export type GetAdminTeamAccessResponse = PaginatedList<RoleAccess>;
 
 /** E-86 POST /v1/admin/payments/:reference/refund. Auth: finance,ops,owner. */
 export interface PostAdminPaymentsByReferenceRefundParams {
@@ -5979,6 +6013,8 @@ export interface EndpointContracts {
   "E-139": { params: PostAdminShowingListedByNoUnlistParams; body: PostAdminShowingListedByNoUnlistBody; headers: PostAdminShowingListedByNoUnlistHeaders; response: PostAdminShowingListedByNoUnlistResponse };
   "E-310": { params: GetAdminModerationDecidedParams; query: GetAdminModerationDecidedQuery; headers: GetAdminModerationDecidedHeaders; response: GetAdminModerationDecidedResponse };
   "E-311": { params: GetAdminShowingDecidedParams; query: GetAdminShowingDecidedQuery; headers: GetAdminShowingDecidedHeaders; response: GetAdminShowingDecidedResponse };
+  "E-313": { params: GetAdminPaymentsCountsParams; query: GetAdminPaymentsCountsQuery; headers: GetAdminPaymentsCountsHeaders; response: GetAdminPaymentsCountsResponse };
+  "E-314": { params: GetAdminTeamAccessParams; query: GetAdminTeamAccessQuery; headers: GetAdminTeamAccessHeaders; response: GetAdminTeamAccessResponse };
   "E-312": { params: GetAdminStylesReviewDecidedParams; query: GetAdminStylesReviewDecidedQuery; headers: GetAdminStylesReviewDecidedHeaders; response: GetAdminStylesReviewDecidedResponse };
   "E-308": { params: GetMeSavedParams; query: GetMeSavedQuery; headers: GetMeSavedHeaders; response: GetMeSavedResponse };
   "E-140": { params: GetShowingParams; query: GetShowingQuery; headers: GetShowingHeaders; response: GetShowingResponse };

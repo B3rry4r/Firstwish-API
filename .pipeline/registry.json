@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "frozenAt": "2026-12-09T05:16:17Z",
+  "frozenAt": "2026-12-09T13:01:46Z",
   "framework": "nestjs",
   "generatedBy": "tools/pipeline/reconcile.py",
   "resources": [
@@ -3971,6 +3971,19 @@
           "supersedes": []
         },
         {
+          "name": "frames",
+          "type": "number",
+          "classes": [
+            "number"
+          ],
+          "nullable": true,
+          "provenance": [
+            "DEC-363",
+            "DEC-365"
+          ],
+          "supersedes": []
+        },
+        {
           "name": "from",
           "type": "string",
           "classes": [
@@ -4304,6 +4317,18 @@
           "supersedes": []
         },
         {
+          "name": "vaultShoot",
+          "type": "string",
+          "classes": [
+            "string"
+          ],
+          "nullable": true,
+          "provenance": [
+            "DEC-363"
+          ],
+          "supersedes": []
+        },
+        {
           "name": "wish",
           "type": "string",
           "classes": [
@@ -4358,7 +4383,9 @@
               "via": "read:ClientWish"
             }
           ],
-          "notes": []
+          "notes": [
+            "frames also by DEC-365: for a wish with a reveal, the number of frames the reveal was sent with"
+          ]
         },
         {
           "id": "E-30",
@@ -4493,7 +4520,9 @@
               "via": "read:ClientWish"
             }
           ],
-          "notes": []
+          "notes": [
+            "frames and vaultShoot by DEC-363: on this read only, only for a wish with a reveal, only in the caller's own business"
+          ]
         },
         {
           "id": "E-32",
@@ -12083,6 +12112,13 @@
               "from": [
                 "DEC-233"
               ]
+            },
+            {
+              "name": "group",
+              "type": "string (optional; one of the four State chips: paid, failed, refund-started, refunded)",
+              "from": [
+                "DEC-363"
+              ]
             }
           ],
           "response": {
@@ -12098,7 +12134,8 @@
           "notes": [
             "body by DEC-189",
             "body by DEC-233",
-            "route by DEC-112"
+            "route by DEC-112",
+            "body by DEC-363"
           ]
         },
         {
@@ -12966,6 +13003,123 @@
           ],
           "notes": [
             "runs on a verified payment (webhook); a replayed webhook adds nothing"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "PaymentCounts",
+      "sourceScreens": [
+        "admin-payments"
+      ],
+      "sourceDeclarations": [],
+      "embedded": [],
+      "fields": [
+        {
+          "name": "all",
+          "type": "number",
+          "classes": [
+            "number"
+          ],
+          "nullable": false,
+          "provenance": [
+            "DEC-363"
+          ],
+          "supersedes": []
+        },
+        {
+          "name": "failed",
+          "type": "number",
+          "classes": [
+            "number"
+          ],
+          "nullable": false,
+          "provenance": [
+            "DEC-363"
+          ],
+          "supersedes": []
+        },
+        {
+          "name": "paid",
+          "type": "number",
+          "classes": [
+            "number"
+          ],
+          "nullable": false,
+          "provenance": [
+            "DEC-363"
+          ],
+          "supersedes": []
+        },
+        {
+          "name": "refunded",
+          "type": "number",
+          "classes": [
+            "number"
+          ],
+          "nullable": false,
+          "provenance": [
+            "DEC-363"
+          ],
+          "supersedes": []
+        },
+        {
+          "name": "refundStarted",
+          "type": "number",
+          "classes": [
+            "number"
+          ],
+          "nullable": false,
+          "provenance": [
+            "DEC-363"
+          ],
+          "supersedes": []
+        }
+      ],
+      "endpoints": [
+        {
+          "id": "E-313",
+          "method": "GET",
+          "path": "/v1/admin/payments/counts",
+          "auth": [
+            {
+              "kind": "staff role",
+              "roles": [
+                "finance",
+                "ops",
+                "owner"
+              ]
+            }
+          ],
+          "body": [
+            {
+              "name": "q",
+              "type": "string (optional; a reference, a wish number or the payer's email)",
+              "from": [
+                "DEC-363"
+              ]
+            },
+            {
+              "name": "flag",
+              "type": "string (optional; such as refund_due)",
+              "from": [
+                "DEC-363"
+              ]
+            }
+          ],
+          "response": {
+            "entity": "PaymentCounts",
+            "cardinality": "single",
+            "note": "the number on each State chip for the same search and flag as the list (DF3, DEC-363)"
+          },
+          "sources": [
+            {
+              "src": "DEC-363",
+              "via": "ruling:DEC-363"
+            }
+          ],
+          "notes": [
+            "body by DEC-363"
           ]
         }
       ]
@@ -19316,7 +19470,34 @@
           "supersedes": []
         }
       ],
-      "endpoints": []
+      "endpoints": [
+        {
+          "id": "E-314",
+          "method": "GET",
+          "path": "/v1/admin/team/access",
+          "auth": [
+            {
+              "kind": "staff role",
+              "roles": [
+                "owner"
+              ]
+            }
+          ],
+          "body": [],
+          "response": {
+            "entity": "RoleAccess",
+            "cardinality": "list",
+            "note": "one row per staff role: the sections it opens, from the role table the staff guard reads (the owner: every section the table names), as {items, nextCursor: null} (DEC-363)"
+          },
+          "sources": [
+            {
+              "src": "DEC-363",
+              "via": "ruling:DEC-363"
+            }
+          ],
+          "notes": []
+        }
+      ]
     },
     {
       "name": "RoyaltyAccrual",

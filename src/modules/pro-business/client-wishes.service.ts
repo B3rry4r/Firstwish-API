@@ -87,7 +87,8 @@ export class ClientWishesService implements OnModuleInit {
     const rows = await this.prisma.clientWish.findMany({ where: { businessId, id: { lt: before } }, orderBy: { id: "desc" }, take: limit + 1, include: WITH_WISH });
     const page = toPage(rows, limit, (r) => ({ key: r.id, id: r.id }));
     const returns = await this.returnDays(page.items.map((r) => r.wishId));
-    return { items: page.items.map((r) => ({ ...clientWishWire(r), ...(r.wishId && returns.has(r.wishId) ? { returnsToPackOn: returns.get(r.wishId) } : {}) })), nextCursor: page.nextCursor };
+    const frames = await this.framesOf(businessId, page.items.filter((r) => r.reveal !== null).map((r) => r.id));
+    return { items: page.items.map((r) => ({ ...clientWishWire(r), ...(frames.has(r.id) ? { frames: frames.get(r.id) } : {}), ...(r.wishId && returns.has(r.wishId) ? { returnsToPackOn: returns.get(r.wishId) } : {}) })), nextCursor: page.nextCursor };
   }
 
   async get(businessId: string, id: string): Promise<ClientWish> {
@@ -95,7 +96,27 @@ export class ClientWishesService implements OnModuleInit {
     const r = await this.prisma.clientWish.findFirst({ where: { id, businessId }, include: WITH_WISH });
     if (!r) throw AppError.notFound();
     const returns = await this.returnDays([r.wishId]);
-    return { ...clientWishWire(r), ...(r.wishId && returns.has(r.wishId) ? { returnsToPackOn: returns.get(r.wishId) } : {}) };
+    return { ...clientWishWire(r), ...(await this.revealOf(businessId, r)), ...(r.wishId && returns.has(r.wishId) ? { returnsToPackOn: returns.get(r.wishId) } : {}) };
+  }
+
+  /** DF3: how many frames each of these reveals was sent with (the reveal's own list of files, not the shoot's proofs now), inside the caller's business. */
+  private async framesOf(businessId: string, ids: string[]): Promise<Map<string, number>> {
+    if (!ids.length) return new Map();
+    const rows = await this.prisma.$queryRaw<{ id: string; n: number }[]>`SELECT "wishId"::text AS id, jsonb_array_length("fileIds")::int AS n FROM reveal_access WHERE "businessId" = ${businessId}::uuid AND "wishId" = ANY(${ids}::uuid[])`;
+    return new Map(rows.map((r) => [r.id, r.n]));
+  }
+
+  /**
+   * DF3: for a wish that carries a reveal, how many frames the reveal holds and the Vault shoot it came from. Both are read inside the
+   * caller's own business only (the wish and the shoot are both looked up with its id), so another business never sees a shoot id; the
+   * shoot is named only while it still exists, so the page never links to a shoot the Vault would refuse. Every login of the business
+   * opens the Vault (the Vault's own guard is the same ProAccess), so there is no narrower permission to follow.
+   */
+  private async revealOf(businessId: string, r: { id: string; reveal: unknown; shoot: string | null }): Promise<{ frames?: number; vaultShoot?: string | null }> {
+    if (r.reveal === null || r.reveal === undefined) return {};
+    const frames = (await this.framesOf(businessId, [r.id])).get(r.id);
+    const shoot = r.shoot && UUID.test(r.shoot) ? await this.prisma.shoot.findFirst({ where: { id: r.shoot, businessId }, select: { id: true } }) : null;
+    return { ...(frames !== undefined ? { frames } : {}), vaultShoot: shoot?.id ?? null };
   }
 
   /**

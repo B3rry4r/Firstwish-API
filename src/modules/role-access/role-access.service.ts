@@ -14,7 +14,7 @@ export class RoleAccessService {
     const rows = await db.roleAccess.findMany();
     return rows
       .filter((r) => typeof r.role === "string")
-      .map((r) => ({ role: r.role, sections: Array.isArray(r.sections) ? r.sections.filter((s) => typeof s === "string") : [] }));
+      .map((r) => ({ role: r.role as string, sections: Array.isArray(r.sections) ? r.sections.filter((s) => typeof s === "string") : [] }));
   }
 
   /** True when one of these roles opens the section. The owner opens every section. */
@@ -39,6 +39,11 @@ export function sectionsOf(table: readonly RoleAccess[], roles: readonly StaffRo
   if (roles.length === 0) return [];
   const every = roles.includes("owner");
   const out = new Set<string>();
-  for (const r of table) if (every || roles.includes(r.role as StaffRole)) for (const s of r.sections) out.add(s as string);
+  for (const r of table) if (every || roles.includes(r.role as StaffRole)) for (const s of r.sections) out.add(s);
   return [...out].sort();
+}
+
+/** DF3: what each role may open, for the Team screen: one row per role, from the same table `opens` reads (`sectionsOf` per role: the owner opens every section the table names). */
+export function accessByRole(table: readonly RoleAccess[], roles: readonly StaffRole[]): RoleAccess[] {
+  return roles.map((role) => ({ role, sections: sectionsOf(table, [role]) }));
 }

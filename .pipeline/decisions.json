@@ -4747,6 +4747,46 @@
       "confidence": "high",
       "decidedAt": "2026-12-09T12:00:00Z",
       "source": "build/prompts/LOCK-ORDER.md"
+    },
+    {
+      "id": "DEC-363",
+      "topic": "DRIFT-FIX-3: payment State chips, the wish's frames and Vault shoot, what each role may open",
+      "decision": "DRIFT-FIX-3 (owner ruling R24): (1) GET /v1/admin/payments takes group (paid, failed, refund-started, refunded: the four State chips; the mapping from the server's payment and refund states is written once in src/modules/refunds/payment-state-words.ts) and the list now reads a payment with a refund asked for and not yet sent as refund-waiting, as the one-payment read does; GET /v1/admin/payments/counts (E-313) answers {all, paid, failed, refundStarted, refunded} for the same q and flag, finance, ops, owner. (2) GET /v1/business/client-wishes/:id adds frames (how many frames the reveal holds) and vaultShoot (the Vault shoot the reveal came from, only while it exists in the caller's own business; every login of the business opens the Vault, so no narrower permission applies), only for a wish with a reveal. (3) GET /v1/admin/team/access (E-314, owner) answers one row per staff role with the sections it opens, read from the role table the staff guard reads. Additive; a waiting refund now reads refund-waiting in the list.",
+      "closes": [],
+      "approvedBy": "lead default, owner may override",
+      "confidence": "high",
+      "decidedAt": "2026-12-09T12:00:00Z",
+      "source": "build/prompts/DRIFT-FIX-3.md"
+    },
+    {
+      "id": "DEC-364",
+      "topic": "The registry is frozen again after DEC-363",
+      "decision": "The registry is re-frozen after DEC-363 by tools/pipeline/freeze.py.",
+      "closes": [],
+      "approvedBy": "lead default, owner may override",
+      "confidence": "high",
+      "decidedAt": "2026-12-09T12:00:00Z",
+      "source": "build/prompts/DRIFT-FIX-3.md"
+    },
+    {
+      "id": "DEC-365",
+      "topic": "DRIFT-FIX-3 round 2: frames on the client wish list",
+      "decision": "GET /v1/business/client-wishes (E-29) also gives frames (the number of frames the reveal was sent with) for a wish with a reveal, so the Favourites page and the wish page say the same M. Additive.",
+      "closes": [],
+      "approvedBy": "lead default, owner may override",
+      "confidence": "high",
+      "decidedAt": "2026-12-09T13:00:00Z",
+      "source": "build/prompts/DRIFT-FIX-3.md"
+    },
+    {
+      "id": "DEC-366",
+      "topic": "The registry is frozen again after DEC-365",
+      "decision": "The registry is re-frozen after DEC-365 by tools/pipeline/freeze.py.",
+      "closes": [],
+      "approvedBy": "lead default, owner may override",
+      "confidence": "high",
+      "decidedAt": "2026-12-09T13:00:00Z",
+      "source": "build/prompts/DRIFT-FIX-3.md"
     }
   ]
 }

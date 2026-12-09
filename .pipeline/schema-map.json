@@ -619,6 +619,13 @@
     "Wish": "CA2: the wishes are on ConciergeOrderWish"
    }
   },
+  "ContactReveal": {
+   "class": "view",
+   "reason": "a person's phone and email, answered once to staff with a reason (FB1, DEC-201)",
+   "of": [
+    "Account"
+   ]
+  },
   "Creator": {
    "class": "table",
    "reason": "the public creator profile, 1:1 with an account (DEC-76); credits, plan and signed are written by payment fulfilment (E-91, E-93, E-94)",
@@ -1276,6 +1283,14 @@
     }
    }
   },
+  "PaymentCounts": {
+   "class": "view",
+   "reason": "the number on each State chip of the staff payments screen: counted from Payment and Refund on each read, stored nowhere",
+   "of": [
+    "Payment",
+    "Refund"
+   ]
+  },
   "Payout": {
    "class": "table",
    "reason": "written by E-114, E-115 and server:royalties-payouts",
@@ -1667,6 +1682,16 @@
    },
    "refOnUpdate": {
     "wishId": "Cascade"
+   }
+  },
+  "SampleWish": {
+   "class": "config",
+   "reason": "the designed sample wishes the style previews play, one per kind and occasion, served by GET /v1/sample-wishes (IJ1, DEC-309); seeded once from the web, then owned here; never a wish (DEC-310)",
+   "seedFrom": {
+    "repo": "Firstwish-web",
+    "file": "lib/engine/adapt.ts (sampleContent for each kind and occasion of lib/catalog.ts, SAMPLE_PHOTOS)",
+    "export": "scripts/export-seed-data.mjs (the first export only; owned here after)",
+    "data": "prisma/seed-data/SampleWish.json"
    }
   },
   "SavedReply": {
@@ -2428,23 +2453,6 @@
   "WishTransition": {
    "class": "table",
    "reason": "written by server:wish-lifecycle (every state change of a wish, with the job run that made it)"
-  },
-  "ContactReveal": {
-   "class": "view",
-   "reason": "a person's phone and email, answered once to staff with a reason (FB1, DEC-201)",
-   "of": [
-    "Account"
-   ]
-  },
-  "SampleWish": {
-   "class": "config",
-   "reason": "the designed sample wishes the style previews play, one per kind and occasion, served by GET /v1/sample-wishes (IJ1, DEC-309); seeded once from the web, then owned here; never a wish (DEC-310)",
-   "seedFrom": {
-    "repo": "Firstwish-web",
-    "file": "lib/engine/adapt.ts (sampleContent for each kind and occasion of lib/catalog.ts, SAMPLE_PHOTOS)",
-    "export": "scripts/export-seed-data.mjs (the first export only; owned here after)",
-    "data": "prisma/seed-data/SampleWish.json"
-   }
   }
  },
  "joinTables": {

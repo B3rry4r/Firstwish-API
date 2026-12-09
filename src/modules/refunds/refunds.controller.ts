@@ -3,6 +3,8 @@ import { IsOptional, IsString, MaxLength } from "class-validator";
 import {
   type GetAdminLedgerResponse,
   type GetAdminPaymentsResponse,
+  type GetAdminPaymentsCountsResponse,
+  GetAdminPaymentsCountsQueryDto,
   PostAdminPaymentsByReferenceRefundBodyDto,
   PostAdminPaymentsByReferenceRefundParamsDto,
   GetAdminPaymentsByReferenceParamsDto,
@@ -39,6 +41,12 @@ export class AdminPaymentsQueryDto extends CursorQueryDto {
   @IsString()
   @MaxLength(32)
   state?: string;
+
+  /** DF3: one of the four State chips: paid, failed, refund-started, refunded. */
+  @IsOptional()
+  @IsString()
+  @MaxLength(32)
+  group?: string;
 }
 
 /** E-63 with the day to show (YYYY-MM-DD); without it, the latest day checked. */
@@ -62,6 +70,13 @@ export class AdminPaymentsController {
   @Get()
   list(@Query() q: AdminPaymentsQueryDto): Promise<GetAdminPaymentsResponse> {
     return this.payments.list(q) as unknown as Promise<GetAdminPaymentsResponse>;
+  }
+
+  /** E-313 (finance, ops, owner): the number on each State chip (all, paid, failed, refund started, refunded) for the same search and flag as the list. */
+  @AdminRoute(SECTION, "finance", "ops", "owner")
+  @Get("counts")
+  counts(@Query() q: GetAdminPaymentsCountsQueryDto): Promise<GetAdminPaymentsCountsResponse> {
+    return this.payments.counts(q);
   }
 
   /** E-85 (finance, ops, owner): one payment with its ledger rows, refunds and stored provider events. */

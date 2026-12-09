@@ -99,3 +99,6 @@ export class PostAdminTeamInviteBodyDto implements PostAdminTeamInviteBody {
 
 /** E-271 GET /v1/admin/support/staff (query). */
 export class GetAdminSupportStaffQueryDto {}
+
+/** E-314 GET /v1/admin/team/access (query). */
+export class GetAdminTeamAccessQueryDto {}

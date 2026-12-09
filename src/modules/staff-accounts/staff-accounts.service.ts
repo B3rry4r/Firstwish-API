@@ -15,10 +15,11 @@ import type {
   PostAdminStaffAccountsByIdSuspendBody,
   PostAdminTeamByIdRemoveBody,
   PostAdminTeamInviteBody,
+  RoleAccess,
   StaffAccount,
 } from "../../contracts";
 import { AuditActor, AuditService, requireReason } from "../audit/audit.service";
-import { RoleAccessService, sectionsOf } from "../role-access/role-access.service";
+import { accessByRole, RoleAccessService, sectionsOf } from "../role-access/role-access.service";
 import { StaffAuthService } from "./staff-auth.service";
 import { isRemoved, STAFF_ROLES, staffToWire } from "./staff-view";
 
@@ -99,6 +100,11 @@ export class StaffAccountsService implements OnApplicationBootstrap {
     const page = toPage(rows, limit, (r) => ({ key: r.name, id: r.id }));
     const table = await this.access.all();
     return { items: page.items.map((r) => staffToWire(r, sectionsOf(table, r.roles))), nextCursor: page.nextCursor };
+  }
+
+  /** E-314 (DF3): what each role may open, read from the one role table the staff guard checks (never a second list). */
+  async roleAccess(): Promise<Page<RoleAccess>> {
+    return { items: accessByRole(await this.access.all(), STAFF_ROLES), nextCursor: null };
   }
 
   /** E-177: change a member's roles. The last active owner cannot be demoted. */

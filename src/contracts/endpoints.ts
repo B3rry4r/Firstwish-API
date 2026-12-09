@@ -195,6 +195,8 @@ export const ENDPOINTS: readonly EndpointRow[] = [
   { id: "E-155", method: "DELETE", path: "/v1/feed/wishes/:id/save", resource: "SavedWish", operation: "DeleteFeedWishesByIdSave", request: "DeleteFeedWishesByIdSaveBodyDto", rawBody: false, noContent: false },
   { id: "E-310", method: "GET", path: "/v1/admin/moderation/decided", resource: "Report", operation: "GetAdminModerationDecided", request: "GetAdminModerationDecidedQueryDto", rawBody: false, noContent: false },
   { id: "E-311", method: "GET", path: "/v1/admin/showing/decided", resource: "Report", operation: "GetAdminShowingDecided", request: "GetAdminShowingDecidedQueryDto", rawBody: false, noContent: false },
+  { id: "E-313", method: "GET", path: "/v1/admin/payments/counts", resource: "PaymentCounts", operation: "GetAdminPaymentsCounts", request: "GetAdminPaymentsCountsQueryDto", rawBody: false, noContent: false },
+  { id: "E-314", method: "GET", path: "/v1/admin/team/access", resource: "RoleAccess", operation: "GetAdminTeamAccess", request: "GetAdminTeamAccessQueryDto", rawBody: false, noContent: false },
   { id: "E-312", method: "GET", path: "/v1/admin/styles/review/decided", resource: "Report", operation: "GetAdminStylesReviewDecided", request: "GetAdminStylesReviewDecidedQueryDto", rawBody: false, noContent: false },
   { id: "E-308", method: "GET", path: "/v1/me/saved", resource: "SavedWish", operation: "GetMeSaved", request: "GetMeSavedQueryDto", rawBody: false, noContent: false },
   { id: "E-156", method: "PUT", path: "/v1/feed/wishes/:id/save", resource: "SavedWish", operation: "PutFeedWishesByIdSave", request: "PutFeedWishesByIdSaveBodyDto", rawBody: false, noContent: false },

@@ -9,6 +9,7 @@ import { maskEmail } from "../../common/normalise/mask-email";
 import { PaymentsService, refundDueWords } from "../payments/payments.service";
 import { readOptions } from "../payments/payment-options";
 import { refundView } from "./refund-wire";
+import { PAYMENT_GROUPS, PAYMENT_GROUP_KEYS, type PaymentGroup } from "./payment-state-words";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const FLAG = /^[a-z][a-z0-9_]{0,63}$/;
@@ -22,6 +23,17 @@ export interface AdminPaymentsQuery {
   flag?: string;
   /** Only payments reading as this state: a payment's own state, or "refund-started" or "refund-waiting" (what the row says). */
   state?: string;
+  /** DF3: only payments in one of the four State chips: paid, failed, refund-started or refunded (payment-state-words.ts). */
+  group?: string;
+}
+
+/** DF3: how many payments each State chip holds for the same search and flag, and how many there are in all. */
+export interface AdminPaymentCounts {
+  all: number;
+  paid: number;
+  failed: number;
+  refundStarted: number;
+  refunded: number;
 }
 
 /** The states a payment can read as (its status as the wire spells it, then the two a refund gives it). */
@@ -63,13 +75,9 @@ export class AdminPaymentsService {
   ) {}
 
   async list(q: AdminPaymentsQuery): Promise<Page<AdminPayment>> {
-    const where: Prisma.PaymentWhereInput[] = [];
-    if (q.flag !== undefined) {
-      if (!FLAG.test(q.flag)) throw AppError.validation({ flag: "Not a flag name." });
-      where.push({ flags: { has: q.flag } });
-    }
-    if (q.q !== undefined && q.q.trim() !== "") where.push(await this.search(q.q.trim()));
+    const where = await this.base(q);
     if (q.state !== undefined) where.push(await this.stateWhere(q.state));
+    if (q.group !== undefined) where.push(await this.groupWhere(q.group));
     if (q.cursor !== undefined) {
       const c = decodeCursor(q.cursor);
       if (typeof c.key !== "string" || !UUID.test(c.id)) throw AppError.validation({ cursor: "Must be a cursor from a previous page." });
@@ -77,10 +85,36 @@ export class AdminPaymentsService {
     }
     const rows = await this.db.payment.findMany({ where: { AND: where }, orderBy: { id: "desc" }, take: q.limit + 1 });
     const page = toPage(rows, q.limit, (p) => ({ key: "id", id: p.id }));
-    const refunds = await this.openRefunds(page.items.map((p) => p.id));
+    const marks = await this.refundMarks(page.items.map((p) => p.id));
     const people = await this.people(page.items);
     const wishes = await this.wishNumbers(page.items);
-    return { items: page.items.map((p) => this.present(p, people, refunds.has(p.id), wishes)), nextCursor: page.nextCursor };
+    return { items: page.items.map((p) => this.present(p, people, marks.get(p.id), wishes)), nextCursor: page.nextCursor };
+  }
+
+  /** The search and the flag: what every read of the list (rows and counts) starts from. */
+  private async base(q: Pick<AdminPaymentsQuery, "q" | "flag">): Promise<Prisma.PaymentWhereInput[]> {
+    const where: Prisma.PaymentWhereInput[] = [];
+    if (q.flag !== undefined) {
+      if (!FLAG.test(q.flag)) throw AppError.validation({ flag: "Not a flag name." });
+      where.push({ flags: { has: q.flag } });
+    }
+    if (q.q !== undefined && q.q.trim() !== "") where.push(await this.search(q.q.trim()));
+    return where;
+  }
+
+  /** DF3: the rows of one State chip: every state the chip holds (payment-state-words.ts). */
+  private async groupWhere(group: string): Promise<Prisma.PaymentWhereInput> {
+    if (!PAYMENT_GROUP_KEYS.includes(group as PaymentGroup)) throw AppError.validation({ group: `Must be one of ${PAYMENT_GROUP_KEYS.join(", ")}.` });
+    return { OR: await Promise.all(PAYMENT_GROUPS[group as PaymentGroup].map((s) => this.stateWhere(s))) };
+  }
+
+  /** DF3: the number on each State chip for this search and flag, counted in the database by the same filters the rows use. */
+  async counts(q: Pick<AdminPaymentsQuery, "q" | "flag">): Promise<AdminPaymentCounts> {
+    const base = await this.base(q);
+    const n = async (extra?: Prisma.PaymentWhereInput) => this.db.payment.count({ where: { AND: extra ? [...base, extra] : base } });
+    const of = async (g: PaymentGroup) => n(await this.groupWhere(g));
+    const [all, paid, failed, refundStarted, refunded] = await Promise.all([n(), of("paid"), of("failed"), of("refund-started"), of("refunded")]);
+    return { all, paid, failed, refundStarted, refunded };
   }
 
   /** HQ-staff: a state filter as the list's own rows read: a refund sent or waiting takes the row's state over its status. */
@@ -108,12 +142,12 @@ export class AdminPaymentsService {
       this.people([p]),
       this.wishNumbers([p]),
     ]);
+    const mark = (await this.refundMarks([p.id])).get(p.id);
     const notes = await this.db.auditEntry.findMany({
       where: { subjectType: "refund", subjectId: { in: refunds.map((r) => r.id) } },
       orderBy: { id: "asc" },
     });
-    const open = refunds.some((r) => r.status === "sent");
-    const view = this.present(p, people, open, wishes);
+    const view = this.present(p, people, mark, wishes);
     const lastReason = [...notes].reverse().find((n) => n.actorType === "staff")?.reason;
     return {
       ...view,
@@ -152,9 +186,18 @@ export class AdminPaymentsService {
     return { OR: [{ providerReference: q }, { subjectId: { in: wishes.map((w) => w.id) } }] };
   }
 
-  private async openRefunds(ids: string[]): Promise<Set<string>> {
-    const rows = await this.db.refund.findMany({ where: { paymentId: { in: ids }, status: "sent" }, select: { paymentId: true } });
-    return new Set(rows.map((r) => r.paymentId));
+  /**
+   * The ONE place a payment's staff state is decided (DF3): a refund sent reads "started"; one asked for and not yet sent (and none sent)
+   * reads "waiting". The list, the one-payment read, the detail and the answer to the refund POST all take their state from this.
+   */
+  private async refundMarks(ids: string[]): Promise<Map<string, "started" | "waiting">> {
+    const rows = await this.db.refund.findMany({ where: { paymentId: { in: ids }, status: { in: ["sent", "requested", "approved"] } }, select: { paymentId: true, status: true } });
+    const out = new Map<string, "started" | "waiting">();
+    for (const r of rows) {
+      if (r.status === "sent") out.set(r.paymentId, "started");
+      else if (!out.has(r.paymentId)) out.set(r.paymentId, "waiting");
+    }
+    return out;
   }
 
   private async people(rows: Payment[]): Promise<Map<string, { contact: string | null; name: string | null }>> {
@@ -169,14 +212,14 @@ export class AdminPaymentsService {
     return new Map(wishes.flatMap((w) => (w.no ? [[w.id, w.no] as [string, string]] : [])));
   }
 
-  private present(p: Payment, people: Map<string, { contact: string | null; name: string | null }>, refundStarted: boolean, wishes: Map<string, string>): AdminPayment {
+  private present(p: Payment, people: Map<string, { contact: string | null; name: string | null }>, mark: "started" | "waiting" | undefined, wishes: Map<string, string>): AdminPayment {
     const v = this.payments.view(p);
     const who = p.accountId ? people.get(p.accountId) : undefined;
     const contact = who?.contact ?? p.payerContact ?? null;
     const wish = p.subjectId ? wishes.get(p.subjectId) : undefined;
     return {
       ...v,
-      state: refundStarted ? PAYMENT_STATE_STARTED : v.state,
+      state: mark === "started" ? PAYMENT_STATE_STARTED : mark === "waiting" ? PAYMENT_STATE_WAITING : v.state,
       idempotencyKey: p.idempotencyKey,
       accountId: p.accountId,
       businessId: p.businessId,
@@ -184,7 +227,7 @@ export class AdminPaymentsService {
       personName: who?.name ?? "",
       payerContact: p.payerContact ? maskEmail(p.payerContact) : null,
       flags: p.flags,
-      refundDue: !refundStarted && p.status === "succeeded" ? refundDueWords(p.flags) : "", // FB05: only while the refund is due and not started
+      refundDue: mark !== "started" && p.status === "succeeded" ? refundDueWords(p.flags) : "", // FB05: only while the refund is due and not started
       record: v.amountKobo,
       ref: p.providerReference,
       reason: "",
@@ -193,15 +236,10 @@ export class AdminPaymentsService {
     };
   }
 
-  /** E-86's answer: the payment as it reads now. */
+  /** E-86's answer: the payment as it reads now (the same state the list and the detail give it). */
   async byReference(reference: string): Promise<AdminPayment> {
     const p = await this.db.payment.findUnique({ where: { providerReference: reference } });
     if (!p) throw AppError.notFound("No such payment.");
-    const open = (await this.openRefunds([p.id])).has(p.id);
-    const view = this.present(p, await this.people([p]), open, await this.wishNumbers([p]));
-    if (open) return view;
-    // Started by someone who may not send it: it waits for a second person (TT3).
-    const waiting = await this.db.refund.findFirst({ where: { paymentId: p.id, status: { in: ["requested", "approved"] } }, select: { id: true } });
-    return waiting ? { ...view, state: PAYMENT_STATE_WAITING } : view;
+    return this.present(p, await this.people([p]), (await this.refundMarks([p.id])).get(p.id), await this.wishNumbers([p]));
   }
 }

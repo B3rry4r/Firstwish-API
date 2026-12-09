@@ -22,6 +22,7 @@ import {
   PostAdminTeamByIdRemoveParamsDto,
   PostAdminTeamInviteBodyDto,
   type GetAdminTeamResponse,
+  type GetAdminTeamAccessResponse,
   type StaffAccount,
   type StaffAuthResult,
 } from "../../contracts";
@@ -101,6 +102,13 @@ export class StaffAccountsController {
   @Get("team")
   list(@Query() q: GetAdminTeamQueryDto): Promise<GetAdminTeamResponse> {
     return this.team.team(q);
+  }
+
+  /** E-314 (owner): what each role may open, from the role table the guard reads. */
+  @AdminRoute("/admin/team", "owner")
+  @Get("team/access")
+  access(): Promise<GetAdminTeamAccessResponse> {
+    return this.team.roleAccess();
   }
 
   /** E-181 */

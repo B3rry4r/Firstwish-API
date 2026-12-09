@@ -1,4 +1,5 @@
 import { spawnSync } from "node:child_process";
+import { lockAccountsThenWish } from "../../../common/db/lock-order";
 import { join } from "node:path";
 import { PrismaService } from "../../../common/db/prisma.service";
 import { UuidV7Maker } from "../../../common/ids/uuidv7";
@@ -147,7 +148,9 @@ describe("ERASE-LATE: a send after, or racing, an erase leaves nothing behind", 
     for (let i = 0; i < 20; i++) {
       const w = await make("hold");
       const send = db.$transaction(async (tx) => {
-        await tx.$queryRaw`SELECT id FROM wish WHERE id = ${w.id}::uuid FOR UPDATE`;
+        // LOCK-ORDER: a caller that will mail an account takes the account first, then the wish (lockAccountsThenWish); a mail to an address asks for no account
+        if (mail === "account") await lockAccountsThenWish(tx, w.id, { allowErased: true });
+        else await tx.$queryRaw`SELECT id FROM wish WHERE id = ${w.id}::uuid FOR UPDATE`;
         await new Promise((r) => setTimeout(r, 150));
         if (mail === "email") await notices().send(tx, { template: "receiver-notice", toEmail: w.email, wishId: w.id, key: `${P}-h-${erase}-${mail}-${i}-${w.n}`, data: { name: w.name, from: "S", wish_link: "x", link: "x", take_down_link: "x" } });
         else await notices().send(tx, { template: "opens", toAccountId: w.accountId, wishId: w.id, key: `${P}-h-${erase}-${mail}-${i}-${w.n}`, data: { name: w.name, for: w.name, link: "x" } });
@@ -157,10 +160,8 @@ describe("ERASE-LATE: a send after, or racing, an erase leaves nothing behind", 
       const [, result] = await Promise.all([send, er]);
       expect(result).toBe("ok");
     }
-    // Known and accepted, and the same on the base: a caller that holds a wish row and then sends with toAccountId (send locks the account) can
-    // meet an account erase of that same person in the opposite order. The erase is retried and completes (asserted above, every round); that caller
-    // may be the one the database refuses. So only the ERASE may never fail, and the scan below must be clean either way.
-    expect(deadlocks.filter((d) => !(mail === "account" && d.startsWith("send:")))).toEqual([]);
+    // LOCK-ORDER: the caller that holds a wish row and then mails an account took the account lock first, so it can no longer lose to the erase.
+    expect(deadlocks).toEqual([]);
     await t.app.get(JobsService).runDue(50);
     expect(mine().filter((m) => JSON.stringify(m).includes(`${P}hold`))).toEqual([]);
     expect(await rowsHolding(`${P}hold`, `${P}-hold-rcv-`)).toEqual([]);

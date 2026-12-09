@@ -1,3 +1,4 @@
+import { appendFileSync } from "node:fs";
 import { Logger } from "@nestjs/common";
 
 /**
@@ -9,6 +10,8 @@ import { Logger } from "@nestjs/common";
  * transaction (it has $transaction: the root client) is never recorded, since its locks are released at once.
  */
 interface Held {
+  /** The first caller that locked a wish in this transaction (for LOCK_SEEN_OUT). */
+  wishSite?: string;
   wishes: Set<string>;
   accounts: Set<string>;
 }
@@ -44,6 +47,11 @@ function callerOf(): string {
 export function noteWishLock(tx: unknown, wishIds: string | string[]): void {
   if (!isTx(tx)) return;
   const h = entry(tx);
+  if (process.env.LOCK_SEEN_OUT) {
+    const who = callerOf();
+    if (!h.wishSite) h.wishSite = who;
+    if (h.accounts.size > 0 && !h.wishes.size) appendFileSync(process.env.LOCK_SEEN_OUT, `account first, then wish: ${who}\n`);
+  }
   for (const id of Array.isArray(wishIds) ? wishIds : [wishIds]) h.wishes.add(id.toLowerCase());
 }
 
@@ -63,7 +71,12 @@ export function holdsAccountLock(tx: unknown, accountId: string): boolean {
 export function checkAccountLock(tx: unknown, accountId: string): void {
   if (!isTx(tx)) return;
   const h = held.get(tx);
-  if (!h || h.wishes.size === 0 || h.accounts.has(accountId.toLowerCase())) return;
+  if (!h || h.wishes.size === 0) return;
+  if (h.accounts.has(accountId.toLowerCase())) {
+    // a test that took both locks in the right order, so the tripwire saw it (LOCK_SEEN_OUT names the file that collects them)
+    if (process.env.LOCK_SEEN_OUT && h.wishSite) appendFileSync(process.env.LOCK_SEEN_OUT, `${h.wishSite} -> ${callerOf()}\n`);
+    return;
+  }
   const who = callerOf();
   lockOrderCaught.push(who);
   if (process.env.NODE_ENV === "test") throw new Error(`lock order: account after wish (${who})`);

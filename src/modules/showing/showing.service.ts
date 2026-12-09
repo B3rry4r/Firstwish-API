@@ -1,5 +1,6 @@
 import { Inject, Injectable, OnModuleInit } from "@nestjs/common";
-import { lockWish } from "../../common/db/lock-order";
+import { lockAccountsThenWish, lockWish } from "../../common/db/lock-order";
+import { retryOnDeadlock } from "../../common/db/retry-deadlock";
 import { Prisma } from "@prisma/client";
 import { lockAccount } from "../../common/db/account-lock";
 import type { Env } from "../../common/env/env";
@@ -205,7 +206,11 @@ export class ShowingService implements OnModuleInit {
     const reason = requireReason(body.reason);
     if (!UUID.test(id)) throw AppError.notFound("No such request.");
     let tell: string | null = null;
-    const out = await this.db.$transaction(async (tx) => {
+    const out = await retryOnDeadlock(() => this.db.$transaction(async (tx) => {
+      tell = null;
+      // LOCK-ORDER: the owner's account and the wish come BEFORE the request row (account, wish, then everything else); the wish id is read without a lock
+      const asked = await tx.publishRequest.findUnique({ where: { id }, select: { wishId: true } });
+      if (asked && (await tx.wish.findUnique({ where: { id: asked.wishId }, select: { id: true } }))) await lockAccountsThenWish(tx, asked.wishId, { allowErased: true });
       const locked = await tx.$queryRaw<{ id: string }[]>`SELECT id::text AS id FROM publish_request WHERE id = ${id}::uuid FOR UPDATE`;
       if (!locked.length) throw AppError.notFound("No such request.");
       const req = await tx.publishRequest.findUniqueOrThrow({ where: { id } });
@@ -234,7 +239,7 @@ export class ShowingService implements OnModuleInit {
         actor, section: "/admin/showing", action: `showing.${body.decision}`, target: { type: "PublishRequest", id }, reason, changedFields: ["status", "decision", "reviewedBy"],
       });
       return this.requestWire(await tx.publishRequest.findUniqueOrThrow({ where: { id } }), reason);
-    });
+    }));
     await this.notices.deliverNow(tell);
     return out;
   }

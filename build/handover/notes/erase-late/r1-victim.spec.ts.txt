@@ -1,0 +1,31 @@
+import { spawnSync } from "node:child_process";
+import { appendFileSync } from "node:fs";
+import { join } from "node:path";
+import { PrismaService } from "../../../common/db/prisma.service";
+import { UuidV7Maker } from "../../../common/ids/uuidv7";
+import { createTestApp, TestApp } from "../../../../test/kit/app";
+import { WishesService } from "../../wishes/wishes.service";
+import { AccountErasureService } from "../../accounts/account-erasure.service";
+import { testWishNo, RUN } from "../../../../test/kit/unique";
+const ROOT = join(__dirname, "../../../..");
+const NOW = new Date("2032-06-10T09:00:00.000Z");
+const ids = new UuidV7Maker();
+describe("R1 victim", () => {
+  let t: TestApp; let db: PrismaService;
+  beforeAll(async () => { t = await createTestApp({ now: NOW }); db = t.app.get(PrismaService);
+    const r = spawnSync(process.execPath, [join(ROOT, "scripts/seed.mjs")], { cwd: ROOT, env: process.env, encoding: "utf8" }); if (r.status !== 0) throw new Error(r.stderr); });
+  afterAll(() => t.close());
+  it("owner remove (lockAccount then wish lock) vs erase, tight offsets, 60 rounds", async () => {
+    const out = { ownerOk: 0, ownerAccountErased: 0, ownerDL: 0, ownerOther: [] as string[], eraseFail: [] as string[], eraseOnce: 0 };
+    const svc = t.app.get(AccountErasureService) as unknown as { eraseOnce: (id: string, r: unknown) => Promise<string | null> };
+    const real = svc.eraseOnce.bind(svc); svc.eraseOnce = (i, r) => { out.eraseOnce++; return real(i, r); };
+    for (let r = 0; r < 60; r++) {
+      const a = ids.next(); await db.account.create({ data: { id: a, contact: `r1v-${RUN}-${r}@example.com`, name: "Ada", sides: ["person"], lastSide: "person" } });
+      const w = ids.next(); await db.wish.create({ data: { id: w, accountId: a, status: "sealed", ticket: "moment", kind: "love", occasion: "birthday", styleSlug: "noir", timeZone: "Africa/Lagos", opensAt: new Date(NOW.getTime() - 60000), sealedAt: NOW, name: `V${r}x`, no: testWishNo(), content: { letter: { paras: ["Dear V"] } } } as never });
+      const W = t.app.get(WishesService).remove(a, w).then(() => { out.ownerOk++; }, (e) => { const m = String(e.message); if (/deadlock/i.test(m)) out.ownerDL++; else if (/erased/.test(m)) out.ownerAccountErased++; else out.ownerOther.push(m.slice(0, 60)); });
+      const E = (async () => { await new Promise((x) => setTimeout(x, r % 6)); await t.app.get(AccountErasureService).erase(a, { actor: { type: "system", id: null, requestId: "v" }, reason: "r1 verifier test erase" }); })().catch((e) => { out.eraseFail.push(String(e.message).slice(0, 60)); });
+      await Promise.all([W, E]);
+    }
+    appendFileSync(process.env.VEL_OUT as string, `VICTIM ${JSON.stringify({ ...out, ownerOther: [...new Set(out.ownerOther)] })}\n`);
+  }, 200000);
+});

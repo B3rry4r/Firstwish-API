@@ -1238,4 +1238,18 @@ For the owner: the four "Needs you" jobs and the one QA pass of human-confirm.md
   job and its mails, file removal against the sealed-file ruling, who may edit, the locked fields, the whole maker on base and branch.
   wip/drift-fix-2a-{web,api}.patch saved.
   Running now: STUDIO-TEXT, DRIFT-FIX-2A round 1, DRIFT-FIX-2C, V-DRIFT-FIX-1, V-ERASE-LATE re-check.
+- 2026-12-09: V-ERASE-LATE re-check on 0121664: FIX, no blocker. MED new (base: no): the reordered account erase (wishes, then
+  account) deadlocks with every owner writer that locks the account first (wish remove/erase/seal, payments, settlement): 4, 9 and 12 of
+  60 owner removes failed with a raw "deadlock detected" racing the erase (0 of 60 on base); the erase itself always completed by
+  retry. MED flaky spec: erase-late.spec.ts dies in beforeAll 2 runs of 5 under load (ensureEntitlements upsert races another worker's
+  seed; base 0 of 5); KK1 cleared (0 of 10). HELD: test B and the Now Showing approval 10 of 10; money (60 settlements racing the
+  erase): 48 fulfilled, 12 recorded unfulfilled with refund_due, none half-written; late send clean in every race; a wish made during an
+  erase leaves no delivery; team dates fully scrubbed, old link answers 404, other businesses untouched; retry idempotent. 87 suites, 703
+  tests green. Full suite NOT RUN. Attack specs kept in notes/erase-late/ (r1-victim, r1-attack, r1-money).
+  LEAD'S RULING, fix round 2 of 2 (last): ONE canonical lock order for the server: ACCOUNT, THEN WISH. The account erase goes back to
+  lockAccount first, then all its wish rows FOR UPDATE, then the scrub. The guard stays wish-SHARE-only with unlocked erased reads (so
+  the Now Showing approval takes no account lock). Retry stays on both erases. The base-level order "caller holds a wish, then sends
+  with toAccountId" is accepted as on base and written to the sweep list, with the raw-500-on-deadlock answer. The flaky setup is fixed
+  in the spec and proven with 6 loaded runs. Then a short re-check and merge.
+  Running now: STUDIO-TEXT, DRIFT-FIX-2A round 1, DRIFT-FIX-2C, V-DRIFT-FIX-1, ERASE-LATE round 2.
 

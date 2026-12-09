@@ -1070,3 +1070,12 @@ For the owner: the four "Needs you" jobs and the one QA pass of human-confirm.md
   "1 followers" and has lost "N on show"; "Yours" circle shows a calendar icon; number part of the meta line. Builder's own differences and
   the stale live-flow scripts (scripts/live/flows/fb09.mjs, w3.mjs) passed to the verifier. V-HOME-RESTORE (Sonnet, stack vhr, ports
   6950-6952) started: three-way comparison with 71113ca plus the design-lock tools. wip/home-restore-{web,api}.patch refreshed.
+- 2026-12-09: DESIGN-DRIFT back (first pass, structure only, Home skipped): HIGH 0, MED 2, LOW 7; saved to notes/design-drift/REPORT.md
+  (pictures only in $S/build/ddpics, 138 MB, not in the repo). MED: (1) played style showcase lost the kind/occasion pill and the "Watch it
+  as another kind or occasion" sheet (W7 46d2b21 + WISH-ACTIONS; the owner asked to move the actions, never to drop the switch); (2)
+  /app/styles/[slug] lost the KIND and OCCASION chip rows (W2 95019b4). No ruling for either (grep of rulings: none). Not covered by the first
+  pass: every /admin route, screens needing seeded data, and the static gate's other candidates (LivePoster, WishFrames, pro/vault, pick, Pay).
+  DRIFT-FIX-1 (T1, Sonnet, branch drift-fix-1 both repos, ports 6940-6942) started: restore both MED parts as designed, on real server data;
+  keep the owner-asked actions menu. Brief prompts/DRIFT-FIX-1.md. DRIFT-2 (second audit pass: admin, seeded screens, classify every static
+  gate candidate and every LOW row as owner-change / addition / regression / same-role rename) written to prompts/DRIFT-2.md, to spawn at the
+  next free slot; REGRESSION-SWEEP after it.

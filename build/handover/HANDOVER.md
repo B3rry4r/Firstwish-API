@@ -59,10 +59,12 @@ THREE ways: design (71113ca), base, branch. Never brief a screen from a sentence
 
 | task | tier | branch (local only) | brief | saved so far | what is left |
 |---|---|---|---|---|---|
-| HOME-RESTORE | T1 | `home-restore` web + API | `../prompts/HOME-RESTORE.md` | `wip/home-restore-{web,api}.patch` | finish, then a verifier comparing with 71113ca (normal + creator, 360/390/1280/1440, light/dark, every tab), merge |
+| HOME-RESTORE | T1 | `home-restore` web bd2540d + API 163fcdd | `../prompts/HOME-RESTORE.md`, verifier `V-HOME-RESTORE.md` | `wip/home-restore-{web,api}.patch` (builder DONE) | verifier verdict (running 9 Dec), fix round if any, merge |
 | STUDIO-TEXT | T1 | `studio-text` web | `../prompts/STUDIO-TEXT.md` | `wip/studio-text-web.patch` | fix both bugs, the every-control matrix check (`scripts/check-studio-text.mjs`), verifier, merge |
-| CI-SUITE | T2 | `ci-suite` API | `../prompts/CI-SUITE.md` | `wip/ci-suite-api.patch` | 3 failing suites (ab23b-media needs ffmpeg on the runner; plan-billing #8 fails only in the full run; join4-erase J8 is a REAL privacy bug: a queued "opened" delivery keeps name and address after erase), T2 verifier, merge, CI green |
-| DESIGN-DRIFT | audit | none (read-only) | `../prompts/DESIGN-DRIFT.md` | report goes to `notes/design-drift/` when done | every other screen, design vs now; one rebuild task per HIGH/MED drift; show the owner side by side |
+| CI-SUITE | T2 | `ci-suite` API d6b904f (builder DONE; verifier `V-CI-SUITE.md` running 9 Dec) | `../prompts/CI-SUITE.md` | `wip/ci-suite-api.patch` | 3 failing suites (ab23b-media needs ffmpeg on the runner; plan-billing #8 fails only in the full run; join4-erase J8 is a REAL privacy bug: a queued "opened" delivery keeps name and address after erase), T2 verifier, merge, CI green |
+| DESIGN-DRIFT | audit | none | `../prompts/DESIGN-DRIFT.md` | DONE: `notes/design-drift/REPORT.md` (0 HIGH, 2 MED, 7 LOW) | - |
+| DRIFT-FIX-1 | T1 | `drift-fix-1` web + API | `../prompts/DRIFT-FIX-1.md` | (save with tools/save-wip.sh) | restore the kind/occasion switch on a played style and the kind/occasion chips on /app/styles/[slug]; then a verifier against 71113ca |
+| DRIFT-2 | audit | none | `../prompts/DRIFT-2.md` | not started | admin routes, screens needing seeded data, every static-gate candidate and LOW row classified; its REBUILD LIST becomes DRIFT-FIX-2, its LEDGER seeds design-changes.json |
 | REGRESSION-SWEEP | audit | not started | (write from R26) | - | for every bundle merged since 6 Dec that touched `lib/engine/**`, `components/styles/**`, `components/engine/**`: check every consumer (played wish, maker preview, Studio canvas and Preview, render page, feed player) |
 | Skills rework | lead | - | `notes/skills-rework/PLAN.md` | DONE: `skills/` (12 folders), `skills-packaged/*.skill`, all sent to the owner | install the design-lock gates in the web repo (pin 71113ca, ledger from the rulings, add to `tools/mcheck.sh` and web CI) after the drift rebuilds are cut |
 

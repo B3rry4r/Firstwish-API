@@ -2,7 +2,7 @@ import { Inject, Injectable, Logger, OnModuleInit } from "@nestjs/common";
 import { Prisma, type $Enums } from "@prisma/client";
 import { PrismaService } from "../../common/db/prisma.service";
 import { lockAccount } from "../../common/db/account-lock";
-import { wishIsLive } from "../../common/db/wish-guard";
+import { accountIsLive, wishIsLive } from "../../common/db/wish-guard";
 import { ENV } from "../../common/env/env.module";
 import type { Env } from "../../common/env/env";
 import { normaliseEmail } from "../../common/normalise/email";
@@ -46,6 +46,8 @@ export interface SendNotice {
   key: string;
   /** The wish this is about, when there is one. */
   wishId?: string;
+  /** The account whose erase must stop this mail (the owner whose business's date it is), when it is not the one written to. */
+  ownerAccountId?: string;
   /** B20: Reply-To for the email (a support reply's token address). */
   replyTo?: string;
   /** G5: the in-app notice written beside the email when the template has no fixed kind (a date reminder names its date row). */
@@ -116,6 +118,13 @@ export class NoticesService implements OnModuleInit {
     const existing = await tx.messageDelivery.findFirst({ where: { idempotencyKey: key }, select: { id: true } });
     if (existing) return { status: "existing", deliveryId: existing.id };
 
+    // ERASE-LATE: the one guard every delivery passes. FIRST lock taken here (before the account lock below), so the order is always wish,
+    // then account: the same order an erase takes. An erased wish (or owner) gets no row at all: a send that lands just after an erase
+    // cannot leave a name or address under the wish id.
+    if (input.wishId && !(await wishIsLive(tx, input.wishId))) return { status: "skipped", deliveryId: null, reason: "erased" };
+    // a mail made for an account's own business (a team-date mail to a colleague) waits for, or sees, that account's erase
+    if (input.ownerAccountId && input.ownerAccountId !== input.toAccountId && !(await accountIsLive(tx, input.ownerAccountId))) return { status: "skipped", deliveryId: null, reason: "erased" };
+
     const spec = TEMPLATES[input.template];
     let to: string;
     let accountId: string | undefined;
@@ -133,9 +142,6 @@ export class NoticesService implements OnModuleInit {
       to = normaliseEmail(input.toEmail ?? "") ?? "";
       if (!to) throw new Error("notices.send: toAccountId or a valid toEmail");
     }
-    // ERASE-LATE: the one guard every delivery about a wish passes. Under share locks that an erase conflicts with, an erased wish (or
-    // an erased owner) gets no row at all: a send that lands just after an erase cannot leave a name or address under the wish id.
-    if (input.wishId && !(await wishIsLive(tx, input.wishId))) return { status: "skipped", deliveryId: null, reason: "erased" };
 
     const id = this.ids.id();
     const vars: Vars = { data: input.data, ...(accountId ? { accountId } : {}), ...(input.wishId ? { wishId: input.wishId } : {}), ...(input.replyTo ? { replyTo: input.replyTo } : {}) };

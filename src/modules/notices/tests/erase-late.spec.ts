@@ -8,7 +8,10 @@ import { ensureEntitlements } from "../../stored-files/tests/files-kit";
 import { NoticesService } from "../notices.service";
 import { WishLifecycleService } from "../../wishes/wish-lifecycle.service";
 import { AccountErasureService } from "../../accounts/account-erasure.service";
-import { testWishNo, RUN } from "../../../../test/kit/unique";
+import { TeamDatesService } from "../../team-dates/team-dates.service";
+import { ShowingService } from "../../showing/showing.service";
+import { lockBusinessOwner } from "../../../common/db/account-lock";
+import { testWishNo, testSlug, RUN } from "../../../../test/kit/unique";
 
 /**
  * ERASE-LATE: a message about a wish that is sent just after the wish (or its owner) is erased, or racing the erase, leaves no row
@@ -43,7 +46,7 @@ describe("ERASE-LATE: a send after, or racing, an erase leaves nothing behind", 
   async function make(kind = "a") {
     const n = ++seq;
     const accountId = ids.next();
-    await db.account.create({ data: { id: accountId, contact: `${P}-own-${n}@example.com`, name: "Ada Obi", sides: ["person"], lastSide: "person" } });
+    await db.account.create({ data: { id: accountId, contact: `${P}-${kind}-own-${n}@example.com`, name: "Ada Obi", sides: ["person"], lastSide: "person" } });
     const id = ids.next();
     const name = `${P}${kind}n${n}`;
     await db.wish.create({
@@ -84,6 +87,7 @@ describe("ERASE-LATE: a send after, or racing, an erase leaves nothing behind", 
     await t.app.get(JobsService).runDue(50);
     expect(mine().filter((m) => JSON.stringify(m).includes(w.name))).toEqual([]);
     expect(mine().length).toBeGreaterThanOrEqual(before);
+    await notices().deliver((kept as { deliveryId: string }).deliveryId); // by id: the shared database's other jobs cannot crowd it out of runDue
     // the other wish's delivery is still whole and went out
     const row = await db.messageDelivery.findUniqueOrThrow({ where: { id: (kept as { deliveryId: string }).deliveryId } });
     expect(row.to).toBe(keep.email);
@@ -110,7 +114,7 @@ describe("ERASE-LATE: a send after, or racing, an erase leaves nothing behind", 
     // the erase lands in a way the scrub did not see (the wish row only): the job's own check must still stop the mail
     await db.wish.update({ where: { id: w.id }, data: { erasedAt: NOW } });
     const before = mine().length;
-    await t.app.get(JobsService).runDue(50);
+    await notices().deliver((queued as { deliveryId: string }).deliveryId);
     expect(mine().length).toBe(before);
     const row = await db.messageDelivery.findUniqueOrThrow({ where: { id: (queued as { deliveryId: string }).deliveryId } });
     expect(row.status).toBe("dropped");
@@ -132,4 +136,123 @@ describe("ERASE-LATE: a send after, or racing, an erase leaves nothing behind", 
     expect(await rowsHolding(`${P}race`)).toEqual([]);
     expect(await rowsHolding(`${P}-race-rcv-`)).toEqual([]);
   });
+
+  // ---- fix round 1: lock order, retry, team dates, reveal
+
+  const deadlocks: string[] = [];
+  const note = (who: string) => (e: unknown) => { const m = String((e as Error)?.message ?? e); if (/deadlock|40P01|could not serialize/i.test(m)) deadlocks.push(`${who}:${m.slice(0, 80)}`); else throw e; };
+
+  /** A caller that holds the wish row FOR UPDATE, then sends (the Now Showing approval shape), racing an erase. */
+  it.each([["wish", "email"], ["wish", "account"], ["account", "email"], ["account", "account"]] as const)("a caller holding the wish lock, then send(%s-erase race, mail %s): no deadlock surfaces, the erase succeeds, nothing is left (20 rounds)", async (erase, mail) => {
+    deadlocks.length = 0;
+    for (let i = 0; i < 20; i++) {
+      const w = await make("hold");
+      const send = db.$transaction(async (tx) => {
+        await tx.$queryRaw`SELECT id FROM wish WHERE id = ${w.id}::uuid FOR UPDATE`;
+        await new Promise((r) => setTimeout(r, 150));
+        if (mail === "email") await notices().send(tx, { template: "receiver-notice", toEmail: w.email, wishId: w.id, key: `${P}-h-${erase}-${mail}-${i}-${w.n}`, data: { name: w.name, from: "S", wish_link: "x", link: "x", take_down_link: "x" } });
+        else await notices().send(tx, { template: "opens", toAccountId: w.accountId, wishId: w.id, key: `${P}-h-${erase}-${mail}-${i}-${w.n}`, data: { name: w.name, for: w.name, link: "x" } });
+      }, { timeout: 20000 }).catch(note("send"));
+      await new Promise((r) => setTimeout(r, 40));
+      const er = (erase === "wish" ? eraseWish(w.id) : eraseAccount(w.accountId)).then(() => "ok", (e: unknown) => { note("erase")(e); return "failed"; });
+      const [, result] = await Promise.all([send, er]);
+      expect(result).toBe("ok");
+    }
+    expect(deadlocks).toEqual([]);
+    await t.app.get(JobsService).runDue(50);
+    expect(mine().filter((m) => JSON.stringify(m).includes(`${P}hold`))).toEqual([]);
+    expect(await rowsHolding(`${P}hold`)).toEqual([]);
+    expect(await rowsHolding(`${P}-hold-rcv-`)).toEqual([]);
+  }, 120000);
+
+  it("the real Now Showing approval racing the owner's account erase: no deadlock, the erase succeeds, the receiver's address is not left (5 rounds)", async () => {
+    deadlocks.length = 0;
+    // the approval holds the wish row (list() locks it FOR UPDATE) for a moment before it tells the receiver, so the race is hit every round
+    const real = notices().send.bind(notices());
+    const spy = jest.spyOn(notices(), "send").mockImplementation(async (tx, input) => { await new Promise((r) => setTimeout(r, 300)); return real(tx, input); });
+    for (let i = 0; i < 5; i++) {
+      const w = await make("show");
+      await db.wish.update({ where: { id: w.id }, data: { status: "live", openedAt: new Date(NOW.getTime() - 3_600_000), endsAt: new Date(NOW.getTime() + 7 * 86_400_000) } });
+      await db.wishLink.create({ data: { id: ids.next(), slug: testSlug("zq"), wishId: w.id, active: true } });
+      const reqId = ids.next();
+      await db.publishRequest.create({ data: { id: reqId, wishId: w.id, level: "now_showing", consentConfirmed: true, consent: true, screening: "pass", status: "waiting", receiverEmail: w.email } });
+      const dec = t.app.get(ShowingService).decide(reqId, { decision: "approve", reason: "Looks lovely" }, { type: "system", id: null, requestId: "erl" } as never).catch(note("decide"));
+      await new Promise((r) => setTimeout(r, 120));
+      const er = eraseAccount(w.accountId).then(() => "ok", (e: unknown) => { note("erase")(e); return "failed"; });
+      const [, result] = await Promise.all([dec, er]);
+      expect(result).toBe("ok");
+    }
+    spy.mockRestore();
+    expect(deadlocks).toEqual([]);
+    expect(await rowsHolding(`${P}-show-rcv-`)).toEqual([]);
+    expect(await rowsHolding(`${P}show`)).toEqual([]);
+  }, 120000);
+
+  it("erasing twice changes nothing, and an erase that the database settles as a deadlock victim is run again", async () => {
+    const w = await make("twice");
+    await eraseAccount(w.accountId);
+    await eraseAccount(w.accountId);
+    const w2 = await make("twice");
+    await eraseWish(w2.id);
+    await expect(eraseWish(w2.id)).rejects.toThrow(/cannot become erased/); // a second wish erase is refused in words, nothing else changes
+    const { retryOnDeadlock } = await import("../../../common/db/retry-deadlock");
+    let runs = 0;
+    await expect(retryOnDeadlock(() => { if (++runs < 3) return Promise.reject(Object.assign(new Error("deadlock detected"), { code: "40P01" })); return Promise.resolve("ok"); })).resolves.toBe("ok");
+    expect(runs).toBe(3);
+    runs = 0;
+    await expect(retryOnDeadlock(() => { runs++; return Promise.reject(Object.assign(new Error("deadlock detected"), { code: "40P01" })); })).rejects.toThrow("deadlock");
+    expect(runs).toBe(3);
+  });
+
+  async function business(tag: string) {
+    const accountId = ids.next();
+    await db.account.create({ data: { id: accountId, contact: `${P}-${tag}-own-${++seq}@example.com`, name: "Ada Obi", sides: ["person", "business"], lastSide: "person" } });
+    const businessId = ids.next();
+    await db.business.create({ data: { id: businessId, accountId, name: "Acme", business: "Acme", since: NOW, plan: "studio", allowance: 35, used: 0, rolled: 0, month: "2028-03", renews: new Date("2028-04-01T09:00:00.000Z") } as never });
+    const colleague = `${P}-${tag}-col-${seq}@example.com`;
+    await db.login.create({ data: { id: ids.next(), businessId, contact: colleague, status: "active" } });
+    const pname = `${P}${tag}Per${seq}`;
+    await db.person.create({ data: { id: ids.next(), businessId, name: pname, birthday: new Date("1990-03-17T00:00:00Z") } });
+    return { accountId, businessId, colleague, pname };
+  }
+
+  it("team-date mails: after the owner is erased, and racing the erase (20 rounds), no row holds the date person's name, a colleague's address or a link", async () => {
+    const x = await business("td");
+    await t.app.get(TeamDatesService).openLinks(NOW);
+    expect(await db.messageDelivery.count({ where: { to: x.colleague } })).toBe(1); // the mail was made while the owner existed
+    await eraseAccount(x.accountId);
+    expect(await rowsHolding(x.pname)).toEqual([]);
+    expect(await rowsHolding(x.colleague)).toEqual([]);
+    expect(await db.teamDateLink.count({ where: { businessId: x.businessId } })).toBe(0);
+    // sent after the erase
+    await t.app.get(TeamDatesService).openLinks(NOW);
+    expect(await rowsHolding(x.pname)).toEqual([]);
+    expect(await rowsHolding(x.colleague)).toEqual([]);
+    const bizIds: string[] = [];
+    for (let i = 0; i < 20; i++) {
+      const y = await business("tdr");
+      bizIds.push(y.businessId);
+      await Promise.all([eraseAccount(y.accountId), t.app.get(TeamDatesService).openLinks(NOW)]);
+    }
+    expect(await db.teamDateLink.count({ where: { businessId: { in: bizIds } } })).toBe(0);
+    expect(await rowsHolding(`${P}tdrPer`)).toEqual([]);
+    expect(await rowsHolding(`${P}-tdr-col-`)).toEqual([]);
+  }, 180000);
+
+  it("a reveal mail racing the owner's erase (20 rounds) leaves no client name or address", async () => {
+    for (let i = 0; i < 20; i++) {
+      const y = await business("rv");
+      const cwId = ids.next();
+      const client = `${P}rvClient${seq}`;
+      const addr = `${P}-rv-client-${seq}@example.com`;
+      await db.clientWish.create({ data: { id: cwId, businessId: y.businessId, client, from: "Ada Obi", wish: null, key: `k-${cwId}`, reveal: { client, note: client } } as never });
+      const send = db.$transaction(async (tx) => {
+        await lockBusinessOwner(tx, y.businessId);
+        await notices().send(tx, { template: "reveal", toEmail: addr, wishId: undefined, data: { name: client, business: "Acme", link: "x" }, key: `reveal:${cwId}:${i}` });
+      }).catch(() => undefined); // an erased owner refuses the send: fine
+      await Promise.all([send, eraseAccount(y.accountId)]);
+    }
+    expect(await rowsHolding(`${P}rvClient`)).toEqual([]);
+    expect(await rowsHolding(`${P}-rv-client-`)).toEqual([]);
+  }, 120000);
 });

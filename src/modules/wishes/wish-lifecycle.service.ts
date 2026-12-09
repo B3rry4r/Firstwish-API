@@ -1,3 +1,4 @@
+import { retryOnDeadlock } from "../../common/db/retry-deadlock";
 import { readLimits } from "../price-book/book-limits";
 import { Inject, Injectable, OnModuleInit } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
@@ -243,9 +244,10 @@ export class WishLifecycleService implements OnModuleInit {
 
   /** Erases a wish now: personal content removed, the row and its number kept. */
   async eraseNow(wishId: string, cause: string): Promise<void> {
-    await this.prisma.$transaction(async (tx) => {
+    // ERASE-LATE: the wish row is locked first, the scrub runs after; a deadlock settled against this transaction runs it again (3 runs at most)
+    await retryOnDeadlock(() => this.prisma.$transaction(async (tx) => {
       await this.move(tx, await this.lock(tx, wishId), "erased", { cause });
-    });
+    }));
   }
 
   /** The state a taken-down wish came from (its last transition's `from`), for a restore. */

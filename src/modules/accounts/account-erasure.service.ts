@@ -1,6 +1,7 @@
 import { Injectable } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
 import { lockAccount } from "../../common/db/account-lock";
+import { retryOnDeadlock } from "../../common/db/retry-deadlock";
 import { PrismaService } from "../../common/db/prisma.service";
 import { giveBackDraws } from "../purchases/draw-giveback";
 import { AppError } from "../../common/errors/app-error";
@@ -77,6 +78,20 @@ export async function blankRevealWords(tx: Pick<Prisma.TransactionClient, "$exec
      WHERE id = ANY(${ids}::uuid[]) AND reveal IS NOT NULL AND reveal <> CASE WHEN reveal ? 'link' THEN jsonb_build_object('link', reveal -> 'link') ELSE '{}'::jsonb END`;
 }
 
+/** Locks wish rows FOR UPDATE in id order (a second lock on a row this transaction holds is free). */
+export async function lockWishRows(tx: Db, wishIds: string[]): Promise<void> {
+  if (!wishIds.length) return;
+  await tx.$queryRaw`SELECT id FROM wish WHERE id = ANY(${[...wishIds].sort()}::uuid[]) ORDER BY id FOR UPDATE`;
+}
+
+/** The wishes of an account and of its businesses, read without a lock, then locked in id order. */
+async function lockWishesOf(tx: Db, accountId: string): Promise<void> {
+  const rows = await tx.$queryRaw<{ id: string }[]>`
+    SELECT w.id::text AS id FROM wish w WHERE w."accountId" = ${accountId}::uuid
+       OR w."businessId" IN (SELECT id FROM business WHERE "accountId" = ${accountId}::uuid)`;
+  await lockWishRows(tx, rows.map((r) => r.id));
+}
+
 /** The job kinds that wait on one wish (its id is the job's subject): the lifecycle's timed moves and its notice. */
 const WISH_JOB_KINDS = ["open_wish", "rest_wish", "erase_wish", "erase_now", "restore_window_end", "send_notice"] as const;
 
@@ -111,7 +126,19 @@ export class AccountErasureService {
   ) {}
 
   async erase(accountId: string, req: EraseRequest): Promise<void> {
-    const sent = await this.prisma.$transaction(async (tx) => {
+    // ERASE-LATE: a deadlock the database settles against this transaction (a caller that holds a wish and then asks for the account) is
+    // run again, 3 runs at most; an erase is safe to repeat (an erased account changes nothing), so the person never sees the deadlock.
+    const sent = await retryOnDeadlock(() => this.eraseOnce(accountId, req));
+    // The delivery log keeps no address once the mail is settled, whatever the outcome (sent, dropped, failed, retried later by the job):
+    // the notice service blanks the erased mail's address and values when it settles it.
+    if (sent) await this.notices.deliverNow(sent);
+  }
+
+  private async eraseOnce(accountId: string, req: EraseRequest): Promise<string | null> {
+    return this.prisma.$transaction(async (tx) => {
+      // ERASE-LATE: lock order is wish rows (by id), then the account. A send holds a wish row (share or update) and may then ask for the
+      // account; taking the wishes first makes the two orders the same, and a send that got in first is committed before the scrub below.
+      await lockWishesOf(tx, accountId);
       await lockAccount(tx, accountId, { allowErased: true });
       const account = await tx.account.findUnique({ where: { id: accountId } });
       if (!account) throw AppError.notFound();
@@ -131,9 +158,6 @@ export class AccountErasureService {
       if (!to) return null;
       return (await this.notices.send(tx, { template: "erased", toEmail: to, data: {}, key: `account-erased:${accountId}` })).deliveryId;
     });
-    // The delivery log keeps no address once the mail is settled, whatever the outcome (sent, dropped, failed, retried later by the job):
-    // the notice service blanks the erased mail's address and values when it settles it.
-    if (sent) await this.notices.deliverNow(sent);
   }
 
   private async requireFreshSignIn(tx: Db, accountId: string, familyId: string): Promise<void> {
@@ -156,6 +180,8 @@ export class AccountErasureService {
     const sentForClient = allWishes.filter((w) => w.businessId !== null && businessIds.includes(w.businessId) && !w.erasedAt && !w.removedAt && (w.status === "sealed" || w.status === "live"));
     const keptSet = new Set(sentForClient.map((w) => w.id));
     const wishIds = allWishes.map((w) => w.id).filter((id) => !keptSet.has(id));
+    // wishes made since the first lock (the account lock is held now, so no more can come): locked before anything is scrubbed
+    await lockWishRows(tx, allWishes.map((w) => w.id));
     const threadIds = (await tx.supportThread.findMany({ where: { accountId }, select: { id: true } })).map((t) => t.id);
     const inBusiness = { businessId: { in: businessIds } };
 
@@ -207,6 +233,13 @@ export class AccountErasureService {
       // RR3: closing the business: its logins can no longer act.
       await tx.login.updateMany({ where: inBusiness, data: { contact: null, status: "removed" } });
       // G9: the team links of its dates, and the words colleagues added through them, go with it
+      // ERASE-LATE: the mails that carried a date person's name to the colleagues (key team-date:<link>:<member>, team-approve:<link>) keep no
+      // address and no values; then the links go. A mail written after this finds the account erased (notices.send ownerAccountId).
+      await tx.$executeRaw`
+        UPDATE message_delivery SET "to" = '', vars = NULL,
+               error = CASE WHEN error IS NULL THEN NULL ELSE regexp_replace(error, '[^[:space:]<>"]+@[^[:space:]<>"]+', '[address]', 'g') END
+         WHERE ("to" <> '' OR vars IS NOT NULL) AND "idempotencyKey" ~ '^team-(date|approve):'
+           AND substring("idempotencyKey" from '^team-(?:date|approve):([0-9a-f-]{36})') IN (SELECT id::text FROM team_date_link WHERE "businessId" = ANY(${businessIds}::uuid[]))`;
       await tx.teamDateLink.deleteMany({ where: inBusiness });
       await tx.person.updateMany({ where: inBusiness, data: { name: null, phone: null, birthday: null, rows: Prisma.DbNull } });
       await tx.shoot.updateMany({ where: inBusiness, data: { client: null, title: null } });

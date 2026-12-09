@@ -1,4 +1,4 @@
-# base 6710b09 (web ccr at branch time, on origin); head 7bf8609 (builder + fix rounds 1 and 2 done; T2 verifier re-check running); apply: git checkout -b drift-fix-2a 6710b09 && git apply --index --binary <this file minus this line>
+# base ac53581 (work branch, local); head 5bb332c; apply with: git apply --index --binary
 diff --git a/app/app/wishes/[id]/page.tsx b/app/app/wishes/[id]/page.tsx
 index 8a45156..be30ced 100644
 --- a/app/app/wishes/[id]/page.tsx

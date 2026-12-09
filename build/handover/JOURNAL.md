@@ -1800,3 +1800,18 @@ For the owner: the four "Needs you" jobs and the one QA pass of human-confirm.md
   X covers at the bottom centre AND what it would cover at the top right, so the lead and the owner can choose), then the maker
   walk (new wish, draft, paid draft), three styles in all six consumers, the render page; prefix rsb, ports 6990-6992.
   DRIFT-FIX-1D waits for part B's matrix and the owner's answer on the X. DRIFT-2 part A waits for a heavy slot.
+- 9 Dec (afternoon), merge check `lo2` on the LOCK-ORDER merge: tsc, lint, gates, contracts export and equal EXIT 0; specs 124
+  suites, 985 tests, ONE failed: common/validation/tests/ab11a-if2.spec.ts "a non-id in the path ... (106 routes)" by its 20 s
+  timeout while four heavy agents ran (load average 17 to 20 on 4 CPUs). Alone: 3 of 3 pass. Ruled a machine-load failure;
+  GitHub's full run on the pushed head (37a8bc0) is the judge. Lesson: under load, re-run a timeout alone before believing it;
+  do not start a merge check together with four agent builds.
+- 9 Dec (afternoon), DRIFT-FIX-2A is on today's work branch: API `drift-fix-2a` 76fd6b7, web 5bb332c (merge commits, no
+  conflicts, no new decision). The sealed edit and add-photos lock through `lockToEdit` (wishes.service.ts ~672:
+  lockAccountsThenWish for the wish owner, the business owner and the caller, then the wish row) inside retryOnDeadlock; the
+  shared seal check is still one function (assertSealable). The builder's races with the watch on: edit against open 20 rounds,
+  0 errors, 0 deadlocks (it deadlocked 15 of 20 before LOCK-ORDER); against owner erase and against take-down only 200 and 409.
+  55 suites, 439 tests; web tsc, gates, lint, test:client, build EXIT 0. Not run by the builder: check-df2a.mjs on the merged web.
+  The 2A verifier is resumed (prefix v2a3, ports 6920-6922): its own races with and without stagger (also edit against a second
+  edit, add-photos against open), every side effect inside the two retried transactions (is anything done twice on a retry), the
+  erased-caller path, the browser check and a hand walk at 360 and 390, the QR card after a sealed edit (owed), the diff read.
+  Running now: STUDIO-TEXT-3 step 1, REGRESSION-SWEEP A and B, V-DRIFT-FIX-2A re-check.

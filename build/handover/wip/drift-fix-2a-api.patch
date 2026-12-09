@@ -1,4 +1,4 @@
-# base 8e57540 (API ccr at branch time); head eb98c8b (builder + fix rounds 1 and 2 done; T2 verifier re-check running; merges AFTER lock-order); apply: git checkout -b drift-fix-2a 8e57540 && git apply --index --binary <this file minus this line>
+# base 37a8bc0 (work branch, local); head 76fd6b7; apply with: git apply --index --binary
 diff --git a/src/modules/wishes/tests/df2a-sealed-edit.spec.ts b/src/modules/wishes/tests/df2a-sealed-edit.spec.ts
 new file mode 100644
 index 0000000..cbe55c9
@@ -127,6 +127,88 @@ index 0000000..cbe55c9
 +    expect(await pick()).toBe(before);
 +  });
 +});
+diff --git a/src/modules/wishes/tests/df2a-sealed-race.spec.ts b/src/modules/wishes/tests/df2a-sealed-race.spec.ts
+new file mode 100644
+index 0000000..8bd7c20
+--- /dev/null
++++ b/src/modules/wishes/tests/df2a-sealed-race.spec.ts
+@@ -0,0 +1,76 @@
++import { WishLifecycleService } from "../wish-lifecycle.service";
++import { boot } from "../../concierge/tests/kit";
++
++const NOW = new Date("2027-03-08T09:00:00.000Z");
++const ROUNDS = 20;
++/** the other side starts i x 4 ms after the edit, so the rounds cover the edit first, both at once and the other side first */
++const later = async <T>(i: number, run: () => Promise<T>): Promise<T> => {
++  await new Promise((r) => setTimeout(r, i * 4));
++  return run();
++};
++
++/** DRIFT-FIX-2A + LOCK-ORDER: a sealed edit racing the receiver's open, an owner erase and a take-down answers cleanly every time (the lock watch is on in tests). */
++describe("DF2A: a sealed edit racing an open, an erase and a take-down", () => {
++  let k: Awaited<ReturnType<typeof boot>>;
++  let life: WishLifecycleService;
++  beforeAll(async () => {
++    k = await boot("df2a", NOW);
++    life = k.t.app.get(WishLifecycleService);
++  });
++  afterAll(() => k.t.close());
++  beforeEach(() => k.t.clock.set(NOW));
++
++  const make = async () => {
++    const u = await k.account();
++    const id = await k.wish(u.id, {
++      status: "sealed", name: "Ada", styleSlug: "noir", ticket: "keepsake", opensAt: new Date(NOW.getTime() - 60_000),
++      content: { letter: { paras: ["Happy birthday."] } },
++    });
++    return { u, id };
++  };
++  const edit = async (u: { auth: string }, id: string, name: string) => {
++    const v = (await k.db.wish.findUniqueOrThrow({ where: { id } })).version;
++    return k.t.http().patch(`/v1/wishes/${id}`).set("Authorization", u.auth).send({ version: v, name });
++  };
++
++  it("edit against the open: every round one clean outcome, no deadlock", async () => {
++    let editWon = 0, openWon = 0;
++    for (let i = 0; i < ROUNDS; i++) {
++      const { u, id } = await make();
++      const [pr, op] = await Promise.all([edit(u, id, `N${i}`), later(i, () => k.db.$transaction((tx) => life.markOpened(tx, id, k.t.clock.now())))]);
++      const w = await k.db.wish.findUniqueOrThrow({ where: { id } });
++      expect([200, 409]).toContain(pr.status);
++      expect(op.opened || w.status === "live").toBe(true);
++      if (pr.status === 200) { editWon++; expect(w.name).toBe(`N${i}`); } else { openWon++; expect(w.name).toBe("Ada"); }
++      expect(w.status).toBe("live");
++    }
++    process.stdout.write(`DF2A-RACE open: rounds=${ROUNDS} editWon=${editWon} openWon=${openWon}\n`);
++    expect(editWon + openWon).toBe(ROUNDS);
++  }, 120_000);
++
++  it("edit against the owner's erase: only 200, 404 or 409", async () => {
++    const seen: Record<string, number> = {};
++    for (let i = 0; i < ROUNDS; i++) {
++      const { u, id } = await make();
++      const [pr, er] = await Promise.all([edit(u, id, `E${i}`), later(i, () => k.t.http().post(`/v1/wishes/${id}/erase`).set("Authorization", u.auth).send({}))]);
++      seen[pr.status] = (seen[pr.status] ?? 0) + 1;
++      expect([200, 404, 409]).toContain(pr.status);
++      expect([200, 204]).toContain(er.status);
++      expect((await k.db.wish.findUniqueOrThrow({ where: { id } })).erasedAt).not.toBeNull();
++    }
++    process.stdout.write(`DF2A-RACE erase: ${JSON.stringify(seen)}\n`);
++  }, 120_000);
++
++  it("edit against a take-down: only 200, 404 or 409", async () => {
++    const seen: Record<string, number> = {};
++    for (let i = 0; i < ROUNDS; i++) {
++      const { u, id } = await make();
++      const [pr, td] = await Promise.allSettled([edit(u, id, `T${i}`), later(i, () => life.takeDown(id, "staff.take_down"))]);
++      expect(td.status).toBe("fulfilled");
++      expect(pr.status).toBe("fulfilled");
++      if (pr.status === "fulfilled") { seen[pr.value.status] = (seen[pr.value.status] ?? 0) + 1; expect([200, 404, 409]).toContain(pr.value.status); }
++      expect((await k.db.wish.findUniqueOrThrow({ where: { id } })).status).toBe("removed");
++    }
++    process.stdout.write(`DF2A-RACE takedown: ${JSON.stringify(seen)}\n`);
++  }, 120_000);
++});
 diff --git a/src/modules/wishes/tests/wishes.contract.spec.ts b/src/modules/wishes/tests/wishes.contract.spec.ts
 index 22aa982..c8c025e 100644
 --- a/src/modules/wishes/tests/wishes.contract.spec.ts
@@ -179,10 +261,19 @@ index 22aa982..c8c025e 100644
    });
  });
 diff --git a/src/modules/wishes/wishes.service.ts b/src/modules/wishes/wishes.service.ts
-index fcc9dae..afd8dce 100644
+index fcc9dae..9c02801 100644
 --- a/src/modules/wishes/wishes.service.ts
 +++ b/src/modules/wishes/wishes.service.ts
-@@ -488,6 +488,36 @@ export class WishesService {
+@@ -3,6 +3,8 @@ import { ReceiverActivityService } from "../public-wishes/receiver-activity.serv
+ import { Prisma, Wish } from "@prisma/client";
+ import { randomBytes, scrypt } from "node:crypto";
+ import { lockAccount, lockBusinessOwner } from "../../common/db/account-lock";
++import { lockAccountsThenWish } from "../../common/db/lock-order";
++import { retryOnDeadlock } from "../../common/db/retry-deadlock";
+ import { PrismaService } from "../../common/db/prisma.service";
+ import { AppError } from "../../common/errors/app-error";
+ import { isUuidV7 } from "../../common/ids/uuidv7";
+@@ -488,6 +490,36 @@ export class WishesService {
      if (words) throw AppError.validation({ clips: words }, words);
    }
  
@@ -219,9 +310,17 @@ index fcc9dae..afd8dce 100644
    /** OW1: `friends` is how many pictures friends have given that have arrived: they count against the photo limit with the owner's own. */
    private checkLimits(book: EntitlementsRow, content: Obj, refs: { role: string }[], w: Wish, friends = 0): void {
      const lim = this.limitsOf(book, w.ticket, w.adds, w.conciergeOrderId !== null);
-@@ -583,7 +613,20 @@ export class WishesService {
-       await this.owned(tx, accountId, id, biz, viaOrder);
-       await this.lifecycle.lock(tx, id);
+@@ -578,12 +610,24 @@ export class WishesService {
+     const hashed = given === null ? null : { exact: await hashPasscode(given), answer: normalAnswer(given) === given ? null : await hashPasscode(normalAnswer(given)) };
+     const biz = await this.business.find(accountId);
+     const book = await this.entitlements.row();
+-    return this.prisma.$transaction(async (tx) => {
+-      await lockAccount(tx, accountId);
+-      await this.owned(tx, accountId, id, biz, viaOrder);
+-      await this.lifecycle.lock(tx, id);
++    // LOCK-ORDER: accounts first, then the wish row; a deadlock the database settles against this save runs it again (the save is safe to repeat)
++    return retryOnDeadlock(() => this.prisma.$transaction(async (tx) => {
++      await this.lockToEdit(tx, accountId, id, biz, viaOrder);
        const cur = await tx.wish.findUniqueOrThrow({ where: { id } });
 -      if (stateOf(cur) !== "draft") throw AppError.conflict("wish_locked", "This wish is sealed, so its words can no longer be changed.");
 +      // DRIFT-FIX-2A: a SEALED wish nobody has opened yet (it turns live on its first open) may still change its words, pictures and open date.
@@ -241,7 +340,7 @@ index fcc9dae..afd8dce 100644
        if (cur.version !== input.version) {
          throw new AppError(409, "stale_version", "This wish changed somewhere else. Load it again.", { version: String(cur.version) });
        }
-@@ -641,7 +684,10 @@ export class WishesService {
+@@ -641,7 +685,10 @@ export class WishesService {
        const tz = zone ?? cur.timeZone;
        if (zone !== undefined) data.timeZone = zone;
        if (input.opensAt !== undefined) {
@@ -253,7 +352,7 @@ index fcc9dae..afd8dce 100644
          else {
            const at = parseOpening(input.opensAt, tz);
            if (!at) throw AppError.validation({ opensAt: "Use a date and time, for example 2027-02-14T09:00." });
-@@ -669,6 +715,14 @@ export class WishesService {
+@@ -669,9 +716,28 @@ export class WishesService {
        }
        const done = await tx.wish.updateMany({ where: { id, version: input.version }, data });
        if (done.count !== 1) throw new AppError(409, "stale_version", "This wish changed somewhere else. Load it again.");
@@ -267,25 +366,51 @@ index fcc9dae..afd8dce 100644
 +      }
        const saved = await tx.wish.findUniqueOrThrow({ where: { id }, select: { version: true, updatedAt: true } });
        return { version: saved.version, updatedAt: toWireInstant(saved.updatedAt) };
-     });
-@@ -701,7 +755,7 @@ export class WishesService {
-       await this.owned(tx, accountId, id, biz, viaOrder);
-       await this.lifecycle.lock(tx, id);
+-    });
++    }));
++  }
++
++  /**
++   * LOCK-ORDER: the locks a change to a draft or a sealed wish takes, in the one order the whole server uses: the accounts first (the wish's
++   * owner, the business owner and the caller, in id order), then the wish row. The first read locks nothing, so a stranger holds no lock.
++   */
++  private async lockToEdit(tx: Tx, accountId: string, id: string, biz: string | null, viaOrder: boolean): Promise<void> {
++    await this.owned(tx, accountId, id, biz, viaOrder);
++    await lockAccountsThenWish(tx, id, { extraAccountIds: [accountId], businessOwner: true, allowErased: true });
++    await lockAccount(tx, accountId); // already held: only the erased-caller refusal (401) is new
++    await this.owned(tx, accountId, id, biz, viaOrder);
+   }
+ 
+   /** makerNote.wedding: a date (yyyy-mm-dd) or null. Answers undefined when the note does not say. */
+@@ -696,12 +762,10 @@ export class WishesService {
+     if (!ids.length || ids.length > 50 || !ids.every(isUuidV7)) throw AppError.validation({ files: "Send 1 to 50 file ids from your own uploads." });
+     const biz = await this.business.find(accountId);
+     const book = await this.entitlements.row();
+-    const row = await this.prisma.$transaction(async (tx) => {
+-      await lockAccount(tx, accountId);
+-      await this.owned(tx, accountId, id, biz, viaOrder);
+-      await this.lifecycle.lock(tx, id);
++    const row = await retryOnDeadlock(() => this.prisma.$transaction(async (tx) => {
++      await this.lockToEdit(tx, accountId, id, biz, viaOrder);
        const cur = await tx.wish.findUniqueOrThrow({ where: { id } });
 -      if (stateOf(cur) !== "draft") throw AppError.conflict("wish_locked", "This wish is sealed, so its photos can no longer be changed.");
 +      if (stateOf(cur) !== "draft" && !(stateOf(cur) === "sealed" && !cur.openedAt)) throw AppError.conflict("wish_locked", "This wish is sealed, so its photos can no longer be changed.");
        const content = { ...((cur.content ?? {}) as Obj) };
        const story = { ...((content.story ?? {}) as Obj) };
        const photos = Array.isArray(story.photos) ? [...(story.photos as Obj[])] : [];
-@@ -713,6 +767,7 @@ export class WishesService {
+@@ -713,9 +777,10 @@ export class WishesService {
        }
        content.story = { ...story, photos };
        const stored = await this.applyContent(tx, accountId, biz, book, cur, content);
 +      if (stateOf(cur) === "sealed") await this.assertSealable(tx, book, { ...cur, content: stored }, "clips"); // a sealed wish stays one the seal would accept
        await tx.wish.update({ where: { id }, data: { content: stored, version: { increment: 1 } } });
        return tx.wish.findUniqueOrThrow({ where: { id } });
-     });
-@@ -874,13 +929,7 @@ export class WishesService {
+-    });
++    }));
+     return this.wire(row, (await this.linksFor([id])).get(id));
+   }
+ 
+@@ -874,13 +939,7 @@ export class WishesService {
        }
        if (plan && w.ticket) throw AppError.conflict("already_ticketed", "This wish already has a ticket, so nothing is drawn from the plan for it.");
        if (!w.ticket && !input.usePass && !plan && !viaOrder) throw new AppError(402, "payment_required", "Pay for this wish first.");
@@ -300,7 +425,7 @@ index fcc9dae..afd8dce 100644
        const now = this.clock.now();
        const zone = input.timeZone ?? w.timeZone;
        const opensAt = this.openTime(input, w, zone, now);
-@@ -900,7 +949,7 @@ export class WishesService {
+@@ -900,7 +959,7 @@ export class WishesService {
        const ended = await tx.wish.findUniqueOrThrow({ where: { id }, select: { kind: true, ticket: true, adds: true, styleSlug: true, styleTakenLevel: true } });
        if (!ended.styleSlug) throw AppError.validation({ style: "Choose a style before sealing." }, "Choose a style before sealing.");
        await this.checkStyleTaking(tx, book, { id, ...ended }, ended.styleSlug, true);
@@ -309,7 +434,7 @@ index fcc9dae..afd8dce 100644
        const no = await this.issueNumber(tx);
        // ZB3: a client wish shares its wish's number once the wish has one.
        await tx.clientWish.updateMany({ where: { wishId: id }, data: { no } });
-@@ -935,11 +984,7 @@ export class WishesService {
+@@ -935,11 +994,7 @@ export class WishesService {
        if (!at) throw AppError.validation({ opensAt: "Use a date and time, for example 2027-02-14T09:00." });
      } else if (at) at = this.moveZone(at, w.timeZone, zone);
      if (!at) throw AppError.validation({ opensAt: "Choose when it opens, or open it now." });

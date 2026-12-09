@@ -1917,4 +1917,20 @@ For the owner: the four "Needs you" jobs and the one QA pass of human-confirm.md
   builder when a heavy slot frees. Running: STUDIO-TEXT-3-B12, STUDIO-TEXT-3 diagnosis part 2, DRIFT-FIX-1D (with the menu
   clearance addition), DRIFT-2 part A. Web work branch local head ee256db (origin 6f4ac86 = live); saved as
   wip/web-ccr-unpushed.patch.
+- 9 Dec (afternoon), STUDIO-TEXT-3-B12 back: branch `studio-text` e334d91 (6 commits on b5e5d40; saved wip/studio-text-web.patch).
+  Runway: the driver is PROVEN (only `tint` changed, 541 stage-effect runs at about 10 a second with identical colours, because
+  Canvas.tsx made a new theme object each render); fixed in film/runway/Scene.tsx:219-220 (tint keyed on the three colours) and
+  Canvas.tsx:90, :512 (one theme object while its values are the same); the lock-up rows are now set in em of the title's own
+  size (views.tsx:152-160), so the size control changes the drawn name. Invitation: faces.tsx:103-119 (own fit measured without
+  the creator's text, stored in data-fit-base, fitWords when a percent is set), moves.ts (clearProps only what the tweens set:
+  transform, clipPath, opacity, visibility; the lead read the tweens: they set nothing else). Matrix for the two styles at 390:
+  b5e5d40 144 cells 62 FAIL; head 142 cells 0 FAIL; Runway more-controls 21 of 21. Node identity: 39 removals in 4 s before, 0
+  after. With no creator setting the title box and size equal the base to 0.0px at 390 and 1440. Checks EXIT 0 (tsc, gates,
+  lint, test:client, build). NOT RUN: the matrix at 1280; the other 41 styles.
+  LEAD RULING on the builder's claim 11 (it changed the played-wish size cell to read the own size from the product's own
+  data-fit-base stamp): not accepted as it stands. A check must measure its base itself: play the wish with no size setting and
+  expect 1.8 x that at 180 (or the held rule). Sent back with the next bundle.
+  NEXT BUNDLE to the same builder: prompts/STUDIO-TEXT-3-B4.md (merge the work branch into studio-text first; the made-wish
+  chapter titles from the sweep; the played-size cell ruling; the two stale Studio checks; every Studio check run alone; the
+  Runway word35 difference at 360). The diagnosis of the other 26 styles is still running; rig.ts stays shut until it reports.
 

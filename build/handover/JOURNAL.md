@@ -1965,4 +1965,8 @@ For the owner: the four "Needs you" jobs and the one QA pass of human-confirm.md
   LEAD RULING: the server gives the data and the designed parts come back on real data: DRIFT-FIX-3 (prompts/DRIFT-FIX-3.md),
   one builder, branches `drift-fix-3` in both repos, prefix df3, ports 6960-6962; part 1 is verified as T2 (money shown to
   staff). SPAWNED. With this, every screen has been compared with the design once (first pass, 2BC, 2A).
+- 9 Dec (evening): status page v64 published (both audits finished; three dropped design parts; section spacing; Studio text
+  progress by cause; sealed-wish edit checked four times). Running: STUDIO-TEXT-3-B4 (branch studio-text), STUDIO-TEXT-3-B3
+  (branch studio-text-b3), DRIFT-FIX-1D, DRIFT-FIX-3. Waiting for a slot: V-DRIFT-FIX-1D (the sweep part B agent, with the
+  "Tap to open" measurement), STUDIO-TEXT-3-B5, SECTION-PAD.
 

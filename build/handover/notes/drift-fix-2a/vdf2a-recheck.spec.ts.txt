@@ -1,0 +1,143 @@
+import { spawnSync } from "node:child_process";
+import { join } from "node:path";
+import { PrismaService } from "../../../common/db/prisma.service";
+import { IdGenerator } from "../../../common/ports/ids.port";
+import { createTestApp, TestApp } from "../../../../test/kit/app";
+import { JobsService } from "../../jobs/jobs.service";
+import { WishLifecycleService } from "../wish-lifecycle.service";
+import { WishesService } from "../wishes.service";
+import { RUN } from "../../../../test/kit/unique";
+
+const ROOT = join(__dirname, "../../../..");
+const NOW = new Date("2027-01-09T09:00:00.000Z");
+const bearer = (token: string) => ({ authorization: `Bearer ${token}` });
+const out: string[] = [];
+const note = (s: string) => { out.push(s); };
+
+describe("VDF2A recheck", () => {
+  let t: TestApp; let db: PrismaService; let wishes: WishesService; let life: WishLifecycleService; let jobs: JobsService; let nid: () => string; let seq = 0;
+  beforeAll(async () => {
+    t = await createTestApp({ now: NOW });
+    db = t.app.get(PrismaService); wishes = t.app.get(WishesService); life = t.app.get(WishLifecycleService); jobs = t.app.get(JobsService);
+    const ids = t.app.get(IdGenerator); nid = () => ids.id();
+    const r = spawnSync(process.execPath, [join(ROOT, "scripts/seed.mjs")], { cwd: ROOT, env: process.env, encoding: "utf8" });
+    if (r.status !== 0) throw new Error(`seed failed: ${r.stderr}`);
+  });
+  afterAll(async () => { require("fs").writeFileSync(process.env.VDF2A_OUT ?? "/tmp/vdf2a-out.txt", out.join("\n")); await t.close(); });
+  beforeEach(() => t.clock.set(NOW));
+
+  async function user() {
+    const accountId = nid();
+    await db.account.create({ data: { id: accountId, contact: `v2a-${RUN}-${++seq}@example.com`, sides: ["person"] as never, lastSide: "person" } });
+    const token = `tok-${accountId}`;
+    t.tokens.set(token, { kind: "user", accountId, sides: ["person"] as never });
+    return { accountId, token };
+  }
+  const draftBody = { from: "Ada", kind: "love", name: "Chidi", occasion: "birthday", studio: "", style: "noir" };
+  const save = (u: { token: string }, id: string, body: Record<string, unknown>) => t.http().patch(`/v1/wishes/${id}`).set(bearer(u.token)).send(body);
+  const ver = async (id: string) => (await db.wish.findUniqueOrThrow({ where: { id }, select: { version: true } })).version;
+  const patch = async (u: { token: string }, id: string, body: Record<string, unknown>) => save(u, id, { version: await ver(id), ...body });
+  async function file(accountId: string, over: Record<string, unknown> = {}) {
+    const id = nid();
+    await db.storedFile.create({ data: { cleanAt: new Date(), id, ownerAccountId: accountId, purpose: "wish_photo", objectKey: `k/${id}`, contentType: "image/jpeg", bytes: 10n, status: "ready", variants: {}, driver: "r2", ...over } as never });
+    return id;
+  }
+  async function sealed(ticket: "moment" | "keepsake" | "signature" | "premiere" = "moment", photos = 0, opensAt = "2027-03-01T09:00") {
+    const u = await user();
+    const r = await t.http().post("/v1/wishes").set(bearer(u.token)).send(draftBody);
+    const id = r.body.id as string;
+    const ph: string[] = [];
+    for (let i = 0; i < photos; i++) ph.push(await file(u.accountId));
+    const content: Record<string, unknown> = { letter: { paras: ["Happy birthday."] } };
+    if (ph.length) content.story = { photos: ph.map((photoId) => ({ photoId })) };
+    expect((await save(u, id, { version: r.body.version, content })).status).toBe(200);
+    await wishes.fulfilTicket(id, ticket);
+    const s = await t.http().post(`/v1/wishes/${id}/seal`).set(bearer(u.token)).send({ version: await ver(id), opensAt, timeZone: "Europe/London" });
+    expect(s.status).toBe(200);
+    return { u, id, ph };
+  }
+  const counts = async () => ({
+    ledger: await db.ledgerEntry.count(), pay: await db.payment.count(), refund: await db.refund.count(), grant: await db.purchaseGrant.count(),
+  });
+
+
+  const shape = (r: { status: number; body: any }) => `${r.status} ${r.body?.error?.code ?? "ok"} ${JSON.stringify(r.body?.error?.fields ?? null)} ${r.body?.error?.message ?? ""}`;
+  async function draftWish(u: { token: string; accountId: string }, ticket: string, over: { name?: string; content?: Record<string, unknown> } = {}) {
+    const r = await t.http().post("/v1/wishes").set(bearer(u.token)).send(draftBody);
+    const id = r.body.id as string;
+    const content = over.content ?? { letter: { paras: ["Happy birthday."] } };
+    const p = await save(u, id, { version: r.body.version, content, ...(over.name !== undefined ? { name: over.name } : {}) });
+    if (p.status !== 200) note(`  (draft patch ${p.status})`);
+    if (ticket) await wishes.fulfilTicket(id, ticket as never);
+    return id;
+  }
+  const sealWith = async (u: { token: string }, id: string, body: Record<string, unknown>) => t.http().post(`/v1/wishes/${id}/seal`).set(bearer(u.token)).send({ version: await ver(id), ...body });
+  const FUT = "2027-03-01T09:00";
+
+  it("S seal answers (run on base and branch, diff)", async () => {
+    for (const ticket of ["moment", "signature", "premiere"]) {
+      const u = await user(); const id = await draftWish(u, ticket);
+      const r = await sealWith(u, id, { opensAt: FUT, timeZone: "Europe/London" });
+      note(`S good ${ticket}: ${r.status} ${r.body?.item?.state ?? r.body?.state ?? ""} opensAt=${r.body?.opensAt ?? r.body?.item?.opensAt} no=${r.body?.no ?? r.body?.item?.no}`);
+    }
+    const u = await user();
+    let id = await draftWish(u, "moment", { name: "" }); note(`S noname: ${shape(await sealWith(u, id, { opensAt: FUT }))}`);
+    id = await draftWish(u, "moment", { content: { cover: { from: "Ada" } } }); note(`S nopart: ${shape(await sealWith(u, id, { opensAt: FUT }))}`);
+    id = await draftWish(u, "moment", { name: "   ", content: { cover: { from: "Ada" } } }); note(`S noname+nopart: ${shape(await sealWith(u, id, { opensAt: FUT }))}`);
+    const clip = await file(u.accountId, { purpose: "video_clip", lengthMs: 90000 });
+    id = await draftWish(u, "moment", { content: { letter: { paras: ["x"] }, story: { clips: [{ clipId: clip }] } } }); note(`S clip-moment: ${shape(await sealWith(u, id, { opensAt: FUT }))}`);
+    const clip2 = await file(u.accountId, { purpose: "video_clip", lengthMs: 5000 });
+    id = await draftWish(u, "moment", { content: { letter: { paras: ["x"] }, story: { clips: [{ clipId: clip2 }] } } }); note(`S clip-short-moment: ${shape(await sealWith(u, id, { opensAt: FUT }))}`);
+    id = await draftWish(u, "moment"); note(`S past: ${shape(await sealWith(u, id, { opensAt: "2027-01-01T09:00" }))}`);
+    id = await draftWish(u, "moment"); note(`S 30s: ${shape(await sealWith(u, id, { opensAt: "2027-01-09T09:00:30", timeZone: "UTC" }))}`);
+    id = await draftWish(u, "moment"); note(`S 6y: ${shape(await sealWith(u, id, { opensAt: "2033-03-01T09:00" }))}`);
+    id = await draftWish(u, "moment"); note(`S 2099: ${shape(await sealWith(u, id, { opensAt: "2099-01-01T09:00" }))}`);
+    id = await draftWish(u, "moment"); const rn = await sealWith(u, id, { openNow: true }); note(`S now: ${rn.status} ${rn.body?.state ?? rn.body?.item?.state}`);
+    id = await draftWish(u, "moment"); note(`S nothing: ${shape(await sealWith(u, id, {}))}`);
+    id = await draftWish(u, ""); note(`S unpaid: ${shape(await sealWith(u, id, { opensAt: FUT }))}`);
+  });
+
+  it("E edit answers vs seal answers (branch only)", async () => {
+    if (!process.env.EDIT) return;
+    const mk = async (ticket = "moment") => { const u = await user(); const id = await draftWish(u, ticket); const r = await sealWith(u, id, { opensAt: FUT, timeZone: "Europe/London" }); expect(r.status).toBe(200); return { u, id }; };
+    let { u, id } = await mk();
+    const clip = await file(u.accountId, { purpose: "video_clip", lengthMs: 90000 });
+    note(`E clip-moment: ${shape(await patch(u, id, { content: { story: { clips: [{ clipId: clip }] } } }))}`);
+    ({ u, id } = await mk()); note(`E noname: ${shape(await patch(u, id, { name: "" }))}`);
+    ({ u, id } = await mk()); note(`E nopart: ${shape(await patch(u, id, { content: { letter: null } }))}`);
+    ({ u, id } = await mk()); note(`E noname+nopart: ${shape(await patch(u, id, { name: "   ", content: { letter: null } }))}`);
+    ({ u, id } = await mk()); note(`E past: ${shape(await patch(u, id, { opensAt: "2027-01-01T09:00", timeZone: "Europe/London" }))}`);
+    ({ u, id } = await mk()); note(`E 30s: ${shape(await patch(u, id, { opensAt: "2027-01-09T09:00:30", timeZone: "UTC" }))}`);
+    ({ u, id } = await mk()); note(`E 6y: ${shape(await patch(u, id, { opensAt: "2033-03-01T09:00", timeZone: "Europe/London" }))}`);
+    ({ u, id } = await mk()); note(`E 2099: ${shape(await patch(u, id, { opensAt: "2099-01-01T09:00", timeZone: "Europe/London" }))}`);
+    ({ u, id } = await mk()); const w0 = (await db.wish.findUniqueOrThrow({ where: { id } }));
+    note(`E wedding other: ${shape(await patch(u, id, { makerNote: { wedding: "2031-01-01" } }))}`);
+    note(`E makerNote own key: ${shape(await patch(u, id, { makerNote: { chosen: { kind: true } } }))}`);
+    note(`E same-day edit ok: ${shape(await patch(u, id, { name: "Ada2", content: { letter: { paras: ["new"] } } }))}`);
+    const w1 = await db.wish.findUniqueOrThrow({ where: { id } });
+    for (const k of ["ticket", "no", "adds", "accountId", "businessId", "keep", "passcodeHash", "styleSlug", "kind", "occasion"] as const) if (JSON.stringify((w0 as any)[k]) !== JSON.stringify((w1 as any)[k])) note(`E CHANGED ${k}`);
+    // clip of 5s on moment (0 slots) via add path; unread-length clip
+    ({ u, id } = await mk("signature"));
+    const c0 = await file(u.accountId, { purpose: "video_clip", lengthMs: null });
+    note(`E clip length unknown on signature: ${shape(await patch(u, id, { content: { story: { clips: [{ clipId: c0 }] } } }))}`);
+    const c1 = await file(u.accountId, { purpose: "video_clip", lengthMs: 5000 });
+    note(`E clip 5s on signature: ${shape(await patch(u, id, { content: { story: { clips: [{ clipId: c1 }] } } }))}`);
+    // add-photos on a sealed wish over limit
+    ({ u, id } = await mk("moment"));
+    const six: string[] = []; for (let i = 0; i < 6; i++) six.push(await file(u.accountId));
+    const a6 = await t.http().post(`/v1/wishes/${id}/add-photos`).set(bearer(u.token)).send({ files: six, result: null });
+    const a7 = await t.http().post(`/v1/wishes/${id}/add-photos`).set(bearer(u.token)).send({ files: [await file(u.accountId)], result: null });
+    note(`E add 6 then 7th: ${a6.status} ${a7.status}`);
+    // secret-opening wish: edit name only keeps secret
+    // race rounds
+    let dead = 0, ok = 0;
+    for (let i = 0; i < 20; i++) {
+      t.clock.set(NOW); const m = await mk("moment"); await db.wish.update({ where: { id: m.id }, data: { opensAt: new Date("2027-01-09T09:02:00Z") } });
+      t.clock.set(new Date("2027-01-09T09:03:00Z"));
+      const v = await ver(m.id);
+      const [pr, op] = await Promise.allSettled([save(m.u, m.id, { version: v, name: `N${i}` }), db.$transaction((tx) => life.markOpened(tx, m.id, t.clock.now()))]);
+      if (pr.status === "fulfilled" && pr.value.status === 500) dead++; else if (op.status === "rejected") dead++; else ok++;
+    }
+    note(`E race 20: deadlock/500=${dead} clean=${ok}`);
+  });
+});

@@ -1426,3 +1426,18 @@ For the owner: the four "Needs you" jobs and the one QA pass of human-confirm.md
   Saved: wip/studio-text-web.patch (head b1d874d).
   Running now: V-DRIFT-FIX-2A re-check, V-DRIFT-FIX-2C, V-DRIFT-FIX-1B, LOCK-ORDER, CI-INT6. Waiting for a slot: STUDIO-TEXT-2, then
   DRIFT-FIX-2B, DRIFT-2 part A, REGRESSION-SWEEP.
+- 9 Dec (night), V-DRIFT-FIX-2A re-check (API eb98c8b, web 7bf8609): MERGE, once LOCK-ORDER has landed. Findings 1, 2, 3, 5 closed with
+  the seal's own status, code, fields and words (the same bad wish sealed and edited: identical answers). It is one check
+  (assertSealable :497 and checkOpenTime :513, each called by the seal and the edit); the seal itself is unchanged (identical cases on
+  the merge-base and the head, empty diff; good seals on moment, signature and premiere; 54 suites, 413 tests). Business wish: owner and
+  a login member 200, a removed login and a stranger 404. Gather: link, friend row and page byte-identical after an edit. A pick
+  switched off: the next takes its place ("All 42 styles"). Edit mode at 390 and 1440: only word, picture and When steps, "Save changes",
+  no "Seal it", the true sentence; 0 console errors, overflow 0. check-df2a 86 pass.
+  Finding 4 again, harder: the sealed edit racing the receiver's open deadlocked 15 of 20 rounds (a 500, or the open threw). That is
+  LOCK-ORDER's red test; the LOCK-ORDER verifier must re-run this race with 2A merged on top.
+  Not run: the maker on the base in a browser (code read only: every change is gated on status "sealed"); a QR card row; check-df2a on
+  the old head. Sweep rows added (photo least is web-only; QR and the maker walk owed in the regression sweep).
+  No fix round is left and none is needed: DRIFT-FIX-2A is ACCEPTED, to merge right after LOCK-ORDER (train 2).
+  Saved: notes/drift-fix-2a/vdf2a-recheck.spec.ts.txt, vdf2a-bg.spec.ts.txt.
+  STUDIO-TEXT-2 started (fresh Sonnet builder; ports 6970-6972, prefix st2; commits small and often because of the restarts).
+  Running now: V-DRIFT-FIX-2C, V-DRIFT-FIX-1B, LOCK-ORDER, CI-INT6, STUDIO-TEXT-2.

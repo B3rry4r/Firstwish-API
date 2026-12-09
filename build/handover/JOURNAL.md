@@ -2005,4 +2005,13 @@ For the owner: the four "Needs you" jobs and the one QA pass of human-confirm.md
   that is also on the base: the role table gives SUPPORT the Payments section (one route, refunds.controller.ts:93, lets support
   in), the payments list refuses support, and the design gives support no Payments at all, so the restored Team block now shows
   the owner "Support: Payments" for a page support cannot open.
+- 9 Dec (evening), DRIFT-FIX-3 round 2 back (API 4fb2715, web 470df30) and ACCEPTED on the lead's diff read: one private
+  `refundMarks()` in admin-payments.service.ts decides a payment's staff state for the list, the one-payment read, the detail and
+  the refund POST answer (the old openRefunds + waitingRefunds pair and byReference's own branch are gone); the client-wish LIST
+  read (E-29) also gives `frames` and the Favourites page takes M from it (falls back to the shoot's proofs only when a reveal has
+  no access row); the counts query has the list's length limits. Three specs red on the previous head, green now; DEC-365/366,
+  each decision id once; contracts copy equal. Browser proof by the builder: row and drawer both say "Refund waiting"; a reveal
+  of 4 frames with 2 hearts and a fifth proof added later reads "2 of 4" on both pages.
+  MERGED (squash): API 1f671b1, web f59b4f9 (local). Merge check df3 running (refunds, staff-accounts, role-access, pro-business,
+  vault, staff-reads + the always-run list + web steps).
 

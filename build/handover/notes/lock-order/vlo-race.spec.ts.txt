@@ -1,0 +1,141 @@
+import { spawnSync } from "node:child_process";
+import { appendFileSync } from "node:fs";
+import { join } from "node:path";
+import { PrismaService } from "../prisma.service";
+import { UuidV7Maker } from "../../ids/uuidv7";
+import { createTestApp, TestApp } from "../../../../test/kit/app";
+import { WishLifecycleService } from "../../../modules/wishes/wish-lifecycle.service";
+import { AccountErasureService } from "../../../modules/accounts/account-erasure.service";
+import { NoticesService } from "../../../modules/notices/notices.service";
+import { PublicWishesService } from "../../../modules/public-wishes/public-wishes.service";
+import { testWishNo, RUN } from "../../../../test/kit/unique";
+
+const ROOT = join(__dirname, "../../../..");
+const NOW = new Date("2032-06-10T09:00:00.000Z");
+const R = Number(process.env.ROUNDS ?? 40);
+const ids = new UuidV7Maker();
+const OUT = process.env.VLO_OUT2 as string;
+const note = (k: string, v: unknown) => appendFileSync(OUT, `${k} ${JSON.stringify(v)}\n`);
+const bearer = (token: string) => ({ authorization: `Bearer ${token}` });
+
+describe("VLO races", () => {
+  let t: TestApp; let db: PrismaService; let life: WishLifecycleService; let notices: NoticesService; let erasing: AccountErasureService;
+  beforeAll(async () => {
+    t = await createTestApp({ now: NOW }); db = t.app.get(PrismaService); life = t.app.get(WishLifecycleService); notices = t.app.get(NoticesService); erasing = t.app.get(AccountErasureService);
+    const r = spawnSync(process.execPath, [join(ROOT, "scripts/seed.mjs")], { cwd: ROOT, env: process.env, encoding: "utf8" }); if (r.status !== 0) throw new Error(r.stderr);
+  });
+  afterAll(() => t.close());
+  async function person(tag: string) {
+    const accountId = ids.next();
+    await db.account.create({ data: { id: accountId, contact: `vlo-${RUN}-${tag}@example.com`, name: "Ada", sides: ["person"], lastSide: "person" } });
+    const token = `tok-${accountId}`; t.tokens.set(token, { kind: "user", accountId, sides: ["person"] as never });
+    return { accountId, token };
+  }
+  async function wishOf(accountId: string, name: string, over: Record<string, unknown> = {}) {
+    const id = ids.next();
+    await db.wish.create({ data: { id, accountId, status: "sealed", ticket: "moment", kind: "love", occasion: "birthday", styleSlug: "noir", timeZone: "Africa/Lagos", opensAt: new Date(NOW.getTime() - 60000), sealedAt: NOW, name, no: testWishNo(), content: { letter: { paras: ["Dear V"] } }, ...over } as never });
+    return id;
+  }
+  const eraseReq = { actor: { type: "system", id: null, requestId: "vlo" }, reason: "vlo erase" } as never;
+  const err = (e: Error) => String(e.message).replace(/\s+/g, " ").slice(0, 90);
+  const nameLeft = async (name: string) => Number((await db.$queryRawUnsafe<{ n: bigint }[]>(`SELECT count(*)::bigint AS n FROM message_delivery x WHERE x::text ILIKE $1`, `%${name}%`))[0]?.n ?? 0);
+
+  // kind: open | resting ; who: owner | bizowner | member
+  async function round(kind: "open" | "resting", who: "owner" | "bizowner" | "member", r: number) {
+    const o = await person(`${kind}${who}${r}`); const name = `vlo${RUN}${kind[0]}${who[0]}${r}`;
+    let acct = o.accountId; let w: string; let victim = o.accountId;
+    if (who === "owner") { w = await wishOf(o.accountId, name, kind === "resting" ? { status: "live", openedAt: NOW, endsAt: new Date(NOW.getTime() + 2 * 86400000), timeZone: "UTC" } : {}); }
+    else {
+      const m = await person(`m${kind}${who}${r}`); const b = ids.next();
+      await db.business.create({ data: { id: b, accountId: o.accountId, name: "Studio" } as never });
+      w = await wishOf(m.accountId, name, { businessId: b, ...(kind === "resting" ? { status: "live", openedAt: NOW, endsAt: new Date(NOW.getTime() + 2 * 86400000), timeZone: "UTC" } : {}) });
+      acct = m.accountId; victim = who === "bizowner" ? o.accountId : m.accountId;
+    }
+    const ctx = { jobId: ids.next(), signal: new AbortController().signal, jobRunId: ids.next(), subjectId: w, attempt: 1, now: NOW } as never;
+    const delay = (r % 4) * 10;
+    const W = (async () => { await new Promise((x) => setTimeout(x, delay)); if (kind === "resting") await notices.restingJob(ctx); else await db.$transaction((tx) => life.markOpened(tx, w, NOW), { timeout: 20000 }); })().then(() => "ok", (e: Error) => err(e));
+    const E = (async () => { await new Promise((x) => setTimeout(x, (r % 8) * 5)); await erasing.erase(victim, eraseReq); })().then(() => "ok", (e: Error) => err(e));
+    const [wr, er] = await Promise.all([W, E]);
+    const erased = !!(await db.account.findUniqueOrThrow({ where: { id: victim } })).erasedAt;
+    const wi = await db.wish.findUniqueOrThrow({ where: { id: w } });
+    return { wr, er, erased, nl: await nameLeft(name), status: wi.status, wishErased: !!wi.erasedAt, openedMails: await db.messageDelivery.count({ where: { idempotencyKey: `opened:${w}` } }), acct };
+  }
+  for (const kind of ["open", "resting"] as const) for (const who of ["owner", "bizowner", "member"] as const) {
+    it(`B1 ${kind} vs erase of ${who}`, async () => {
+      const n = (kind === "resting" && who !== "owner") ? Math.min(R, 20) : R;
+      const o = { n, writerOk: 0, writerErr: [] as string[], eraseErr: [] as string[], notErased: 0, nameLeft: 0, openedWhenErasedOwner: 0, wishNotErasedAndNotOpen: 0 };
+      for (let r = 0; r < n; r++) {
+        const x = await round(kind, who, r);
+        if (x.wr === "ok") o.writerOk++; else o.writerErr.push(x.wr);
+        if (x.er !== "ok") o.eraseErr.push(x.er); if (!x.erased) o.notErased++; if (x.nl) o.nameLeft++;
+      }
+      note(`B1 ${kind}/${who}`, { ...o, writerErr: [...new Set(o.writerErr)], eraseErr: [...new Set(o.eraseErr)] });
+    }, 600000);
+  }
+
+  it("B2 owner save on sealed wish vs two opens", async () => {
+    const o = { n: R, errors: [] as string[], codes: {} as Record<string, number>, wrongOpens: 0, wrongMails: 0 };
+    for (let r = 0; r < R; r++) {
+      const u = await person(`b2${r}`); const w = await wishOf(u.accountId, `b2${RUN}${r}`);
+      const v = (await db.wish.findUniqueOrThrow({ where: { id: w }, select: { version: true } })).version;
+      const patch = new Promise<{ status: number }>((res) => setTimeout(() => res(t.http().patch(`/v1/wishes/${w}`).set(bearer(u.token)).send({ version: v, name: `New${r}` })), (r % 3) * 7));
+      const open = () => db.$transaction((tx) => life.markOpened(tx, w, NOW), { timeout: 20000 });
+      const [p, o1, o2] = await Promise.all([patch, open().catch((e: Error) => e), open().catch((e: Error) => e)]);
+      o.codes[p.status] = (o.codes[p.status] ?? 0) + 1;
+      for (const x of [o1, o2]) if (x instanceof Error) o.errors.push(err(x));
+      if ([o1, o2].filter((x) => !(x instanceof Error) && (x as { opened: boolean }).opened).length !== 1) o.wrongOpens++;
+      if ((await db.messageDelivery.count({ where: { idempotencyKey: `opened:${w}` } })) !== 1) o.wrongMails++;
+    }
+    note("B2", { ...o, errors: [...new Set(o.errors)] });
+  }, 600000);
+
+  async function load(label: string, biz: boolean) {
+    const o = await person(`ld${label}`); const m = biz ? await person(`ldm${label}`) : o; const b = ids.next();
+    if (biz) await db.business.create({ data: { id: b, accountId: o.accountId, name: "Studio" } as never });
+    const ws: string[] = [];
+    for (let i = 0; i < 200; i++) ws.push(await wishOf(m.accountId, `ld${RUN}${label}${i}`, biz ? { businessId: b } : {}));
+    const t0 = Date.now(); const errs: string[] = [];
+    await Promise.all(ws.map((w) => db.$transaction((tx) => life.markOpened(tx, w, NOW), { timeout: 60000, maxWait: 60000 }).catch((e: Error) => { errs.push(err(e)); })));
+    const t1 = Date.now();
+    const opened = await db.wish.count({ where: { id: { in: ws }, status: "live" } });
+    const mails = await db.messageDelivery.count({ where: { idempotencyKey: { in: ws.map((w) => `opened:${w}`) } } });
+    const t2 = Date.now();
+    await Promise.all(ws.map((w) => life.openJob({ jobId: ids.next(), signal: new AbortController().signal, jobRunId: ids.next(), subjectId: w, attempt: 1, now: NOW } as never).catch((e: Error) => { errs.push("job " + err(e)); })));
+    note(`B5 load ${label}`, { openMs: t1 - t0, jobMs: Date.now() - t2, opened, openedMails: mails, errs: [...new Set(errs)].length ? [...new Set(errs)] : 0 });
+  }
+  it("B5 load personal", async () => { await load("personal", false); }, 600000);
+  it("B5 load business", async () => { await load("business", true); }, 600000);
+
+  it("C2 retries on the open job, resting job, recordRead", async () => {
+    const dl = () => Object.assign(new Error("deadlock detected"), { code: "40P01" });
+    const res: Record<string, unknown> = {};
+    for (const k of [1, 2, 3]) {
+      // open job
+      const u = await person(`c2o${k}`); const w = await wishOf(u.accountId, `c2o${RUN}${k}`);
+      await db.wishLink.create({ data: { id: ids.next(), wishId: w, slug: `c2o${RUN}${k}`.toLowerCase(), active: true } as never }).catch((e) => { res.linkErr = String(e.message).slice(0, 80); });
+      let n = 0; const real = life.mailSender.bind(life);
+      const spy = jest.spyOn(life, "mailSender").mockImplementation(async (tx: never, ...a: never[]) => { if (++n <= k) { await real(tx, ...(a as [never, never])); throw dl(); } return real(tx, ...(a as [never, never])); });
+      const jr = await life.openJob({ jobId: ids.next(), signal: new AbortController().signal, jobRunId: ids.next(), subjectId: w, attempt: 1, now: NOW } as never).then((x) => "ok", (e: Error) => err(e));
+      spy.mockRestore();
+      res[`openJob k=${k}`] = { r: jr, tries: n, opensMails: await db.messageDelivery.count({ where: { idempotencyKey: { startsWith: `opens:${w}` } } }) };
+      // resting job
+      const u2 = await person(`c2r${k}`); const w2 = await wishOf(u2.accountId, `c2r${RUN}${k}`, { status: "live", openedAt: NOW, endsAt: new Date(NOW.getTime() + 2 * 86400000), timeZone: "UTC" });
+      let m = 0; const realSend = notices.send.bind(notices);
+      const spy2 = jest.spyOn(notices, "send").mockImplementation(async (tx: never, inp: never) => { const r2 = await realSend(tx, inp); if (++m <= k) throw dl(); return r2; });
+      const rr = await notices.restingJob({ jobId: ids.next(), signal: new AbortController().signal, jobRunId: ids.next(), subjectId: w2, attempt: 1, now: NOW } as never).then((x) => JSON.stringify(x).slice(0, 60), (e: Error) => err(e));
+      spy2.mockRestore();
+      const w2r = await db.wish.findUniqueOrThrow({ where: { id: w2 } });
+      res[`restingJob k=${k}`] = { r: rr, tries: m, status: w2r.status, restingMails: await db.messageDelivery.count({ where: { idempotencyKey: { startsWith: `resting:${w2}` } } }) };
+      // recordRead
+      const u3 = await person(`c2p${k}`); const w3 = await wishOf(u3.accountId, `c2p${RUN}${k}`);
+      let p = 0; const realMo = life.markOpened.bind(life);
+      const spy3 = jest.spyOn(life, "markOpened").mockImplementation(async (tx: never, ...a: never[]) => { const r3 = await realMo(tx, ...(a as [never, never])); if (++p <= k) throw dl(); return r3; });
+      const pw = t.app.get(PublicWishesService) as unknown as { recordRead: (row: unknown, at: Date, c: unknown, kind: string) => Promise<unknown> };
+      const row = { id: w3, slug: `c2p${RUN}${k}`, openedAt: null, endsAt: null, accountId: u3.accountId };
+      const pr = await pw.recordRead(row, NOW, { address: "203.0.113.9" }, "read").then((x) => JSON.stringify(x).slice(0, 50), (e: Error) => err(e));
+      spy3.mockRestore();
+      res[`recordRead k=${k}`] = { r: pr, tries: p, opens: await db.wishOpen.count({ where: { wishId: w3 } }), firsts: await db.wishOpen.count({ where: { wishId: w3, first: true } }), mails: await db.messageDelivery.count({ where: { idempotencyKey: `opened:${w3}` } }), status: (await db.wish.findUniqueOrThrow({ where: { id: w3 } })).status };
+    }
+    note("C2", res);
+  }, 300000);
+});

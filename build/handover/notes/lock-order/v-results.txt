@@ -1,0 +1,15 @@
+setup done; full suite head started 04:10 with detector (VLO_DETECT=1), logs full-head.log pg-head.log
+04:20 full suite head started with code-level detector (pg log approach failed: log_statement superuser-only). PID file full-head.pid, detector out detect.jsonl
+F1 staff resend (admin-wishes.service.ts ~213 -> notices.service.ts:134): tripwire throws in test, 3 staff-reads tests fail on head (500), pass on base; confirmed on vlo-2a
+A3 test-mode: tripwire sees lockWish/wishIsLive/lifecycle.lock then account via lockAccount/accountIsLive; UNSEEN: bare tx.wish.update, raw UPDATE wish, raw SELECT..FOR UPDATE wish, raw FOR UPDATE account after wish, tx.account.update after wish, Proxy/spread tx (different object), root client inside tx, nested second tx, $transaction([]) batch. prod: no throw, 1 warn line (file:line only, no names; leaks 0)
+C1 filter: any Error whose message merely contains "40001"/"40P01" -> 503 busy (overbroad regexp); P2010 other SQLSTATE, P2002, validation, conflict keep old answers
+C1 route: real PATCH route lost deadlock -> 503 busy_try_again, Retry-After 1, retryAfterSeconds 1, wish unchanged, retry 200; validation 422 ok
+C3: WishOwnerChanged thrown (40001) when owner flipped between read and lock; no product code changes wish.accountId (grep) so only SQL/admin
+race base started 04:40:47
+race head started 04:44:44
+B4 2A: 40 rounds tally 200:34 409wish_locked:6, open errors 0, 1 open + 1 mail each round. B1/B2/B5/C2 head+base in res-race-*.txt
+FULL head (+detector) 04:54: 5 suites/12 tests failed of 2175: INT-6 HC2 (known); staff-reads x3 + int7-audit-clock x1 (tripwire throws on staff resend; base passes); R5 chromium x6 (timing/load, retest); ST2 open-topup "two deploys at once add 3 not 6" (retest alone head/base)
+DETECTOR: receiver-notice.service.ts:69 tx.wish.update then notices.send toAccountId (notices.service.ts:134 lockAccount) in takeDown, 7 tests, tripwire caught=False (blind spot) -> real wrong order on public route; on base yes
+TD receiver take-down vs owner erase 30 rounds: head 27x503 busy + 3x200; base 25x500 + 5x200; erase 30/30 ok both
+LEFT: name in resting mail to the live counterpart only (business wishes), not to erased person; same on base
+R5: head alone run1 6 failed (ffmpeg ENOENT in /tmp/fw-render work dir), base alone 38/38; head rerun pending

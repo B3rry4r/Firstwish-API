@@ -1524,3 +1524,55 @@ For the owner: the four "Needs you" jobs and the one QA pass of human-confirm.md
   frames and the server's cleanup, reload and Back mid-way, the shoot-based way unchanged, three-way screens, keyboard and focus.
   Saved: wip/drift-fix-2b-web.patch (head 52171b4).
   Running now: CI-INT6, STUDIO-TEXT-2, V-LOCK-ORDER, DRIFT-FIX-1B round 1, V-DRIFT-FIX-2B.
+- 9 Dec (early morning), CI-INT6 cause found and fixed (test only). The staff jobs list is newest id first, 20 a page, and ONE database
+  serves a whole run. Specs that move the clock ahead leave cancelled rest-wish job rows with later ids than HC2's own: 12 on the base
+  before the erase-late merge, 31 after it (16 of them from the erase-late specs: an erase cancels a wish's resting job, and a job with
+  history is kept as "cancelled" by design). HC2 read page one only, so its job fell off the page on GitHub's full run; alone, or with
+  the short local list, it always passed. Fix (test/int6/int6.spec.ts): HC2 follows nextCursor until its job shows. The lead read the
+  diff, ran test/int6 (3 suites, 17 tests, EXIT 0), put it on ccr as fd4fc96 and pushed; GitHub's full run on fd4fc96 is the judge.
+  The product is as it was. Asked of the builder before it closes: every other test that reads page one of a shared list (they will
+  fall off the same way as the suite grows), and whether the list pages cleanly when ids tie.
+  LESSON: a test that reads "the first page" of a list in a database shared by the whole run is a time bomb: it passes until some
+  other spec adds rows. Such a test must filter to its own rows or follow the cursor. The local merge check cannot see this class
+  at all (it needs the rows of the WHOLE run; test/int6 with the short list passes): GitHub's full run on the pushed head is the
+  only gate for it, so read that run before calling any API merge done.
+- 9 Dec (early morning), DRIFT-FIX-2C MERGED in both repos (API merge 638ddb3 on fd4fc96, automatic, no conflict; web merge 1d699cf on
+  6717c7c, local). Merge check `t1a` on the merged heads: API tsc, lint, gates, contracts export and equal, web tsc, gates, lint,
+  test:client, next build all EXIT 0. The API spec step said EXIT 1: creators-money.spec.ts, 4 tests. Cause: the lead's own command.
+  That file is in the always-run list AND under src/modules/payouts, which was also given, so the runner handed jest the same file
+  twice and it ran twice at once on one database (doubled counts, a unique-key clash). Alone it passes 41 of 41. TOOL FIX:
+  scripts/test-runner.mjs now keeps one entry per file. The spec list was run again with the fixed runner (`t1b`): 38 suites, 271
+  tests, EXIT 0 (the 41 fewer tests are the second copy of that one file). API pushed.
+- 9 Dec (early morning), CI-INT6 closed with one open end, then followed up. The builder could not name what made 19 extra cancelled
+  rest-wish rows after the erase-late merge (16 created at 2027-03-10, the public-wishes specs' clock; those specs alone leave none).
+  The lead read the erase-late diff: no product line cancels more jobs. The likely cause is in the new spec: erase-late.spec.ts sets
+  its clock to 2028-03-10 and calls runDue(50) four times with no `only` list, so in the shared database it runs OTHER specs' due
+  jobs (their rest-wish jobs get run history, and a later cancel then keeps them as "cancelled"); it can also rest another spec's
+  wish mid-test. Sent back to the CI-INT6 builder as a T0 test-only follow-up: prove or refute, pass `only` in erase-late.spec.ts,
+  purchases.patch.spec.ts, join4-erase.spec.ts and any other unfiltered runDue. Its list of other page-one readers (same class as
+  HC2) is in SWEEP.md.
+  LESSON: in a shared test database a spec must never run "every due job": it passes its own keys. A reviewer of a new spec greps it
+  for runDue( with no second argument.
+- 9 Dec (early morning), V-LOCK-ORDER verdict: FIX, 2 high, 2 medium (head bcc037f on aeb9981). Held: the three fixed paths (0
+  deadlocks; erase 30/30 and 40/40), the 503 busy_try_again answer on a real PATCH (words, Retry-After 1, wish unchanged, retry 200),
+  the retries (one open row, one transition, one mail with 1 or 2 forced deadlocks; nothing written with 3), contracts, load (200
+  opens of one owner 9.7 s vs 9.6 s; of one business 6.5 s vs 3.2 s, under the 3x limit), and 2A merged on top: edit against two
+  opens, 40 rounds, 34 x 200 and 6 x 409 wish_locked, no 500 or 503, one open and one mail each round.
+  Findings: (1) HIGH, also on the base: receiver-notice.service.ts:69 takeDown (public receiver route) does a bare tx.wish.update and
+  then notices.send locks the account: wish before account, invisible to the tripwire; take-down against an erase of the owner, 30
+  rounds: 27 x 503 on the head (25 x 500 on the base). (2) HIGH: staff resend (admin-wishes.service.ts ~213) locks the wish, then the
+  account; the tripwire throws in tests, so staff-reads.spec x3 and int7 audit-clock x1 FAIL on the head. The builder's "983 of 984"
+  was not the full suite: the verifier's full run was 2163 of 2175. (3) MED, new: the error filter decides "deadlock" by a regexp on
+  the message, so any error whose text contains 40001 becomes 503 "nothing was changed". (4) MED: the tripwire sees only the lock
+  helpers; 16 product sites write a wish row with a bare update, plus raw SQL (stored-files:575). (5) LOW seal fills clip lengths
+  before its transaction (harmless, left). (6) LOW a bare markOpened with no retry fails when a member's erase hands a business wish
+  on (production callers retry). Not run: the gather, payments, wish keeps, QR card, render ask and showing-approve races.
+  FIX ROUND 1 of 2 sent: fix the ORDER at both sites; the filter decides by the database error's code only; the tripwire must see
+  EVERY row lock on wish or account inside a transaction (model writes through the Prisma service, raw SQL by its text), then the
+  full suite runs with it throwing and every site it throws on is reordered and listed; every markOpened caller named; one small
+  spec for each unraced path with no both-locks test; THE FULL SUITE once, every failure named with "also on the work branch".
+  Saved: notes/lock-order/ (the verifier's detector, its four race specs, its results). The lead's ruling stays: one order, accounts
+  first; a 503 is the net, not the fix.
+  LESSON: a builder's "N of M passed" is only a full-suite claim if M is the suite's size; the lead compares M with the last full
+  run's count (2175 on 9 Dec) before reading on.
+  Running now: STUDIO-TEXT-2, DRIFT-FIX-1B round 1, V-DRIFT-FIX-2B, LOCK-ORDER round 1, CI-INT6 follow-up.

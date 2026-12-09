@@ -6,7 +6,7 @@
 // TEST_DB_PREFIX (default fw) names the databases: <prefix>_test_run_<pid>. Extra jest flags (starting with -) pass through.
 import { spawnSync } from "node:child_process";
 import { readdirSync, statSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createDb, dropDb } from "./db.mjs";
 
@@ -26,7 +26,8 @@ const isDir = (p) => {
     return false;
   }
 };
-const paths = args.filter((a) => !a.startsWith("-")).flatMap((p) => (isDir(p) ? specsUnder(p) : [p]));
+// One entry per file: a spec named twice (once by path, once under a folder also given) was run twice at once on the same database.
+const paths = [...new Map(args.filter((a) => !a.startsWith("-")).flatMap((p) => (isDir(p) ? specsUnder(p) : [p])).map((p) => [resolve(p), p])).values()];
 if (args.some((a) => !a.startsWith("-")) && !paths.length) {
   console.error("No spec files under the paths given.");
   process.exit(1);

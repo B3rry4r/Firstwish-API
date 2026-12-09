@@ -1,0 +1,43 @@
+# CAUSES (STUDIO-TEXT-3 step 1), in progress
+Stack st3: API 6970, web 6971, web worktree st3-web (branch studio-text-3 from b5e5d40), API worktree st3-api at 5502146.
+Matrix run m1: logs m1-s0.log m1-s1.log (CHECK_DEEP=all, CHECK_SHARD=0/2 and 1/2, W=390).
+
+## Probe tool
+scripts/probe-st3.mjs (worktree st3-web, untracked; PROBE_STYLE, PROBE_STEPS, PROBE_ONLY). It wraps el.style with a Proxy (setProperty, removeProperty, camel/dashed set, cssText), setAttribute('style'), logs removed/added title nodes and style-attribute mutations, with stacks. Logs: p-runway.log, p-invitation.log.
+NOTE: first version hooked CSSStyleDeclaration.prototype and missed `el.style.fontSize = x` (accessors are own props of each style object); fixed with the Proxy.
+
+## C1 Runway: the View is remounted ~7 times a second, so the rig's writes land on a node that is already gone
+- file:line: components/styles/film/runway/Scene.tsx:594 (key = at.run + ...), run bumped by Scene.tsx:231 (setAt run+1 inside the stage effect, deps [light, tint, photoKey, still] at :232) and :347/:370.
+- proof: p-runway.log: the [data-layer=title] h1 is REMOVED and ADDED 28 times in one 4 s step (node ids 202..209 in 0.7 s), rig setProperty!(letter-spacing 0.3em) lands on node N, the next snapshot reads node N+k with no inline style: h1 inline null, ls 0.87px, fs 58px. getContext count grows ~140 per step (the stage is remade). Driver of the run bump: NOT instrumented; the probable one is `tint` (Scene.tsx:~216 useMemo on `theme`) changing identity because Canvas.tsx:510 passes a fresh `theme={{...}}` object on every Canvas render, and the effect at :222-232 then remakes the stage and bumps `run`. With the Canvas MutationObserver (Canvas.tsx:132) suppressed the loop still ran, so it is not that observer.
+- ALSO Runway h1: the lock-up sets inline font-size px on span.st-runway-nl (views.tsx:172), so even on a stable node h1 font-size has no effect on the drawn name (computed on h1 58px, drawn 198px). Both must be fixed.
+- cells: Runway 36 (f3 count); product fault.
+## C2 Invitation title: the style's own layout effect with no deps writes el.style.fontSize after every commit
+- file:line: components/styles/stage/invitation/faces.tsx:102-110 (useLayoutEffect, no dependency list: sets fontSize = size px, shrinks until it fits).
+- proof: p-invitation.log: rig setProperty!(font-size 34.2px) at t=87011, 15 ms later `set.fontSize 57px` from the chunk of faces.tsx (stack at 2otvy07q5d60z.js:157:13858 = that effect), attribute reads `font-size: 57px;` (old 34.2px !important). Nothing else touches it.
+- cells: Invitation title size cells (f3: 3 + part of 24); product fault. Fix: use fitWords (data-fit-base) or deps + skip when data-fs-pct is set.
+
+## C3 Invitation words: GSAP clearProps "all" wipes the rig's whole inline style
+- file:line: components/styles/stage/invitation/moves.ts:32 (showNow) and :45 (comeIn): gsap.set(marked.concat(inner), { clearProps: "all" }) on every [data-in] element ([data-in] is on p.st-invitation-when, faces.tsx:129, and the other words).
+- proof: p-inv-words.log: Words 1 = p.st-invitation-when[words]: rig setProperty!(font-size 21.021px) at t=77367/77384, snapshot 1.5 s later: inline "" (attribute emptied), computed 15.015px, text-transform none after setProperty!(text-transform lowercase) at 82704. No rig write is logged again, so the emptying is not a rig remove (remove logged separately). The only emptier in the source is clearProps "all".
+- cells: Invitation words cells (size 140/180, line height, case, spacing; part of f3's 24); product fault. Fix: clearProps limited to "transform,clipPath,opacity" (what the tweens set), or re-run the rig after comeIn.
+## C4 Cinema/Aso-ebi/The Question letter spacing (GSAP fromTo with letterSpacing)
+- Cinema title: NOT a cause on the editor canvas: p-cinema.log, track 0.3em reads 52.8px (0.3em of 176px) on the h1, inline `letter-spacing: 0.3em !important`, no writer after it. The f3 Cinema fail was the played wish ("cannot reach the words").
+- Aso-ebi (components/styles/film/aso-ebi/type.ts:168-169) reads cs.letterSpacing AT BUILD time as the end value of a GSAP fromTo, then writes `el.style.letterSpacing = end` at the end of the tween, which replaces the rig's `0.3em !important`. f3: Aso-ebi/Label 1 played wish reads 0.180em (1 cell). Static reading, not instrumented (the cell is in the played wish, not run in this pass).
+- The Question: letterSpacing tweens at plates.tsx:141,177,181,218,389,452, endings/ring.tsx:128,260, Opening.tsx:136, Stage.tsx:355 on kicker/eyebrow/date/dt/by elements (not the title). f3 has 1 failing cell for the style (played size), no letter-spacing cell failed. Same GSAP-overwrites-inline mechanism would apply to those labels; no matrix cell covers them.
+- Constellation Scene.tsx:151-152 and Lullaby Scene.tsx:126 read letterSpacing as a base for a tween: same family.
+## C5 Played-wish size cells compare with the editor's px (SCRIPT fault)
+- file:line: scripts/check-studio-text.mjs `check` (the line with "size 180%"): own is the size at 100 in the EDITOR; the played page lays the style out at its own width, so a played size is a different number of px (f3: Before and After 96.0 vs own 171.0, Group Chat 31.2 vs 106.6, Pinboard 84.7 vs 118.0, Pidgin Gist 80.2 vs 124.0, Polaroid Table 98 vs 150, Mixtape 105 vs 144.4, Cap Toss 70.9 vs 142.8, Showroom 94.9 vs 166.9, The Question 52.5 vs 72, Harvest Light 80.1 vs 112, Ink and Wash 96.5 vs 112, Midnight 131.2 vs 112 ...: 14 f3 cells).
+- fix made (local, branch studio-text-3, uncommitted until the last step): READ returns rel = size on screen / frame width; for the played wish the cell passes when rel is 1.8 x the editor's rel (3 %) or the held rule holds on the scaled own. NOT re-run (the matrix is still running; the old script text is what m1 runs).
+## Other checks (b5e5d40, built on 6971)
+- check-played-layout default 12 styles x 4 sizes: 48/48 clean (pl-base.log).
+- check-played-layout STYLES=mixtape,first-day (360,390,844,1440): 4/8 clean. Mixtape 360 and 390: 2 fails each ("under the menu button": span.st-mixtape-cat "Valentine's" and "2 tracks" in header.st-mixtape-head). First Day 360 and 390: 5 fails each ("cut at the side": i in span.st-first-day-w < span.st-first-day-lines, -33..102 px). 844 and 1440 clean. Base comparison NOT RUN (needs a second web build of the work branch).
+- check-studio-held: see c-held.log (first run, partial at write time: one FAIL, "390 -30 degrees at the left edge ... Preview gaps null": the Preview box was not found).
+
+## RETRACTION of C5 and RUN STATE (written at hand-back)
+- C5 is withdrawn: the committed script (b5e5d40, with the held-size mark and the played wish named "Ada") passes the played-wish cells of Before and After, Lookbook, Status, Ink and Wash, Mixtape, Boarding Pass, The Aisle (all 0 FAIL in run m1; f3 had played-wish FAILs for them). My edit to check-studio-text.mjs was reverted from b5e5d40; no commit on studio-text-3.
+- Matrix m1 was STOPPED at 17 of 43 styles (shard 0: Studio Noir, Golden Hour, Banter, Marquee, Before and After, Lookbook, Quiet, Tailored, Status; shard 1: Love Letter, Grace, Gele, Ink and Wash, Boarding Pass, Mixtape, Scrapbook, The Aisle): 1038 cells, 0 FAIL. 26 styles NOT RUN, among them Runway, Invitation, Owambe, Mosaic, Constellation, Screening, Milestone, Bloom, Lullaby, Gold Card, Contact Sheet, Midnight, Showroom, Cap Toss, Cinema, Aso-ebi, The Question, Polaroid Table, Reel, Group Chat, Gallery, Harvest Light, First Day, Pidgin Gist, Pinboard, Noir-family rest. The machine ran at load 24 to 26 (other agents): 8 styles per shard took 75 min; the step budget did not allow the other 26.
+- Causes C1 (Runway), C2 and C3 (Invitation) are PROVEN in the browser on b5e5d40. Every other f3 failing cell (Owambe 9, Mosaic 6, Constellation 6, Screening 4, Milestone 4, Bloom 4, Status 3 ...) is NOT diagnosed: no cause is claimed.
+## Bundles proposed (file-disjoint)
+- B1 Runway: components/styles/film/runway/Scene.tsx (stop the run bump on every new theme object: key the stage effect on the tint's values, not its identity; do not remount View while the Studio holds) + views.tsx:172 (the lock-up's inline px on span.st-runway-nl must follow the h1's size: scale by var or write the size on the .st-runway-nl) + components/app/studio/Canvas.tsx:510 (pass a memoised theme).
+- B2 Invitation: components/styles/stage/invitation/faces.tsx:102-110 (give the name's fit a dependency list and make it start from the rig's size: data-fit-base / fitWords) + moves.ts:32,45 (clearProps limited to the properties the tweens set).
+- B3 rig and lib/engine: none proven in this pass.

@@ -1815,3 +1815,22 @@ For the owner: the four "Needs you" jobs and the one QA pass of human-confirm.md
   edit, add-photos against open), every side effect inside the two retried transactions (is anything done twice on a retry), the
   erased-caller path, the browser check and a hand walk at 360 and 390, the QR card after a sealed edit (owed), the diff read.
   Running now: STUDIO-TEXT-3 step 1, REGRESSION-SWEEP A and B, V-DRIFT-FIX-2A re-check.
+- 9 Dec (afternoon), STUDIO-TEXT-3 step 1 back, PARTIAL (machine load 24 to 26 with five heavy agents: 8 styles per shard took
+  75 minutes; lesson: five heavy agents on 4 CPUs is too many when two of them run a browser matrix). Table copied to
+  `notes/studio-text-3/CAUSES.md` (+ the probe script). The matrix on b5e5d40 with the final script: 17 of 43 styles, 1038 cells,
+  0 FAIL; the earlier played-wish fails of Before and After, Lookbook, Status, Ink and Wash, Mixtape, Boarding Pass and The Aisle
+  are gone (the last script edits fixed them). Three PRODUCT causes proven with a browser probe:
+  C1 Runway (36 cells): the title's key holds `at.run` (film/runway/Scene.tsx:594), bumped inside the stage effect (:231, deps
+  light, tint, photoKey, still); in the Studio the h1 is removed and re-added 28 times in 4 s, so the rig writes on dead nodes;
+  likely driver Canvas.tsx:510 passing a new theme object each render. Also views.tsx:172 writes inline px on the name's spans,
+  so the h1 size does not change the drawn name. C2 Invitation title: stage/invitation/faces.tsx:102-110, a layout effect with no
+  deps writes font-size after the rig. C3 Invitation words: stage/invitation/moves.ts:32 and :45 `clearProps:"all"` wipes the
+  rig's inline style. Cinema's title spacing is NOT broken on the canvas. Not diagnosed: the other f3 fails (26 styles not run).
+  Other checks on b5e5d40: check-played-layout default set 48 of 48; Mixtape and First Day at 360 and 390 show cut or covered
+  words (not yet compared with the work branch); check-studio-held 11 ok, 1 FAIL (390, -30 degrees, Preview); check-studio-title
+  partial (the process died); check-studio-reload not run.
+  NEXT, both started: (a) builder STUDIO-TEXT-3-B12 (brief `../prompts/STUDIO-TEXT-3-B12.md`; branch `studio-text`; Runway and
+  Invitation only; fence excludes lib/engine and the rig; prefix st3b, ports 6950-6952); (b) the diagnosis agent goes on with
+  the other 26 styles, the three open questions (are the Mixtape and First Day faults on the work branch too, or did this
+  branch break a wish with no creator setting; the held check's one fail; the title and reload checks) and the two tween cases.
+  Running now: REGRESSION-SWEEP A and B, V-DRIFT-FIX-2A re-check, STUDIO-TEXT-3-B12, STUDIO-TEXT-3 diagnosis (second part).

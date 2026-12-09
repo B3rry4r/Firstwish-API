@@ -76,7 +76,9 @@ export async function ensureEntitlements(db: PrismaService): Promise<void> {
   // The row's id is the one scripts/seed.mjs gives it (seedId("entitlements:1")), and an existing row is never touched: a spec that runs the seed
   // beside this one upserts the SAME row. With an id of its own there were two rows, and the services' findFirst could read this poorer one
   // (no extras, no "takes"), so a ticket start answered 409 in the clip specs.
-  await db.entitlements.upsert({ where: { id: ENTITLEMENTS_SEED_ID }, create: { id: ENTITLEMENTS_SEED_ID, ...data }, update: {} });
+  // createMany + skipDuplicates is one INSERT ... ON CONFLICT DO NOTHING: two workers (this kit and another spec's seed) cannot both insert and
+  // fail on the id (an upsert is a read then a write, and lost that race with "Unique constraint failed on id").
+  await db.entitlements.createMany({ data: [{ id: ENTITLEMENTS_SEED_ID, ...data }], skipDuplicates: true });
 }
 
 /** scripts/seed.mjs seedId("entitlements:1"): the same hash (one shared helper), so the kit and the seed name one row. */

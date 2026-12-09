@@ -136,10 +136,11 @@ export class AccountErasureService {
 
   private async eraseOnce(accountId: string, req: EraseRequest): Promise<string | null> {
     return this.prisma.$transaction(async (tx) => {
-      // ERASE-LATE: lock order is wish rows (by id), then the account. A send holds a wish row (share or update) and may then ask for the
-      // account; taking the wishes first makes the two orders the same, and a send that got in first is committed before the scrub below.
-      await lockWishesOf(tx, accountId);
+      // ERASE-LATE: the one lock order of the whole server: the account, then its wish rows (by id), then the scrub. Owner writers lock the account
+      // first and a wish after, so the erase does the same. A send holds only a SHARE lock on its wish (it never locks the account for a
+      // wish), so a send that got in first is committed before the scrub below and a later one waits for this transaction and finds it erased.
       await lockAccount(tx, accountId, { allowErased: true });
+      await lockWishesOf(tx, accountId);
       const account = await tx.account.findUnique({ where: { id: accountId } });
       if (!account) throw AppError.notFound();
       if (account.erasedAt) return null;

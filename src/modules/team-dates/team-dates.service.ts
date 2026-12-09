@@ -150,13 +150,12 @@ export class TeamDatesService implements OnModuleInit, OnApplicationBootstrap {
     const row = { id: this.ids.id(), businessId: d.businessId, key, slug: `t${randomBytes(9).toString("base64url")}`, day: new Date(`${d.date}T00:00:00Z`), forName: d.name, createdAt: this.clock.now() };
     // ERASE-LATE: the row (it names the date person) is written under the owner account's share lock: an erase either sees it (and deletes it)
     // or has committed already, and nothing is written for an erased owner.
-    const made = await this.prisma.$transaction(async (tx) => {
-      if (!(await accountIsLive(tx, d.accountId))) return false;
+    // The row is read back in the same transaction: an erase that commits right after would delete it before a later read.
+    return this.prisma.$transaction(async (tx) => {
+      if (!(await accountIsLive(tx, d.accountId))) return null;
       await tx.teamDateLink.createMany({ data: [row], skipDuplicates: true });
-      return true;
+      return tx.teamDateLink.findUniqueOrThrow({ where: { businessId_key: { businessId: d.businessId, key } } });
     });
-    if (!made) return null;
-    return this.prisma.teamDateLink.findUniqueOrThrow({ where: { businessId_key: { businessId: d.businessId, key } } });
   }
 
   /** The team: the owner and each active login that has an address. The key of an email names the link and the member (never the address). */

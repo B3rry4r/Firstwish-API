@@ -23,7 +23,7 @@ export async function lockWish(tx: LockDb, ids: string | string[], mode: "update
 export interface LockedOwner {
   /** The wish's own account. */
   accountId: string;
-  /** The account of the business the wish belongs to, when it belongs to one and the caller asked for it. */
+  /** The account that owns the wish business (null for a wish without a business); filled only when the caller asked for it. */
   businessAccountId: string | null;
 }
 

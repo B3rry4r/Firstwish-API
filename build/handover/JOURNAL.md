@@ -1385,3 +1385,14 @@ For the owner: the four "Needs you" jobs and the one QA pass of human-confirm.md
   run the first time (maker on base beside branch for drafts, the business client wish and roles, a gather wish, a pick switched off).
   wip/drift-fix-2a-{api,web}.patch refreshed. Merge order: LOCK-ORDER first, then 2A.
   Running now: STUDIO-TEXT, V-DRIFT-FIX-2A re-check, V-DRIFT-FIX-2C, V-DRIFT-FIX-1B, LOCK-ORDER.
+- 9 Dec (night), SECOND CONTAINER RESTART. Survived: both clones (API clean at b95340d = origin; web local ccr 6717c7c), every branch,
+  the scratch folder and all worktrees, Postgres (came back online by itself this time). Died: every running process (stacks, web
+  servers, browsers, suites in flight). Agents: the STUDIO-TEXT builder was stopped and was resumed by id with a close-out instruction
+  (commit, checks, hand back; say what is left rather than press on); the other four (V-DRIFT-FIX-2A re-check, V-DRIFT-FIX-2C,
+  V-DRIFT-FIX-1B, LOCK-ORDER) restarted by themselves and were each told their processes are gone and how to bring their stack back.
+  Saved at once: wip/studio-text-web.patch (uncommitted work in st-web: rig.ts, made/nodes.tsx, fit-words.ts, check-studio-text.mjs; the
+  patch also carries next build's tsconfig.json edit: leave that file out when applying) and wip/lock-order-api.patch (lock-order
+  8a30867, 19 files, the builder's first commit).
+  LESSON kept: after any restart, first `git status` both clones and list $S/build/wt, then ListAgents; only agents named in the restart
+  notice need a resume by id; the rest keep running but must be told their servers died.
+  Running now: STUDIO-TEXT (resumed), V-DRIFT-FIX-2A re-check, V-DRIFT-FIX-2C, V-DRIFT-FIX-1B, LOCK-ORDER.

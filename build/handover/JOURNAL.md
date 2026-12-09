@@ -1612,3 +1612,22 @@ For the owner: the four "Needs you" jobs and the one QA pass of human-confirm.md
   Running now: STUDIO-TEXT-2, V-DRIFT-FIX-2B, LOCK-ORDER round 1, T1-WALK.
 - 9 Dec (morning), GitHub CI GREEN on 63dea60 (the full suite on the merged API product head: erase-late + drift-fix-2c + the HC2
   fix). Runs on 7020e99, 3a989de and 46a2653 (tests and records only on top) are in progress. The release now waits only for T1-WALK.
+- 9 Dec (morning), V-DRIFT-FIX-2B verdict: FIX, one medium, two low (web 52171b4 on 6717c7c; API untouched). Held: every builder
+  claim (a) to (i); double Save and Enter-plus-click each made exactly one shoot, reveal, wish and mail; a 500 forced at each of the
+  three calls, then a second Save, finished the SAME shoot; a shoot left with no reveal is a normal usable Vault shoot; 0 wishes
+  left shows the Spent page and makes nothing; a fake .jpg and a 101 MB file are refused in plain words; overflow 0 at 360 and 390;
+  Tab reaches X, Try again and Add with a visible ring; check-pro-today 6 of 6 (red on the base).
+  Findings: (1) MED page.tsx ~235: after a Save that failed at the reveal step, removing one frame and adding another, then Save:
+  the shoot keeps its six ORIGINAL ids, the removed frame's file is deleted but its id stays in the shoot's proofs (dangling; the
+  Vault reads "5 proofs"), the new frame is never attached. (2) LOW "Try again" has no file name in its accessible name. (3) LOW
+  abandoned frames stay unattached and count toward Vault space until the 7-day orphan sweep (file-jobs.ts:171), the same as the
+  Vault's own new-shoot page.
+  Facts worth keeping: the server has no 6 or 15 rule for a reveal (1 to 200 file ids; the limits are the page's, equal to the
+  design); over the Vault cap an upload is NOT refused, the server bills the extra space.
+  Not run: 1440 and light/dark pairs for every state; three-way design pictures (the design build wants a sign-in); the
+  space-refused tile; the figure at 0 bytes and exactly at the cap.
+  FIX ROUND 1 of 2 sent, with the rule "after every Save the shoot's proofs are exactly the frames on the screen, and no id points at
+  a deleted file" (remove a frame from an existing shoot the way the Vault's shoot page does; stop if the server has no such call),
+  the case added to check-pro-reveal-frames (red on 52171b4), the "Try again: <file>" name, and two facts by code: can any screen
+  DELETE an upload that is inside a shoot, and do unattached files count toward BILLED space. On hand-back the lead reads the diff.
+  Running now: STUDIO-TEXT-2, LOCK-ORDER round 1, T1-WALK, DRIFT-FIX-2B round 1.

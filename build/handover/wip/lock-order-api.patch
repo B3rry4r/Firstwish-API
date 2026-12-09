@@ -1,12 +1,12 @@
-# base aeb9981 (API ccr with erase-late merged); head bcc037f (builder done; T2 verifier running); apply: git checkout -b lock-order aeb9981 && git apply --index --binary <this file minus this line>
+# base 638ddb3 (API work branch at the time the branch last merged it); head b2f0ba3; apply with: git apply --index --binary
 diff --git a/.pipeline/decisions.json b/.pipeline/decisions.json
-index e50095f..c6efc3c 100644
+index 3994114..e075639 100644
 --- a/.pipeline/decisions.json
 +++ b/.pipeline/decisions.json
-@@ -4707,6 +4707,26 @@
+@@ -4727,6 +4727,26 @@
        "confidence": "high",
-       "decidedAt": "2026-12-08T09:00:00Z",
-       "source": "build/handover/HANDOVER.md"
+       "decidedAt": "2026-12-09T09:00:00Z",
+       "source": "build/prompts/DRIFT-FIX-2C.md"
 +    },
 +    {
 +      "id": "DEC-361",
@@ -31,33 +31,561 @@ index e50095f..c6efc3c 100644
    ]
  }
 diff --git a/.pipeline/registry.json b/.pipeline/registry.json
-index 8728b4b..b8112ee 100644
+index 8237379..7b91746 100644
 --- a/.pipeline/registry.json
 +++ b/.pipeline/registry.json
 @@ -1,6 +1,6 @@
  {
    "version": 1,
--  "frozenAt": "2026-12-08T23:23:16Z",
-+  "frozenAt": "2026-12-09T03:20:30Z",
+-  "frozenAt": "2026-12-09T02:35:02Z",
++  "frozenAt": "2026-12-09T05:16:17Z",
    "framework": "nestjs",
    "generatedBy": "tools/pipeline/reconcile.py",
    "resources": [
 diff --git a/.pipeline/registry.lock.json b/.pipeline/registry.lock.json
-index 667e8a5..0fce379 100644
+index 28b24bc..c29b4d3 100644
 --- a/.pipeline/registry.lock.json
 +++ b/.pipeline/registry.lock.json
 @@ -1,8 +1,8 @@
  {
-- "frozenAt": "2026-12-08T23:23:16Z",
-- "registrySha256": "3120663b1222827f5a9df21443db84bbb1f1434a41b7da29c338d405c7d195cf",
-+ "frozenAt": "2026-12-09T03:20:30Z",
-+ "registrySha256": "4fc5048a661edd2005e13b4106f9e862e0fd23e4d7b888020ad1ffa3ce661930",
+- "frozenAt": "2026-12-09T02:35:02Z",
+- "registrySha256": "b4794724e1c0efb3ac6a9560437d82f1dacfcb5a8e2edaa104e30f2ac847a235",
++ "frozenAt": "2026-12-09T05:16:17Z",
++ "registrySha256": "694fc55de72fea9e3716305ccd9db1c5c523b83e10d33a2116294b08062b1d37",
   "resources": 108,
-  "endpoints": 308,
-- "decision": "DEC-358",
+  "endpoints": 311,
+- "decision": "DEC-360",
 + "decision": "DEC-362",
   "note": "Written by tools/pipeline/freeze.py. reconcile.py refuses to run while this file exists unless called with --reopen \"<ruling ids>\"; after a reopen, freeze again with a new decision."
  }
+diff --git a/build/handover/notes/lock-order/detect.mjs.txt b/build/handover/notes/lock-order/detect.mjs.txt
+new file mode 100644
+index 0000000..69565ac
+--- /dev/null
++++ b/build/handover/notes/lock-order/detect.mjs.txt
+@@ -0,0 +1,33 @@
++// VLO detector: parse the filtered Postgres log; flag a transaction that first writes/locks a wish row and LATER locks an account row.
++import { readFileSync } from "node:fs";
++const txt = readFileSync(process.argv[2], "utf8");
++const recs = []; let cur = null;
++for (const line of txt.split("\n")) {
++  const m = line.match(/^\S+ \S+ \S+ \[(\d+)\] (\S+@\S+) (LOG|ERROR|FATAL|DETAIL|STATEMENT):\s+(.*)$/);
++  if (m) { cur = { pid: m[1], db: m[2], lvl: m[3], text: m[4] }; recs.push(cur); }
++  else if (cur && /^\s/.test(line)) cur.text += " " + line.trim();
++}
++const stm = (t) => { const m = t.match(/^(?:statement|execute [^:]*|parse [^:]*):\s*(.*)$/s); return m ? m[1] : null; };
++const wishLock = (s) =>
++  /FROM\s+"?(public"\."?)?wish"?\b[^;]*FOR\s+(NO KEY )?(UPDATE|SHARE)\b(?!\s+OF\s+(?!w\b))/i.test(s) && !/FOR\s+(NO KEY )?(UPDATE|SHARE)\s+OF\s+(?!w\b)/i.test(s)
++  || /^\s*UPDATE\s+"?(public"\."?)?wish"?\s+SET/i.test(s) || /^\s*DELETE\s+FROM\s+"?(public"\."?)?wish"?\b/i.test(s);
++const acctLock = (s) =>
++  (/FROM\s+"?(public"\."?)?account"?\b[^;]*FOR\s+(NO KEY )?(UPDATE|SHARE)\b/i.test(s) && !/FOR\s+(NO KEY )?(UPDATE|SHARE)\s+OF\s+(?!a\b)/i.test(s))
++  || /^\s*UPDATE\s+"?(public"\."?)?account"?\s+SET/i.test(s) || /^\s*DELETE\s+FROM\s+"?(public"\."?)?account"?\b/i.test(s);
++const state = new Map(); const flagged = new Map(); let ntx = 0, nstm = 0;
++for (const r of recs) {
++  if (r.lvl !== "LOG") continue; const s = stm(r.text); if (s == null) continue; nstm++;
++  const k = r.pid; let st = state.get(k);
++  if (/^\s*BEGIN\b/i.test(s)) { state.set(k, { w: null, aLocked: false, n: 0, db: r.db }); ntx++; continue; }
++  if (/^\s*(COMMIT|ROLLBACK|END)\b/i.test(s) || /^\s*DEALLOCATE/i.test(s)) { if (/^\s*(COMMIT|ROLLBACK|END)/i.test(s)) state.delete(k); continue; }
++  if (!st) continue; st.n++;
++  const w = wishLock(s), a = acctLock(s);
++  if (a && st.w && !st.aLocked) {
++    const key = st.w.slice(0, 110) + " ==> " + s.slice(0, 110);
++    flagged.set(key, (flagged.get(key) || 0) + 1);
++  }
++  if (a && !st.w) st.aLocked = true;
++  if (w && !st.w) st.w = s.replace(/\s+/g, " ");
++}
++console.log(`statements=${nstm} transactions=${ntx} flagged_distinct=${flagged.size}`);
++for (const [k, n] of flagged) console.log(`${n}x ${k.replace(/\s+/g, " ")}`);
+diff --git a/build/handover/notes/lock-order/prisma.service.detect.ts.txt b/build/handover/notes/lock-order/prisma.service.detect.ts.txt
+new file mode 100644
+index 0000000..5410bb4
+--- /dev/null
++++ b/build/handover/notes/lock-order/prisma.service.detect.ts.txt
+@@ -0,0 +1,96 @@
++import { Inject, Injectable, OnModuleDestroy } from "@nestjs/common";
++import { PrismaClient } from "@prisma/client";
++import { appendFileSync } from "node:fs";
++import { ENV } from "../env/env.module";
++import type { Env } from "../env/env";
++import { lockOrderCaught } from "./lock-tracker";
++
++// VLO DETECTOR (scratch worktree only): records, per interactive transaction, wish-row writes/locks and account-row locks in order.
++type Ev = { k: "wish" | "acct"; sql: string; ids: string[]; where: string };
++const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
++function where(): string {
++  const l = (new Error().stack ?? "").split("\n").slice(2).find((x) => /\/src\//.test(x) && !/common\/db\/(prisma\.service|lock-)|account-lock|wish-guard/.test(x) && !/node_modules/.test(x));
++  const m = l?.match(/([^/\\]+\/[^/\\]+:\d+):\d+\)?$/) ?? l?.match(/([^/\\]+:\d+):\d+\)?$/);
++  return m ? m[1] : (l ?? "?").trim().slice(0, 80);
++}
++function sqlOf(a: unknown[]): { sql: string; vals: unknown[] } {
++  const f = a[0] as { strings?: string[]; values?: unknown[]; sql?: string } | string[] | string;
++  if (typeof f === "string") return { sql: f, vals: a.slice(1) };
++  if (Array.isArray(f)) return { sql: (f as string[]).join("?"), vals: a.slice(1) };
++  if (f && (f as { strings?: string[] }).strings) return { sql: (f as { strings: string[] }).strings.join("?"), vals: (f as { values: unknown[] }).values ?? [] };
++  return { sql: String((f as { sql?: string })?.sql ?? ""), vals: (f as { values?: unknown[] })?.values ?? [] };
++}
++const FORLOCK = /\bFOR\s+(NO KEY\s+)?(UPDATE|SHARE)\b(\s+OF\s+(\w+))?/i;
++function classify(sql: string): "wish" | "acct" | null {
++  const s = sql.replace(/\s+/g, " ");
++  const fl = s.match(FORLOCK);
++  if (fl) {
++    const of = fl[4]?.toLowerCase();
++    const fromWish = /FROM\s+"?(?:public"\."?)?wish"?(?:\s+(\w+))?/i.exec(s); const fromAcct = /FROM\s+"?(?:public"\."?)?account"?(?:\s+(\w+))?/i.exec(s);
++    if (of) { if (fromWish && (fromWish[1] === of || of === "wish")) return "wish"; if (fromAcct && (fromAcct[1] === of || of === "account")) return "acct"; }
++    else if (fromAcct && (!fromWish || fromAcct.index < fromWish.index)) return "acct";
++    else if (fromWish) return "wish";
++    else if (fromAcct) return "acct";
++  }
++  if (/^\s*UPDATE\s+"?(?:public"\."?)?wish"?\s+SET/i.test(s) || /^\s*DELETE\s+FROM\s+"?(?:public"\."?)?wish"?\b/i.test(s)) return "wish";
++  if (/^\s*UPDATE\s+"?(?:public"\."?)?account"?\s+SET/i.test(s) || /^\s*DELETE\s+FROM\s+"?(?:public"\."?)?account"?\b/i.test(s)) return "acct";
++  return null;
++}
++function wrap(tx: any, evs: Ev[]): any {
++  const rec = (k: Ev["k"], sql: string, ids: string[]) => { evs.push({ k, sql: sql.replace(/\s+/g, " ").slice(0, 140), ids: ids.map((x) => x.toLowerCase()), where: where() }); };
++  const rawFns = new Set(["$queryRaw", "$executeRaw", "$queryRawUnsafe", "$executeRawUnsafe"]);
++  const write = new Set(["update", "updateMany", "delete", "deleteMany", "upsert"]);
++  return new Proxy(tx, {
++    get(target, prop, recv) {
++      const v = Reflect.get(target, prop, target);
++      if (typeof prop === "string" && rawFns.has(prop) && typeof v === "function") {
++        return (...a: unknown[]) => {
++          try { const { sql, vals } = sqlOf(a); const c = classify(sql); if (c) rec(c, sql, [...String(JSON.stringify(vals)).matchAll(UUID)].map((m) => m[0])); } catch { /* detector never breaks the app */ }
++          return v.apply(target, a);
++        };
++      }
++      if ((prop === "wish" || prop === "account") && v && typeof v === "object") {
++        return new Proxy(v, {
++          get(t2, p2) {
++            const f = Reflect.get(t2, p2, t2);
++            if (typeof p2 === "string" && write.has(p2) && typeof f === "function") {
++              return (...a: unknown[]) => { try { rec(prop === "wish" ? "wish" : "acct", `tx.${String(prop)}.${p2}`, [...String(JSON.stringify((a[0] as any)?.where ?? {})).matchAll(UUID)].map((m) => m[0])); } catch { /* */ } return f.apply(t2, a); };
++            }
++            return typeof f === "function" ? f.bind(t2) : f;
++          },
++        });
++      }
++      return typeof v === "function" ? v.bind(target) : v;
++    },
++  });
++}
++function check(evs: Ev[], caughtBefore: number, tag: string): void {
++  const firstW = evs.findIndex((e) => e.k === "wish");
++  if (firstW < 0) return;
++  const accBefore = new Set<string>(); evs.slice(0, firstW).filter((e) => e.k === "acct").forEach((e) => e.ids.forEach((i) => accBefore.add(i)));
++  const wish = evs[firstW];
++  for (const e of evs.slice(firstW + 1)) {
++    if (e.k !== "acct") continue;
++    if (e.ids.length && e.ids.every((i) => accBefore.has(i))) continue;
++    appendFileSync(process.env.VLO_OUT ?? "/tmp/vlo-detect.jsonl", JSON.stringify({ tag, wishAt: wish.where, wishSql: wish.sql, acctAt: e.where, acctSql: e.sql, caught: lockOrderCaught.length > caughtBefore, test: expect_name() }) + "\n");
++    return;
++  }
++}
++function expect_name(): string { try { return (global as any).expect?.getState?.().currentTestName ?? ""; } catch { return ""; } }
++
++@Injectable()
++export class PrismaService extends PrismaClient implements OnModuleDestroy {
++  constructor(@Inject(ENV) env: Env) {
++    super({ datasourceUrl: env.DATABASE_URL, transactionOptions: { maxWait: 15_000, timeout: 20_000 } });
++    const orig = (this as any).$transaction.bind(this);
++    (this as any).$transaction = (arg: unknown, ...rest: unknown[]) => {
++      if (typeof arg !== "function") { if (Array.isArray(arg) && process.env.VLO_BATCH) appendFileSync(process.env.VLO_OUT ?? "/tmp/vlo-detect.jsonl", JSON.stringify({ batch: where() }) + "\n"); return orig(arg, ...rest); }
++      const callerAt = where();
++      return orig(async (tx: unknown) => {
++        const evs: Ev[] = []; const before = lockOrderCaught.length;
++        try { return await (arg as (t: unknown) => Promise<unknown>)(wrap(tx, evs)); } finally { check(evs, before, callerAt); }
++      }, ...rest);
++    };
++  }
++  async onModuleDestroy(): Promise<void> { await this.$disconnect(); }
++}
+diff --git a/build/handover/notes/lock-order/v-results.txt b/build/handover/notes/lock-order/v-results.txt
+new file mode 100644
+index 0000000..d32af2d
+--- /dev/null
++++ b/build/handover/notes/lock-order/v-results.txt
+@@ -0,0 +1,15 @@
++setup done; full suite head started 04:10 with detector (VLO_DETECT=1), logs full-head.log pg-head.log
++04:20 full suite head started with code-level detector (pg log approach failed: log_statement superuser-only). PID file full-head.pid, detector out detect.jsonl
++F1 staff resend (admin-wishes.service.ts ~213 -> notices.service.ts:134): tripwire throws in test, 3 staff-reads tests fail on head (500), pass on base; confirmed on vlo-2a
++A3 test-mode: tripwire sees lockWish/wishIsLive/lifecycle.lock then account via lockAccount/accountIsLive; UNSEEN: bare tx.wish.update, raw UPDATE wish, raw SELECT..FOR UPDATE wish, raw FOR UPDATE account after wish, tx.account.update after wish, Proxy/spread tx (different object), root client inside tx, nested second tx, $transaction([]) batch. prod: no throw, 1 warn line (file:line only, no names; leaks 0)
++C1 filter: any Error whose message merely contains "40001"/"40P01" -> 503 busy (overbroad regexp); P2010 other SQLSTATE, P2002, validation, conflict keep old answers
++C1 route: real PATCH route lost deadlock -> 503 busy_try_again, Retry-After 1, retryAfterSeconds 1, wish unchanged, retry 200; validation 422 ok
++C3: WishOwnerChanged thrown (40001) when owner flipped between read and lock; no product code changes wish.accountId (grep) so only SQL/admin
++race base started 04:40:47
++race head started 04:44:44
++B4 2A: 40 rounds tally 200:34 409wish_locked:6, open errors 0, 1 open + 1 mail each round. B1/B2/B5/C2 head+base in res-race-*.txt
++FULL head (+detector) 04:54: 5 suites/12 tests failed of 2175: INT-6 HC2 (known); staff-reads x3 + int7-audit-clock x1 (tripwire throws on staff resend; base passes); R5 chromium x6 (timing/load, retest); ST2 open-topup "two deploys at once add 3 not 6" (retest alone head/base)
++DETECTOR: receiver-notice.service.ts:69 tx.wish.update then notices.send toAccountId (notices.service.ts:134 lockAccount) in takeDown, 7 tests, tripwire caught=False (blind spot) -> real wrong order on public route; on base yes
++TD receiver take-down vs owner erase 30 rounds: head 27x503 busy + 3x200; base 25x500 + 5x200; erase 30/30 ok both
++LEFT: name in resting mail to the live counterpart only (business wishes), not to erased person; same on base
++R5: head alone run1 6 failed (ffmpeg ENOENT in /tmp/fw-render work dir), base alone 38/38; head rerun pending
+diff --git a/build/handover/notes/lock-order/vlo-race.spec.ts.txt b/build/handover/notes/lock-order/vlo-race.spec.ts.txt
+new file mode 100644
+index 0000000..cd6e2fa
+--- /dev/null
++++ b/build/handover/notes/lock-order/vlo-race.spec.ts.txt
+@@ -0,0 +1,141 @@
++import { spawnSync } from "node:child_process";
++import { appendFileSync } from "node:fs";
++import { join } from "node:path";
++import { PrismaService } from "../prisma.service";
++import { UuidV7Maker } from "../../ids/uuidv7";
++import { createTestApp, TestApp } from "../../../../test/kit/app";
++import { WishLifecycleService } from "../../../modules/wishes/wish-lifecycle.service";
++import { AccountErasureService } from "../../../modules/accounts/account-erasure.service";
++import { NoticesService } from "../../../modules/notices/notices.service";
++import { PublicWishesService } from "../../../modules/public-wishes/public-wishes.service";
++import { testWishNo, RUN } from "../../../../test/kit/unique";
++
++const ROOT = join(__dirname, "../../../..");
++const NOW = new Date("2032-06-10T09:00:00.000Z");
++const R = Number(process.env.ROUNDS ?? 40);
++const ids = new UuidV7Maker();
++const OUT = process.env.VLO_OUT2 as string;
++const note = (k: string, v: unknown) => appendFileSync(OUT, `${k} ${JSON.stringify(v)}\n`);
++const bearer = (token: string) => ({ authorization: `Bearer ${token}` });
++
++describe("VLO races", () => {
++  let t: TestApp; let db: PrismaService; let life: WishLifecycleService; let notices: NoticesService; let erasing: AccountErasureService;
++  beforeAll(async () => {
++    t = await createTestApp({ now: NOW }); db = t.app.get(PrismaService); life = t.app.get(WishLifecycleService); notices = t.app.get(NoticesService); erasing = t.app.get(AccountErasureService);
++    const r = spawnSync(process.execPath, [join(ROOT, "scripts/seed.mjs")], { cwd: ROOT, env: process.env, encoding: "utf8" }); if (r.status !== 0) throw new Error(r.stderr);
++  });
++  afterAll(() => t.close());
++  async function person(tag: string) {
++    const accountId = ids.next();
++    await db.account.create({ data: { id: accountId, contact: `vlo-${RUN}-${tag}@example.com`, name: "Ada", sides: ["person"], lastSide: "person" } });
++    const token = `tok-${accountId}`; t.tokens.set(token, { kind: "user", accountId, sides: ["person"] as never });
++    return { accountId, token };
++  }
++  async function wishOf(accountId: string, name: string, over: Record<string, unknown> = {}) {
++    const id = ids.next();
++    await db.wish.create({ data: { id, accountId, status: "sealed", ticket: "moment", kind: "love", occasion: "birthday", styleSlug: "noir", timeZone: "Africa/Lagos", opensAt: new Date(NOW.getTime() - 60000), sealedAt: NOW, name, no: testWishNo(), content: { letter: { paras: ["Dear V"] } }, ...over } as never });
++    return id;
++  }
++  const eraseReq = { actor: { type: "system", id: null, requestId: "vlo" }, reason: "vlo erase" } as never;
++  const err = (e: Error) => String(e.message).replace(/\s+/g, " ").slice(0, 90);
++  const nameLeft = async (name: string) => Number((await db.$queryRawUnsafe<{ n: bigint }[]>(`SELECT count(*)::bigint AS n FROM message_delivery x WHERE x::text ILIKE $1`, `%${name}%`))[0]?.n ?? 0);
++
++  // kind: open | resting ; who: owner | bizowner | member
++  async function round(kind: "open" | "resting", who: "owner" | "bizowner" | "member", r: number) {
++    const o = await person(`${kind}${who}${r}`); const name = `vlo${RUN}${kind[0]}${who[0]}${r}`;
++    let acct = o.accountId; let w: string; let victim = o.accountId;
++    if (who === "owner") { w = await wishOf(o.accountId, name, kind === "resting" ? { status: "live", openedAt: NOW, endsAt: new Date(NOW.getTime() + 2 * 86400000), timeZone: "UTC" } : {}); }
++    else {
++      const m = await person(`m${kind}${who}${r}`); const b = ids.next();
++      await db.business.create({ data: { id: b, accountId: o.accountId, name: "Studio" } as never });
++      w = await wishOf(m.accountId, name, { businessId: b, ...(kind === "resting" ? { status: "live", openedAt: NOW, endsAt: new Date(NOW.getTime() + 2 * 86400000), timeZone: "UTC" } : {}) });
++      acct = m.accountId; victim = who === "bizowner" ? o.accountId : m.accountId;
++    }
++    const ctx = { jobId: ids.next(), signal: new AbortController().signal, jobRunId: ids.next(), subjectId: w, attempt: 1, now: NOW } as never;
++    const delay = (r % 4) * 10;
++    const W = (async () => { await new Promise((x) => setTimeout(x, delay)); if (kind === "resting") await notices.restingJob(ctx); else await db.$transaction((tx) => life.markOpened(tx, w, NOW), { timeout: 20000 }); })().then(() => "ok", (e: Error) => err(e));
++    const E = (async () => { await new Promise((x) => setTimeout(x, (r % 8) * 5)); await erasing.erase(victim, eraseReq); })().then(() => "ok", (e: Error) => err(e));
++    const [wr, er] = await Promise.all([W, E]);
++    const erased = !!(await db.account.findUniqueOrThrow({ where: { id: victim } })).erasedAt;
++    const wi = await db.wish.findUniqueOrThrow({ where: { id: w } });
++    return { wr, er, erased, nl: await nameLeft(name), status: wi.status, wishErased: !!wi.erasedAt, openedMails: await db.messageDelivery.count({ where: { idempotencyKey: `opened:${w}` } }), acct };
++  }
++  for (const kind of ["open", "resting"] as const) for (const who of ["owner", "bizowner", "member"] as const) {
++    it(`B1 ${kind} vs erase of ${who}`, async () => {
++      const n = (kind === "resting" && who !== "owner") ? Math.min(R, 20) : R;
++      const o = { n, writerOk: 0, writerErr: [] as string[], eraseErr: [] as string[], notErased: 0, nameLeft: 0, openedWhenErasedOwner: 0, wishNotErasedAndNotOpen: 0 };
++      for (let r = 0; r < n; r++) {
++        const x = await round(kind, who, r);
++        if (x.wr === "ok") o.writerOk++; else o.writerErr.push(x.wr);
++        if (x.er !== "ok") o.eraseErr.push(x.er); if (!x.erased) o.notErased++; if (x.nl) o.nameLeft++;
++      }
++      note(`B1 ${kind}/${who}`, { ...o, writerErr: [...new Set(o.writerErr)], eraseErr: [...new Set(o.eraseErr)] });
++    }, 600000);
++  }
++
++  it("B2 owner save on sealed wish vs two opens", async () => {
++    const o = { n: R, errors: [] as string[], codes: {} as Record<string, number>, wrongOpens: 0, wrongMails: 0 };
++    for (let r = 0; r < R; r++) {
++      const u = await person(`b2${r}`); const w = await wishOf(u.accountId, `b2${RUN}${r}`);
++      const v = (await db.wish.findUniqueOrThrow({ where: { id: w }, select: { version: true } })).version;
++      const patch = new Promise<{ status: number }>((res) => setTimeout(() => res(t.http().patch(`/v1/wishes/${w}`).set(bearer(u.token)).send({ version: v, name: `New${r}` })), (r % 3) * 7));
++      const open = () => db.$transaction((tx) => life.markOpened(tx, w, NOW), { timeout: 20000 });
++      const [p, o1, o2] = await Promise.all([patch, open().catch((e: Error) => e), open().catch((e: Error) => e)]);
++      o.codes[p.status] = (o.codes[p.status] ?? 0) + 1;
++      for (const x of [o1, o2]) if (x instanceof Error) o.errors.push(err(x));
++      if ([o1, o2].filter((x) => !(x instanceof Error) && (x as { opened: boolean }).opened).length !== 1) o.wrongOpens++;
++      if ((await db.messageDelivery.count({ where: { idempotencyKey: `opened:${w}` } })) !== 1) o.wrongMails++;
++    }
++    note("B2", { ...o, errors: [...new Set(o.errors)] });
++  }, 600000);
++
++  async function load(label: string, biz: boolean) {
++    const o = await person(`ld${label}`); const m = biz ? await person(`ldm${label}`) : o; const b = ids.next();
++    if (biz) await db.business.create({ data: { id: b, accountId: o.accountId, name: "Studio" } as never });
++    const ws: string[] = [];
++    for (let i = 0; i < 200; i++) ws.push(await wishOf(m.accountId, `ld${RUN}${label}${i}`, biz ? { businessId: b } : {}));
++    const t0 = Date.now(); const errs: string[] = [];
++    await Promise.all(ws.map((w) => db.$transaction((tx) => life.markOpened(tx, w, NOW), { timeout: 60000, maxWait: 60000 }).catch((e: Error) => { errs.push(err(e)); })));
++    const t1 = Date.now();
++    const opened = await db.wish.count({ where: { id: { in: ws }, status: "live" } });
++    const mails = await db.messageDelivery.count({ where: { idempotencyKey: { in: ws.map((w) => `opened:${w}`) } } });
++    const t2 = Date.now();
++    await Promise.all(ws.map((w) => life.openJob({ jobId: ids.next(), signal: new AbortController().signal, jobRunId: ids.next(), subjectId: w, attempt: 1, now: NOW } as never).catch((e: Error) => { errs.push("job " + err(e)); })));
++    note(`B5 load ${label}`, { openMs: t1 - t0, jobMs: Date.now() - t2, opened, openedMails: mails, errs: [...new Set(errs)].length ? [...new Set(errs)] : 0 });
++  }
++  it("B5 load personal", async () => { await load("personal", false); }, 600000);
++  it("B5 load business", async () => { await load("business", true); }, 600000);
++
++  it("C2 retries on the open job, resting job, recordRead", async () => {
++    const dl = () => Object.assign(new Error("deadlock detected"), { code: "40P01" });
++    const res: Record<string, unknown> = {};
++    for (const k of [1, 2, 3]) {
++      // open job
++      const u = await person(`c2o${k}`); const w = await wishOf(u.accountId, `c2o${RUN}${k}`);
++      await db.wishLink.create({ data: { id: ids.next(), wishId: w, slug: `c2o${RUN}${k}`.toLowerCase(), active: true } as never }).catch((e) => { res.linkErr = String(e.message).slice(0, 80); });
++      let n = 0; const real = life.mailSender.bind(life);
++      const spy = jest.spyOn(life, "mailSender").mockImplementation(async (tx: never, ...a: never[]) => { if (++n <= k) { await real(tx, ...(a as [never, never])); throw dl(); } return real(tx, ...(a as [never, never])); });
++      const jr = await life.openJob({ jobId: ids.next(), signal: new AbortController().signal, jobRunId: ids.next(), subjectId: w, attempt: 1, now: NOW } as never).then((x) => "ok", (e: Error) => err(e));
++      spy.mockRestore();
++      res[`openJob k=${k}`] = { r: jr, tries: n, opensMails: await db.messageDelivery.count({ where: { idempotencyKey: { startsWith: `opens:${w}` } } }) };
++      // resting job
++      const u2 = await person(`c2r${k}`); const w2 = await wishOf(u2.accountId, `c2r${RUN}${k}`, { status: "live", openedAt: NOW, endsAt: new Date(NOW.getTime() + 2 * 86400000), timeZone: "UTC" });
++      let m = 0; const realSend = notices.send.bind(notices);
++      const spy2 = jest.spyOn(notices, "send").mockImplementation(async (tx: never, inp: never) => { const r2 = await realSend(tx, inp); if (++m <= k) throw dl(); return r2; });
++      const rr = await notices.restingJob({ jobId: ids.next(), signal: new AbortController().signal, jobRunId: ids.next(), subjectId: w2, attempt: 1, now: NOW } as never).then((x) => JSON.stringify(x).slice(0, 60), (e: Error) => err(e));
++      spy2.mockRestore();
++      const w2r = await db.wish.findUniqueOrThrow({ where: { id: w2 } });
++      res[`restingJob k=${k}`] = { r: rr, tries: m, status: w2r.status, restingMails: await db.messageDelivery.count({ where: { idempotencyKey: { startsWith: `resting:${w2}` } } }) };
++      // recordRead
++      const u3 = await person(`c2p${k}`); const w3 = await wishOf(u3.accountId, `c2p${RUN}${k}`);
++      let p = 0; const realMo = life.markOpened.bind(life);
++      const spy3 = jest.spyOn(life, "markOpened").mockImplementation(async (tx: never, ...a: never[]) => { const r3 = await realMo(tx, ...(a as [never, never])); if (++p <= k) throw dl(); return r3; });
++      const pw = t.app.get(PublicWishesService) as unknown as { recordRead: (row: unknown, at: Date, c: unknown, kind: string) => Promise<unknown> };
++      const row = { id: w3, slug: `c2p${RUN}${k}`, openedAt: null, endsAt: null, accountId: u3.accountId };
++      const pr = await pw.recordRead(row, NOW, { address: "203.0.113.9" }, "read").then((x) => JSON.stringify(x).slice(0, 50), (e: Error) => err(e));
++      spy3.mockRestore();
++      res[`recordRead k=${k}`] = { r: pr, tries: p, opens: await db.wishOpen.count({ where: { wishId: w3 } }), firsts: await db.wishOpen.count({ where: { wishId: w3, first: true } }), mails: await db.messageDelivery.count({ where: { idempotencyKey: `opened:${w3}` } }), status: (await db.wish.findUniqueOrThrow({ where: { id: w3 } })).status };
++    }
++    note("C2", res);
++  }, 300000);
++});
+diff --git a/build/handover/notes/lock-order/vlo-sf.spec.ts.txt b/build/handover/notes/lock-order/vlo-sf.spec.ts.txt
+new file mode 100644
+index 0000000..7f2064c
+--- /dev/null
++++ b/build/handover/notes/lock-order/vlo-sf.spec.ts.txt
+@@ -0,0 +1,42 @@
++import { appendFileSync } from "node:fs";
++import { spawnSync } from "node:child_process";
++import { join } from "node:path";
++import { PrismaService } from "../prisma.service";
++import { UuidV7Maker } from "../../ids/uuidv7";
++import { createTestApp, TestApp } from "../../../../test/kit/app";
++import { WishLifecycleService } from "../../../modules/wishes/wish-lifecycle.service";
++import { AccountErasureService } from "../../../modules/accounts/account-erasure.service";
++import { StoredFilesService } from "../../../modules/stored-files/stored-files.service";
++import { testWishNo, RUN } from "../../../../test/kit/unique";
++const NOW = new Date("2032-06-10T09:00:00.000Z"); const ids = new UuidV7Maker(); const OUT = process.env.VLO_OUT2 as string; const R = Number(process.env.ROUNDS ?? 40);
++const note = (k: string, v: unknown) => appendFileSync(OUT, `${k} ${JSON.stringify(v)}\n`);
++describe("VLO stored-files", () => {
++  let t: TestApp; let db: PrismaService; let life: WishLifecycleService; let sf: StoredFilesService; let er: AccountErasureService;
++  beforeAll(async () => { t = await createTestApp({ now: NOW }); db = t.app.get(PrismaService); life = t.app.get(WishLifecycleService); sf = t.app.get(StoredFilesService); er = t.app.get(AccountErasureService); const r = spawnSync(process.execPath, [join(__dirname, "../../../../scripts/seed.mjs")], { cwd: join(__dirname, "../../../.."), env: process.env, encoding: "utf8" }); if (r.status !== 0) throw new Error(r.stderr); });
++  afterAll(() => t.close());
++  const acct = async (tag: string) => { const id = ids.next(); await db.account.create({ data: { id, contact: `vlosf-${RUN}-${tag}@example.com`, name: "Ada", sides: ["person"], lastSide: "person" } }); return id; };
++  const file = async (owner: string) => { const id = ids.next(); await db.storedFile.create({ data: { cleanAt: new Date(), id, ownerAccountId: owner, purpose: "wish_photo", objectKey: `k/${id}`, contentType: "image/jpeg", bytes: 10n, status: "ready", variants: {}, driver: "r2" } as never }); return id; };
++  const wish = async (owner: string, status: string, extra: Record<string, unknown> = {}) => { const id = ids.next(); await db.wish.create({ data: { id, accountId: owner, status, ticket: "moment", kind: "love", occasion: "birthday", styleSlug: "noir", timeZone: "UTC", opensAt: new Date(NOW.getTime() - 60000), sealedAt: NOW, name: `sf${RUN}`, no: testWishNo(), content: { letter: { paras: ["x"] } }, ...extra } as never }); return id; };
++  const p = (accountId: string) => ({ kind: "user", accountId, sides: ["person"] }) as never;
++  const err = (e: any) => (String(e.message) + JSON.stringify(e.fields ?? e.getResponse?.() ?? "")).replace(/\s+/g, " ").slice(0, 160);
++  it("A2 remove vs erase, remove(gather) vs open", async () => {
++    const o1 = { n: R, removeErr: [] as string[], removeOk: 0, eraseErr: [] as string[], notErased: 0 };
++    for (let r = 0; r < R; r++) {
++      const a = await acct(`e${r}`); const f = await file(a); const w = await wish(a, "draft", { sealedAt: null });
++      await db.wishFile.create({ data: { id: ids.next(), wishId: w, fileId: f, role: "photo" } });
++      const Rm = (async () => { await new Promise((x) => setTimeout(x, (r % 4) * 8)); await sf.remove(p(a), f, { fileId: f } as never); })().then(() => { o1.removeOk++; }, (e: Error) => { o1.removeErr.push(err(e)); });
++      const E = (async () => { await new Promise((x) => setTimeout(x, (r % 6) * 5)); await er.erase(a, { actor: { type: "system", id: null, requestId: "v" }, reason: "vlo erase" } as never); })().catch((e: Error) => { o1.eraseErr.push(err(e)); });
++      await Promise.all([Rm, E]); if (!(await db.account.findUniqueOrThrow({ where: { id: a } })).erasedAt) o1.notErased++;
++    }
++    note("A2 remove-vs-erase", { ...o1, removeErr: [...new Set(o1.removeErr)], eraseErr: [...new Set(o1.eraseErr)] });
++    const o2 = { n: R, removeErr: [] as string[], removeOk: 0, openErr: [] as string[], opened: 0 };
++    for (let r = 0; r < R; r++) {
++      const owner = await acct(`o${r}`); const friend = await acct(`f${r}`); const f = await file(friend); const w = await wish(owner, "sealed");
++      await db.wishFile.create({ data: { id: ids.next(), wishId: w, fileId: f, role: "photo" } });
++      const Rm = (async () => { await new Promise((x) => setTimeout(x, (r % 4) * 8)); await sf.remove(p(friend), f, { fileId: f } as never, { gather: true }); })().then(() => { o2.removeOk++; }, (e: Error) => { o2.removeErr.push(err(e)); });
++      const Op = (async () => { await new Promise((x) => setTimeout(x, (r % 5) * 6)); const m = await db.$transaction((tx) => life.markOpened(tx, w, NOW)); if (m.opened) o2.opened++; })().catch((e: Error) => { o2.openErr.push(err(e)); });
++      await Promise.all([Rm, Op]);
++    }
++    note("A2 remove-gather-vs-open", { ...o2, removeErr: [...new Set(o2.removeErr)], openErr: [...new Set(o2.openErr)] });
++  }, 600000);
++});
+diff --git a/build/handover/notes/lock-order/vlo-td.spec.ts.txt b/build/handover/notes/lock-order/vlo-td.spec.ts.txt
+new file mode 100644
+index 0000000..13f00f7
+--- /dev/null
++++ b/build/handover/notes/lock-order/vlo-td.spec.ts.txt
+@@ -0,0 +1,60 @@
++import { AccountErasureService } from "../../accounts/account-erasure.service";
++import { appendFileSync } from "node:fs";
++import { PrismaService } from "../../../common/db/prisma.service";
++import { LINK_ANSWERS_PER_DAY } from "../../moderation/receiver-notice.service";
++import { makeReceiverToken } from "../receiver-token";
++import { account, B12App, b13App, bearer, liveWish, NOW, staffOf, uniqueAddress } from "./b13-kit";
++
++/** G1: the receiver is told when a wish is shown, and can keep it or take it down; "This is me" hides a wish at once. */
++describe("VLO takeDown vs erase", () => {
++  let t: B12App;
++  let db: PrismaService;
++  let mod: { id: string; token: string };
++  beforeAll(async () => {
++    t = await b13App();
++    db = t.db;
++    mod = await staffOf(t, "moderator");
++  });
++  afterAll(() => t.close());
++
++  const secret = () => process.env.AUTH_CODE_PEPPER as string;
++  const receiverAddress = () => `rcv-${t.id().replace(/[^a-z0-9]/gi, "").slice(0, 12)}@example.com`;
++  const ask = (token: string, id: string, body: Record<string, unknown> = {}) => t.http().post(`/v1/wishes/${id}/publish-requests`).set(bearer(token)).send({ consent: true, ...body });
++  const approve = (id: string) => t.http().post(`/v1/admin/showing/requests/${id}/decide`).set(bearer(mod.token)).send({ decision: "approve", reason: "Looks lovely" });
++  const page = (token: string, path = "") => t.http().get(`/v1/showing/receiver/${token}${path}`).set("X-Forwarded-For", uniqueAddress());
++  const act = (token: string, what: "keep" | "take-down", address = uniqueAddress()) => t.http().post(`/v1/showing/receiver/${token}/${what}`).set("X-Forwarded-For", address);
++  const inList = async (wishId: string) => {
++    let cursor: string | null = null;
++    do {
++      const r = await t.http().get(`/v1/showing?limit=50${cursor ? `&cursor=${cursor}` : ""}`);
++      if ((r.body.items as { wish: string }[]).some((i) => i.wish === wishId)) return true;
++      cursor = r.body.nextCursor as string | null;
++    } while (cursor);
++    return false;
++  };
++  /** A shown wish whose receiver was given; returns the link out of the email the receiver got. */
++  async function shown(receiverEmail: string | undefined = receiverAddress()) {
++    const owner = await account(t, ["creator"]);
++    const w = await liveWish(t, owner);
++    expect((await ask(owner.token, w.id, receiverEmail ? { receiverEmail } : {})).status).toBe(201);
++    const req = await db.publishRequest.findFirstOrThrow({ where: { wishId: w.id } });
++    expect((await approve(req.id)).status).toBe(200);
++    const mail = receiverEmail ? t.email.sent.filter((e) => e.to === receiverEmail.toLowerCase()).at(-1) : undefined;
++    const token = mail ? /\/receiver\/([A-Za-z0-9_.-]+)/.exec(mail.text)?.[1] ?? "" : "";
++    return { owner, w, req, mail, token, receiverEmail };
++  }
++
++
++  it("takeDown vs erase of the owner", async () => {
++    const R = Number(process.env.ROUNDS ?? 20); const o = { R, codes: {} as Record<string, number>, eraseErr: [] as string[], notErased: 0 };
++    const er = (t as any).app.get(AccountErasureService);
++    for (let i = 0; i < R; i++) {
++      const s = await shown(); const oid = (s.owner as any).accountId ?? (s.owner as any).id;
++      const D = (async () => { await new Promise((x) => setTimeout(x, (i % 5) * 7)); const r = await act(s.token, "take-down"); const k = `${r.status}${r.body?.error?.code ? " " + r.body.error.code : ""}`; o.codes[k] = (o.codes[k] ?? 0) + 1; })();
++      const E = (async () => { await new Promise((x) => setTimeout(x, (i % 7) * 4)); await er.erase(oid, { actor: { type: "system", id: null, requestId: "v" }, reason: "vlo erase" }); })().catch((e: Error) => { o.eraseErr.push(String(e.message).slice(0, 80)); });
++      await Promise.all([D, E]);
++      if (!(await db.account.findUniqueOrThrow({ where: { id: oid } })).erasedAt) o.notErased++;
++    }
++    appendFileSync(process.env.VLO_OUT2 as string, `TD ${JSON.stringify({ ...o, eraseErr: [...new Set(o.eraseErr)] })}\n`);
++  }, 600000);
++});
+diff --git a/build/handover/notes/lock-order/vlo-trip.spec.ts.txt b/build/handover/notes/lock-order/vlo-trip.spec.ts.txt
+new file mode 100644
+index 0000000..a7240a1
+--- /dev/null
++++ b/build/handover/notes/lock-order/vlo-trip.spec.ts.txt
+@@ -0,0 +1,99 @@
++import { appendFileSync } from "node:fs";
++import { spawnSync } from "node:child_process";
++import { join } from "node:path";
++import { Logger } from "@nestjs/common";
++import { PrismaService } from "../prisma.service";
++import { UuidV7Maker } from "../../ids/uuidv7";
++import { lockAccount } from "../account-lock";
++import { lockWish, lockAccountsThenWish, WishOwnerChanged } from "../lock-order";
++import { lockOrderCaught } from "../lock-tracker";
++import { retryOnDeadlock } from "../retry-deadlock";
++import { ErrorEnvelopeFilter } from "../../errors/error-envelope.filter";
++import { createTestApp, TestApp } from "../../../../test/kit/app";
++import { testWishNo, RUN } from "../../../../test/kit/unique";
++import { AppError } from "../../errors/app-error";
++
++const NOW = new Date("2032-06-10T09:00:00.000Z"); const ids = new UuidV7Maker(); const OUT = process.env.VLO_OUT2 as string;
++const note = (k: string, v: unknown) => appendFileSync(OUT, `${k} ${JSON.stringify(v)}\n`);
++describe("VLO tripwire", () => {
++  let t: TestApp; let db: PrismaService;
++  beforeAll(async () => { t = await createTestApp({ now: NOW }); db = t.app.get(PrismaService); const r = spawnSync(process.execPath, [join(__dirname, "../../../../scripts/seed.mjs")], { cwd: join(__dirname, "../../../.."), env: process.env, encoding: "utf8" }); if (r.status !== 0) throw new Error(r.stderr); });
++  afterAll(() => t.close());
++  async function setup(tag: string) {
++    const a = ids.next(); await db.account.create({ data: { id: a, contact: `vlot-${RUN}-${tag}@example.com`, name: "Zed Secret", sides: ["person"], lastSide: "person" } });
++    const w = ids.next(); await db.wish.create({ data: { id: w, accountId: a, status: "sealed", ticket: "moment", kind: "love", occasion: "birthday", styleSlug: "noir", timeZone: "UTC", opensAt: NOW, sealedAt: NOW, name: "Secret Wish Name", no: testWishNo(), content: { letter: { paras: ["x"] } } } as never });
++    return { a, w };
++  }
++  const tryTx = (f: (tx: any) => Promise<unknown>) => db.$transaction((tx) => f(tx)).then(() => "unseen(no throw)", (e: Error) => /lock order/.test(e.message) ? "CAUGHT" : "other:" + e.message.slice(0, 50));
++  it("A3 blind spots and fooling", async () => {
++    const { a, w } = await setup("x"); const out: Record<string, string> = {};
++    out.wishViaLockWish = await tryTx(async (tx) => { await lockWish(tx, w); await lockAccount(tx, a); });
++    out.bareUpdateThenAccount = await tryTx(async (tx) => { await tx.wish.update({ where: { id: w }, data: { name: "Secret Wish Name" } }); await lockAccount(tx, a); });
++    out.rawUpdateThenAccount = await tryTx(async (tx) => { await tx.$executeRaw`UPDATE wish SET name = name WHERE id = ${w}::uuid`; await lockAccount(tx, a); });
++    out.rawForUpdateThenAccount = await tryTx(async (tx) => { await tx.$queryRaw`SELECT id FROM wish WHERE id = ${w}::uuid FOR UPDATE`; await lockAccount(tx, a); });
++    out.rawAccountForUpdateAfterWish = await tryTx(async (tx) => { await lockWish(tx, w); await tx.$queryRaw`SELECT id FROM account WHERE id = ${a}::uuid FOR UPDATE`; });
++    out.accountUpdateAfterWish = await tryTx(async (tx) => { await lockWish(tx, w); await tx.account.update({ where: { id: a }, data: { name: "Zed Secret" } }); });
++    out.proxyTxDifferentObject = await tryTx(async (tx) => { await lockWish(tx, w); const p = new Proxy(tx, {}); await lockAccount(p, a); });
++    out.spreadTx = await tryTx(async (tx) => { await lockWish(tx, w); await lockAccount({ $queryRaw: tx.$queryRaw.bind(tx) } as never, a); });
++    out.rootClientInsideTx = await tryTx(async (tx) => { await lockWish(tx, w); await lockAccount(db as never, a); });
++    out.wishFirstThenDifferentAccountAfterAccount = await tryTx(async (tx) => { const b = (await setup("y")).a; await lockAccount(tx, a); await lockWish(tx, w); await lockAccount(tx, b); });
++    out.accountThenWishOK = await tryTx(async (tx) => { await lockAccount(tx, a); await lockWish(tx, w); });
++    // tx2 interactive nested (a second $transaction inside callback uses a different client)
++    out.nestedSecondTx = await tryTx(async (tx) => { await lockWish(tx, w); await db.$transaction(async (tx2) => { await lockAccount(tx2, a); }, { maxWait: 500, timeout: 800 }).catch(() => "x"); });
++    out.batchForm = await db.$transaction([db.wish.update({ where: { id: w }, data: { name: "Secret Wish Name" } }), db.account.update({ where: { id: a }, data: { name: "Zed Secret" } })]).then(() => "unseen(no throw)", (e: Error) => "other");
++    note("A3 test-mode", out);
++    // production mode
++    const warns: string[] = []; const spy = jest.spyOn(Logger.prototype, "warn").mockImplementation((m: unknown) => { warns.push(String(m)); });
++    const before = process.env.NODE_ENV; process.env.NODE_ENV = "production";
++    const prod: Record<string, string> = {};
++    for (const i of [1, 2, 3]) prod["run" + i] = await tryTx(async (tx) => { await lockWish(tx, w); await lockAccount(tx, a); });
++    process.env.NODE_ENV = before; spy.mockRestore();
++    note("A3 prod", { prod, warnCount: warns.length, warns, leaks: warns.filter((x) => /Zed|Secret|example\.com|@/.test(x)).length });
++    process.env.NODE_ENV = before;
++  }, 120000);
++  it("C1 answers", async () => {
++    const f = new ErrorEnvelopeFilter(); const req = { method: "POST", path: "/x", originalUrl: "/x" } as never; const o: Record<string, unknown> = {};
++    const sh = (e: unknown) => { const r = f.toEnvelope(e, req, "r"); return `${r.status} ${r.body.error.code}`; };
++    o.p2010_unique = sh({ code: "P2010", message: "Raw query failed. Code: `23505`", meta: { code: "23505", message: "duplicate key" } });
++    o.p2002 = sh({ code: "P2002", message: "Unique constraint failed", meta: { target: ["x"] } });
++    o.p2010_other = sh({ code: "P2010", message: "Raw query failed. Code: `42P01`", meta: { code: "42P01", message: "relation x does not exist" } });
++    o.p2010_serial = sh({ code: "P2010", message: "Raw query failed", meta: { code: "40001", message: "could not serialize access due to concurrent update" } });
++    o.appErrValidation = sh(AppError.validation({ x: "bad" })); o.appErrConflict = sh(AppError.conflict("not_allowed", "no")); o.appErr404 = sh(AppError.notFound());
++    o.plain = sh(new Error("boom")); o.msgMentionsDeadlockInUserText = sh(AppError.validation({ x: "deadlock detected 40001" }));
++    o.p1001 = sh({ code: "P1001", message: "Can't reach database server" }); o.p2024 = sh({ code: "P2024", message: "Timed out fetching a new connection" });
++    o.unknownErrWithMessage40001 = sh(new Error("order 40001 failed"));
++    o.p2034 = sh({ code: "P2034", message: "x" });
++    note("C1 filter", o);
++  });
++  it("C3 WishOwnerChanged forced once", async () => {
++    const { a, w } = await setup("oc"); const b = (await setup("oc2")).a; let calls = 0; const seen: string[] = []; const res: Record<string, unknown> = {};
++    const run = () => db.$transaction(async (tx) => {
++      calls++;
++      const px = new Proxy(tx as any, { get(target, prop) { const v = Reflect.get(target, prop, target); if (prop === "$queryRaw") return async (...x: unknown[]) => { const r = await (v as Function).apply(target, x); if (calls === 1 && !seen.includes("flipped")) { seen.push("flipped"); await db.wish.update({ where: { id: w }, data: { accountId: b } }); } return r; }; return typeof v === "function" ? v.bind(target) : v; } });
++      const o = await lockAccountsThenWish(px, w); res["locked" + calls] = o.accountId === b ? "newOwnerB" : o.accountId === a ? "oldOwnerA" : "?"; return o;
++    });
++    res.firstTry = await run().then(() => "ok", (e: Error) => `${e.constructor.name} code=${(e as { code?: string }).code}`);
++    calls = 1; seen.length = 0; await db.wish.update({ where: { id: w }, data: { accountId: a } });
++    res.withRetry = await retryOnDeadlock(run).then((x) => "ok owner=" + (x.accountId === b ? "B" : "A"), (e: Error) => "fail " + e.message.slice(0, 60)); res.calls = calls;
++    note("C3 ownerChanged", res);
++  }, 60000);
++
++  it("C1 route 503", async () => {
++    const out: Record<string, unknown> = {};
++    for (const sleep of [500]) {
++      const a = ids.next(); await db.account.create({ data: { id: a, contact: `vlot-${RUN}-rt@example.com`, name: "Ada", sides: ["person"], lastSide: "person" } });
++      const token = `tok-${a}`; t.tokens.set(token, { kind: "user", accountId: a, sides: ["person"] as never });
++      const cr = await t.http().post("/v1/wishes").set({ authorization: `Bearer ${token}` }).send({ from: "Ada", kind: "love", name: "Chidi", occasion: "birthday", studio: "", style: "noir" });
++      const w = cr.body.id as string; const v0 = cr.body.version;
++      const raw = db.$transaction(async (tx) => { await tx.$queryRaw`SELECT id FROM wish WHERE id = ${w}::uuid FOR UPDATE`; await new Promise((x) => setTimeout(x, sleep)); await tx.$queryRaw`SELECT id FROM account WHERE id = ${a}::uuid FOR UPDATE`; }, { timeout: 15000 }).then(() => "raw ok", (e: Error) => "raw lost: " + String(e.message).slice(0, 40));
++      await new Promise((x) => setTimeout(x, 100));
++      const r = await t.http().patch(`/v1/wishes/${w}`).set({ authorization: `Bearer ${token}` }).send({ version: v0, name: "Changed" });
++      out.raw = await raw; out.status = r.status; out.code = r.body?.error?.code; out.message = r.body?.error?.message; out.retryAfterHeader = r.headers["retry-after"]; out.retryAfterSeconds = r.body?.error?.retryAfterSeconds;
++      const row = await db.wish.findUniqueOrThrow({ where: { id: w } }); out.versionAfter = row.version === v0 ? "unchanged" : "changed:" + row.version; out.nameAfter = row.name;
++      const r2 = await t.http().patch(`/v1/wishes/${w}`).set({ authorization: `Bearer ${token}` }).send({ version: row.version, name: "Again" }); out.retryStatus = r2.status;
++      const bad = await t.http().patch(`/v1/wishes/${w}`).set({ authorization: `Bearer ${token}` }).send({ version: row.version, timeZone: "Nope/Zone" }); out.validation = `${bad.status} ${bad.body?.error?.code}`;
++      const stale = await t.http().patch(`/v1/wishes/${w}`).set({ authorization: `Bearer ${token}` }).send({ version: 1, name: "Zed" }); out.stale = `${stale.status} ${stale.body?.error?.code}`;
++    }
++    note("C1 route", out);
++  }, 60000);
++});
 diff --git a/src/common/db/account-lock.ts b/src/common/db/account-lock.ts
 index aa4bebb..a686bb7 100644
 --- a/src/common/db/account-lock.ts
@@ -165,10 +693,11 @@ index 0000000..2239a0d
 +}
 diff --git a/src/common/db/lock-tracker.ts b/src/common/db/lock-tracker.ts
 new file mode 100644
-index 0000000..50cf402
+index 0000000..c7a2843
 --- /dev/null
 +++ b/src/common/db/lock-tracker.ts
-@@ -0,0 +1,75 @@
+@@ -0,0 +1,92 @@
++import { appendFileSync } from "node:fs";
 +import { Logger } from "@nestjs/common";
 +
 +/**
@@ -180,6 +709,8 @@ index 0000000..50cf402
 + * transaction (it has $transaction: the root client) is never recorded, since its locks are released at once.
 + */
 +interface Held {
++  /** The first caller that locked a wish in this transaction (for LOCK_SEEN_OUT). */
++  wishSite?: string;
 +  wishes: Set<string>;
 +  accounts: Set<string>;
 +}
@@ -204,7 +735,7 @@ index 0000000..50cf402
 +function callerOf(): string {
 +  const lines = (new Error().stack ?? "").split("\n").slice(2);
 +  for (const l of lines) {
-+    if (/lock-tracker|account-lock|wish-guard|lock-order\.ts/.test(l)) continue;
++    if (/lock-tracker|lock-watch|prisma\.service|account-lock|wish-guard|lock-order\.ts/.test(l)) continue;
 +    const m = l.match(/at (?:async )?(.+?) \(?(?:file:\/\/)?[^()]*?([^/\\()]+:\d+):\d+\)?$/);
 +    if (m) return `${m[1]} ${m[2]}`;
 +    return l.trim().replace(/^at\s+/, "");
@@ -215,11 +746,20 @@ index 0000000..50cf402
 +export function noteWishLock(tx: unknown, wishIds: string | string[]): void {
 +  if (!isTx(tx)) return;
 +  const h = entry(tx);
++  if (process.env.LOCK_SEEN_OUT) {
++    const who = callerOf();
++    if (!h.wishSite) h.wishSite = who;
++    if (h.accounts.size > 0 && !h.wishes.size) appendFileSync(process.env.LOCK_SEEN_OUT, `account first, then wish: ${who}\n`);
++  }
 +  for (const id of Array.isArray(wishIds) ? wishIds : [wishIds]) h.wishes.add(id.toLowerCase());
 +}
 +
 +export function holdsWishLock(tx: unknown): boolean {
 +  return isTx(tx) && (held.get(tx)?.wishes.size ?? 0) > 0;
++}
++
++export function holdsAnyAccountLock(tx: unknown): boolean {
++  return isTx(tx) && (held.get(tx)?.accounts.size ?? 0) > 0;
 +}
 +
 +export function holdsAccountLock(tx: unknown, accountId: string): boolean {
@@ -230,7 +770,12 @@ index 0000000..50cf402
 +export function checkAccountLock(tx: unknown, accountId: string): void {
 +  if (!isTx(tx)) return;
 +  const h = held.get(tx);
-+  if (!h || h.wishes.size === 0 || h.accounts.has(accountId.toLowerCase())) return;
++  if (!h || h.wishes.size === 0) return;
++  if (h.accounts.has(accountId.toLowerCase())) {
++    // a test that took both locks in the right order, so the tripwire saw it (LOCK_SEEN_OUT names the file that collects them)
++    if (process.env.LOCK_SEEN_OUT && h.wishSite) appendFileSync(process.env.LOCK_SEEN_OUT, `${h.wishSite} -> ${callerOf()}\n`);
++    return;
++  }
 +  const who = callerOf();
 +  lockOrderCaught.push(who);
 +  if (process.env.NODE_ENV === "test") throw new Error(`lock order: account after wish (${who})`);
@@ -244,12 +789,163 @@ index 0000000..50cf402
 +export function noteAccountLock(tx: unknown, accountId: string): void {
 +  if (isTx(tx)) entry(tx).accounts.add(accountId.toLowerCase());
 +}
+diff --git a/src/common/db/lock-watch.ts b/src/common/db/lock-watch.ts
+new file mode 100644
+index 0000000..3457a81
+--- /dev/null
++++ b/src/common/db/lock-watch.ts
+@@ -0,0 +1,95 @@
++import { checkAccountLock, holdsAnyAccountLock, noteAccountLock, noteWishLock } from "./lock-tracker";
++
++/**
++ * LOCK-ORDER tripwire, the one place every transaction passes (PrismaService.$transaction wraps the transaction client with this in
++ * test mode). It sees EVERY statement that takes a row lock on wish or account, whatever wrote it:
++ *  - Prisma model writes on wish and account (update, updateMany, upsert, delete, deleteMany);
++ *  - raw SQL that UPDATEs or DELETEs on those two tables, or SELECTs from them FOR UPDATE / FOR SHARE (also NO KEY / OF alias).
++ * A wish statement records that the transaction holds a wish row; an account statement is checked (and recorded) like lockAccount.
++ * What it cannot see: a statement on the ROOT client made inside a transaction callback (it runs on another connection, in its own
++ * statement, and holds nothing past it), and a lock taken by a database trigger.
++ */
++const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
++const RAW = new Set(["$queryRaw", "$executeRaw", "$queryRawUnsafe", "$executeRawUnsafe"]);
++const WRITES = new Set(["update", "updateMany", "delete", "deleteMany", "upsert"]);
++const FORLOCK = /\bFOR\s+(?:NO KEY\s+)?(?:UPDATE|SHARE)\b(?:\s+OF\s+(\w+))?/i;
++const TABLE = (t: string) => new RegExp(`\\bFROM\\s+"?(?:public"\\."?)?${t}"?(?:\\s+(?:AS\\s+)?(?!JOIN|LEFT|INNER|WHERE|FOR|ORDER|LIMIT|ON\\b)(\\w+))?`, "i");
++
++function idsIn(x: unknown): string[] {
++  try {
++    return [...JSON.stringify(x ?? null).matchAll(UUID)].map((m) => m[0].toLowerCase());
++  } catch {
++    return [];
++  }
++}
++
++function sqlOf(a: unknown[]): { sql: string; vals: unknown[] } {
++  const f = a[0] as { strings?: string[]; values?: unknown[]; sql?: string } | string[] | string | undefined;
++  if (typeof f === "string") return { sql: f, vals: a.slice(1) };
++  if (Array.isArray(f)) return { sql: f.join("?"), vals: a.slice(1) };
++  if (f && f.strings) return { sql: f.strings.join("?"), vals: f.values ?? [] };
++  return { sql: String(f?.sql ?? ""), vals: f?.values ?? [] };
++}
++
++/** Which of the two tables does this SQL lock rows of? */
++export function lockedTable(sql: string): "wish" | "account" | null {
++  const s = sql.replace(/\s+/g, " ").trim();
++  if (/^UPDATE\s+"?(?:public"\."?)?wish"?\s+SET/i.test(s) || /^DELETE\s+FROM\s+"?(?:public"\."?)?wish"?\b/i.test(s)) return "wish";
++  if (/^UPDATE\s+"?(?:public"\."?)?account"?\s+SET/i.test(s) || /^DELETE\s+FROM\s+"?(?:public"\."?)?account"?\b/i.test(s)) return "account";
++  const fl = s.match(FORLOCK);
++  if (!fl) return null;
++  const of = fl[1]?.toLowerCase();
++  const w = TABLE("wish").exec(s);
++  const a = TABLE("account").exec(s);
++  if (of) {
++    if (w && (of === "wish" || of === w[1]?.toLowerCase())) return "wish";
++    if (a && (of === "account" || of === a[1]?.toLowerCase())) return "account";
++    return null;
++  }
++  if (w && a) return w.index < a.index ? "wish" : "account";
++  return w ? "wish" : a ? "account" : null;
++}
++
++function see(tx: object, table: "wish" | "account", ids: string[]): void {
++  if (table === "wish") {
++    noteWishLock(tx, ids.length ? ids : ["*"]);
++    return;
++  }
++  if (ids.length) for (const id of ids) checkAccountLock(tx, id);
++  else if (!holdsAnyAccountLock(tx)) checkAccountLock(tx, "*");
++  for (const id of ids) noteAccountLock(tx, id);
++  if (!ids.length) noteAccountLock(tx, "*");
++}
++
++/** Wraps an interactive transaction client. The wrapper is the object every caller (and the tracker) sees for the whole transaction. */
++export function watchTx<T extends object>(tx: T): T {
++  const proxy: T = new Proxy(tx, {
++    get(target, prop) {
++      const v = Reflect.get(target, prop, target) as unknown;
++      if (typeof prop === "string" && RAW.has(prop) && typeof v === "function") {
++        return (...a: unknown[]) => {
++          const { sql, vals } = sqlOf(a);
++          const table = lockedTable(sql);
++          if (table) see(proxy, table, idsIn(vals));
++          return (v as (...x: unknown[]) => unknown).apply(target, a);
++        };
++      }
++      if ((prop === "wish" || prop === "account") && v && typeof v === "object") {
++        return new Proxy(v, {
++          get(t2, p2) {
++            const f = Reflect.get(t2, p2, t2) as unknown;
++            if (typeof p2 === "string" && WRITES.has(p2) && typeof f === "function") {
++              return (...a: unknown[]) => {
++                see(proxy, prop, idsIn((a[0] as { where?: unknown } | undefined)?.where));
++                return (f as (...x: unknown[]) => unknown).apply(t2, a);
++              };
++            }
++            return typeof f === "function" ? (f as (...x: unknown[]) => unknown).bind(t2) : f;
++          },
++        });
++      }
++      return typeof v === "function" ? (v as (...x: unknown[]) => unknown).bind(target) : v;
++    },
++  });
++  return proxy;
++}
+diff --git a/src/common/db/prisma.service.ts b/src/common/db/prisma.service.ts
+index 784ca3e..0568df2 100644
+--- a/src/common/db/prisma.service.ts
++++ b/src/common/db/prisma.service.ts
+@@ -2,6 +2,7 @@ import { Inject, Injectable, OnModuleDestroy } from "@nestjs/common";
+ import { PrismaClient } from "@prisma/client";
+ import { ENV } from "../env/env.module";
+ import type { Env } from "../env/env";
++import { watchTx } from "./lock-watch";
+ 
+ /** The database client. It connects on first use, so the API still boots (and health reports) when the database is down. */
+ @Injectable()
+@@ -10,6 +11,13 @@ export class PrismaService extends PrismaClient implements OnModuleDestroy {
+     // Every transaction in the app is opened through this client: one wait for a free connection (15 s) and one run time (20 s) for all of them,
+     // so a crowd of settles on one account waits its turn instead of failing at Prisma's 2 s default.
+     super({ datasourceUrl: env.DATABASE_URL, transactionOptions: { maxWait: 15_000, timeout: 20_000 } });
++    // LOCK-ORDER: in test mode every interactive transaction runs on a watched client, so the tripwire sees every statement that locks a
++    // wish or an account row, whoever wrote it (lock-watch.ts).
++    if (process.env.NODE_ENV === "test") {
++      const open = (this as unknown as { $transaction: (...a: unknown[]) => unknown }).$transaction.bind(this);
++      (this as unknown as { $transaction: unknown }).$transaction = (arg: unknown, ...rest: unknown[]) =>
++        typeof arg === "function" ? open((tx: object) => (arg as (t: object) => unknown)(watchTx(tx)), ...rest) : open(arg, ...rest);
++    }
+   }
+ 
+   async onModuleDestroy(): Promise<void> {
+diff --git a/src/common/db/retry-deadlock.ts b/src/common/db/retry-deadlock.ts
+index e69ad82..99c2955 100644
+--- a/src/common/db/retry-deadlock.ts
++++ b/src/common/db/retry-deadlock.ts
+@@ -1,9 +1,14 @@
+-/** A deadlock (40P01) or serialization failure (40001) as Prisma or the driver word it. */
++/**
++ * A deadlock (40P01) or serialization failure (40001), decided by the error's own CODE fields only, never by its message text:
++ * Prisma's P2034, P2010 ("Raw query failed") carrying one of them in meta.code, or the driver's own `code`.
++ */
+ export function isRetryableDbError(e: unknown): boolean {
+-  const x = e as { code?: string; message?: string; meta?: { code?: string; message?: string } } | null;
+-  if (!x) return false;
+-  if (x.code === "P2034" || x.code === "40P01" || x.code === "40001" || x.meta?.code === "40P01" || x.meta?.code === "40001") return true;
+-  return /deadlock detected|could not serialize access|40P01|40001/i.test(`${x.message ?? ""} ${x.meta?.message ?? ""}`);
++  const x = e as { code?: unknown; meta?: { code?: unknown } } | null;
++  if (!x || typeof x !== "object") return false;
++  const retry = (c: unknown) => c === "40P01" || c === "40001";
++  if (x.code === "P2034") return true;
++  if (retry(x.code)) return true;
++  return x.code === "P2010" && retry(x.meta?.code);
+ }
+ 
+ /**
 diff --git a/src/common/db/tests/lock-order.spec.ts b/src/common/db/tests/lock-order.spec.ts
 new file mode 100644
-index 0000000..249c1ca
+index 0000000..6621172
 --- /dev/null
 +++ b/src/common/db/tests/lock-order.spec.ts
-@@ -0,0 +1,163 @@
+@@ -0,0 +1,207 @@
 +import { spawnSync } from "node:child_process";
 +import { join } from "node:path";
 +import { PrismaService } from "../prisma.service";
@@ -326,6 +1022,29 @@ index 0000000..249c1ca
 +    await db.$transaction(async (tx) => { await lockAccount(tx, accountId); });
 +  });
 +
++  it("the tripwire sees every way of locking a wish or an account row, not only the helpers", async () => {
++    const { accountId } = await person("blind");
++    const other = (await person("blind2")).accountId;
++    const w = await wishOf(accountId, `blind${RUN}`);
++    const wrong = /lock order: account after wish/;
++    // a wish row locked by a bare Prisma write, then an account
++    await expect(db.$transaction(async (tx) => { await tx.wish.update({ where: { id: w }, data: { version: { increment: 1 } } }); await lockAccount(tx, accountId); })).rejects.toThrow(wrong);
++    await expect(db.$transaction(async (tx) => { await tx.wish.updateMany({ where: { id: w }, data: { version: { increment: 1 } } }); await tx.account.update({ where: { id: accountId }, data: { name: "Bo" } }); })).rejects.toThrow(wrong);
++    // raw UPDATE, raw SELECT FOR UPDATE / FOR SHARE (with an alias and with OF), then an account written or locked in any way
++    await expect(db.$transaction(async (tx) => { await tx.$executeRaw`UPDATE wish SET version = version + 1 WHERE id = ${w}::uuid`; await tx.$queryRaw`SELECT id FROM account WHERE id = ${accountId}::uuid FOR UPDATE`; })).rejects.toThrow(wrong);
++    await expect(db.$transaction(async (tx) => { await tx.$queryRaw`SELECT x.id FROM wish x WHERE x.id = ${w}::uuid FOR SHARE`; await tx.account.updateMany({ where: { id: accountId }, data: { name: "Bo" } }); })).rejects.toThrow(wrong);
++    await expect(db.$transaction(async (tx) => { await tx.$queryRaw`SELECT w.id FROM wish w JOIN account a ON a.id = w."accountId" WHERE w.id = ${w}::uuid FOR UPDATE OF w`; await tx.account.delete({ where: { id: other } }); })).rejects.toThrow(wrong);
++    await expect(db.$transaction(async (tx) => { await lockWish(tx, w); await tx.$executeRaw`UPDATE account SET name = 'x' WHERE id = ${accountId}::uuid`; })).rejects.toThrow(wrong);
++    // the right order through the same statements passes: account (bare write), then wish (bare write), then the account again
++    await db.$transaction(async (tx) => {
++      await tx.account.update({ where: { id: accountId }, data: { name: "Ada" } });
++      await tx.wish.update({ where: { id: w }, data: { version: { increment: 1 } } });
++      await tx.account.update({ where: { id: accountId }, data: { name: "Ada" } });
++    });
++    // a join that only READS both tables locks nothing and is no wrong order
++    await db.$transaction(async (tx) => { await lockWish(tx, w); await tx.$queryRaw`SELECT w.id FROM wish w JOIN account a ON a.id = w."accountId" WHERE w.id = ${w}::uuid`; });
++  });
++
 +  it("the open (markOpened) and the resting job race an account erase of the wish's owner, 40 rounds each: caller deadlocks 0, erase 40 of 40, nothing left", async () => {
 +    const out = { writerOk: 0, writerDL: 0, writerOther: [] as string[], eraseFail: [] as string[], notErased: 0, nameLeft: 0 };
 +    for (let r = 0; r < ROUNDS; r++) {
@@ -380,6 +1099,22 @@ index 0000000..249c1ca
 +    expect(refused).toBe(ROUNDS);
 +  }, 400_000);
 +
++  it("gather (the owner's order, a path that locks a wish and no account) races an account erase of the owner, 20 rounds: no 500, no 503, the erase completes", async () => {
++    const seen: Record<string, number> = {};
++    for (let r = 0; r < 20; r++) {
++      const u = await person(`gath${r}`);
++      const w = await wishOf(u.accountId, `log${RUN}x${r}`, { status: "draft", opensAt: null, sealedAt: null });
++      const auth = bearer(u.token);
++      expect((await t.http().get(`/v1/wishes/${w}/gather`).set(auth)).status).toBe(200);
++      const put = new Promise<{ status: number }>((res) => setTimeout(() => res(t.http().put(`/v1/wishes/${w}/gather/order`).set(auth).send({ ids: [] })), (r % 4) * 8));
++      const E = (async () => { await new Promise((x) => setTimeout(x, (r % 5) * 6)); await erasing.erase(u.accountId, { actor: { type: "system", id: null, requestId: "lo" }, reason: "lock order gather erase" }); })().then(() => "ok", () => "failed");
++      const [p, e] = await Promise.all([put, E]);
++      seen[String(p.status)] = (seen[String(p.status)] ?? 0) + 1;
++      expect(e).toBe("ok");
++    }
++    expect(Object.keys(seen).filter((k) => k !== "200" && k !== "404" && k !== "401")).toEqual([]);
++  }, 200_000);
++
 +  it("a lost deadlock (two raw transactions) answers the plain refusal: 503 busy_try_again with a retry hint, never 500", async () => {
 +    const a = (await person("dl1")).accountId;
 +    const b = (await person("dl2")).accountId;
@@ -409,6 +1144,11 @@ index 0000000..249c1ca
 +      const x = filter.toEnvelope(e, req, "req-2");
 +      expect([x.status, x.body.error.code]).toEqual([503, "busy_try_again"]);
 +    }
++    // the answer is decided by the database error's own code fields, never by its text: digits in a message change nothing
++    for (const m of ["order 40001 failed", "40P01", "deadlock detected", "could not serialize access"]) {
++      expect(filter.toEnvelope(new Error(m), req, "req-4").status).toBe(500);
++    }
++    expect(filter.toEnvelope({ code: "P2010", message: "Raw query failed. Code: `40001`", meta: { code: "23505" } }, req, "req-5").status).toBe(500);
 +    // an unrelated error stays what it was
 +    expect(filter.toEnvelope(new Error("boom"), req, "req-3").status).toBe(500);
 +  });
@@ -532,6 +1272,38 @@ index 014a822..68c1826 100644
            const [n] = await tx.$queryRaw<{ n: number }[]>`SELECT count(*)::int AS n FROM wish_gather_gift WHERE "wishId" = ${w.id}::uuid AND kind = 'words'`;
            if ((n?.n ?? 0) >= GIFT_WORDS_PER_WISH) throw AppError.conflict("words_full", `This wish holds at most ${GIFT_WORDS_PER_WISH} sets of words from friends.`);
            await tx.wishGatherGift.create({ data: { id, wishId: w.id, kind: "words", fromName: from, words, createdAt: this.clock.now() } });
+diff --git a/src/modules/moderation/receiver-notice.service.ts b/src/modules/moderation/receiver-notice.service.ts
+index e9a0468..7bb0441 100644
+--- a/src/modules/moderation/receiver-notice.service.ts
++++ b/src/modules/moderation/receiver-notice.service.ts
+@@ -1,4 +1,6 @@
+ import { Inject, Injectable } from "@nestjs/common";
++import { lockAccountsThenWish } from "../../common/db/lock-order";
++import { retryOnDeadlock } from "../../common/db/retry-deadlock";
+ import { PrismaService } from "../../common/db/prisma.service";
+ import type { Env } from "../../common/env/env";
+ import { ENV } from "../../common/env/env.module";
+@@ -60,7 +62,10 @@ export class ReceiverNoticeService {
+     if (first.refusedAt) return this.wire(first);
+     const now = this.clock.now();
+     let tell: string | null = null;
+-    await this.db.$transaction(async (tx) => {
++    // LOCK-ORDER: the owner's account first, then the wish (the order an account erase takes), then the ask; a lost deadlock runs the whole answer again
++    await retryOnDeadlock(() => this.db.$transaction(async (tx) => {
++      tell = null;
++      await lockAccountsThenWish(tx, first.wishId, { allowErased: true });
+       const locked = await tx.$queryRaw<{ refused: Date | null }[]>`SELECT "receiverRefusedAt" AS refused FROM publish_request WHERE id = ${first.id}::uuid FOR UPDATE`;
+       if (!locked.length) throw AppError.notFound(NONE);
+       if (locked[0].refused) return;
+@@ -74,7 +79,7 @@ export class ReceiverNoticeService {
+         data: { name: (acct.name ?? "").trim() || "there", for: (first.forName ?? "").trim() || "them" },
+       });
+       tell = sent.deliveryId;
+-    });
++    }));
+     await this.notices.deliverNow(tell);
+     return this.wire(await this.ask(token, null));
+   }
 diff --git a/src/modules/notices/notices.service.ts b/src/modules/notices/notices.service.ts
 index 3f5cef0..02641b0 100644
 --- a/src/modules/notices/notices.service.ts
@@ -604,6 +1376,40 @@ index 3f5cef0..02641b0 100644
      return sent;
    }
  }
+diff --git a/src/modules/notices/tests/erase-late.spec.ts b/src/modules/notices/tests/erase-late.spec.ts
+index 4ce0cdc..4c4a0e6 100644
+--- a/src/modules/notices/tests/erase-late.spec.ts
++++ b/src/modules/notices/tests/erase-late.spec.ts
+@@ -1,4 +1,5 @@
+ import { spawnSync } from "node:child_process";
++import { lockAccountsThenWish } from "../../../common/db/lock-order";
+ import { join } from "node:path";
+ import { PrismaService } from "../../../common/db/prisma.service";
+ import { UuidV7Maker } from "../../../common/ids/uuidv7";
+@@ -147,7 +148,9 @@ describe("ERASE-LATE: a send after, or racing, an erase leaves nothing behind",
+     for (let i = 0; i < 20; i++) {
+       const w = await make("hold");
+       const send = db.$transaction(async (tx) => {
+-        await tx.$queryRaw`SELECT id FROM wish WHERE id = ${w.id}::uuid FOR UPDATE`;
++        // LOCK-ORDER: a caller that will mail an account takes the account first, then the wish (lockAccountsThenWish); a mail to an address asks for no account
++        if (mail === "account") await lockAccountsThenWish(tx, w.id, { allowErased: true });
++        else await tx.$queryRaw`SELECT id FROM wish WHERE id = ${w.id}::uuid FOR UPDATE`;
+         await new Promise((r) => setTimeout(r, 150));
+         if (mail === "email") await notices().send(tx, { template: "receiver-notice", toEmail: w.email, wishId: w.id, key: `${P}-h-${erase}-${mail}-${i}-${w.n}`, data: { name: w.name, from: "S", wish_link: "x", link: "x", take_down_link: "x" } });
+         else await notices().send(tx, { template: "opens", toAccountId: w.accountId, wishId: w.id, key: `${P}-h-${erase}-${mail}-${i}-${w.n}`, data: { name: w.name, for: w.name, link: "x" } });
+@@ -157,10 +160,8 @@ describe("ERASE-LATE: a send after, or racing, an erase leaves nothing behind",
+       const [, result] = await Promise.all([send, er]);
+       expect(result).toBe("ok");
+     }
+-    // Known and accepted, and the same on the base: a caller that holds a wish row and then sends with toAccountId (send locks the account) can
+-    // meet an account erase of that same person in the opposite order. The erase is retried and completes (asserted above, every round); that caller
+-    // may be the one the database refuses. So only the ERASE may never fail, and the scan below must be clean either way.
+-    expect(deadlocks.filter((d) => !(mail === "account" && d.startsWith("send:")))).toEqual([]);
++    // LOCK-ORDER: the caller that holds a wish row and then mails an account took the account lock first, so it can no longer lose to the erase.
++    expect(deadlocks).toEqual([]);
+     await t.app.get(JobsService).runDue(50);
+     expect(mine().filter((m) => JSON.stringify(m).includes(`${P}hold`))).toEqual([]);
+     expect(await rowsHolding(`${P}hold`, `${P}-hold-rcv-`)).toEqual([]);
 diff --git a/src/modules/payments/payments.service.ts b/src/modules/payments/payments.service.ts
 index cae7bed..0b28004 100644
 --- a/src/modules/payments/payments.service.ts
@@ -692,16 +1498,39 @@ index d8e1330..b0d0a50 100644
        const state = stateOf(w);
        if (state === "taken_down" || state === "erased") throw AppError.notFound();
 diff --git a/src/modules/showing/showing.service.ts b/src/modules/showing/showing.service.ts
-index bb9287e..a7f6027 100644
+index bb9287e..4d8864f 100644
 --- a/src/modules/showing/showing.service.ts
 +++ b/src/modules/showing/showing.service.ts
-@@ -1,4 +1,5 @@
+@@ -1,4 +1,6 @@
  import { Inject, Injectable, OnModuleInit } from "@nestjs/common";
-+import { lockWish } from "../../common/db/lock-order";
++import { lockAccountsThenWish, lockWish } from "../../common/db/lock-order";
++import { retryOnDeadlock } from "../../common/db/retry-deadlock";
  import { Prisma } from "@prisma/client";
  import { lockAccount } from "../../common/db/account-lock";
  import type { Env } from "../../common/env/env";
-@@ -260,11 +261,12 @@ export class ShowingService implements OnModuleInit {
+@@ -204,7 +206,11 @@ export class ShowingService implements OnModuleInit {
+     const reason = requireReason(body.reason);
+     if (!UUID.test(id)) throw AppError.notFound("No such request.");
+     let tell: string | null = null;
+-    const out = await this.db.$transaction(async (tx) => {
++    const out = await retryOnDeadlock(() => this.db.$transaction(async (tx) => {
++      tell = null;
++      // LOCK-ORDER: the owner's account and the wish come BEFORE the request row (account, wish, then everything else); the wish id is read without a lock
++      const asked = await tx.publishRequest.findUnique({ where: { id }, select: { wishId: true } });
++      if (asked && (await tx.wish.findUnique({ where: { id: asked.wishId }, select: { id: true } }))) await lockAccountsThenWish(tx, asked.wishId, { allowErased: true });
+       const locked = await tx.$queryRaw<{ id: string }[]>`SELECT id::text AS id FROM publish_request WHERE id = ${id}::uuid FOR UPDATE`;
+       if (!locked.length) throw AppError.notFound("No such request.");
+       const req = await tx.publishRequest.findUniqueOrThrow({ where: { id } });
+@@ -233,7 +239,7 @@ export class ShowingService implements OnModuleInit {
+         actor, section: "/admin/showing", action: `showing.${body.decision}`, target: { type: "PublishRequest", id }, reason, changedFields: ["status", "decision", "reviewedBy"],
+       });
+       return this.requestWire(await tx.publishRequest.findUniqueOrThrow({ where: { id } }), reason);
+-    });
++    }));
+     await this.notices.deliverNow(tell);
+     return out;
+   }
+@@ -260,11 +266,12 @@ export class ShowingService implements OnModuleInit {
  
    /** Writes the public row for a wish (only what a stranger may see: no address, no account id). */
    private async list(tx: Tx, wishId: string, req: { id: string; screening: string }, now: Date): Promise<void> {
@@ -715,7 +1544,7 @@ index bb9287e..a7f6027 100644
      const w = rows[0];
      if (!w || w.erasedAt || w.accountErased || (w.status !== "live" && w.status !== "resting") || w.passcodeHash || !w.slug) {
        throw AppError.conflict("not_allowed", "This wish cannot be shown now.");
-@@ -574,9 +576,13 @@ export class ShowingService implements OnModuleInit {
+@@ -574,9 +581,13 @@ export class ShowingService implements OnModuleInit {
    private async ownedWish(tx: Tx, accountId: string, wishId: string): Promise<{ status: string; erasedAt: Date | null; passcodeHash: string | null }> {
      const rows = await tx.$queryRaw<{ status: string; erasedAt: Date | null; passcodeHash: string | null }[]>`
        SELECT status::text AS status, "erasedAt", "passcodeHash" FROM wish WHERE id = ${wishId}::uuid AND "accountId" = ${accountId}::uuid
@@ -731,6 +1560,19 @@ index bb9287e..a7f6027 100644
    }
  
    /** The automatic screening of the files a wish holds: reject when one was refused, review while one waits for a person, else pass. */
+diff --git a/src/modules/staff-reads/admin-wishes.service.ts b/src/modules/staff-reads/admin-wishes.service.ts
+index bfc4957..afd1975 100644
+--- a/src/modules/staff-reads/admin-wishes.service.ts
++++ b/src/modules/staff-reads/admin-wishes.service.ts
+@@ -152,7 +152,7 @@ export class AdminWishesService {
+       return this.detail(no);
+     }
+     await this.db.$transaction(async (tx) => {
+-      const w = await this.lifecycle.lock(tx, found.id);
++      const w = await this.lifecycle.lockForMail(tx, found.id); // LOCK-ORDER: the owner's account first, then the wish (a resend mails the owner)
+       const now = this.clock.now();
+       const state = stateOf(w);
+       const termEnd = async (cause: string): Promise<void> => {
 diff --git a/src/modules/wish-keeps/wish-keeps.service.ts b/src/modules/wish-keeps/wish-keeps.service.ts
 index 7d110aa..fa98534 100644
 --- a/src/modules/wish-keeps/wish-keeps.service.ts

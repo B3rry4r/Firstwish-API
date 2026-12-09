@@ -1670,3 +1670,27 @@ For the owner: the four "Needs you" jobs and the one QA pass of human-confirm.md
   head; check-pro-today 6 of 6; tsc, gates, lint, test:client, next build EXIT 0. It was planned for train 2 but is done and
   checked, so it RIDES TRAIN 1 (one release, R23); the merge check is re-run once on the head that also holds DRIFT-FIX-1C.
   Running now: STUDIO-TEXT-2, LOCK-ORDER round 1, DRIFT-FIX-1C.
+- 9 Dec (morning), GitHub read: runs on 7020e99 and 3a989de RED, the five around them GREEN (63dea60, 46a2653, a9cffed, 539d02f,
+  1ee0538): a FLAKE, always src/modules/render-jobs/tests/r3-render-token.spec.ts. (A) case 7 compares WHOLE-TABLE counts of notices
+  and audit entries before and after a read (lines ~315-325): any other spec writing a notice in that moment fails it (51 -> 52,
+  44 -> 45). (B) case 4 once got 410 where 404 was expected (line 267): its `rendering` job lost its token between mint and read,
+  so another spec touched a job that was not its own. Same class as HC2 and the unfiltered runDue: a spec that reads, or is touched
+  by, other specs' rows on the shared test database. Cut as CI-R3 (T1, test-only unless proven otherwise; API branch `ci-r3`; the
+  CI-INT6 builder; ports 6950-6952, prefix cir3): own-row counts, the cause of (B) named and fixed at the reaching spec, 10 of 10
+  green after a shown red, a list of every other whole-table before/after counter. Add-on (C): payments/tests/ab10-ie2.spec.ts
+  "IE2 lower, upper and mixed case" fails by chance when the random wish id has no letter where the test flips case (seen once in
+  the LOCK-ORDER builder's full run).
+- 9 Dec (morning), LOCK-ORDER fix round 1 back: API `lock-order` b2f0ba3 (work branch merged in first; DEC-361/362 kept). 22 product
+  files, 595 lines added against the work branch. Claims: the receiver take-down (moderation/receiver-notice.service.ts) and the
+  staff resend (admin-wishes.service.ts:155) now take accounts then wish; the error filter decides by database error CODE only
+  (common/db/retry-deadlock.ts isRetryableDbError); a new test-mode watch (common/db/lock-watch.ts, on in PrismaService.$transaction
+  when NODE_ENV=test) records every Prisma write and raw UPDATE/DELETE/SELECT FOR UPDATE on wish and account and throws on account
+  after wish; with it throwing the full suite found no further product site; also reordered unasked: showing.service decide
+  (approve/decline took the publish request row before the wish); markOpened has one caller, under the retry; the erase-late holder
+  test was changed to the right order and its "accepted deadlock" allowance removed. Full suite: 2184 tests, 1 failed (the IE2
+  chance failure above, also on the work branch).
+  The V-LOCK-ORDER verifier is resumed for the re-check (prefix vlo2, ports 6980-6982): its four findings closed or not by its own
+  specs and detector; attacks on the watch (does the proxy change behaviour; is it off in production), on the filter (P2002 and a
+  P2034 outside a transaction must not become 503), on showing decide and take-down races, and on every newly wrapped retry site
+  for a side effect done twice; the full suite once; the product diff read for anything outside the claims.
+  Running now: STUDIO-TEXT-2, DRIFT-FIX-1C, CI-R3, V-LOCK-ORDER re-check.

@@ -1087,3 +1087,6 @@ For the owner: the four "Needs you" jobs and the one QA pass of human-confirm.md
   CI runs it after the push.
 - 2026-12-09: tools/mcheck.sh: runs tools/invariants.txt (always-run specs: erase and privacy, money, access) on every merge; API_ONLY=1
   skips the web steps for an API-only merge. Merge check `cis` running on 39f3f0e.
+- 2026-12-09: merge check `cis` on API 39f3f0e: tsc, lint, gates, contracts export and equal EXIT 0; always-run list + 8 folders: 577 of 577.
+  Pushed the API (7d52eea). GitHub CI run 48193519960 in progress (a no-model watcher reads it). ERASE-LATE builder started (branch erase-late,
+  prefix el). Running now: STUDIO-TEXT, V-HOME-RESTORE, DRIFT-FIX-1, ERASE-LATE. Waiting for a slot: DRIFT-2, then REGRESSION-SWEEP.

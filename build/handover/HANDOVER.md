@@ -61,7 +61,8 @@ THREE ways: design (71113ca), base, branch. Never brief a screen from a sentence
 |---|---|---|---|---|---|
 | HOME-RESTORE | T1 | `home-restore` web bd2540d + API 163fcdd | `../prompts/HOME-RESTORE.md`, verifier `V-HOME-RESTORE.md` | `wip/home-restore-{web,api}.patch` (builder DONE) | verifier verdict (running 9 Dec), fix round if any, merge |
 | STUDIO-TEXT | T1 | `studio-text` web | `../prompts/STUDIO-TEXT.md` | `wip/studio-text-web.patch` | fix both bugs, the every-control matrix check (`scripts/check-studio-text.mjs`), verifier, merge |
-| CI-SUITE | T2 | `ci-suite` API d6b904f (builder DONE; verifier `V-CI-SUITE.md` running 9 Dec) | `../prompts/CI-SUITE.md` | `wip/ci-suite-api.patch` | 3 failing suites (ab23b-media needs ffmpeg on the runner; plan-billing #8 fails only in the full run; join4-erase J8 is a REAL privacy bug: a queued "opened" delivery keeps name and address after erase), T2 verifier, merge, CI green |
+| CI-SUITE | T2 | merged 9 Dec (API 39f3f0e), merge check green | - | - | read GitHub CI on the pushed head: the full suite must be green |
+| ERASE-LATE | T2 | `erase-late` API | `../prompts/ERASE-LATE.md` | (save with tools/save-wip.sh) | a send issued just after an erase must record nothing; then the verifier (resume V-CI-SUITE's brief), merge |
 | DESIGN-DRIFT | audit | none | `../prompts/DESIGN-DRIFT.md` | DONE: `notes/design-drift/REPORT.md` (0 HIGH, 2 MED, 7 LOW) | - |
 | DRIFT-FIX-1 | T1 | `drift-fix-1` web + API | `../prompts/DRIFT-FIX-1.md` | (save with tools/save-wip.sh) | restore the kind/occasion switch on a played style and the kind/occasion chips on /app/styles/[slug]; then a verifier against 71113ca |
 | DRIFT-2 | audit | none | `../prompts/DRIFT-2.md` | not started | admin routes, screens needing seeded data, every static-gate candidate and LOW row classified; its REBUILD LIST becomes DRIFT-FIX-2, its LEDGER seeds design-changes.json |

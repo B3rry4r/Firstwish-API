@@ -1079,3 +1079,11 @@ For the owner: the four "Needs you" jobs and the one QA pass of human-confirm.md
   keep the owner-asked actions menu. Brief prompts/DRIFT-FIX-1.md. DRIFT-2 (second audit pass: admin, seeded screens, classify every static
   gate candidate and every LOW row as owner-change / addition / regression / same-role rename) written to prompts/DRIFT-2.md, to spawn at the
   next free slot; REGRESSION-SWEEP after it.
+- 2026-12-09: V-CI-SUITE: MERGE (no blocker/high/medium; 66 suites, 481 tests; every claim held; both scrub calls proven needed; other
+  wishes and people untouched; isolation fixes remove the cause). Merged ci-suite into ccr locally (API 39f3f0e). Lows: (1) pre-existing
+  privacy race: a send issued just after an erase creates a delivery holding the receiver's name (notices.send has no erased check) ->
+  cut as ERASE-LATE (T2, branch erase-late, prompts/ERASE-LATE.md), to spawn when the merge check ends; (2) price-book spec leaves
+  payout.thresholdKobo changed; (3) unclear message when ffmpeg is missing: both folded into ERASE-LATE. Full suite NOT RUN locally: GitHub
+  CI runs it after the push.
+- 2026-12-09: tools/mcheck.sh: runs tools/invariants.txt (always-run specs: erase and privacy, money, access) on every merge; API_ONLY=1
+  skips the web steps for an API-only merge. Merge check `cis` running on 39f3f0e.

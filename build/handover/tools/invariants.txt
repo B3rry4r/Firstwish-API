@@ -1,0 +1,12 @@
+# Always-run specs (one path per line). tools/mcheck.sh runs these on EVERY merge, whatever the diff touched, and every builder
+# and verifier brief names this file. They guard rules that span modules: erase and privacy, money totals, access by role.
+# Added 9 Dec 2026: "affected specs only" let a wish-erase privacy bug through (a queued delivery kept the name and address).
+src/modules/accounts/tests/join4-erase.spec.ts
+src/modules/accounts/tests/account-erasure.spec.ts
+src/modules/stored-files/tests/files-erase.spec.ts
+src/modules/vault/tests/g4-people-erase.spec.ts
+src/modules/ledger-entries/tests/ledger-entries.contract.spec.ts
+src/modules/payments/tests/ab18-money-pool.spec.ts
+src/modules/payouts/tests/creators-money.spec.ts
+src/common/money/tests/money.spec.ts
+src/common/auth/tests/access.contract.spec.ts

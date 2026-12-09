@@ -5,6 +5,7 @@
 # Prints one "<step> EXIT n" line per step and DONE; the full logs are $SCRATCH/mc-<tag>-*.log.
 # Every step must say EXIT 0 before you push. Run it in the background (next build takes ~5 minutes).
 # API lint and web gates were added on 8 Dec: GitHub CI runs both, and without them here CI went red unnoticed.
+# 9 Dec: the always-run specs in tools/invariants.txt run on every merge; API_ONLY=1 skips the web steps for an API-only merge.
 T=$1; shift
 : "${SCRATCH:?set SCRATCH to your scratch folder}"
 API=${API_DIR:-/home/user/Firstwish-API}; WEB=${WEB_DIR:-/home/user/Firstwish-web}
@@ -16,7 +17,9 @@ L=$SCRATCH/mc-$T; W=$SCRATCH/build/wt/lead$T-web; mkdir -p $SCRATCH/build/wt
   npm run contracts:export >$L-cx.log 2>&1; echo "contracts:export EXIT $?"
   diff -q contracts/firstwish-contracts.d.ts $WEB/lib/contracts/firstwish-contracts.d.ts >/dev/null 2>&1; echo "contracts equal EXIT $?"
   git status --porcelain | head -5
-  if [ $# -gt 0 ]; then TEST_DB_PREFIX=lead$T node scripts/test-runner.mjs "$@" >$L-test.log 2>&1; echo "api specs EXIT $?"; grep -E "^Tests:" $L-test.log; fi
+  INV=$(grep -v '^#' "$API/build/handover/tools/invariants.txt" | grep . | tr '\n' ' ')
+  TEST_DB_PREFIX=lead$T node scripts/test-runner.mjs $INV "$@" >$L-test.log 2>&1; echo "api specs (always-run list + $# given) EXIT $?"; grep -E "^Tests:" $L-test.log
+  if [ "${API_ONLY:-0}" = 1 ]; then echo "web steps SKIPPED (API_ONLY=1: use only when the merge touched no web file and no contract)"; echo DONE; exit 0; fi
   git -C $WEB worktree add --detach $W HEAD >/dev/null 2>&1; cp -al $WEB/node_modules $W/node_modules
   cd $W
   npx tsc --noEmit >$L-wtsc.log 2>&1; echo "web tsc EXIT $?"

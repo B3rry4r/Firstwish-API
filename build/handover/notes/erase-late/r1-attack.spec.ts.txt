@@ -1,0 +1,247 @@
+import { spawnSync } from "node:child_process";
+import { writeFileSync, appendFileSync } from "node:fs";
+import { join } from "node:path";
+import { PrismaService } from "../../../common/db/prisma.service";
+import { UuidV7Maker } from "../../../common/ids/uuidv7";
+import { createTestApp, TestApp } from "../../../../test/kit/app";
+import { ensureEntitlements } from "../../stored-files/tests/files-kit";
+import { NoticesService } from "../notices.service";
+import { WishLifecycleService } from "../../wishes/wish-lifecycle.service";
+import { WishesService } from "../../wishes/wishes.service";
+import { AccountErasureService } from "../../accounts/account-erasure.service";
+import { TeamDatesService } from "../../team-dates/team-dates.service";
+import { SettlementService } from "../../payments/settlement.service";
+import { testWishNo, RUN } from "../../../../test/kit/unique";
+
+const ROOT = join(__dirname, "../../../..");
+const OUT = process.env.VEL_OUT ?? "/tmp/vel-out.txt";
+const NOW = new Date("2032-06-10T09:00:00.000Z");
+const ids = new UuidV7Maker();
+const P = `r1${RUN}`;
+let seq = 0;
+const log = (s: string) => appendFileSync(OUT, s + "\n");
+const kind = (e: unknown) => { const m = String((e as Error)?.message ?? e); return /deadlock/i.test(m) ? "DEADLOCK" : `ERR:${(e as {code?: string}).code ?? ""}:${m.replace(/\s+/g, " ").slice(0, 70)}`; };
+
+describe("R1 attacks", () => {
+  let t: TestApp; let db: PrismaService;
+  beforeAll(async () => {
+    writeFileSync(OUT, "");
+    t = await createTestApp({ now: NOW });
+    db = t.app.get(PrismaService);
+    await ensureEntitlements(db);
+    t.app.get(NoticesService).registerAll();
+    const r = spawnSync(process.execPath, [join(ROOT, "scripts/seed.mjs")], { cwd: ROOT, env: process.env, encoding: "utf8" });
+    if (r.status !== 0) throw new Error(`seed failed: ${r.stderr}`);
+  });
+  afterAll(() => t.close());
+  beforeEach(() => t.clock.set(NOW));
+  beforeAll(() => { const svc = t.app.get(AccountErasureService) as unknown as { eraseOnce: (id: string, r: unknown) => Promise<string | null> }; const real = svc.eraseOnce.bind(svc); svc.eraseOnce = (id, r) => { onceCalls++; return real(id, r); }; });
+  const notices = () => t.app.get(NoticesService);
+  let eraseTries = 0; let onceCalls = 0;
+  const eraseAccount = (accountId: string) => { eraseTries++; return eraseAccount0(accountId); };
+  const eraseAccount0 = (accountId: string) => t.app.get(AccountErasureService).erase(accountId, { actor: { type: "system", id: null, requestId: "r1" }, reason: "test" });
+  async function acct(extra: Record<string, unknown> = {}) {
+    const accountId = ids.next();
+    await db.account.create({ data: { id: accountId, contact: `${P}-o-${++seq}@example.com`, name: "Ada Obi", sides: ["person"], lastSide: "person", ...extra } });
+    return accountId;
+  }
+  async function wish(accountId: string, tag: string, status = "sealed") {
+    const id = ids.next(); const n = ++seq; const name = `${P}${tag}n${n}`;
+    await db.wish.create({ data: { id, accountId, status, ticket: "moment", kind: "love", occasion: "birthday", styleSlug: "noir", timeZone: "Africa/Lagos",
+      opensAt: new Date(NOW.getTime() - 60_000), sealedAt: status === "sealed" ? NOW : null, name, no: testWishNo(), content: { letter: { paras: [`Dear ${name}`] } } } as never });
+    return { id, name, email: `${P}-${tag}-rcv-${n}@example.com`, n };
+  }
+  const nudge = (w: { id: string; name: string; email: string; n: number }, k: string) => () => notices().send(undefined, { template: "gather-nudge", toEmail: w.email, wishId: w.id, key: `${P}-${k}-${w.n}`, data: { name: w.name, from: "A friend", for: w.name, link: "x", ask: "Add one.", when: "Soon." } });
+  async function rowsHolding(token: string): Promise<string[]> {
+    const tables = await db.$queryRaw<{ table_name: string }[]>`SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE'`;
+    const found: string[] = [];
+    for (const { table_name } of tables) {
+      const n = await db.$queryRawUnsafe<{ n: bigint }[]>(`SELECT count(*)::bigint AS n FROM "${table_name}" x WHERE x::text ILIKE $1`, `%${token}%`);
+      if (Number(n[0].n) > 0) found.push(table_name);
+    }
+    return found;
+  }
+
+  it("0 baseline fulfil without erase", async () => { const a = await acct(); const wid = ids.next(); await db.wish.create({ data: { id: wid, accountId: a, status: "draft", kind: "birthday", occasion: "birthday", styleSlug: "golden", timeZone: "Africa/Lagos" } as never }); const book = await db.price.findFirstOrThrow({ where: { sku: "ticket.moment" }, orderBy: { version: "desc" } }); const unit = book.promoKobo ?? book.listKobo; const id = ids.next(); const reference = `fw-${id}`; await db.payment.create({ data: { id, accountId: a, payerContact: "x@example.com", purpose: "ticket", subjectId: wid, lines: [{ sku: "ticket.moment", name: "t", qty: 1, unitKobo: Number(unit), totalKobo: Number(unit) }], amountKobo: unit, currency: "NGN", priceBookVersion: book.version, status: "pending", provider: "paystack", providerReference: reference, idempotencyKey: `${a}:${id}`, channel: "card", options: { request: { purpose: "x", subjectId: wid }, server: { fingerprint: id, flags: [] } } } as never }); const o = await t.app.get(SettlementService).settle({ reference, status: "success", amountKobo: unit, currency: "NGN", paidAt: t.clock.now() }); const g = await db.$queryRaw<{ n: number }[]>`SELECT count(*)::int AS n FROM purchase_grant WHERE "paymentId" = ${id}::uuid`; log(`T0 outcome=${o.outcome} grants=${g[0].n}`); });
+  it("1 showing-like: wish lock then send toEmail vs account erase, 10 rounds", async () => {
+    const res: string[] = [];
+    for (let r = 0; r < 10; r++) {
+      const a = await acct(); const w = await wish(a, "dl");
+      const errs: string[] = [];
+      const A = db.$transaction(async (tx) => {
+        await tx.$queryRaw`SELECT id FROM wish WHERE id = ${w.id}::uuid FOR UPDATE`;
+        await new Promise((r2) => setTimeout(r2, 400));
+        await notices().send(tx, { template: "receiver-notice", toEmail: w.email, wishId: w.id, key: `${P}-dl-${r}`, data: { name: w.name, from: "S", wish_link: "x", link: "x", take_down_link: "x" } });
+      }, { timeout: 20000 }).catch((e) => { errs.push(`send:${kind(e)}`); });
+      await new Promise((r2) => setTimeout(r2, 100));
+      const E = eraseAccount(a).catch((e) => { errs.push(`erase:${kind(e)}`); });
+      await Promise.all([A, E]);
+      const er = await db.account.findUniqueOrThrow({ where: { id: a } });
+      res.push(`${errs.join("|") || "ok"}/erased=${!!er.erasedAt}/leftName=${(await rowsHolding(w.name)).join("+")}`);
+    }
+    log(`T1 ${JSON.stringify(res)}`);
+  }, 200000);
+
+  it("2a account-first writer (lockAccount then wish lock then send with wishId) vs erase, 20 rounds", async () => {
+    const out = { writerOk: 0, writerDL: 0, writerOther: [] as string[], eraseOk: 0, eraseFail: [] as string[], leftover: 0 };
+    for (let r = 0; r < 20; r++) {
+      const a = await acct(); const w = await wish(a, "af");
+      const W = db.$transaction(async (tx) => {
+        await tx.$queryRaw`SELECT id FROM account WHERE id = ${a}::uuid FOR UPDATE`;
+        await new Promise((r2) => setTimeout(r2, 150));
+        await tx.$queryRaw`SELECT id FROM wish WHERE id = ${w.id}::uuid FOR UPDATE`;
+        await notices().send(tx, { template: "receiver-notice", toEmail: w.email, wishId: w.id, key: `${P}-af-${r}`, data: { name: w.name, from: "S", wish_link: "x", link: "x", take_down_link: "x" } });
+      }, { timeout: 20000 }).then(() => { out.writerOk++; }, (e) => { const k = kind(e); if (k === "DEADLOCK") out.writerDL++; else out.writerOther.push(k); });
+      await new Promise((r2) => setTimeout(r2, 50 + (r % 5) * 40));
+      const E = eraseAccount(a).then(() => { out.eraseOk++; }, (e) => { out.eraseFail.push(kind(e)); });
+      await Promise.all([W, E]);
+      if ((await rowsHolding(w.name)).length) out.leftover++;
+    }
+    log(`T2A erases=${eraseTries} onceCalls=${onceCalls} ${JSON.stringify(out)}`);
+  }, 300000);
+
+  it("2b real owner writers vs account erase: remove wish, erase wish (20 rounds each)", async () => {
+    for (const op of ["remove", "erase"] as const) {
+      const out = { ownerOk: 0, ownerDL: 0, ownerOther: [] as string[], eraseOk: 0, eraseFail: [] as string[], inconsistent: 0 };
+      for (let r = 0; r < 20; r++) {
+        const a = await acct(); const w = await wish(a, "ow");
+        const W = (async () => { await new Promise((r2) => setTimeout(r2, (r % 4) * 15)); await t.app.get(WishesService)[op](a, w.id); })().then(() => { out.ownerOk++; }, (e) => { const k = kind(e); if (k === "DEADLOCK") out.ownerDL++; else out.ownerOther.push(k); });
+        const E = eraseAccount(a).then(() => { out.eraseOk++; }, (e) => { out.eraseFail.push(kind(e)); });
+        await Promise.all([W, E]);
+        const acc = await db.account.findUniqueOrThrow({ where: { id: a } });
+        const wr = await db.wish.findUniqueOrThrow({ where: { id: w.id } });
+        if (!acc.erasedAt || !wr.erasedAt) out.inconsistent++;
+      }
+      log(`T2B ${op} ${JSON.stringify({ ...out, ownerOther: [...new Set(out.ownerOther)], eraseFail: [...new Set(out.eraseFail)] })}`);
+    }
+  }, 300000);
+
+  it("2c money: settlement of a ticket payment vs account erase, 20 rounds", async () => {
+    const book = await db.price.findFirstOrThrow({ where: { sku: "ticket.moment" }, orderBy: { version: "desc" } });
+    const unit = book.promoKobo ?? book.listKobo;
+    const outFlags: string[] = [];
+    const out = { settleOutcomes: {} as Record<string, number>, settleDL: 0, settleErr: [] as string[], eraseOk: 0, eraseFail: [] as string[], halfWritten: 0, redeliverFixed: 0, redeliverStillBad: 0 };
+    for (let r = 0; r < 20; r++) {
+      const a = await acct(); const wid = ids.next(); await db.wish.create({ data: { id: wid, accountId: a, status: "draft", kind: "birthday", occasion: "birthday", styleSlug: "golden", timeZone: "Africa/Lagos" } as never }); const w = { id: wid };
+      const id = ids.next(); const reference = `fw-${id}`;
+      await db.payment.create({ data: { id, accountId: a, payerContact: "x@example.com", purpose: "ticket", subjectId: w.id,
+        lines: [{ sku: "ticket.moment", name: "t", qty: 1, unitKobo: Number(unit), totalKobo: Number(unit) }], amountKobo: unit, currency: "NGN", priceBookVersion: book.version,
+        status: "pending", provider: "paystack", providerReference: reference, idempotencyKey: `${a}:${id}`, channel: "card",
+        options: { request: { purpose: "x", subjectId: w.id }, server: { fingerprint: id, flags: [] } } } as never });
+      const answer = { reference, status: "success" as const, amountKobo: unit, currency: "NGN", paidAt: t.clock.now() };
+      const S = t.app.get(SettlementService);
+      const sp = (async () => { await new Promise((r2) => setTimeout(r2, 0)); return S.settle(answer); })().then((o) => { out.settleOutcomes[o.outcome] = (out.settleOutcomes[o.outcome] ?? 0) + 1; return o.outcome; }, (e) => { const k = kind(e); if (k === "DEADLOCK") out.settleDL++; else out.settleErr.push(k); return "ERR"; });
+      const E = (async () => { await new Promise((r2) => setTimeout(r2, (r % 10) * 7)); await eraseAccount(a); })().then(() => { out.eraseOk++; }, (e) => { out.eraseFail.push(kind(e)); });
+      const [o] = await Promise.all([sp, E]);
+      const check = async () => {
+        const p = await db.payment.findUniqueOrThrow({ where: { id } });
+        if (r < 40) outFlags.push(`${p.status}|${(p.flags ?? []).join(",")}`);
+        const grants = await db.$queryRaw<{ n: number }[]>`SELECT count(*)::int AS n FROM purchase_grant WHERE "paymentId" = ${id}::uuid`;
+        const led = await db.$queryRaw<{ n: number }[]>`SELECT count(*)::int AS n FROM ledger_entry WHERE "paymentId" = ${id}::uuid`.catch(() => [{ n: -1 }]);
+        return { status: p.status, grants: grants[0].n, led: led[0].n };
+      };
+      let c = await check();
+      // half written: succeeded with no grant, or not succeeded but grants/ledger exist
+      const bad = (x: typeof c) => (x.status === "succeeded" && x.grants === 0) || (x.status !== "succeeded" && (x.grants > 0));
+      if (bad(c)) out.halfWritten++;
+      if (o === "ERR") { // the provider delivers again
+        await S.settle(answer).catch(() => null); c = await check(); if (bad(c)) out.redeliverStillBad++; else out.redeliverFixed++;
+      }
+      if (r < 2) log(`T2C sample ${JSON.stringify(c)}`);
+    }
+    log(`T2C erases=${eraseTries} onceCalls=${onceCalls} ${JSON.stringify({ ...out, settleErr: [...new Set(out.settleErr)], flags: outFlags.reduce((m: Record<string, number>, f) => { m[f] = (m[f] ?? 0) + 1; return m; }, {}), eraseFail: [...new Set(out.eraseFail)] })}`);
+  }, 300000);
+
+  it("3 late send: erase then send, racing wish-erase and account-erase 20 rounds; scan", async () => {
+    const a0 = await acct(); const w0 = await wish(a0, "late");
+    await eraseAccount(a0);
+    const after = await nudge(w0, "late")();
+    const res: Record<string, unknown> = { afterErase: after.status, left0: [...(await rowsHolding(w0.name)), ...(await rowsHolding(w0.email))] };
+    for (const mode of ["wish", "account"] as const) {
+      const hits: string[] = []; const errs: string[] = [];
+      for (let i = 0; i < 20; i++) {
+        const a = await acct(); const w = await wish(a, "race");
+        const s = nudge(w, `race${mode}${i}`)().catch((e) => { errs.push(kind(e)); });
+        const e = (mode === "wish" ? t.app.get(WishLifecycleService).eraseNow(w.id, "x") : eraseAccount(a)).catch((x) => { errs.push(`erase:${kind(x)}`); });
+        await Promise.all([s, e]);
+        const f = [...(await rowsHolding(w.name)), ...(await rowsHolding(w.email))];
+        if (f.length) hits.push(`${i}:${f.join("+")}`);
+      }
+      res[mode] = { hits, errs: [...new Set(errs)] };
+    }
+    log(`T3 ${JSON.stringify(res)}`);
+    // a wish made DURING an account erase: created inside the window, then sent
+    const hits2: string[] = [];
+    for (let i = 0; i < 10; i++) {
+      const a = await acct(); await wish(a, "pre");
+      let w2: Awaited<ReturnType<typeof wish>> | null = null;
+      const mk = (async () => { await new Promise((r2) => setTimeout(r2, i * 8)); w2 = await wish(a, "dur"); return nudge(w2, `dur${i}`)(); })().catch(() => null);
+      const e = eraseAccount(a).catch(() => null);
+      await Promise.all([mk, e]);
+      if (w2) { const ww = w2 as Awaited<ReturnType<typeof wish>>; const f = [...(await rowsHolding(ww.name)), ...(await rowsHolding(ww.email))]; if (f.length) hits2.push(`${i}:${f.join("+")}`); }
+    }
+    log(`T3DURING ${JSON.stringify(hits2)}`);
+  }, 400000);
+
+  it("4 team dates", async () => {
+    const mk = async (tag: string, day = "1990-06-17") => {
+      const accountId = await acct({ sides: ["person", "business"] });
+      const businessId = ids.next();
+      await db.business.create({ data: { id: businessId, accountId, name: "Acme", business: "Acme", since: NOW, plan: "studio", allowance: 35, used: 0, rolled: 0, month: "2032-06", renews: new Date("2032-07-01T09:00:00.000Z") } as never });
+      const colleague = `${P}-col-${tag}@example.com`;
+      await db.login.create({ data: { id: ids.next(), businessId, contact: colleague, status: "active" } });
+      const pname = `${P}Per${tag}`;
+      await db.person.create({ data: { id: ids.next(), businessId, name: pname, birthday: new Date(`${day}T00:00:00Z`) } });
+      return { accountId, businessId, colleague, pname };
+    };
+    const T = t.app.get(TeamDatesService);
+    const other = await mk("other");
+    const x = await mk("static");
+    await T.openLinks(NOW);
+    const slugs = (await db.teamDateLink.findMany({ where: { businessId: x.businessId } })).map((l) => l.slug);
+    await eraseAccount(x.accountId);
+    const left = [...(await rowsHolding(x.pname)), ...(await rowsHolding(x.colleague))];
+    const tok = [] as string[]; for (const s of slugs) tok.push(...(await rowsHolding(s)));
+    let view = "none"; try { await T.view(slugs[0], null); view = "OPENED"; } catch (e) { view = `${(e as {status?: number}).status ?? ""}:${String((e as Error).message).slice(0, 40)}`; }
+    const otherMails = await db.messageDelivery.count({ where: { idempotencyKey: { startsWith: "team-date:" }, to: { not: "" } } });
+    const otherLinks = await db.teamDateLink.count({ where: { businessId: other.businessId } });
+    log(`T4STATIC left=${JSON.stringify(left)} tokenRows=${JSON.stringify(tok)} oldLinkView=${view} otherLinks=${otherLinks} otherMailsLive=${otherMails}`);
+    const hits: string[] = []; const errs: string[] = [];
+    for (let i = 0; i < 20; i++) {
+      const y = await mk(`r${i}`);
+      await Promise.all([eraseAccount(y.accountId).catch((e) => errs.push(`erase:${kind(e)}`)), T.openLinks(NOW).catch((e) => errs.push(`open:${kind(e)}`))]);
+      const f = [...(await rowsHolding(y.pname)), ...(await rowsHolding(y.colleague))];
+      if (f.length) hits.push(`${i}:${f.join("+")}`);
+    }
+    log(`T4RACE hits=${JSON.stringify(hits)} errs=${JSON.stringify([...new Set(errs)])}`);
+  }, 400000);
+
+  it("5 retry: forced deadlock-like failure once, twice, always", async () => {
+    const svc = t.app.get(AccountErasureService) as unknown as { eraseOnce: (id: string, r: unknown) => Promise<string | null> };
+    const real = svc.eraseOnce.bind(svc);
+    const res: string[] = [];
+    for (const failures of [1, 2, 3, 99]) {
+      const a = await acct(); const w = await wish(a, "rt");
+      await nudge(w, `rt${failures}`)();
+      let calls = 0;
+      jest.spyOn(svc, "eraseOnce").mockImplementation(async (id, r) => { calls++; if (calls <= failures) { const e = new Error("deadlock detected"); (e as unknown as {code: string}).code = "P2034"; throw e; } return real(id, r); });
+      let err = "none";
+      await eraseAccount(a).catch((e) => { err = kind(e); });
+      jest.restoreAllMocks();
+      const acc = await db.account.findUniqueOrThrow({ where: { id: a } });
+      const mails = await db.messageDelivery.count({ where: { idempotencyKey: `account-erased:${a}` } });
+      res.push(`fail=${failures} calls=${calls} err=${err} erased=${!!acc.erasedAt} erasedMailRows=${mails} nameLeft=${(await rowsHolding(w.name)).length}`);
+    }
+    log(`T5 ${JSON.stringify(res)}`);
+  }, 100000);
+
+  it("7 claimed-row drop and staff resend", async () => {
+    const a = await acct(); const w = await wish(a, "jb");
+    const d = await nudge(w, "jb")();
+    await db.wish.update({ where: { id: w.id }, data: { erasedAt: NOW } });
+    const before = t.email.sent.length;
+    await notices().deliverNow((d as { deliveryId: string }).deliveryId);
+    const row = await db.messageDelivery.findUniqueOrThrow({ where: { id: (d as { deliveryId: string }).deliveryId } });
+    log(`T7 status=${row.status} to='${row.to}' vars=${row.vars === null ? "null" : "SET"} mails=${t.email.sent.length - before}`);
+  });
+});

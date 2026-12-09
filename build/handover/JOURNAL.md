@@ -1121,4 +1121,163 @@ For the owner: the four "Needs you" jobs and the one QA pass of human-confirm.md
   design-lock f7a79a7 (pin .pipeline-ui/design-ref.json = 71113ca, empty ledger, scripts/design-lock/*, run.sh): not merged, not in CI,
   waits for the ledger from DRIFT-2.
   Running now: HOME-RESTORE-R1, STUDIO-TEXT (resumed), DRIFT-FIX-1, V-ERASE-LATE, DRIFT-2 B+C (text). Waiting: DRIFT-2 A, REGRESSION-SWEEP.
+- 2026-12-09: DRIFT-2 parts B and C back (code and history only, no render): notes/design-drift/REPORT-2BC.md. Every static-gate route
+  and the 7 LOW rows classified: same-role rename 9 (Pay -> life/PayStart on 6 routes, LivePoster -> StylePoster, Cards -> Player, pro/vault
+  still imported: the gate's "unreachable" there is a resolver artefact = TOOL NOTE), addition 8, owner-change 4 ledger entries (phone
+  sign-in off = R11/Q13; "Sample" tags and "Use sample photos" off = R8), needs render 3, REGRESSION 9 rebuild items, none with an owner
+  ruling (a lead default such as IA3 / IF6 / OW8 is not the owner's word):
+  1 /app/wishes/[id] "Preview" (sealed, live) and the row "Change it" (5203eb4, 69d22b7); 2 /showing "Featured styles" shelf (95019b4);
+  3 /styles/[slug] four-frame showcase on styles with a look (95019b4); 4 /app/pro/reveal/new stand-alone "01 Frames" upload (880e7c5);
+  5 /app/pro Today "N favourites back" and the Vault tile note (8a45a25); 6 admin "Decided" blocks on Moderation, Now Showing, Style review
+  and Moderation's wish line (c8c2d28, f980278); 7 /admin/concierge/[id] "Its record", "Names and dates", Names stat (f980278);
+  8 /admin/creators Payout threshold tile, Paid uses column, name link (c8c2d28); 9 /admin/support/[id] "Tied to" wish state, opens, Joined.
+  Part C corrections to the first pass: /showing kind chips and paging were in the design (only the style chip row is new); /contact keeps
+  the three cards and adds the form; creator profile, published, "Draft it", "Print the card" are additions that remove nothing.
+  LEAD'S RULINGS: all nine are restored as designed on real server data (R24); a missing read or write is built, never a reason to leave a
+  part out. Cut as three bundles, branches created in both repos from the ccr heads: DRIFT-FIX-2A customer (items 1, 2, 3; ports
+  6910-6912, prefix df2a, stamp 20261223090000 if needed), DRIFT-FIX-2B business (4, 5; 6920-6922, df2b, stamp ...090100),
+  DRIFT-FIX-2C admin (6-9; 6900-6902, df2c, stamp ...090200). Briefs prompts/DRIFT-FIX-2{A,B,C}.md. Ruling on item 3: the four frames
+  come back for the styles the design gave them to, fed by the server's house wish for that style (name, number, date, letter opening,
+  pictures); the moment labels are the design's own words; no typed-in people. "Change it": wire to the server's edit-before-open if it
+  exists, else build it (words, pictures, date only; never style, price, add-ons, owner or link; nothing charged or refunded).
+- 2026-12-09: DRIFT-FIX-1 builder back: web drift-fix-1 433a525 (8 files, +283/-14; API untouched). Restored the kind/occasion switch on
+  played house wishes (components/wish/KindSwitch.tsx: pill + sheet on phones, a right dock on desktop) and the chip rows on
+  /app/styles/[slug], on real reads (GET /v1/styles/:slug, GET /v1/sample-wishes; only options with content are offered). Checks EXIT 0;
+  check-kind-switch.mjs red on base, green on the branch. LEAD'S READ of its "not matched" list against 71113ca = fix round 1 of 2 (sent
+  to the same builder): (1) the design's /app/styles/[slug] is `<Gallery slug>` with the chips INSIDE StylePlayer (feed/Player.tsx); the
+  builder made a stand-alone page, dropped the gallery underneath and edited test-sw2b S-11: put the chips back in StylePlayer, restore
+  the page, revert the test edit; (2) the design's desktop showcase has a LEFT dock "Watch it in" (styles) and a full right dock with a
+  visible "Make one like this" (71113ca Showcase.tsx 39-59; removed by W7 46d2b21, missed by the first audit pass; R22 says actions are
+  not hidden): restore both; (3) the check script covers them. The verifier runs after round 1. wip/drift-fix-1-web.patch refreshed.
+  DRIFT-FIX-2A builder started (5 heavy agents; 13 GB available).
+  Running now: HOME-RESTORE-R1, STUDIO-TEXT, V-ERASE-LATE, DRIFT-FIX-1 round 1, DRIFT-FIX-2A.
+  Waiting for a slot: DRIFT-FIX-2B, DRIFT-FIX-2C, DRIFT-2 part A (render admin and seeded screens), REGRESSION-SWEEP, V-DRIFT-FIX-1.
+  RELEASE PLAN (lead's call under R23 + R24): train 1 = HOME-RESTORE, STUDIO-TEXT, ERASE-LATE, DRIFT-FIX-1 as soon as each is merged
+  and checked (the Home tab is what the owner sees wrong today); train 2 = DRIFT-FIX-2A/B/C and whatever the sweep finds, one release.
+- 2026-12-09: HOME-RESTORE-R1 back: home-restore web 7f96522, API 01b4159. Lead read both diffs (product code 4 files, about 20 lines):
+  creators list fills counts.wishes (publicCountOf per row); "1 follower" and "· N on show" above 0; every draft listed (started() gone);
+  the feed wish player now reads the wish with fromServed (the receiver link's reader) instead of fromContent; fb09 live flow points at the
+  restored feed (.ff-item-rail, .ff-item .ff-card, .ff-scroll, .ff-title); 7 dead `.ff-fd` rules removed, the rest kept because tests use
+  them (sweep row added). Checks EXIT 0 (web tsc, eslint, gates, test-feed-fb09, test-sw2, test-sw2b; API tsc, lint, gates, contracts, 93
+  of 93 on creators, showing, follows; the new spec case red before, green after). The builder ran NO browser proof and the player's
+  reader swap is not a one-line guard, so the lead did not accept it on the diff alone: lean verifier V-HOME-RESTORE-R1 started (aside
+  counts, the feed player with and without photos and with a thin content, Yours with an empty draft, 360/390, the fb09 selectors).
+  wip/home-restore-{web,api}.patch refreshed. Merge of home-restore waits for that verdict; one merge check for train 1.
+- 2026-12-09: V-ERASE-LATE: FIX. HIGH, new on 13d011a: the guard takes the account SHARE lock after a wish lock when the caller already
+  holds the wish row (showing.service.ts:214-215 approve -> tellReceiver -> notices.send in one transaction); the account erase locks the
+  account first, then the wish: "deadlock detected", the owner's erase FAILED in 5 of 5 rounds (0 of 5 on base). MED, also on base:
+  team-date mails (team-dates.service.ts:172) leave message_delivery rows with the date person's name and the colleagues' addresses after
+  the owner is erased (10 of 10 rounds, race or not), and a team_date_link row in some rounds. LOW refuted: no path deletes a wish row.
+  Held: every send with a wish id is guarded; the job drops a claimed row and blanks it; the 5 spec cases are red on base; 50 concurrent
+  sends are not slower; staff resend 409 wish_erased; ab23b fails plainly without ffmpeg. 58 suites, 498 tests green. Full suite NOT RUN.
+  The verifier's attack spec is kept in notes/erase-late/vel-attack.spec.ts.txt (test B = the deadlock).
+  Lead's ruling, fix round 1 of 2 (same builder): (1) the guard adds no lock that inverts an order (a SHARE lock on the wish row only;
+  both erase paths lock their wish rows BEFORE scrubbing), (2) the erase transaction retries on 40P01/40001 up to 3 times so no erase
+  surfaces a deadlock on the orders that already exist on base, (3) the team-date deliveries and links are blanked by the account erase
+  and a late team-date send records nothing; reveal mail raced too. All with specs red on 13d011a. Then the same verifier re-checks.
+  LESSON for the skills (live-system-change / contract-driven-backend): a new lock inside a shared choke point is a T2 change of its
+  own: the brief must name the existing lock order and the verifier must run the reversed-order attack, not only the same-order stress.
+  Running now: STUDIO-TEXT, DRIFT-FIX-1 round 1, DRIFT-FIX-2A, V-HOME-RESTORE-R1, ERASE-LATE round 1.
+- 2026-12-09: DRIFT-FIX-1 round 1 back: web drift-fix-1 6733ef8 (6 files, +296/-18 against 6710b09). /app/styles/[slug] is
+  `<Gallery slug>` again with the Kind and Occasion chips inside StylePlayer (feed/Player.tsx:33-95; openers: Gallery.tsx:119, Feed.tsx:48,
+  Profile.tsx:100); test-sw2b back to base; StyleDetail.tsx deleted. Desktop showcase: left dock "Watch it in" (43 server styles) and the
+  full right dock with a visible "Make one like this" (components/wish/KindSwitch.tsx at Showcase.tsx:224). check-kind-switch.mjs passes
+  on the branch, fails on base. Checks EXIT 0. Lead looked at two pairs: structure is the design's; open points handed to the verifier
+  as questions A-H: no close X visible at 1440 on the branch (the design has one top right); 43 styles in the dock (reach, cover);
+  the right dock heading wraps with a longer occasion; what a real person's wish shows; the player panel is light in the light theme
+  where the design's is dark (base or branch?); every StylePlayer opener; data; shared-file consumers.
+  V-DRIFT-FIX-1 started (Sonnet, three-way 71113ca / 6710b09 / 6733ef8; ports 6940-6943; brief prompts/V-DRIFT-FIX-1.md).
+  wip/drift-fix-1-web.patch refreshed.
+  Running now: STUDIO-TEXT, DRIFT-FIX-2A, V-HOME-RESTORE-R1, ERASE-LATE round 1, V-DRIFT-FIX-1 (5 heavy; 11 GB available).
+- 2026-12-09: V-HOME-RESTORE-R1: MERGE, no defect. Aside reads "1 follower · 2 on show", "0 followers · 1 on show", "3 followers";
+  GET /v1/creators counts.wishes 2, 1, 0. The feed player (fromServed) plays a wish with photos and a letter, one with no photo and one
+  with empty content: same picture requests and words as the wish's own link, no console error, close works. Yours lists the empty and
+  the started draft. 360 and 390: no overflow. fb09's four selectors exist in the rendered Home. NOT RUN: the player at 1440, dark mode,
+  a wish with several distinct real photos (the stand-in storage has no bytes), the fb09 live flow itself.
+  MERGED home-restore into ccr LOCALLY in both repos: API bc95df2, web 4af7034 (web not pushed: R23). export-seed-data: no change.
+  Merge check `hr` started (always-run list + showing, follows, creators, saved-wishes; then web tsc, gates, lint, test:client, build).
+  The API merge is pushed only when the check says EXIT 0 on every step.
+  Static design gate on web 4af7034: /app no longer fails; 22 of 90 routes still fail (output kept in $S/rc-4af7034.txt). Most are the
+  same-role renames REPORT-2BC settled (Pay -> life/PayStart, LivePoster -> StylePoster, pick, vault, admin parts). TOOL NOTE for
+  design-lock: the ledger needs a third kind, "same-role" {now_file, evidence}, checked as "now_file exists and is reached from the
+  route"; without it the gate cannot go green honestly. To do when the gate is wired (after train 1).
+- 2026-12-09: merge check `hr`, API half: tsc, lint, gates, contracts export and equal EXIT 0; always-run list + showing, follows,
+  creators, saved-wishes: 172 of 172. API pushed (cc471ef, holds the home-restore merge bc95df2). Web half still running.
+- 2026-12-09: ERASE-LATE round 1 back: erase-late 0121664. Guard: wish row FOR SHARE only, reads erasedAt of the wish and its owner
+  without locking the account. ACCOUNT ERASE REORDERED: all the account's and its businesses' wish rows FOR UPDATE in id order, then
+  lockAccount, then wishes made since, then the scrub. Both erases retry on 40P01/40001/P2034 up to 3 times (src/common/db/
+  retry-deadlock.ts). Team-date sends take the owner account FOR SHARE; the account erase blanks team-date deliveries and deletes the
+  links (no schema change). 13 spec cases; red on 13d011a: the account-erase holder cases, the team-date case, the real Now Showing
+  approval. Checks EXIT 0. OPEN: notices-p-b11 KK1 "50 deliver calls at once" failed in two wide runs, passes alone (load, not proven).
+  Lead's doubt handed to the verifier: the erase now locks wishes before the account, the reverse of every writer that locks the account
+  first and a wish after (owner edits, payment confirmation, plan billing); the builder calls that "same as base", but on base the erase
+  took the account first. The verifier re-check (same agent, resumed) races the money paths with an account erase, settles the flaky
+  test against base under load, and re-proves the late-send guarantee with the new order. wip/erase-late-api.patch refreshed.
+  Running now: STUDIO-TEXT, DRIFT-FIX-2A, V-DRIFT-FIX-1, V-ERASE-LATE re-check, merge check `hr` (web half).
+- 2026-12-09: merge check `hr` DONE, every step EXIT 0 (API: tsc, lint, gates, contracts export and equal, 172 of 172; web: tsc,
+  gates, lint, test:client, build). The Home restore is merged and checked: API pushed; WEB ccr 4af7034 is LOCAL ONLY (R23: pushed at
+  the release). wip/home-restore-api.patch deleted (pushed). wip/home-restore-web.patch is KEPT on purpose: it is the only copy of the
+  web merge outside this machine (apply on 6710b09) until the web branch is pushed at the release.
+  DRIFT-FIX-2C (admin, 4 items) builder started on the freed slot (ports 6900-6902, prefix df2c). Verifier worktrees vhr-* removed.
+  Running now: STUDIO-TEXT, DRIFT-FIX-2A, DRIFT-FIX-2C, V-DRIFT-FIX-1, V-ERASE-LATE re-check.
+  Waiting for a slot: DRIFT-FIX-2B, DRIFT-2 part A, REGRESSION-SWEEP.
+- 2026-12-09: DRIFT-FIX-2A builder back: web drift-fix-2a 7cfbdb3 (10 files, +332/-17), API c8bfc7d (3 files, +94/-7, no migration).
+  Wish page: "Preview" beside Share (sealed) and after the buttons (live), opening /w/mine?id=<wish> (an owner read: state, opens, plays,
+  openedAt, version unchanged); the row "Change it" first in fl-rows on a sealed wish. NEW SERVER RULE to make it work: the owner may
+  edit a SEALED wish nobody has opened: name, words, pictures, open date (at least a minute ahead, never cleared, open job
+  rescheduled); kind, occasion, style, keep, passcode, content.opening stay 409 wish_locked; nothing charged or refunded. No owner or
+  lead ruling said a sealed wish is frozen (grep of the rulings: none); the design says "Edit it before it opens." 3 assertions in
+  wishes.contract.spec.ts changed to the new rule. OUTSIDE THE FENCE: components/app/maker/Maker.tsx (1 line), Seal.tsx, lib/maker.ts
+  (a sealed wish's edit screens). /showing: "Featured styles" shelf back (real count "All 43 styles"). /styles/[slug]: the four frames
+  back for styles with a look, fed by GET /v1/w/<showcase slug> (new lib/site-house.ts). check-df2a.mjs red on base, 67 PASS on the branch.
+  LEAD'S READ of the pairs = fix round 1 of 2 (same builder): (1) the shelf drew the first four styles alphabetically; the owner's picks
+  exist (lib/styles.ts PICKS / picksFirst, ruling IH5): use them; (2) the frames print the internal code "Wish № FW-HOUSE-BANTER" five
+  times (a house wish has no public number: say "Showcase", drop the number line) and have no pictures where the design's frames sit on
+  the wish's photos (use the pictures the played house wish shows); (3) say what the design's maker step 3 was against today's landing.
+  Verifier brief written (prompts/V-DRIFT-FIX-2A.md), T2 because of the sealed edit: level limits, screening and Now Showing, the open
+  job and its mails, file removal against the sealed-file ruling, who may edit, the locked fields, the whole maker on base and branch.
+  wip/drift-fix-2a-{web,api}.patch saved.
+  Running now: STUDIO-TEXT, DRIFT-FIX-2A round 1, DRIFT-FIX-2C, V-DRIFT-FIX-1, V-ERASE-LATE re-check.
+- 2026-12-09: V-ERASE-LATE re-check on 0121664: FIX, no blocker. MED new (base: no): the reordered account erase (wishes, then
+  account) deadlocks with every owner writer that locks the account first (wish remove/erase/seal, payments, settlement): 4, 9 and 12 of
+  60 owner removes failed with a raw "deadlock detected" racing the erase (0 of 60 on base); the erase itself always completed by
+  retry. MED flaky spec: erase-late.spec.ts dies in beforeAll 2 runs of 5 under load (ensureEntitlements upsert races another worker's
+  seed; base 0 of 5); KK1 cleared (0 of 10). HELD: test B and the Now Showing approval 10 of 10; money (60 settlements racing the
+  erase): 48 fulfilled, 12 recorded unfulfilled with refund_due, none half-written; late send clean in every race; a wish made during an
+  erase leaves no delivery; team dates fully scrubbed, old link answers 404, other businesses untouched; retry idempotent. 87 suites, 703
+  tests green. Full suite NOT RUN. Attack specs kept in notes/erase-late/ (r1-victim, r1-attack, r1-money).
+  LEAD'S RULING, fix round 2 of 2 (last): ONE canonical lock order for the server: ACCOUNT, THEN WISH. The account erase goes back to
+  lockAccount first, then all its wish rows FOR UPDATE, then the scrub. The guard stays wish-SHARE-only with unlocked erased reads (so
+  the Now Showing approval takes no account lock). Retry stays on both erases. The base-level order "caller holds a wish, then sends
+  with toAccountId" is accepted as on base and written to the sweep list, with the raw-500-on-deadlock answer. The flaky setup is fixed
+  in the spec and proven with 6 loaded runs. Then a short re-check and merge.
+  Running now: STUDIO-TEXT, DRIFT-FIX-2A round 1, DRIFT-FIX-2C, V-DRIFT-FIX-1, ERASE-LATE round 2.
+- 2026-12-09: V-DRIFT-FIX-1: MERGE (nothing introduced by the branch). Measured three ways (71113ca / 6710b09 / 6733ef8): left dock lists
+  43 of 43, scrolls inside itself, clear of the wish and the buttons, current marked; right dock is the design's own CSS (260 px, the
+  heading also wraps in the design with a long occasion); a real person's wish shows no dock, pill or switch and its menu equals the
+  base; chips show from every opener checked (tap in /app/styles, /app/styles/noir, a Home style card, a creator page) and change what
+  plays and the "Use this style" link; /sample, /styles, /showing and a real wish are pixel-identical to the base; overflow 0; no
+  console error; scope fence ok. The lead's "dark panel" note was wrong (all three builds show the same panel).
+  FOUND ON BASE, not from the branch: (a) THE CLOSE X IS GONE from the played wish: the design has it top right (to /showing); W7
+  46d2b21 removed it with no ruling; only "..." sits there now (/w/mine kept its X); (b) the style player opened from a Home style card
+  closed by itself after about 1.4 s (seen on the OLD Home; unknown on the restored one); (c) MED also in the design: the kind/occasion
+  sheet and the actions sheet do not trap focus or return it. LOW: weak focus colour on the dark dock; "Wish № N" never shows on house
+  wishes (deliberate). check-played-layout on 48 cells: 27 clean, the rest are text-fit variants, base not re-run (sweep row).
+  NOT RUN by the verifier: /t, maker preview, Studio Preview, render page, report and share flows, dark mode on /w/house-*.
+  MERGED drift-fix-1 into web ccr LOCALLY: 6717c7c (web tsc EXIT 0; export-seed-data no change). Web is still not pushed (R23).
+  wip/web-ccr-unpushed.patch = the whole unpushed web work (6710b09 -> 6717c7c); the two per-branch patches it replaces are deleted.
+  Cut DRIFT-FIX-1B (T1, web, branch drift-fix-1b from 6717c7c, ports 6940-6942, brief prompts/DRIFT-FIX-1B.md): the X back on every
+  played wish with "..." to its left; reproduce and fix the Home style player closing by itself; focus in the two sheets. Builder started.
+  Running now: STUDIO-TEXT, DRIFT-FIX-2A round 1, DRIFT-FIX-2C, ERASE-LATE round 2, DRIFT-FIX-1B.
+- 2026-12-09: DRIFT-FIX-2A round 1 back: web drift-fix-2a 0a1b71c (API unchanged c8bfc7d). Shelf = the first four of picksFirst over
+  the styles on (Studio Noir, Love Letter, Golden Hour, Cinema; the design drew letter, golden, owambe, cinema: owambe is fifth in the
+  owner's PICKS). House wish: eyebrow "Showcase" alone, no "Wish №" line, no code drawn. Frames sit on the played wish's own pictures
+  (engine fromServed; four different, all load). check-df2a.mjs 79 PASS. Checks EXIT 0.
+  FOUND by the builder, an OWNER QUESTION (money): in the design "Change it" opened the maker on its STYLE step and let a sealed wish
+  change style. The branch lands on "Their name" and never offers style on a sealed wish (style sets the price level). Lead's default:
+  style stays locked after the seal; the question goes on the owner's page: "May a sealed wish change style before it opens, and if the
+  new style costs more or less, what happens to the money?" Not blocking.
+  V-DRIFT-FIX-2A started (Sonnet, T2: the sealed edit first, then the maker, Preview, the shelf, the frames; ports 6910-6913).
+  wip/drift-fix-2a-web.patch refreshed.
+  Running now: STUDIO-TEXT, DRIFT-FIX-2C, ERASE-LATE round 2, DRIFT-FIX-1B, V-DRIFT-FIX-2A.
 

@@ -8,10 +8,10 @@ type Obj = Record<string, unknown>;
 type Kind = "moderation" | "showing" | "styles";
 const LIMIT = 30;
 /** the audit actions each staff screen writes when it decides something */
-const ACTIONS: Record<Kind, { type: string; actions: string[] }> = {
-  moderation: { type: "Report", actions: ["report.take_down", "report.keep", "report.ban", "report.reject_appeal"] },
-  showing: { type: "PublishRequest", actions: ["showing.approve", "showing.decline"] },
-  styles: { type: "StyleSubmission", actions: ["style-review.approve", "style-review.return", "style-review.refuse"] },
+const ACTIONS: Record<Kind, { type: string[]; actions: string[] }> = {
+  moderation: { type: ["Report", "ScreeningResult"], actions: ["report.take_down", "report.keep", "report.ban", "report.reject_appeal", "screening.decide"] },
+  showing: { type: ["PublishRequest"], actions: ["showing.approve", "showing.decline"] },
+  styles: { type: ["StyleSubmission"], actions: ["style-review.approve", "style-review.return", "style-review.refuse"] },
 };
 interface Row { id: string; subject: string; action: string; at: Date; reason: string | null; by: string | null }
 
@@ -28,13 +28,13 @@ export class DecidedService {
     const rows = await this.db.$queryRaw<Row[]>`
       SELECT e."subjectId" AS subject, e.id::text AS id, e.action, e."createdAt" AS at, e.reason, s.name AS by
         FROM audit_entry e LEFT JOIN staff_account s ON s.id = e."actorId"
-       WHERE e."subjectType" = ${type} AND e.action = ANY(${actions}) ORDER BY e."createdAt" DESC, e.id LIMIT ${LIMIT}`;
+       WHERE e."subjectType" = ANY(${type}) AND e.action = ANY(${actions}) ORDER BY e."createdAt" DESC, e.id LIMIT ${LIMIT}`;
     const ids = rows.map((r) => r.subject).filter((s) => /^[0-9a-f-]{36}$/i.test(s));
-    const what = kind === "moderation" ? await this.reports(ids) : kind === "showing" ? await this.requests(ids) : await this.submissions(ids);
+    const what = kind === "moderation" ? new Map([...(await this.reports(ids)), ...(await this.photos(ids))]) : kind === "showing" ? await this.requests(ids) : await this.submissions(ids);
     const items = rows.flatMap((r) => {
       const w = what.get(r.subject);
       if (!w) return [];
-      const decision = r.action.split(".")[1];
+      const decision = r.action === "screening.decide" ? (w.verdict === "pass" ? "allow" : "refuse") : r.action.split(".")[1];
       return [{ id: r.id, queue: w.queue ?? "report", at: toWireInstant(r.at), what: w.what, who: w.who, wish: w.wish, forName: w.forName, from: w.from, wishState: w.wishState, handle: w.handle,
         decided: { decision, at: toWireInstant(r.at), by: r.by ?? "Staff", reason: r.reason ?? "", ...(w.level ? { level: w.level } : {}) } } as unknown as Report];
     });
@@ -47,6 +47,13 @@ export class DecidedService {
         FROM report r LEFT JOIN wish w ON w.id = r."wishId" LEFT JOIN account a ON a.id = r."accountId" WHERE r.id = ANY(${ids}::uuid[])`;
     return new Map(rows.map((r) => [r.id, { queue: r.reason === "this-is-me" ? "takedown" : "report", what: r.note || (r.reason === "this-is-me" ? "Asked for this wish to come down" : `Reported as ${r.reason}`),
       who: r.account ?? "", wish: r.no ?? "", forName: r.name ?? "", from: r.account ?? "", wishState: r.status ? stateOf({ status: r.status, erasedAt: r.erased }) : "" }]));
+  }
+
+  /** A photo screening held for a person: what the person decided (final verdict) and whose photo it was. */
+  private async photos(ids: string[]): Promise<Map<string, Obj>> {
+    const rows = await this.db.$queryRaw<{ id: string; verdict: string | null; account: string | null }[]>`
+      SELECT s.id::text AS id, s."finalVerdict"::text AS verdict, a.name AS account FROM screening_result s JOIN stored_file f ON f.id = s."fileId" LEFT JOIN account a ON a.id = f."ownerAccountId" WHERE s.id = ANY(${ids}::uuid[])`;
+    return new Map(rows.map((r) => [r.id, { queue: "flagged", what: "A photo held by screening", verdict: r.verdict, who: r.account ?? "", wish: "", forName: "", from: r.account ?? "", wishState: "" }]));
   }
 
   private async requests(ids: string[]): Promise<Map<string, Obj>> {

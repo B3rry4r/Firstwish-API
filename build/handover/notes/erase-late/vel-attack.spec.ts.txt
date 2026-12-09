@@ -1,0 +1,157 @@
+import { spawnSync } from "node:child_process";
+import { writeFileSync, appendFileSync } from "node:fs";
+import { join } from "node:path";
+import { PrismaService } from "../../../common/db/prisma.service";
+import { UuidV7Maker } from "../../../common/ids/uuidv7";
+import { createTestApp, TestApp } from "../../../../test/kit/app";
+import { JobsService } from "../../jobs/jobs.service";
+import { ensureEntitlements } from "../../stored-files/tests/files-kit";
+import { NoticesService } from "../notices.service";
+import { WishLifecycleService } from "../../wishes/wish-lifecycle.service";
+import { AccountErasureService } from "../../accounts/account-erasure.service";
+import { TeamDatesService } from "../../team-dates/team-dates.service";
+import { testWishNo, RUN } from "../../../../test/kit/unique";
+
+const ROOT = join(__dirname, "../../../..");
+const OUT = process.env.VEL_OUT ?? "/tmp/vel-out.txt";
+const NOW = new Date("2032-06-10T09:00:00.000Z");
+const ids = new UuidV7Maker();
+const P = `vel${RUN}`;
+let seq = 0;
+const log = (s: string) => appendFileSync(OUT, s + "\n");
+
+describe("VEL attacks", () => {
+  let t: TestApp; let db: PrismaService;
+  beforeAll(async () => {
+    writeFileSync(OUT, "");
+    t = await createTestApp({ now: NOW });
+    db = t.app.get(PrismaService);
+    await ensureEntitlements(db);
+    t.app.get(NoticesService).registerAll();
+    const r = spawnSync(process.execPath, [join(ROOT, "scripts/seed.mjs")], { cwd: ROOT, env: process.env, encoding: "utf8" });
+    if (r.status !== 0) throw new Error(`seed failed: ${r.stderr}`);
+  });
+  afterAll(() => t.close());
+  beforeEach(() => t.clock.set(NOW));
+  const notices = () => t.app.get(NoticesService);
+  const eraseAccount = (accountId: string) => t.app.get(AccountErasureService).erase(accountId, { actor: { type: "system", id: null, requestId: "vel" }, reason: "test" });
+  async function acct(extra: Record<string, unknown> = {}) {
+    const accountId = ids.next();
+    await db.account.create({ data: { id: accountId, contact: `${P}-o-${++seq}@example.com`, name: "Ada Obi", sides: ["person"], lastSide: "person", ...extra } });
+    return accountId;
+  }
+  async function wish(accountId: string, tag: string) {
+    const id = ids.next(); const n = ++seq; const name = `${P}${tag}n${n}`;
+    await db.wish.create({ data: { id, accountId, status: "sealed", ticket: "moment", kind: "love", occasion: "birthday", styleSlug: "noir", timeZone: "Africa/Lagos",
+      opensAt: new Date(NOW.getTime() - 60_000), sealedAt: NOW, name, no: testWishNo(), content: { letter: { paras: [`Dear ${name}`] } } } as never });
+    return { id, name, email: `${P}-${tag}-rcv-${n}@example.com`, n };
+  }
+  const nudge = (w: { id: string; name: string; email: string; n: number }, k: string) => () => notices().send(undefined, { template: "gather-nudge", toEmail: w.email, wishId: w.id, key: `${P}-${k}-${w.n}`, data: { name: w.name, from: "A friend", for: w.name, link: "x", ask: "Add one.", when: "Soon." } });
+  async function rowsHolding(token: string): Promise<string[]> {
+    const tables = await db.$queryRaw<{ table_name: string }[]>`SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE'`;
+    const found: string[] = [];
+    for (const { table_name } of tables) {
+      const n = await db.$queryRawUnsafe<{ n: bigint }[]>(`SELECT count(*)::bigint AS n FROM "${table_name}" x WHERE x::text ILIKE $1`, `%${token}%`);
+      if (Number(n[0].n) > 0) found.push(table_name);
+    }
+    return found;
+  }
+
+  it("A timing: 50 concurrent sends for one account's wish", async () => {
+    const a = await acct(); const w = await wish(a, "tm");
+    const ts: number[] = [];
+    for (let r = 0; r < 3; r++) {
+      const t0 = Date.now();
+      await Promise.all(Array.from({ length: 50 }, (_, i) => notices().send(undefined, { template: "gather-nudge", toEmail: `${P}-tm${r}-${i}@example.com`, wishId: w.id, key: `${P}-tm-${r}-${i}`, data: { name: "x", from: "f", for: "y", link: "x", ask: "a", when: "w" } })));
+      ts.push(Date.now() - t0);
+    }
+    log(`TIMING_MS ${ts.join(",")}`);
+  });
+
+  it("B deadlock: tx holding the wish lock then send (like staff approve -> receiver notice) racing account erase", async () => {
+    const res: string[] = [];
+    for (let r = 0; r < 5; r++) {
+      const a = await acct(); const w = await wish(a, "dl");
+      const errs: string[] = [];
+      const A = db.$transaction(async (tx) => {
+        await tx.$queryRaw`SELECT id FROM wish WHERE id = ${w.id}::uuid FOR UPDATE`;
+        await new Promise((r2) => setTimeout(r2, 600));
+        await notices().send(tx, { template: "receiver-notice", toEmail: w.email, wishId: w.id, key: `${P}-dl-${r}`, data: { name: w.name, from: "S", wish_link: "x", link: "x", take_down_link: "x" } });
+      }, { timeout: 20000 }).catch((e) => { errs.push(`send:${String(e.code ?? "")}:${String(e.message).slice(0, 80)}`); });
+      await new Promise((r2) => setTimeout(r2, 150));
+      const E = eraseAccount(a).catch((e) => { errs.push(`erase:DL=${/deadlock/i.test(String(e.message))}:${String(e.message).replace(/\s+/g," ").slice(-40)}`); });
+      await Promise.all([A, E]);
+      res.push(errs.join(" | ") || "ok");
+    }
+    log(`DEADLOCK_SHOWING_LIKE ${JSON.stringify(res)}`);
+  }, 120000);
+
+  it("C stress: 50 sends + erase + lockAccount tx in flight, 5 rounds", async () => {
+    const errs: string[] = [];
+    for (let r = 0; r < 5; r++) {
+      const a = await acct(); const w = await wish(a, "st");
+      const jobs: Promise<unknown>[] = [];
+      for (let i = 0; i < 25; i++) jobs.push(nudge({ ...w, email: `${P}-st${r}-${i}@example.com` }, `st${r}-${i}`)().catch((e) => errs.push(`s:${e.code ?? ""}:${String(e.message).slice(0, 60)}`)));
+      for (let i = 0; i < 25; i++) jobs.push(notices().send(undefined, { template: "opens", toAccountId: a, wishId: w.id, key: `${P}-op${r}-${i}`, data: { name: "a", for: "b", link: "x" } }).catch((e) => errs.push(`o:${e.code ?? ""}:${String(e.message).slice(0, 60)}`)));
+      jobs.push(db.$transaction(async (tx) => { await tx.$queryRaw`SELECT id FROM account WHERE id = ${a}::uuid FOR UPDATE`; await tx.$queryRaw`SELECT id FROM wish WHERE id = ${w.id}::uuid FOR UPDATE`; }).catch((e) => errs.push(`lk:${e.code ?? ""}`)));
+      jobs.push(eraseAccount(a).catch((e) => errs.push(`er:${e.code ?? ""}:${String(e.message).slice(0, 60)}`)));
+      await Promise.race([Promise.all(jobs), new Promise((_, rej) => setTimeout(() => rej(new Error("HUNG")), 60000))]);
+    }
+    log(`STRESS_ERRS ${JSON.stringify([...new Set(errs)])}`);
+  }, 200000);
+
+  it("D send job: claimed before erase, sent after; other wish still goes", async () => {
+    const a1 = await acct(); const a2 = await acct();
+    const wa = await wish(a1, "ja"); const wb = await wish(a2, "jb");
+    const da = await nudge(wa, "ja")(); const db2 = await nudge(wb, "jb")();
+    const before = t.email.sent.length;
+    const real = notices().template.bind(notices());
+    let fired = false;
+    jest.spyOn(notices(), "template").mockImplementation(async (d: never, k: string) => {
+      if (!fired) { fired = true; await t.app.get(WishLifecycleService).eraseNow(wa.id, "x"); }
+      return real(d, k);
+    });
+    // deliver A's first so the erase lands mid-job
+    await notices().deliverNow((da as { deliveryId: string }).deliveryId);
+    jest.restoreAllMocks();
+    await notices().deliverNow((db2 as { deliveryId: string }).deliveryId);
+    const rowA = await db.messageDelivery.findUniqueOrThrow({ where: { id: (da as { deliveryId: string }).deliveryId } });
+    const rowB = await db.messageDelivery.findUniqueOrThrow({ where: { id: (db2 as { deliveryId: string }).deliveryId } });
+    const mails = t.email.sent.slice(before);
+    log(`JOB rowA=${rowA.status}/to='${rowA.to}'/vars=${rowA.vars === null ? "null" : "SET"} rowB=${rowB.status} mailsWithA=${mails.filter((m) => JSON.stringify(m).includes(wa.name)).length} mailsWithB=${mails.filter((m) => JSON.stringify(m).includes(wb.name)).length}`);
+    log(`JOB_LEFT_A ${JSON.stringify(await rowsHolding(wa.name))} ${JSON.stringify(await rowsHolding(wa.email))}`);
+  });
+
+  it("E team-date mail: after an account erase, and racing one (10 rounds)", async () => {
+    const out: string[] = [];
+    const mk = async (tag: string) => {
+      const accountId = await acct({ sides: ["person", "business"] });
+      const businessId = ids.next();
+      await db.business.create({ data: { id: businessId, accountId, name: "Acme", business: "Acme", since: NOW, plan: "studio", allowance: 35, used: 0, rolled: 0, month: "2032-06", renews: new Date("2032-07-01T09:00:00.000Z") } as never });
+      const colleague = `${P}-col-${tag}@example.com`;
+      await db.login.create({ data: { id: ids.next(), businessId, contact: colleague, status: "active" } });
+      const pname = `${P}Per${tag}`;
+      await db.person.create({ data: { id: ids.next(), businessId, name: pname, birthday: new Date("1990-06-17T00:00:00Z") } });
+      return { accountId, colleague, pname };
+    };
+    const x = await mk("static");
+    await t.app.get(TeamDatesService).openLinks(NOW);
+    await eraseAccount(x.accountId);
+    out.push(`static-name:${JSON.stringify(await rowsHolding(x.pname))} static-colleague:${JSON.stringify(await rowsHolding(x.colleague))}`);
+    log(`TEAMDATE_AFTER_ERASE ${out[0]}`);
+    // race with new links (different dates) -> person born 06-16 so link not yet made
+    const hits: string[] = [];
+    for (let i = 0; i < 10; i++) {
+      const y = await mk(`r${i}`);
+      await Promise.all([eraseAccount(y.accountId), t.app.get(TeamDatesService).openLinks(NOW)]);
+      const f = await rowsHolding(y.pname);
+      if (f.length) hits.push(`${i}:${f.join("+")}`);
+    }
+    log(`TEAMDATE_RACE_HITS ${JSON.stringify(hits)}`);
+  }, 200000);
+
+  it("F nonexistent wish id is treated live (documented); no wish delete path", async () => {
+    const r = await notices().send(undefined, { template: "gather-nudge", toEmail: `${P}-ghost@example.com`, wishId: ids.next(), key: `${P}-ghost`, data: { name: "g", from: "f", for: "y", link: "x", ask: "a", when: "w" } });
+    log(`GHOST ${r.status}`);
+  });
+});

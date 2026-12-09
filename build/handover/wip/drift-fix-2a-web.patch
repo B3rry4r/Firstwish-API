@@ -1,0 +1,549 @@
+# base 6710b09 (web ccr at branch time); head 0a1b71c (builder + fix round 1 done; T2 verifier running); apply: git checkout -b drift-fix-2a 6710b09 && git apply --index <this file minus this line>
+diff --git a/app/app/wishes/[id]/page.tsx b/app/app/wishes/[id]/page.tsx
+index 8a45156..be30ced 100644
+--- a/app/app/wishes/[id]/page.tsx
++++ b/app/app/wishes/[id]/page.tsx
+@@ -153,6 +153,8 @@ export default function OneWish() {
+       {({ wish: w, book, pass }) => {
+         if (!w) return missing;
+         const s = standing(w);
++        /* the maker's own preview: plays the wish from what the server holds, and never counts as the receiver's open (it reads the wish as its owner) */
++        const preview = `/w/mine?id=${w.id}`;
+         const kind = kindName(w.kind);
+         const who = w.name.trim() || "They";
+         const passLive = !!pass?.live && s === "live";
+@@ -310,12 +312,16 @@ export default function OneWish() {
+                   {w.publish?.status === "waiting" && <p className="fl-words">Waiting for the team to look at it for Now Showing.</p>}
+                   <div className="fl-go">
+                     {s === "draft" && <a className="btn accent" href={`/app/new?id=${w.id}`}>Continue</a>}
+-                    {s === "sealed" && <button type="button" className="btn accent" onClick={() => { setProblem(""); setOpen("share"); }}>Share</button>}
++                    {s === "sealed" && <>
++                      <button type="button" className="btn accent" onClick={() => { setProblem(""); setOpen("share"); }}>Share</button>
++                      <a className="btn ghost" href={preview} target="_blank" rel="noopener">Preview</a>
++                    </>}
+                     {s === "live" && <>
+                       {passLive
+                         ? <button type="button" className="btn accent" onClick={() => { setProblem(""); setOpen("share"); }}>Share</button>
+                         : <button type="button" className="btn accent" onClick={() => { setProblem(""); setOpen("keep"); }}>Keep it longer</button>}
+                       {!passLive && <button type="button" className="btn ghost" onClick={() => { setProblem(""); setOpen("share"); }}>Share</button>}
++                      <a className="btn ghost" href={preview} target="_blank" rel="noopener">Preview</a>
+                     </>}
+                     {s === "resting" && <button type="button" className="btn accent" onClick={() => { setProblem(""); setOpen("keep"); }}>Wake it</button>}
+                     {s === "removed" && <>
+@@ -331,6 +337,9 @@ export default function OneWish() {
+ 
+                 {s !== "removed" && (
+                   <div className="fl-rows">
++                    {s === "sealed" && (
++                      <a href={`/app/new?id=${w.id}&at=name&edit=1`}><Icon name="edit" /><span><b>Change it</b><em>Edit it before it opens.</em></span><Icon name="chevron-right" size={18} /></a>
++                    )}
+                     {mayVideo && (
+                       <button type="button" onClick={openVideo}><Icon name="film" /><span><b>Take it as a video</b><em>{refund ? (refund === "sent" ? "Refund on its way. Open to read more." : "Refunded. Open to read more.") : video === "asked" || video === "rendering" ? "Being made. Open to see when it is ready." : video === "ready" ? "Ready to download." : video === "failed" ? "Not made. You can ask again." : "The portrait video for WhatsApp status."}</em></span><Icon name="chevron-right" size={18} /></button>
+                     )}
+diff --git a/app/showing/page.tsx b/app/showing/page.tsx
+index b007dba..034b0f5 100644
+--- a/app/showing/page.tsx
++++ b/app/showing/page.tsx
+@@ -4,7 +4,7 @@ import SectionHead from "@/components/site/SectionHead";
+ import Act from "@/components/site/Act";
+ import ShowingGallery from "@/components/site/ShowingGallery";
+ import Closing from "@/components/site/Closing";
+-import { readShowing, SITE_REVALIDATE } from "@/lib/site-styles";
++import { readShowing, readSiteStyles, stylesOn, SITE_REVALIDATE } from "@/lib/site-styles";
+ 
+ /* The wishes on this page are the server's list (GET /v1/showing), read on the server side of Next and refreshed at most every 60
+    seconds. If the API cannot be reached when the page is refreshed, Next keeps the last good copy; with no copy at all the gallery
+@@ -17,10 +17,10 @@ export const metadata: Metadata = {
+ };
+ 
+ export default async function Showing() {
+-  const list = await readShowing();
++  const [list, styles] = await Promise.all([readShowing(), readSiteStyles()]);
+   return (
+     <Shell hero>
+-      <ShowingGallery initial={list} />
++      <ShowingGallery initial={list} styles={styles ? stylesOn(styles) : null} />
+ 
+       <section id="publishing">
+         <div className="wrap">
+diff --git a/app/styles/[slug]/page.tsx b/app/styles/[slug]/page.tsx
+index c30d755..a79045c 100644
+--- a/app/styles/[slug]/page.tsx
++++ b/app/styles/[slug]/page.tsx
+@@ -9,6 +9,9 @@ import Preview from "@/components/engine/Preview";
+ import CreatorPreview from "@/components/engine/made/CreatorPreview";
+ import { isCreatorStyle } from "@/lib/style-files";
+ import { getManifest } from "@/lib/engine/packages";
++import WishFrames from "@/components/site/WishFrames";
++import { readHouseWish } from "@/lib/site-house";
++import { recipe } from "@/lib/occasions";
+ import { href, category } from "@/lib/catalog";
+ import { recordingOf } from "@/lib/previews";
+ import { startHref } from "@/lib/site-book";
+@@ -45,6 +48,8 @@ export default async function StylePage({ params }: { params: Promise<{ slug: st
+      off too). */
+   if (!s || !s.on) notFound();
+   const wishes = await readStyleWishes(s.slug);
++  /* a style with a look shows four frames of its own house wish (the design's showcase); with none, or no house wish the server answers, it keeps "Watch it move" */
++  const house = s.look ? await readHouseWish(s.showcaseSlug) : null;
+   const on = stylesOn(all);
+   const cats = s.kinds.flatMap((k) => { const c = category(k); return c && c.isKind ? [c] : []; });
+   const maker = makerOfStyle(s);
+@@ -85,7 +90,21 @@ export default async function StylePage({ params }: { params: Promise<{ slug: st
+         </div>
+       </section>
+ 
+-      {played && (
++      {house && s.look && (
++        <section id="showcase">
++          <div className="wrap">
++            <SectionHead
++              eyebrow={house.no ? `Showcase · Wish № ${house.no}` : "Showcase"}
++              title={house.name && !/^you$/i.test(house.name) ? `${house.name}'s wish, in ${s.name}.` : `Your wish, in ${s.name}.`}
++              lead={`${category(house.kind)?.kind ?? house.kind} · ${recipe(house.kind, house.occasion).name}. The same photos and the same words, dressed in ${s.name}. Switching style changes nothing you wrote.`}
++            />
++            <WishFrames s={s} house={house} occasion={recipe(house.kind, house.occasion).name} />
++            {watch && <p className="who-foot" data-reveal="true"><a href={watch}>Watch a wish play in {s.name} →</a></p>}
++          </div>
++        </section>
++      )}
++
++      {!house && played && (
+         <section id="showcase">
+           <div className="wrap">
+             <SectionHead eyebrow="Watch it move" title={s.line + "."} lead={s.feel} />
+diff --git a/components/app/maker/Maker.tsx b/components/app/maker/Maker.tsx
+index 7e825cc..24c8645 100644
+--- a/components/app/maker/Maker.tsx
++++ b/components/app/maker/Maker.tsx
+@@ -172,7 +172,7 @@ export default function Maker({ q }: { q: Record<string, string> }) {
+         const list = shown(w, n);
+         const asked = list.find((s) => s.key === want);
+         let first: Screen | undefined = asked;
+-        if (sealed) first = list.find((s) => s.key === "sealed") ?? list.find((s) => s.key === "watch");   // ID3: a sealed wish opens on Sealed, whatever step the address names
++        if (sealed) first = (q.edit === "1" || live.get("edit") === "1" ? asked ?? list[0] : undefined) ?? list.find((s) => s.key === "sealed") ?? list.find((s) => s.key === "watch");   // ID3: a sealed wish opens on Sealed, whatever step the address names; "Change it" on its page names edit=1 and opens the first question (DRIFT-FIX-2A)
+         if (!first) {
+           const inStep = list.filter((s) => s.step === Math.min(w.step, 4));
+           /* friends' voices sent through the gather link count as answered: read how many before picking the first open question */
+diff --git a/components/app/maker/Seal.tsx b/components/app/maker/Seal.tsx
+index 02fcd3d..4cfdff9 100644
+--- a/components/app/maker/Seal.tsx
++++ b/components/app/maker/Seal.tsx
+@@ -25,7 +25,7 @@ export function When({ wish, note, zone, setZone, set, setNote }: { wish: Wish;
+   const r = recipeOf(wish);
+   const time = wish.opensAt ? setTime : r.opens.time;
+   const seals = sealsUntil(wish);
+-  const canNow = !seals || sentNow(wish.kind, wish.occasion) || wish.kind === "teams" || wish.kind === "photographers";
++  const canNow = wish.status !== "sealed" && (!seals || sentNow(wish.kind, wish.occasion) || wish.kind === "teams" || wish.kind === "photographers");
+   const fixed = seals ? defaultOpeningValues(wish.kind, wish.occasion, "sealed").at ?? "" : "";
+   const wed = wish.kind === "wedding" ? note.wedding : "";
+   const after = /thank/i.test(wish.occasion);
+diff --git a/components/site/ShowingGallery.tsx b/components/site/ShowingGallery.tsx
+index e39d37c..10cb247 100644
+--- a/components/site/ShowingGallery.tsx
++++ b/components/site/ShowingGallery.tsx
+@@ -5,11 +5,19 @@ import type { PublishedWish } from "@/lib/contracts/firstwish-contracts";
+ import WishTile, { kindName, meta, titleOf, cover } from "@/components/site/WishTile";
+ import { errorWords } from "@/lib/api";
+ import { makeOneHref } from "@/components/wish/share";
+-import { fetchShowing } from "@/lib/site-client";
++import StylePoster from "@/components/site/StylePoster";
++import { fetchShowing, fetchStyles } from "@/lib/site-client";
++import { stylesOn, type SiteStyle } from "@/lib/site-styles";
++import { picksFirst } from "@/lib/styles";
+ 
+ const DUR = 6000;
+-const FIRST = 7, STEP = 10, HERO = 6;
++const FIRST = 7, STEP = 10, HERO = 6, FEATURED = 4;
+ 
++/* the owner's picks first (IH5), a pick that is off skipped, the next style in its place; names and count stay the server's */
++const picked = (on: SiteStyle[]): SiteStyle[] => {
++  const by = new Map(on.map((x) => [x.slug, x]));
++  return picksFirst(on.map((x) => x.slug)).map((x) => by.get(x.slug)).filter((x): x is SiteStyle => !!x).slice(0, FEATURED);
++};
+ const pad = (n: number) => String(n).padStart(2, "0");
+ 
+ /* Now Showing is a gallery of what the server lists (GET /v1/showing): the wishes people chose to share, the wish of the day first.
+@@ -17,8 +25,16 @@ const pad = (n: number) => String(n).padStart(2, "0");
+    few rows at a time. A card opens the wish at its own link. The page hands over the server's list; with none (the API was down when
+    the page was built) it asks from here, with its own loading, error and retry. Once drawn it asks once more, quietly, so the covers
+    (short-lived signed addresses) are fresh; if that fails the list it has stays. */
+-export default function ShowingGallery({ initial }: { initial: PublishedWish[] | null }) {
++export default function ShowingGallery({ initial, styles: served = null }: { initial: PublishedWish[] | null; styles?: SiteStyle[] | null }) {
+   const [items, setItems] = useState<PublishedWish[] | null>(initial);
++  /* the shelf of featured styles: the styles that are on, as the server lists them, the first few in its own order (GET /v1/styles); asked from here only when the page had none */
++  const [shelf, setShelf] = useState<SiteStyle[] | null>(served);
++  useEffect(() => {
++    if (shelf) return;
++    let live = true;
++    fetchStyles().then((all) => { if (live) setShelf(stylesOn(all)); }).catch(() => { /* no shelf is drawn until the server answers */ });
++    return () => { live = false; };
++  }, [shelf]);
+   const [failed, setFailed] = useState("");
+   const [tries, setTries] = useState(0);
+   const [i, setI] = useState(0);
+@@ -154,6 +170,24 @@ export default function ShowingGallery({ initial }: { initial: PublishedWish[] |
+         </div>
+       </section>
+ 
++      {shelf && shelf.length > 0 && (
++        <section id="styles" className="ns-shelf">
++          <div className="wrap">
++            <div className="ns-head">
++              <h2 className="wipe" data-wipe="true"><span>Featured styles</span></h2>
++              <a className="ns-more" href="/styles">All {shelf.length} styles <span aria-hidden="true">→</span></a>
++            </div>
++            <div className="cat-grid">
++              {picked(shelf).map((x) => (
++                <article className="cat-card" key={x.slug} data-reveal="true">
++                  <StylePoster s={x} />
++                </article>
++              ))}
++            </div>
++          </div>
++        </section>
++      )}
++
+       {makers.length > 0 && (
+         <section id="creators" className="ns-shelf">
+           <div className="wrap">
+diff --git a/components/site/WishFrames.tsx b/components/site/WishFrames.tsx
+index 1fcd9b7..b8d07ec 100644
+--- a/components/site/WishFrames.tsx
++++ b/components/site/WishFrames.tsx
+@@ -1,9 +1,11 @@
+ import type { Style } from "@/lib/styles";
++import type { SiteStyle } from "@/lib/site-styles";
++import type { HouseWish } from "@/lib/site-house";
+ 
+ /* Four moments of one wish, dressed in one style: the seal, the name, the letter, the candle. The wish is one the server shows now
+    (its number, the name it is for and its day): none is typed here. */
+ export type FramesWish = { no: string; name: string; date: string };
+-export default function WishFrames({ s, w, mix }: { s: Style; w: FramesWish; mix?: Style[] }) {
++function FixedFrames({ s, w, mix }: { s: Style; w: FramesWish; mix?: Style[] }) {
+   /* mix: a different style for each of the four moments, to show range */
+   const of = (n: number) => { const x = mix?.[n] ?? s; return `wf s-${x.look ?? "plain"}${x.light ? " on-light" : ""}`; };
+   return (
+@@ -39,3 +41,54 @@ export default function WishFrames({ s, w, mix }: { s: Style; w: FramesWish; mix
+     </div>
+   );
+ }
++
++/* Four moments of one wish, dressed in one style: the seal, the name, the letter, the candle. The wish is the style's own house wish as the
++   server serves it (lib/site-house.ts); the moment labels and captions are the design's own words. A part the wish lacks is left out of
++   its frame. */
++const PLACE = ["center 18%", "center 20%", "center 22%", "center 20%"];
++
++function HouseFrames({ s, w, occasion }: { s: Pick<SiteStyle, "look" | "light">; w: HouseWish; occasion: string }) {
++  const of = `wf s-${s.look ?? "plain"}${s.light ? " on-light" : ""}`;
++  /* the design set each frame on its own picture of the wish (the seal, the name, the letter, the candle); with six or more pictures the same four places, with fewer the first ones in turn */
++  const at = (n: number) => (w.photos.length >= 6 ? [2, 0, 1, 5][n] : n % Math.max(1, w.photos.length));
++  const bg = (n: number) => (w.photos.length ? { backgroundImage: `url(${w.photos[at(n)]})`, backgroundPosition: PLACE[n] } : undefined);
++  const no = w.no ? <span className="wf-no">Wish № {w.no}</span> : null;
++  return (
++    <div className="wf-row">
++      <figure data-reveal="true">
++        <div className={of} style={bg(0)}>
++          {no}
++          <div className="wf-in mid"><span className="wf-eye">{w.name ? `Sealed for ${w.name}` : "Sealed"}</span><b className="wf-clock">11:59:57</b><span className="wf-eye">Opens at midnight</span></div>
++        </div>
++        <figcaption><i>01</i>The seal</figcaption>
++      </figure>
++      <figure data-reveal="true">
++        <div className={of} style={bg(1)}>
++          {no}
++          <div className="wf-in"><span className="wf-eye">{occasion}</span>{w.name && <b className="wf-name">{w.name}</b>}{w.date && <span className="wf-date">{w.date}</span>}</div>
++        </div>
++        <figcaption><i>02</i>The name</figcaption>
++      </figure>
++      <figure data-reveal="true">
++        <div className={of} style={bg(2)}>
++          {no}
++          <div className="wf-in"><span className="wf-eye">Chapter I · A letter</span>{w.sign && <b className="wf-sign">{w.sign}</b>}{w.line && <p className="wf-line">{w.line}</p>}</div>
++        </div>
++        <figcaption><i>03</i>The letter</figcaption>
++      </figure>
++      <figure data-reveal="true">
++        <div className={of} style={bg(3)}>
++          {no}
++          <div className="wf-in"><span className="wf-eye">Make a wish</span><b className="wf-sign">Blow out the candle.</b><span className="wf-date">Always yours.</span></div>
++        </div>
++        <figcaption><i>04</i>The candle</figcaption>
++      </figure>
++    </div>
++  );
++}
++
++/* /creators draws the frames of a wish the page was handed (its number, the name it is for and its day); a style's page draws the four frames
++   from the style's own house wish as the server serves it (lib/site-house.ts). */
++export default function WishFrames(p: { s: Style; w: FramesWish; mix?: Style[]; house?: undefined } | { s: Pick<SiteStyle, "look" | "light">; house: HouseWish; occasion: string }) {
++  return "house" in p && p.house ? <HouseFrames s={p.s} w={p.house} occasion={p.occasion} /> : <FixedFrames {...(p as { s: Style; w: FramesWish; mix?: Style[] })} />;
++}
+diff --git a/lib/maker.ts b/lib/maker.ts
+index acfdbe3..dc0a33f 100644
+--- a/lib/maker.ts
++++ b/lib/maker.ts
+@@ -253,8 +253,10 @@ export const sealsUntil = (w: Wish) => openingDef(openingOf(w).id).lock === "tim
+ export const screens = (w: Wish, n: MakerNote): Screen[] => {
+   const r = recipeOf(w);
+   const out: Screen[] = [{ key: "name", step: 0 }];
+-  if (!n.given.kind) out.push({ key: "kind", step: 0 });
+-  if (!n.given.occasion) out.push({ key: "occasion", step: 0 });
++  /* a sealed wish keeps its kind, occasion, opening and style (the server refuses them); its words, photos and open date can change before it is opened */
++  const shut = w.status === "sealed";
++  if (!n.given.kind && !shut) out.push({ key: "kind", step: 0 });
++  if (!n.given.occasion && !shut) out.push({ key: "occasion", step: 0 });
+   if (r.cover.names === "two") out.push({ key: "partner", step: 0 });
+   if (w.kind === "wedding") out.push({ key: "wedding", step: 0 });
+   else if (w.kind === "teams" || w.kind === "photographers") out.push({ key: "studio", step: 0 });
+@@ -271,13 +273,14 @@ export const screens = (w: Wish, n: MakerNote): Screen[] => {
+   /* how it opens and how it ends, two steps each: the rule or the purpose, then the scene that draws it. Each is asked
+      only when there is a choice or something to write; a step with one choice and nothing to write is skipped. */
+   const o = openingOf(w);
+-  if (r.openings.allowed.length > 1 || openingFields(o.id).length > 0) out.push({ key: "opening", step: 2 });
+-  if (openingScenes(w).length > 1 || openingSceneFields(w).length > 0) out.push({ key: "openingScene", step: 2 });
++  if (!shut && (r.openings.allowed.length > 1 || openingFields(o.id).length > 0)) out.push({ key: "opening", step: 2 });
++  if (!shut && (openingScenes(w).length > 1 || openingSceneFields(w).length > 0)) out.push({ key: "openingScene", step: 2 });
+   if (r.endings.purposes.length > 1) out.push({ key: "ending", step: 2 });
+   if (endingScenes(w).length > 1 || endingSceneFields(w).length > 0) out.push({ key: "endingScene", step: 2 });
+-  if (stylesOffered(w.kind, w.occasion).length > 1) out.push({ key: "style", step: 3 });
++  if (!shut && stylesOffered(w.kind, w.occasion).length > 1) out.push({ key: "style", step: 3 });
+   out.push({ key: "watch", step: 4 });
+-  if (w.status !== "sealed") out.push({ key: "when", step: 5 }, { key: "ticket", step: 5 });
++  out.push({ key: "when", step: 5 });
++  if (!shut) out.push({ key: "ticket", step: 5 });
+   out.push({ key: "sealed", step: 5 });
+   return out;
+ };
+diff --git a/lib/site-house.ts b/lib/site-house.ts
+new file mode 100644
+index 0000000..1a9e682
+--- /dev/null
++++ b/lib/site-house.ts
+@@ -0,0 +1,55 @@
++/* A style's own house wish, as the server serves it at its link (GET /v1/w/<showcaseSlug>, the wish /w/house-<slug> plays), read on the server
++   side of Next with the style's page. The four frames of a style's page are dressed from it: its name, number, date, kind and occasion, the
++   opening words of its letter and its pictures. Nothing here is typed in: a part the wish lacks is null, and a wish the server does not
++   answer gives null (the page then keeps "Watch it move"). */
++import type { PublicWishView } from "@/lib/contracts/firstwish-contracts";
++import { SITE_REVALIDATE, TIMEOUT_MS } from "@/lib/site-read";
++import { fromServed } from "@/lib/engine/adapt";
++
++export type HouseWish = {
++  no: string | null; name: string; kind: string; occasion: string;
++  date: string | null;            // the day it opens, in the wish's own time zone, as the server holds it
++  sign: string | null;            // the letter's short opening line
++  line: string | null;            // the opening words of the letter's first paragraph
++  photos: string[];               // the wish's pictures, in the order the server gives them
++};
++
++const text = (v: unknown): string | null => (typeof v === "string" && v.trim() ? v.trim() : null);
++
++/* the first words of a paragraph: up to about a sentence, never cut mid-word */
++export const openingWords = (p: string, max = 110): string => {
++  const one = p.replace(/\s+/g, " ").trim();
++  const stop = one.search(/[.!?](\s|$)/);
++  const sentence = stop >= 0 ? one.slice(0, stop + 1) : one;
++  if (sentence.length <= max) return sentence;
++  return `${sentence.slice(0, max).replace(/\s+\S*$/, "")}…`;
++};
++
++export const houseOf = (w: PublicWishView): HouseWish => {
++  const c = (w.content ?? {}) as Record<string, unknown>;
++  const letter = (c.letter && typeof c.letter === "object" ? c.letter : {}) as { line?: unknown; paras?: unknown };
++  const first = Array.isArray(letter.paras) ? letter.paras.map(text).find(Boolean) ?? null : null;
++  let date: string | null = null;
++  /* a house sample is always open: its open time is a marker, not a day, so no date is drawn for it */
++  if (w.opensAt && !w.house) {
++    try { date = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: w.timeZone || "Africa/Lagos" }).format(new Date(w.opensAt)); } catch { date = null; }
++  }
++  return {
++    /* a house wish has no public number (its code is internal, P12): none is drawn */
++    no: w.house ? null : text(w.wishNo), name: text(w.receiverName) ?? "", kind: w.kind, occasion: w.occasion, date,
++    sign: text(letter.line), line: first ? openingWords(first) : null,
++    /* the pictures the played wish plays (a house wish with none plays the site's own sample pictures: the engine decides), in its order */
++    photos: fromServed({ kind: w.kind, occasion: w.occasion, name: w.receiverName, no: w.wishNo, opensAt: w.opensAt, content: w.content, files: w.files, friends: w.friends, house: w.house }).photos.map((p) => p.src),
++  };
++};
++
++export const readHouseWish = async (slug: string | null | undefined): Promise<HouseWish | null> => {
++  const origin = (process.env.API_ORIGIN || "").replace(/\/+$/, "");
++  if (!origin || !slug) return null;
++  try {
++    const res = await fetch(`${origin}/v1/w/${encodeURIComponent(slug)}`, { headers: { Accept: "application/json" }, next: { revalidate: SITE_REVALIDATE }, signal: AbortSignal.timeout(TIMEOUT_MS) });
++    if (!res.ok) return null;
++    const w = (await res.json()) as PublicWishView;
++    return w.house && w.state === "open" ? houseOf(w) : null;
++  } catch { return null; }
++};
+diff --git a/scripts/check-df2a.mjs b/scripts/check-df2a.mjs
+new file mode 100644
+index 0000000..78ea780
+--- /dev/null
++++ b/scripts/check-df2a.mjs
+@@ -0,0 +1,165 @@
++/* DRIFT-FIX-2A check: the three restored parts, against a running web (WEB) that proxies a running API (API), with the stand-in mail outbox (OUTBOX).
++     WEB=http://127.0.0.1:6911 API=http://127.0.0.1:6910 OUTBOX=<file> SEALED=<wish id> LIVE=<wish id> node scripts/check-df2a.mjs
++   Exits 1 when any part is missing. Pass PICS=<dir> to also write pictures, ONLY=public to run only /showing and /styles/[slug] (no sign-in). Uses a test account of the local stack only. */
++import { createRequire } from "node:module";
++import { readFileSync, mkdirSync } from "node:fs";
++const { chromium } = createRequire(import.meta.url)("/opt/node-tools/node_modules/playwright");
++const WEB = process.env.WEB, API = process.env.API, OUTBOX = process.env.OUTBOX, SEALED = process.env.SEALED, LIVE = process.env.LIVE, PICS = process.env.PICS;
++const CONTACT = process.env.CONTACT;   /* a stand-in address of the local stack: given in the environment, never written here */
++let bad = 0;
++const ok = (c, msg) => { console.log(`${c ? "PASS" : "FAIL"} ${msg}`); if (!c) bad++; };
++if (PICS) mkdirSync(PICS, { recursive: true });
++
++const b = await chromium.launch();
++async function signedIn(w) {
++  const ctx = await b.newContext({ viewport: { width: w, height: 844 } });
++  /* the stand-in outbox holds the code; a second ask within a minute is refused, so wait and ask again until a code verifies */
++  for (let i = 0; i < 5; i++) {
++    const before = readFileSync(OUTBOX, "utf8").trim().split("\n").length;
++    const r = await ctx.request.post(`${WEB}/v1/auth/codes`, { data: { contact: CONTACT } });
++    if (r.ok()) {
++      await new Promise((s) => setTimeout(s, 1500));
++      const lines = readFileSync(OUTBOX, "utf8").trim().split("\n").map((l) => JSON.parse(l)).filter((m) => m.to === CONTACT);
++      const code = /code is (\d+)/.exec(lines.at(-1).text)?.[1];
++      const v = await ctx.request.post(`${WEB}/v1/auth/codes/verify`, { data: { contact: CONTACT, code } });
++      const token = v.ok() ? (await v.json()).accessToken : null;
++      if (token) return { ctx, token };
++    }
++    await new Promise((s) => setTimeout(s, 31000));
++  }
++  throw new Error("could not sign the test account in");
++}
++const read = async (token, id) => (await (await fetch(`${API}/v1/wishes/${id}`, { headers: { authorization: `Bearer ${token}` } })).json());
++const txt = async (loc) => ((await loc.count()) ? ((await loc.first().textContent()) ?? "") : "");
++const shot = async (pg, name) => { if (PICS) await pg.screenshot({ path: `${PICS}/${name}.png` }); };
++
++/* 1. the wish page (ONLY=public skips it: it needs the signed-in test account) */
++if (process.env.ONLY !== "public") {
++  const { ctx, token } = await signedIn(390);
++  for (const [id, state] of [[SEALED, "sealed"], [LIVE, "live"]]) {
++    const pg = await ctx.newPage(); const errs = [];
++    pg.on("console", (m) => m.type() === "error" && errs.push(m.text().slice(0, 140))); pg.on("pageerror", (e) => errs.push(String(e).slice(0, 140)));
++    await pg.goto(`${WEB}/app/wishes/${id}`, { waitUntil: "domcontentloaded" });
++    await pg.waitForSelector(".fl-go", { timeout: 20000 });
++    const prev = pg.locator(".fl-go a.btn.ghost", { hasText: "Preview" });
++    ok(await prev.count() === 1, `${state} wish: a "Preview" ghost button sits in the buttons`);
++    const href = await prev.first().getAttribute("href").catch(() => null);
++    ok(href === `/w/mine?id=${id}` && (await prev.first().getAttribute("target")) === "_blank", `${state} wish: Preview opens the owner's preview in a new tab (${href})`);
++    const order = await pg.locator(".fl-go > *").evaluateAll((els) => els.map((e) => e.textContent.trim()));
++    if (state === "sealed") ok(order[0] === "Share" && order[1] === "Preview", `sealed wish: Share, then Preview (${order.join(" | ")})`);
++    else ok(order.at(-1) === "Preview", `live wish: Preview after the buttons (${order.join(" | ")})`);
++    const row = pg.locator(".fl-rows a", { hasText: "Change it" });
++    if (state === "sealed") {
++      ok(await row.count() === 1 && (await row.first().innerText()).includes("Edit it before it opens."), `sealed wish: the row "Change it / Edit it before it opens." is the first row`);
++      ok((await pg.locator(".fl-rows > *").first().innerText()).startsWith("Change it"), "sealed wish: it is the first row");
++    } else ok(await row.count() === 0, "live wish: no Change it row (editing is closed)");
++    ok(await pg.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${state} wish: no sideways scroll at 390`);
++    ok(errs.length === 0, `${state} wish: zero console errors ${errs[0] ?? ""}`);
++    await shot(pg, `wish-${state}-390`);
++    await pg.close();
++  }
++  /* Preview does not count as an open and does not start the wish's life */
++  {
++    const before = await read(token, SEALED);
++    const pg = await ctx.newPage();
++    await pg.goto(`${WEB}/w/mine?id=${SEALED}`, { waitUntil: "domcontentloaded" });
++    await pg.waitForTimeout(2500);
++    const after = await read(token, SEALED);
++    const pick = (w) => JSON.stringify({ state: w.state ?? w.status, opens: w.activity?.opens ?? 0, plays: w.activity?.plays ?? 0, openedAt: w.openedAt ?? null, version: w.version });
++    ok(pick(before) === pick(after) && (after.state ?? after.status) === "sealed", `Preview changes nothing: ${pick(before)} then ${pick(after)}`);
++    await pg.close();
++  }
++  /* Change it: the maker opens on the first question of the sealed wish, a new name is saved by the server, the wish stays sealed with its style */
++  try {
++    const was = await read(token, SEALED);
++    const pg = await ctx.newPage();
++    await pg.goto(`${WEB}/app/wishes/${SEALED}`, { waitUntil: "domcontentloaded" });
++    await pg.locator(".fl-rows a", { hasText: "Change it" }).first().click();
++    await pg.waitForSelector("input[aria-label='Their name']", { timeout: 20000 });
++    ok(true, "Change it opens the maker on the name question of the sealed wish");
++    const name = `Ada ${Date.now() % 1000}`;
++    await pg.fill("input[aria-label='Their name']", name);
++    await pg.waitForFunction(() => /Saved/.test(document.querySelector(".fm-where")?.textContent ?? ""), null, { timeout: 15000 });
++    const now = await read(token, SEALED);
++    ok(now.name === name && (now.state ?? now.status) === "sealed" && now.style === was.style && now.no === was.no && now.ticket === was.ticket, `the server holds the new name, the wish is still sealed, style ${now.style} number ${now.no} ticket ${now.ticket} unchanged`);
++    await shot(pg, "maker-edit-390");
++    await pg.close();
++    } catch (e) { ok(false, `Change it: the maker did not open on the sealed wish (${String(e.message).split("\n")[0].slice(0, 90)})`); }
++  await ctx.close();
++}
++
++/* 2. /showing */
++const styles = [];
++for (let cursor = ""; ;) {
++  const r = await (await fetch(`${API}/v1/styles?limit=50${cursor ? `&cursor=${cursor}` : ""}`)).json();
++  styles.push(...r.items); cursor = r.nextCursor; if (!cursor) break;
++}
++const on = styles.filter((s) => s.on);
++for (const w of [360, 390, 1440]) {
++  const ctx = await b.newContext({ viewport: { width: w, height: w === 1440 ? 900 : 844 } });
++  const pg = await ctx.newPage(); const errs = [];
++  pg.on("console", (m) => m.type() === "error" && errs.push(m.text().slice(0, 140))); pg.on("pageerror", (e) => errs.push(String(e).slice(0, 140)));
++  await pg.goto(`${WEB}/showing`, { waitUntil: "networkidle" });
++  const shelf = pg.locator("section#styles.ns-shelf");
++  ok(await shelf.count() === 1 && (await txt(shelf.locator("h2"))).replace(/\s+/g, " ").trim() === "Featured styles", `${w} /showing: the section "Featured styles"`);
++  ok((await txt(shelf.locator("a.ns-more"))).includes(`All ${on.length} styles`), `${w} /showing: the link says "All ${on.length} styles" (the real count of styles on)`);
++  const cards = await shelf.locator(".cat-grid > .cat-card a.poster").evaluateAll((els) => els.map((e) => e.getAttribute("href")));
++  const PICKS = ["noir", "letter", "golden", "cinema", "owambe", "constellation", "boarding-pass"];
++  const want = [...PICKS.filter((p) => on.some((x) => x.slug === p)), ...on.map((x) => x.slug).filter((x) => !PICKS.includes(x))].slice(0, 4);
++  ok(cards.length === 4 && cards.every((h, i) => h === `/styles/${want[i]}`), `${w} /showing: four posters, the owner's picks first (${cards.join(", ")})`);
++  const ids = await pg.locator("main section[id], section.ns-shelf").evaluateAll((els) => els.map((e) => e.id).filter(Boolean));
++  ok(ids.indexOf("styles") >= 0 && (ids.indexOf("creators") < 0 || ids.indexOf("styles") < ids.indexOf("creators")), `${w} /showing: the shelf is before the creators (${ids.join(", ")})`);
++  ok(await pg.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${w} /showing: no sideways scroll`);
++  ok(errs.length === 0, `${w} /showing: zero console errors ${errs[0] ?? ""}`);
++  if (await shelf.count()) await shelf.scrollIntoViewIfNeeded(); await pg.waitForTimeout(1200); await shot(pg, `showing-${w}`);
++  await ctx.close();
++}
++
++/* 3. /styles/[slug] */
++const withLook = [], without = [];
++for (const s of on) {
++  if (!s.showcaseSlug) { without.push(s); continue; }
++  const r = await fetch(`${API}/v1/w/${s.showcaseSlug}`);
++  (s.look && r.ok ? withLook : without).push(s);
++}
++const A = withLook[0], N = without.find((s) => !s.look) ?? without[0];
++for (const w of [360, 390, 1440]) {
++  const ctx = await b.newContext({ viewport: { width: w, height: w === 1440 ? 900 : 844 } });
++  for (const [s, wants] of [[A, true], [N, false]]) {
++    if (!s) continue;
++    const pg = await ctx.newPage(); const errs = [];
++    pg.on("console", (m) => m.type() === "error" && errs.push(m.text().slice(0, 140))); pg.on("pageerror", (e) => errs.push(String(e).slice(0, 140)));
++    await pg.goto(`${WEB}/styles/${s.slug}`, { waitUntil: "networkidle" });
++    const sec = pg.locator("section#showcase");
++    const head = (await sec.locator(".eyebrow, .eye, h2").first().innerText().catch(() => "")).replace(/\s+/g, " ");
++    if (wants) {
++      ok(/^\s*Showcase\s*$/i.test(await txt(sec.locator(".eyebrow, .eye").first())) || /Showcase/i.test(await txt(sec)), `${w} /styles/${s.slug}: the section "Showcase" (a house wish has no public number)`);
++      ok(await sec.locator(".wf-row figure").count() === 4, `${w} /styles/${s.slug}: four frames`);
++      const caps = await sec.locator("figcaption").evaluateAll((e) => e.map((x) => x.textContent.replace(/\s+/g, "")));
++      ok(JSON.stringify(caps) === JSON.stringify(["01Theseal", "02Thename", "03Theletter", "04Thecandle"]), `${w} /styles/${s.slug}: 01 The seal, 02 The name, 03 The letter, 04 The candle`);
++      ok(await sec.locator(`.wf.s-${s.look}`).count() === 4, `${w} /styles/${s.slug}: frames dressed in the style's look (${s.look})`);
++      ok((await txt(sec.locator(".who-foot a"))).includes(`Watch a wish play in ${s.name}`), `${w} /styles/${s.slug}: "Watch a wish play in ${s.name}"`);
++      ok(!/FW-HOUSE/i.test(await pg.locator("body").innerText()), `${w} /styles/${s.slug}: no internal house code printed anywhere on the page`);
++      ok(!/Wish №/.test(await txt(sec)) && /Showcase/i.test(await txt(sec)), `${w} /styles/${s.slug}: a house wish has no public number: "Showcase" alone, no number line`);
++      const imgs = await sec.locator(".wf-row .wf").evaluateAll(async (els) => Promise.all(els.map((e) => new Promise((res) => {
++        const m = /url\("?([^")]+)"?\)/.exec(getComputedStyle(e).backgroundImage); if (!m) return res(0);
++        const i = new Image(); i.onload = () => res(i.naturalWidth); i.onerror = () => res(0); i.src = m[1];
++      }))));
++      const played = await (await fetch(`${API}/v1/w/${s.showcaseSlug}`)).json();
++      const hasPics = played.house === true || (played.files ?? []).some((f) => f.role === "photo");
++      ok(!hasPics || (imgs.length === 4 && imgs.every((n) => n > 0)), `${w} /styles/${s.slug}: each of the four frames sits on a picture that loads (${imgs.join(", ")})`);
++      ok(new Set(imgs.map((_, i) => i)).size === 4 && (await sec.locator(".wf-row .wf").evaluateAll((els) => new Set(els.map((e) => getComputedStyle(e).backgroundImage)).size)) === 4, `${w} /styles/${s.slug}: four different pictures`);
++      ok(await sec.getByText("Watch it move").count() === 0, `${w} /styles/${s.slug}: no "Watch it move" where the frames are`);
++    } else {
++      ok(await pg.getByText("Watch it move").count() >= 1 && await pg.locator(".wf-row").count() === 0, `${w} /styles/${s.slug}: no look, no house wish: "Watch it move", no frames`);
++    }
++    ok(await pg.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${w} /styles/${s.slug}: no sideways scroll`);
++    ok(errs.length === 0, `${w} /styles/${s.slug}: zero console errors ${errs[0] ?? ""}`);
++    if (wants && await sec.count()) await sec.scrollIntoViewIfNeeded(); await pg.waitForTimeout(1200); await shot(pg, `style-${wants ? "look" : "nolook"}-${w}`);
++    await pg.close();
++  }
++  await ctx.close();
++}
++await b.close();
++console.log(bad ? `${bad} FAILED` : "ALL PASSED");
++process.exit(bad ? 1 : 0);

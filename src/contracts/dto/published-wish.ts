@@ -1,6 +1,6 @@
 // Request validation for published-wish endpoints. Kept by hand with each registry reopen (the generator is retired; scripts/check-contracts.mjs guards it).
-import { IsInt, IsOptional, IsString, Max, Min } from "class-validator";
-import { Type } from "class-transformer";
+import { IsBoolean, IsInt, IsOptional, IsString, Max, Min } from "class-validator";
+import { Transform, Type } from "class-transformer";
 import { MinTrimmed } from "../../common/validation/decorators";
 import type { GetAdminShowingQuery, GetCreatorsByHandleWishesParams, GetCreatorsByHandleWishesQuery, GetShowingQuery, GetStylesByIdWishesParams, GetStylesByIdWishesQuery, PostAdminShowingListedByNoUnlistBody, PostAdminShowingListedByNoUnlistParams } from "../types";
 
@@ -33,6 +33,10 @@ export class GetShowingQueryDto implements GetShowingQuery {
   @IsOptional()
   @IsString()
   style?: string;
+  @IsOptional()
+  @Transform(({ value }: { value: unknown }): unknown => (value === "true" ? true : value === "false" ? false : value))
+  @IsBoolean()
+  following?: boolean;
   @IsOptional()
   @IsString()
   cursor?: string;

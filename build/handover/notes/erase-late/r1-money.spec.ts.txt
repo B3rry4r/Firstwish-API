@@ -1,0 +1,41 @@
+import { spawnSync } from "node:child_process";
+import { appendFileSync } from "node:fs";
+import { join } from "node:path";
+import { PrismaService } from "../../../common/db/prisma.service";
+import { UuidV7Maker } from "../../../common/ids/uuidv7";
+import { createTestApp, TestApp } from "../../../../test/kit/app";
+import { AccountErasureService } from "../../accounts/account-erasure.service";
+import { SettlementService } from "../../payments/settlement.service";
+import { RUN } from "../../../../test/kit/unique";
+const ROOT = join(__dirname, "../../../..");
+const NOW = new Date("2032-06-10T09:00:00.000Z");
+const ids = new UuidV7Maker();
+describe("R1 money", () => {
+  let t: TestApp; let db: PrismaService;
+  beforeAll(async () => { t = await createTestApp({ now: NOW }); db = t.app.get(PrismaService);
+    const r = spawnSync(process.execPath, [join(ROOT, "scripts/seed.mjs")], { cwd: ROOT, env: process.env, encoding: "utf8" }); if (r.status !== 0) throw new Error(r.stderr); });
+  afterAll(() => t.close());
+  it("settle vs erase tight, 60 rounds; victim, state, redelivery", async () => {
+    const book = await db.price.findFirstOrThrow({ where: { sku: "ticket.moment" }, orderBy: { version: "desc" } });
+    const unit = book.promoKobo ?? book.listKobo;
+    const out = { outcomes: {} as Record<string, number>, settleDL: 0, settleOther: [] as string[], eraseFail: [] as string[], states: {} as Record<string, number>, redeliveredTo: {} as Record<string, number> };
+    const S = t.app.get(SettlementService);
+    for (let r = 0; r < 60; r++) {
+      const a = ids.next(); await db.account.create({ data: { id: a, contact: `r1m-${RUN}-${r}@example.com`, name: "Ada", sides: ["person"], lastSide: "person" } });
+      const wid = ids.next(); await db.wish.create({ data: { id: wid, accountId: a, status: "draft", kind: "birthday", occasion: "birthday", styleSlug: "golden", timeZone: "Africa/Lagos" } as never });
+      const id = ids.next(); const reference = `fw-${id}`;
+      await db.payment.create({ data: { id, accountId: a, payerContact: "x@example.com", purpose: "ticket", subjectId: wid,
+        lines: [{ sku: "ticket.moment", name: "t", qty: 1, unitKobo: Number(unit), totalKobo: Number(unit) }], amountKobo: unit, currency: "NGN", priceBookVersion: book.version,
+        status: "pending", provider: "paystack", providerReference: reference, idempotencyKey: `${a}:${id}`, channel: "card", options: { request: { purpose: "x", subjectId: wid }, server: { fingerprint: id, flags: [] } } } as never });
+      const ans = { reference, status: "success" as const, amountKobo: unit, currency: "NGN", paidAt: t.clock.now() };
+      let victim = false;
+      const sp = S.settle(ans).then((o) => { out.outcomes[o.outcome] = (out.outcomes[o.outcome] ?? 0) + 1; }, (e) => { victim = true; if (/deadlock/i.test(String(e.message))) out.settleDL++; else out.settleOther.push(String(e.message).slice(0, 60)); });
+      const E = (async () => { await new Promise((x) => setTimeout(x, r % 6)); await t.app.get(AccountErasureService).erase(a, { actor: { type: "system", id: null, requestId: "m" }, reason: "r1 verifier test erase" }); })().catch((e) => { out.eraseFail.push(String(e.message).slice(0, 60)); });
+      await Promise.all([sp, E]);
+      const snap = async () => { const p = await db.payment.findUniqueOrThrow({ where: { id } }); const g = await db.$queryRaw<{ n: number }[]>`SELECT count(*)::int AS n FROM purchase_grant WHERE "paymentId" = ${id}::uuid`; const l = await db.$queryRaw<{ n: number }[]>`SELECT count(*)::int AS n FROM ledger_entry WHERE "paymentId" = ${id}::uuid`; return `${p.status}|grants=${g[0].n}|ledger=${l[0].n}|flags=${(p.flags ?? []).join(",")}`; };
+      const k = await snap(); out.states[k] = (out.states[k] ?? 0) + 1;
+      if (victim) { await S.settle(ans).catch(() => null); const k2 = await snap(); out.redeliveredTo[k2] = (out.redeliveredTo[k2] ?? 0) + 1; }
+    }
+    appendFileSync(process.env.VEL_OUT as string, `MONEY ${JSON.stringify({ ...out, settleOther: [...new Set(out.settleOther)], eraseFail: [...new Set(out.eraseFail)] })}\n`);
+  }, 300000);
+});

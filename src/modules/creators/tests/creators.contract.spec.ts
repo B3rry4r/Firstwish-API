@@ -50,7 +50,7 @@ describe("creators E-42 GET /v1/creators (contract)", () => {
       house: false,
       own: false,
       following: false,
-      counts: { followers: 0, wishes: null, styles: null },
+      counts: { followers: 0, wishes: 0, styles: null },
     });
     const text = JSON.stringify(items);
     for (const secret of ["example.com", "+234", "2027-03-14", "Mum", c.accountId]) expect(text).not.toContain(secret);

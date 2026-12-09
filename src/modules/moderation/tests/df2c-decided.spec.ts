@@ -32,6 +32,18 @@ describe("DRIFT-FIX-2C: decided history and a thread's tie", () => {
     expect(Date.parse((row?.decided as { at: string }).at)).not.toBeNaN();
   });
 
+  it("moderation: a flagged photo a person decided is listed too, as Allowed or Refused, with the reason", async () => {
+    const owner = await account(t, ["creator"]);
+    const mod = await staffOf(t, "moderator");
+    const file = await db.storedFile.create({ data: { id: ids.next(), ownerAccountId: owner.id, purpose: "wish_photo", objectKey: `df2c/${ids.next()}`, contentType: "image/jpeg", bytes: 700n, status: "ready", variants: {}, driver: "r2" } as never });
+    const res = await db.screeningResult.create({ data: { id: ids.next(), fileId: file.id, provider: "standin", verdict: "review", labels: [], reviewedBy: mod.id, finalVerdict: "pass" } as never });
+    await db.auditEntry.create({ data: { id: ids.next(), actorType: "staff", actorId: mod.id, action: "screening.decide", subjectType: "ScreeningResult", subjectId: res.id, requestId: "df2c", section: "/admin/moderation", reason: "Looks fine to me" } as never });
+    const got = await t.http().get("/v1/admin/moderation/decided").set(bearer(mod.token));
+    expect(got.status).toBe(200);
+    const row = (got.body.items as Record<string, unknown>[]).find((i) => i.queue === "flagged");
+    expect(row).toMatchObject({ queue: "flagged", decided: { decision: "allow", reason: "Looks fine to me" } });
+  });
+
   it("showing: a decided request is listed as Listed or Declined; a role that does not open the section is refused", async () => {
     const owner = await account(t, ["creator"]);
     const w = await liveWish(t, owner, { name: "Bayo" });

@@ -331,7 +331,7 @@ export class ShowingService implements OnModuleInit {
    * listed in that style (the style they were listed in, as it stood when they were listed); `accountId` keeps one creator's (their account, never a handle kept as text).
    * Every filter reads through the same live test, so a wish that is hidden, resting, ended, removed, passcoded or not listed is never in any of them.
    */
-  async publicList(q: { cursor?: string; limit?: number; style?: string }, viewer: string | null = null, only: { accountId?: string } = {}): Promise<Page<PublishedWish>> {
+  async publicList(q: { cursor?: string; limit?: number; style?: string; following?: boolean }, viewer: string | null = null, only: { accountId?: string } = {}): Promise<Page<PublishedWish>> {
     const limit = q.limit ?? DEFAULT_LIMIT;
     const now = this.clock.now();
     let narrow = Prisma.empty;
@@ -341,6 +341,11 @@ export class ShowingService implements OnModuleInit {
       narrow = Prisma.sql`${narrow} AND pw.style = ${style}`;
     }
     if (only.accountId !== undefined) narrow = Prisma.sql`${narrow} AND a.id = ${only.accountId}::uuid`;
+    /* HOME-RESTORE (DEC-357): the Following tab: only the wishes of the creators this viewer follows; a visitor follows no one */
+    if (q.following === true) {
+      if (!viewer) return { items: [], nextCursor: null };
+      narrow = Prisma.sql`${narrow} AND a.handle IN (SELECT f.handle FROM follow f WHERE f."accountId" = ${viewer}::uuid AND f.handle IS NOT NULL)`;
+    }
     const at = Prisma.sql`COALESCE(pw."listedAt", to_timestamp(0))`;
     let after = Prisma.empty;
     if (q.cursor) {

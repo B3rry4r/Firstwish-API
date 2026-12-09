@@ -4690,8 +4690,28 @@
     },
     {
       "id": "DEC-357",
+      "topic": "HOME-RESTORE: the Following tab reads the wishes of the creators a person follows",
+      "decision": "HOME-RESTORE: GET /v1/showing takes an optional query following=true. Signed in, it answers only the wishes (as the same page of PublishedWish rows, cursor and limit as before) whose creator is a handle the signed-in account follows; signed out it answers an empty page. Without the query nothing changes. Additive.",
+      "closes": [],
+      "approvedBy": "lead default, owner may override",
+      "confidence": "high",
+      "decidedAt": "2026-12-08T09:00:00Z",
+      "source": "build/handover/HANDOVER.md"
+    },
+    {
+      "id": "DEC-358",
+      "topic": "The registry is frozen again after DEC-357",
+      "decision": "The registry is re-frozen after DEC-357 by tools/pipeline/freeze.py.",
+      "closes": [],
+      "approvedBy": "lead default, owner may override",
+      "confidence": "high",
+      "decidedAt": "2026-12-08T09:00:00Z",
+      "source": "build/handover/HANDOVER.md"
+    },
+    {
+      "id": "DEC-359",
       "topic": "DRIFT-FIX-2C: the Decided history and a thread's tie, read by staff",
-      "decision": "DRIFT-FIX-2C (owner ruling R24): GET /v1/admin/moderation/decided (E-310), GET /v1/admin/showing/decided (E-311) and GET /v1/admin/styles/review/decided (E-312) answer the latest 30 decisions on that queue, newest first, as {items, nextCursor: null}: each a Report-shaped line (what, the wish no, forName, from, wishState) with decided {decision, level, by, at, reason}, read from the audit log; same staff roles as the queue. The staff read of ONE support thread (E-207) adds joinedAt, wishOpensAt and wishState (the wish is the account's wish whose number the person wrote in the thread; never on the person's own read). Additive; none already issued changes.",
+      "decision": "DRIFT-FIX-2C (owner ruling R24): GET /v1/admin/moderation/decided (E-310), GET /v1/admin/showing/decided (E-311) and GET /v1/admin/styles/review/decided (E-312) answer the latest 30 decisions on that queue (moderation: reports, take-down asks and flagged photos), newest first, as {items, nextCursor: null}: each a Report-shaped line with decided {decision, level, by, at, reason}, read from the audit log; same staff roles as the queue. The staff read of ONE support thread adds joinedAt, wishOpensAt and wishState. Additive; none already issued changes.",
       "closes": [],
       "approvedBy": "lead default, owner may override",
       "confidence": "high",
@@ -4699,9 +4719,9 @@
       "source": "build/prompts/DRIFT-FIX-2C.md"
     },
     {
-      "id": "DEC-358",
-      "topic": "The registry is frozen again after DEC-357",
-      "decision": "The registry is re-frozen after DEC-357 by tools/pipeline/freeze.py.",
+      "id": "DEC-360",
+      "topic": "The registry is frozen again after DEC-359",
+      "decision": "The registry is re-frozen after DEC-359 by tools/pipeline/freeze.py.",
       "closes": [],
       "approvedBy": "lead default, owner may override",
       "confidence": "high",

@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "frozenAt": "2026-12-09T01:25:29Z",
+  "frozenAt": "2026-12-09T02:35:02Z",
   "framework": "nestjs",
   "generatedBy": "tools/pipeline/reconcile.py",
   "resources": [
@@ -17093,10 +17093,17 @@
           ],
           "body": [
             {
+              "name": "following",
+              "type": "boolean (optional: true answers only the wishes of the creators the signed-in account follows; an empty page when signed out)",
+              "from": [
+                "DEC-357"
+              ]
+            },
+            {
               "name": "style",
               "type": "string (optional: only wishes shown in this style; a slug)",
               "from": [
-                "DEC-288"
+                "DEC-357"
               ]
             }
           ],
@@ -17128,7 +17135,7 @@
           ],
           "notes": [
             "auth by DEC-97",
-            "body by DEC-288",
+            "body by DEC-357",
             "route by DEC-97"
           ]
         },
@@ -18735,23 +18742,23 @@
               "name": "cursor",
               "type": "string (optional; always empty: the latest decisions come in one page)",
               "from": [
-                "DEC-357"
+                "DEC-359"
               ]
             }
           ],
           "response": {
             "entity": "Report",
             "cardinality": "list",
-            "note": "the latest 30 decisions on the moderation queue, newest first, each with decided {decision, level, by, at, reason} (DEC-357)"
+            "note": "the latest 30 decisions on the moderation queue, newest first, each with decided {decision, level, by, at, reason} (DEC-359)"
           },
           "sources": [
             {
-              "src": "DEC-357",
-              "via": "ruling:DEC-357"
+              "src": "DEC-359",
+              "via": "ruling:DEC-359"
             }
           ],
           "notes": [
-            "body by DEC-357"
+            "body by DEC-359"
           ]
         },
         {
@@ -18773,23 +18780,23 @@
               "name": "cursor",
               "type": "string (optional; always empty: the latest decisions come in one page)",
               "from": [
-                "DEC-357"
+                "DEC-359"
               ]
             }
           ],
           "response": {
             "entity": "Report",
             "cardinality": "list",
-            "note": "the latest 30 decisions on the showing queue, newest first, each with decided {decision, level, by, at, reason} (DEC-357)"
+            "note": "the latest 30 decisions on the showing queue, newest first, each with decided {decision, level, by, at, reason} (DEC-359)"
           },
           "sources": [
             {
-              "src": "DEC-357",
-              "via": "ruling:DEC-357"
+              "src": "DEC-359",
+              "via": "ruling:DEC-359"
             }
           ],
           "notes": [
-            "body by DEC-357"
+            "body by DEC-359"
           ]
         },
         {
@@ -18811,23 +18818,23 @@
               "name": "cursor",
               "type": "string (optional; always empty: the latest decisions come in one page)",
               "from": [
-                "DEC-357"
+                "DEC-359"
               ]
             }
           ],
           "response": {
             "entity": "Report",
             "cardinality": "list",
-            "note": "the latest 30 decisions on the styles review queue, newest first, each with decided {decision, level, by, at, reason} (DEC-357)"
+            "note": "the latest 30 decisions on the styles review queue, newest first, each with decided {decision, level, by, at, reason} (DEC-359)"
           },
           "sources": [
             {
-              "src": "DEC-357",
-              "via": "ruling:DEC-357"
+              "src": "DEC-359",
+              "via": "ruling:DEC-359"
             }
           ],
           "notes": [
-            "body by DEC-357"
+            "body by DEC-359"
           ]
         }
       ]
@@ -25761,7 +25768,7 @@
           ],
           "nullable": true,
           "provenance": [
-            "DEC-357"
+            "DEC-359"
           ],
           "supersedes": []
         },
@@ -25935,7 +25942,7 @@
           ],
           "nullable": true,
           "provenance": [
-            "DEC-357"
+            "DEC-359"
           ],
           "supersedes": []
         },
@@ -25947,7 +25954,7 @@
           ],
           "nullable": true,
           "provenance": [
-            "DEC-357"
+            "DEC-359"
           ],
           "supersedes": []
         }

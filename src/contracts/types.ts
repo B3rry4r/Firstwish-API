@@ -4020,6 +4020,8 @@ export type GetShowingParams = Record<string, never>;
 export interface GetShowingQuery {
   /** string (optional: only wishes shown in this style; a slug) */
   style?: string;
+  /** boolean (optional: true answers only the wishes of the creators the signed-in account follows; an empty page when signed out) */
+  following?: boolean;
   cursor?: string;
   limit?: number;
 }

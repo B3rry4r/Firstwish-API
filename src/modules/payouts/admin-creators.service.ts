@@ -19,6 +19,7 @@ interface Row {
   name: string | null;
   accountName: string | null;
   person: string | null;
+  accountId: string | null;
   line: string | null;
   img: string | null;
   house: boolean | null;
@@ -32,6 +33,7 @@ interface Row {
   premium: bigint;
   live: bigint;
   payouts: bigint;
+  uses: bigint;
   bankCode: string | null;
   accountNumber: string | null;
 }
@@ -90,7 +92,7 @@ export class AdminCreatorsService {
     }
     const month = monthOf(this.clock.now());
     const rows = await this.db.$queryRaw<Row[]>`
-      SELECT c.id::text AS id, a.handle, c.name, a.name AS "accountName", c.person, c.line, c.img, c.house, s.plan, s.credits, s.signed, (a."erasedAt" IS NOT NULL) AS erased,
+      SELECT c.id::text AS id, a.handle, c.name, a.name AS "accountName", c.person, c."accountId"::text AS "accountId", c.line, c.img, c.house, s.plan, s.credits, s.signed, (a."erasedAt" IS NOT NULL) AS erased,
         (COALESCE((SELECT sum("amountKobo") FROM royalty_accrual x WHERE x."creatorId" = c.id AND x.month = ${month}), 0)
        + COALESCE((SELECT sum("amountKobo") FROM royalty_reversal x WHERE x."creatorId" = c.id AND x.month = ${month}), 0))::bigint AS "earnedMonth",
         (COALESCE((SELECT sum("amountKobo") FROM royalty_accrual x WHERE x."creatorId" = c.id), 0)
@@ -100,6 +102,7 @@ export class AdminCreatorsService {
         (SELECT count(*) FROM style st WHERE (st.creator->>'creatorId' = c.id::text OR st.creator->>'id' = c.id::text) AND st.level = 'premium') AS premium,
         (SELECT count(*) FROM style st WHERE (st.creator->>'creatorId' = c.id::text OR st.creator->>'id' = c.id::text) AND st."on" = true) AS live,
         (SELECT count(*) FROM payout x WHERE x."creatorId" = c.id) AS payouts,
+        (SELECT count(*) FROM royalty_accrual x WHERE x."creatorId" = c.id AND NOT EXISTS (SELECT 1 FROM royalty_reversal v WHERE v."accrualId" = x.id)) AS uses,
         b."bankCode", b."accountNumber"
       FROM creator c
       LEFT JOIN account a ON a.id = c."accountId"
@@ -113,7 +116,7 @@ export class AdminCreatorsService {
         id: r.id,
         handle: r.handle ?? "",
         name: r.name ?? r.accountName ?? (r.handle ? `@${r.handle}` : ""),
-        person: r.person ?? "",
+        person: r.accountId ?? r.person ?? "", // the account: /admin/people/<id> opens it
         line: r.line ?? "",
         href: r.handle ? `/creators/${r.handle}` : "",
         img: r.img,
@@ -124,7 +127,7 @@ export class AdminCreatorsService {
         credits: r.credits ?? 0,
         signed: r.signed === true,
         earned: Number(r.earnedMonth),
-        counts: { styles: Number(r.styles), premiumStyles: Number(r.premium), liveStyles: Number(r.live), payouts: Number(r.payouts), waitingKobo: Number(r.waiting), erased: r.erased },
+        counts: { styles: Number(r.styles), premiumStyles: Number(r.premium), liveStyles: Number(r.live), payouts: Number(r.payouts), paidUses: Number(r.uses), waitingKobo: Number(r.waiting), erased: r.erased },
         styles: { total: Number(r.styles), premium: Number(r.premium), live: Number(r.live) },
         bank: r.bankCode && r.accountNumber ? { bankCode: r.bankCode, accountNumber: maskNumber(r.accountNumber) } : null,
       }),

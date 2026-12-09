@@ -655,8 +655,8 @@ export class ConciergeService implements OnModuleInit {
       SELECT "orderId"::text AS "orderId", "amountKobo", "listKobo", "paymentId"::text AS "paymentId", "paidAt", "dueAt", "givenAt", "deliveredAt", "cancelledAt"
         FROM concierge_order_ext WHERE "orderId" = ANY(${ids}::uuid[])`;
     const ext = new Map(exts.map((e) => [e.orderId, e]));
-    const links = await this.db.$queryRaw<{ orderId: string; wishId: string }[]>`
-      SELECT "orderId"::text AS "orderId", "wishId"::text AS "wishId" FROM concierge_order_wish WHERE "orderId" = ANY(${ids}::uuid[]) ORDER BY "deliveredAt", "wishId"`;
+    const links = await this.db.$queryRaw<{ orderId: string; wishId: string; deliveredAt: Date | null }[]>`
+      SELECT "orderId"::text AS "orderId", "wishId"::text AS "wishId", "deliveredAt" FROM concierge_order_wish WHERE "orderId" = ANY(${ids}::uuid[]) ORDER BY "deliveredAt", "wishId"`;
     const wishIds = links.map((l) => l.wishId);
     const [acts, opened, makers, businesses] = await Promise.all([
       this.activity.summary(wishIds),
@@ -678,11 +678,12 @@ export class ConciergeService implements OnModuleInit {
       const mine = links.filter((l) => l.orderId === r.id).map((l) => {
         const a = acts.get(l.wishId);
         const first = firstOpen.get(l.wishId) ?? null;
-        return { wishId: l.wishId, opened: (a?.opens ?? 0) > 0 || (a?.plays ?? 0) > 0 || first !== null, opens: a?.opens ?? 0, plays: a?.plays ?? 0, firstOpenedAt: first ? toWireInstant(first) : null };
+        return { wishId: l.wishId, deliveredAt: l.deliveredAt ? toWireInstant(l.deliveredAt) : null, opened: (a?.opens ?? 0) > 0 || (a?.plays ?? 0) > 0 || first !== null, opens: a?.opens ?? 0, plays: a?.plays ?? 0, firstOpenedAt: first ? toWireInstant(first) : null };
       });
       const open = OPEN.includes(r.status);
       const dueAt = e?.dueAt ?? null;
-      const wire: ConciergeOrder & { dueAt: string | null; late: boolean; wishIds: string[] } = {
+      const at = (d: Date | null | undefined) => (d ? toWireInstant(d) : null);
+      const wire: ConciergeOrder & { dueAt: string | null; late: boolean; wishIds: string[]; paidAt: string | null; givenAt: string | null; deliveredAt: string | null; cancelledAt: string | null } = {
         accountId: r.accountId,
         amount: Number(r.quoteKobo ?? e?.amountKobo ?? 0n),
         brief: r.brief,
@@ -714,6 +715,7 @@ export class ConciergeService implements OnModuleInit {
         to: toWireInstant(dueAt ?? r.createdAt),
         updatedAt: toWireInstant(r.updatedAt),
         dueAt: dueAt ? toWireInstant(dueAt) : null,
+        paidAt: at(e?.paidAt), givenAt: at(e?.givenAt), deliveredAt: at(e?.deliveredAt), cancelledAt: at(e?.cancelledAt),
         late: open && dueAt !== null && dueAt.getTime() < now.getTime(),
         wishIds: mine.map((m) => m.wishId),
       };

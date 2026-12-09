@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "frozenAt": "2026-12-07T21:22:43Z",
+  "frozenAt": "2026-12-09T01:25:29Z",
   "framework": "nestjs",
   "generatedBy": "tools/pipeline/reconcile.py",
   "resources": [
@@ -18715,6 +18715,120 @@
             }
           ],
           "notes": []
+        },
+        {
+          "id": "E-310",
+          "method": "GET",
+          "path": "/v1/admin/moderation/decided",
+          "auth": [
+            {
+              "kind": "staff role",
+              "roles": [
+                "moderator",
+                "ops",
+                "owner"
+              ]
+            }
+          ],
+          "body": [
+            {
+              "name": "cursor",
+              "type": "string (optional; always empty: the latest decisions come in one page)",
+              "from": [
+                "DEC-357"
+              ]
+            }
+          ],
+          "response": {
+            "entity": "Report",
+            "cardinality": "list",
+            "note": "the latest 30 decisions on the moderation queue, newest first, each with decided {decision, level, by, at, reason} (DEC-357)"
+          },
+          "sources": [
+            {
+              "src": "DEC-357",
+              "via": "ruling:DEC-357"
+            }
+          ],
+          "notes": [
+            "body by DEC-357"
+          ]
+        },
+        {
+          "id": "E-311",
+          "method": "GET",
+          "path": "/v1/admin/showing/decided",
+          "auth": [
+            {
+              "kind": "staff role",
+              "roles": [
+                "moderator",
+                "ops",
+                "owner"
+              ]
+            }
+          ],
+          "body": [
+            {
+              "name": "cursor",
+              "type": "string (optional; always empty: the latest decisions come in one page)",
+              "from": [
+                "DEC-357"
+              ]
+            }
+          ],
+          "response": {
+            "entity": "Report",
+            "cardinality": "list",
+            "note": "the latest 30 decisions on the showing queue, newest first, each with decided {decision, level, by, at, reason} (DEC-357)"
+          },
+          "sources": [
+            {
+              "src": "DEC-357",
+              "via": "ruling:DEC-357"
+            }
+          ],
+          "notes": [
+            "body by DEC-357"
+          ]
+        },
+        {
+          "id": "E-312",
+          "method": "GET",
+          "path": "/v1/admin/styles/review/decided",
+          "auth": [
+            {
+              "kind": "staff role",
+              "roles": [
+                "ops",
+                "owner",
+                "reviewer"
+              ]
+            }
+          ],
+          "body": [
+            {
+              "name": "cursor",
+              "type": "string (optional; always empty: the latest decisions come in one page)",
+              "from": [
+                "DEC-357"
+              ]
+            }
+          ],
+          "response": {
+            "entity": "Report",
+            "cardinality": "list",
+            "note": "the latest 30 decisions on the styles review queue, newest first, each with decided {decision, level, by, at, reason} (DEC-357)"
+          },
+          "sources": [
+            {
+              "src": "DEC-357",
+              "via": "ruling:DEC-357"
+            }
+          ],
+          "notes": [
+            "body by DEC-357"
+          ]
         }
       ]
     },
@@ -25640,6 +25754,18 @@
           ]
         },
         {
+          "name": "joinedAt",
+          "type": "string",
+          "classes": [
+            "string"
+          ],
+          "nullable": true,
+          "provenance": [
+            "DEC-357"
+          ],
+          "supersedes": []
+        },
+        {
           "name": "last",
           "type": "string",
           "classes": [
@@ -25798,6 +25924,30 @@
           "nullable": true,
           "provenance": [
             "admin-support"
+          ],
+          "supersedes": []
+        },
+        {
+          "name": "wishOpensAt",
+          "type": "string",
+          "classes": [
+            "string"
+          ],
+          "nullable": true,
+          "provenance": [
+            "DEC-357"
+          ],
+          "supersedes": []
+        },
+        {
+          "name": "wishState",
+          "type": "string",
+          "classes": [
+            "string"
+          ],
+          "nullable": true,
+          "provenance": [
+            "DEC-357"
           ],
           "supersedes": []
         }

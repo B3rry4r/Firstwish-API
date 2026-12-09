@@ -15,6 +15,7 @@ import { toWireInstant } from "../../common/time/time";
 import type { SavedReply, StaffHandOver, SupportMessage, SupportThread, ThreadCounts } from "../../contracts";
 import { AuditActor, AuditService, requireReason } from "../audit/audit.service";
 import { NoticesService } from "../notices/notices.service";
+import { stateOf } from "../wishes/wish-state";
 import { RoleAccessService } from "../role-access/role-access.service";
 import { EmailSuppression } from "../notices/suppression";
 import { IntakeLimits } from "./intake-limits";
@@ -26,7 +27,9 @@ export const SECTION = "/admin/support";
 type Tx = Prisma.TransactionClient;
 
 /** A thread with its messages, the shape E-207, E-208 and E-209 answer (the registry's ThreadDetail). */
-export type ThreadDetail = SupportThread & { messages: SupportMessage[] };
+/** DRIFT-FIX-2C: what a staff read adds under "Tied to": the account's join date and the wish the person wrote about (its state and when it opens). Never on the person's own read. */
+export type ThreadTie = { wishState?: string; wishOpensAt?: string | null; joinedAt?: string | null };
+export type ThreadDetail = SupportThread & ThreadTie & { messages: SupportMessage[] };
 
 interface Extras {
   name: string;
@@ -81,7 +84,22 @@ export class SupportService {
   private async detail(t: ThreadRow, own: boolean, db: Pick<Tx, "$queryRaw" | "account" | "supportMessage"> = this.prisma): Promise<ThreadDetail> {
     const x = (await this.extras([t], db)).get(t.id) ?? { name: "", last: "" };
     const messages = await db.supportMessage.findMany({ where: { threadId: t.id }, orderBy: { id: "asc" } });
-    return { ...this.wireThread(t, x, own), messages: messages.map((m) => this.wireMessage(m)) };
+    return { ...this.wireThread(t, x, own), ...(own ? {} : await this.tie(t, messages.map((m) => m.body), db)), messages: messages.map((m) => this.wireMessage(m)) };
+  }
+
+  /** The wish a thread is about is the account's wish whose number the person wrote in the subject or a message (nothing else ties them). Erased: no name, no state. */
+  private async tie(t: ThreadRow, said: string[], db: Pick<Tx, "$queryRaw" | "account">): Promise<ThreadTie & { wish?: string | null; wishFor?: string | null }> {
+    if (!t.accountId) return {};
+    const [a] = await db.$queryRaw<{ joined: Date; erased: Date | null }[]>`SELECT "createdAt" AS joined, "erasedAt" AS erased FROM account WHERE id = ${t.accountId}::uuid`;
+    const mine = await db.$queryRaw<{ no: string; name: string | null; status: string; erased: Date | null; opens: Date | null }[]>`
+      SELECT no, name, status::text AS status, "erasedAt" AS erased, "opensAt" AS opens FROM wish WHERE "accountId" = ${t.accountId}::uuid AND no IS NOT NULL ORDER BY "createdAt" DESC LIMIT 100`;
+    const text = [t.subject, ...said].join("\n").toLowerCase();
+    const said2 = new Set(text.split(/[^a-z0-9]+/));
+    const w = mine.find((m) => said2.has(m.no.toLowerCase().replace(/[^a-z0-9]/g, "")));
+    return {
+      joinedAt: a && !a.erased ? toWireInstant(a.joined) : null,
+      ...(w ? { wish: w.no, wishFor: w.erased ? "" : (w.name ?? ""), wishState: stateOf({ status: w.status, erasedAt: w.erased }), wishOpensAt: w.erased || !w.opens ? null : toWireInstant(w.opens) } : {}),
+    };
   }
 
   // ---------- the person ----------

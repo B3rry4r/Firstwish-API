@@ -11,6 +11,7 @@ import type { Principal } from "../../common/auth/principal";
 import type { AuditActor } from "../audit/audit.service";
 import { AdminRoute, StaffActor } from "../role-access/staff-section.guard";
 import { BansService } from "./bans.service";
+import { DecidedService } from "./decided.service";
 import { ReportsService } from "./reports.service";
 
 /** E-133's body: the registry gives `contact`; the code that proves the address travels in the same body (see the hand-back). */
@@ -30,6 +31,7 @@ export class ModerationController {
   constructor(
     private readonly reports: ReportsService,
     private readonly bans: BansService,
+    private readonly decided: DecidedService,
   ) {}
 
   /** E-151. */
@@ -53,6 +55,27 @@ export class ModerationController {
   @Get("admin/moderation")
   queues(@Query() q: GetAdminModerationQueryDto, @StaffActor() actor: AuditActor, @CurrentPrincipal() who: Principal | undefined) {
     return this.reports.list(q, { actor, roles: who?.kind === "staff" ? who.roles : [] });
+  }
+
+  /** E-310: the latest decisions on this queue, for the "Decided" block under it. */
+  @AdminRoute("/admin/moderation", "moderator", "ops", "owner")
+  @Get("admin/moderation/decided")
+  decidedReports() {
+    return this.decided.list("moderation");
+  }
+
+  /** E-311: the latest decisions on Now Showing requests. */
+  @AdminRoute("/admin/showing", "moderator", "ops", "owner")
+  @Get("admin/showing/decided")
+  decidedShowing() {
+    return this.decided.list("showing");
+  }
+
+  /** E-312: the latest decisions on creators' styles. */
+  @AdminRoute("/admin/styles/review", "ops", "owner", "reviewer")
+  @Get("admin/styles/review/decided")
+  decidedStyles() {
+    return this.decided.list("styles");
   }
 
   /** E-150. */
